@@ -1,9 +1,9 @@
 # Factory state for this app. Written by core/scripts/state.mjs; agents read it, humans may too.
 app: studio-booking
 name: Studio Booking
-pack: null
+pack: angular-spring-postgres
 track: full
-phase: awaiting-A2
+phase: foundation
 slice: null
 build: unknown
 tests: unknown
@@ -33,3 +33,6 @@ history:
     at: "2026-12-21T22:08:54Z"
   - phase: awaiting-A2
     at: "2026-12-21T22:23:07Z"
+  - phase: foundation
+    at: "2026-12-21T22:59:39Z"
+increment: 0a
