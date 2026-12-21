@@ -1,12 +1,12 @@
-import { expect, test } from '../../fixtures';
+import { activeStaff, post, TEST_PASSWORD } from '../../support/api';
+import { expect, signInAs, signInAsAdmin, test } from '../../fixtures';
+import { request as playwrightRequest } from '@playwright/test';
 
-test.describe('Sign in', () => {
-  test.beforeEach(async ({ page }) => {
-    await page.goto('/login');
+test.describe('US-02 sign in and out', () => {
+  test('sign-in page is accessible', { tag: ['@smoke', '@a11y'] }, async ({ page, expectAccessible }) => {
+    await page.goto('/sign-in');
     await expect(page.getByRole('heading', { level: 1, name: 'Sign in' })).toBeVisible();
-  });
-
-  test('sign-in page is accessible', { tag: ['@smoke', '@a11y'] }, async ({ expectAccessible }) => {
+    await expect(page).toHaveTitle(/^Sign in \| .+/);
     await expectAccessible();
   });
 
@@ -14,7 +14,8 @@ test.describe('Sign in', () => {
     'empty submit shows an error summary and field errors',
     { tag: ['@a11y'] },
     async ({ page, expectAccessible }) => {
-      await page.getByRole('button', { name: 'Sign in' }).click();
+      await page.goto('/sign-in');
+      await page.getByRole('button', { name: 'Sign in', exact: true }).click();
 
       const summary = page.getByRole('alert').filter({ hasText: 'There is a problem' });
       await expect(summary).toBeFocused();
@@ -27,30 +28,112 @@ test.describe('Sign in', () => {
     },
   );
 
-  test('wrong credentials show a generic message', async ({ page }) => {
-    await page.getByLabel('Email address').fill('nobody@example.com');
-    await page.getByLabel('Password', { exact: true }).fill('not the password');
-    await page.getByRole('button', { name: 'Sign in' }).click();
+  test(
+    'a wrong password shows the generic message and stays signed out',
+    { tag: ['@US-02', '@AC-02.2', '@a11y'] },
+    async ({ page, request, baseURL, expectAccessible }) => {
+      const mira = await activeStaff(baseURL!, 'Mira Chen');
+      await page.goto('/sign-in');
+      await page.getByLabel('Email address').fill(mira.email);
+      await page.getByLabel('Password', { exact: true }).fill('not the right password');
+      await page.getByRole('button', { name: 'Sign in', exact: true }).click();
 
-    await expect(page.getByRole('alert')).toContainText('Email or password is incorrect');
-    await expect(page).toHaveURL(/\/login/);
+      await expect(page.getByRole('alert')).toContainText('Email or password is incorrect');
+      await expect(page).toHaveURL(/\/sign-in/);
+      await expectAccessible();
+      expect((await request.get('/api/v1/auth/me')).status()).toBe(401);
+    },
+  );
+
+  test(
+    'an unknown address gets the same message as a wrong password',
+    { tag: ['@US-02', '@AC-02.2'] },
+    async ({ page }) => {
+      await page.goto('/sign-in');
+      await page.getByLabel('Email address').fill('nobody-at-all@example.com');
+      await page.getByLabel('Password', { exact: true }).fill('not the right password');
+      await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+      await expect(page.getByRole('alert')).toContainText('Email or password is incorrect');
+    },
+  );
+
+  test.describe('lock-out', () => {
+    test.use({ expectedHttpErrors: [423] });
+
+    test(
+      'five failures lock the address and say when to try again, in studio time',
+      { tag: ['@US-02', '@AC-02.3', '@a11y'] },
+      async ({ page, baseURL, expectAccessible }) => {
+        const mira = await activeStaff(baseURL!, 'Mira Chen');
+        const anonymous = await playwrightRequest.newContext({ baseURL });
+        try {
+          for (let attempt = 0; attempt < 5; attempt++) {
+            await post(anonymous, '/auth/login', { email: mira.email, password: 'wrong password here' }, 401);
+          }
+        } finally {
+          await anonymous.dispose();
+        }
+
+        await page.goto('/sign-in');
+        await page.getByLabel('Email address').fill(mira.email);
+        await page.getByLabel('Password', { exact: true }).fill(TEST_PASSWORD);
+        await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+
+        // The browser runs in UTC (playwright.config.ts); the time shown is the studio's (EST or EDT).
+        await expect(page.getByRole('alert')).toContainText(
+          /Too many failed attempts\. Try again after \d{1,2}:\d{2} (AM|PM) E[SD]T\./,
+        );
+        await expect(page.getByRole('button', { name: 'Sign in', exact: true })).toBeDisabled();
+        await expectAccessible();
+      },
+    );
   });
 
-  test('admin signs in, reaches home and signs out', { tag: ['@smoke'] }, async ({ page }) => {
+  test(
+    'a visitor who asks for a back-office page is asked to sign in, and returns to it',
+    { tag: ['@US-02', '@AC-02.6'] },
+    async ({ page }) => {
+      await page.goto('/office/staff');
+      await expect(page).toHaveURL(/\/sign-in\?return=%2Foffice%2Fstaff/);
+      await expect(page.getByText('Sign in to continue.')).toBeVisible();
+
+      await page.getByLabel('Email address').fill(process.env['E2E_ADMIN_EMAIL'] ?? '');
+      await page.getByLabel('Password', { exact: true }).fill(process.env['E2E_ADMIN_PASSWORD'] ?? '');
+      await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+      await expect(page).toHaveURL(/\/office\/staff$/);
+      await expect(page.getByRole('heading', { level: 1, name: 'Staff accounts' })).toBeVisible();
+    },
+  );
+
+  test('a return path that leaves the site is ignored', async ({ page }) => {
+    await page.goto('/sign-in?return=//evil.example/office');
     await page.getByLabel('Email address').fill(process.env['E2E_ADMIN_EMAIL'] ?? '');
     await page.getByLabel('Password', { exact: true }).fill(process.env['E2E_ADMIN_PASSWORD'] ?? '');
-    await page.getByRole('button', { name: 'Sign in' }).click();
-
-    await expect(page).toHaveURL(/\/home$/);
-    await expect(page.getByRole('heading', { level: 1, name: 'Home' })).toBeVisible();
-
-    await page.getByRole('button', { name: /Administrator/ }).click();
-    await page.getByRole('menuitem', { name: 'Sign out' }).click();
-    await expect(page.getByRole('heading', { level: 1, name: 'Sign in' })).toBeVisible();
+    await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+    await expect(page).toHaveURL(/\/office$/);
   });
 
-  test('protected pages send signed-out users to sign in and back', async ({ page }) => {
-    await page.goto('/admin/users');
-    await expect(page).toHaveURL(/\/login\?returnUrl=%2Fadmin%2Fusers/);
+  test(
+    'signing out ends the session, and a back-office page then asks to sign in',
+    { tag: ['@smoke', '@US-02', '@AC-02.4'] },
+    async ({ page, baseURL }) => {
+      const mira = await activeStaff(baseURL!, 'Mira Chen');
+      await signInAs(page, mira.email);
+      await expect(page.getByRole('banner').getByText('Mira Chen, Teacher')).toBeVisible();
+
+      await page.getByRole('banner').getByRole('button', { name: 'Sign out' }).click();
+      await expect(page.getByRole('heading', { level: 1, name: 'Sign in' })).toBeVisible();
+
+      await page.goto('/office');
+      await expect(page).toHaveURL(/\/sign-in\?return=%2Foffice/);
+      await expect(page.getByText('Sign in to continue.')).toBeVisible();
+      expect((await page.request.get('/api/v1/auth/me')).status()).toBe(401);
+    },
+  );
+
+  test('a signed-in staff member who opens sign-in is sent to the back office', async ({ page }) => {
+    await signInAsAdmin(page);
+    await page.goto('/sign-in');
+    await expect(page).toHaveURL(/\/office$/);
   });
 });

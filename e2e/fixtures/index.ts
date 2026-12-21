@@ -1,7 +1,8 @@
 import AxeBuilder from '@axe-core/playwright';
-import { request as playwrightRequest, test as base, expect, type Page } from '@playwright/test';
+import { test as base, expect, type Page } from '@playwright/test';
+import { ADMIN_STATE, TEST_PASSWORD, uniqueEmail } from '../support/api';
 
-export const ADMIN_STATE = '.auth/admin.json';
+export { ADMIN_STATE, TEST_PASSWORD, uniqueEmail };
 
 /** WCAG 2.2 A/AA rule tags (gate G7: zero violations of any impact). */
 const WCAG_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
@@ -13,7 +14,16 @@ interface Fixtures {
   consoleGuard: void;
 }
 
-export const test = base.extend<Fixtures>({
+interface Options {
+  /**
+   * HTTP statuses a test provokes on purpose (the browser logs each 4xx as a console error). 401 is always
+   * allowed: the start-up session check answers it for every signed-out visitor.
+   */
+  expectedHttpErrors: number[];
+}
+
+export const test = base.extend<Fixtures & Options>({
+  expectedHttpErrors: [[], { option: true }],
   expectAccessible: async ({ page }, use) => {
     await use(async (target = page) => {
       // Scan the settled state: mid-transition elements (e.g. Material's fading-in mat-error) report false
@@ -30,12 +40,12 @@ export const test = base.extend<Fixtures>({
     });
   },
   consoleGuard: [
-    async ({ page }, use) => {
+    async ({ page, expectedHttpErrors }, use) => {
       const problems: string[] = [];
+      const allowed = [401, ...expectedHttpErrors].map((status) => new RegExp(`status of ${status}\\b`));
       page.on('pageerror', (error) => problems.push(`pageerror: ${error.message}`));
       page.on('console', (message) => {
-        // A 401 from the start-up session check (/auth/me) is expected when signed out.
-        if (message.type() === 'error' && !/status of 401/.test(message.text())) {
+        if (message.type() === 'error' && !allowed.some((pattern) => pattern.test(message.text()))) {
           problems.push(`console: ${message.text()}`);
         }
       });
@@ -48,42 +58,16 @@ export const test = base.extend<Fixtures>({
 
 export { expect };
 
-export function uniqueEmail(prefix: string): string {
-  return `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}@example.com`;
+/** Signs in through the UI as the first admin (credentials from the gate's bootstrap, never stored). */
+export async function signInAsAdmin(page: Page): Promise<void> {
+  await signInAs(page, process.env['E2E_ADMIN_EMAIL'] ?? '', process.env['E2E_ADMIN_PASSWORD'] ?? '');
 }
 
-export const TEST_PASSWORD = 'a long initial passphrase';
-
-/**
- * Creates a fresh user through the admin API (CSRF included), so tests that change a user never touch shared
- * accounts and can run in parallel. Returns the new user's email; sign in with TEST_PASSWORD.
- */
-export async function createUser(
-  baseURL: string,
-  displayName: string,
-  roles: ('USER' | 'ADMIN')[] = ['USER'],
-): Promise<string> {
-  const admin = await playwrightRequest.newContext({ baseURL, storageState: ADMIN_STATE });
-  try {
-    await admin.get('/api/v1/auth/csrf');
-    const xsrf = (await admin.storageState()).cookies.find((c) => c.name === 'XSRF-TOKEN')?.value ?? '';
-    const email = uniqueEmail(displayName.toLowerCase().replace(/[^a-z]+/g, '-'));
-    const response = await admin.post('/api/v1/users', {
-      headers: { 'X-XSRF-TOKEN': xsrf },
-      data: { email, displayName, roles, initialPassword: TEST_PASSWORD },
-    });
-    expect(response.status(), await response.text()).toBe(201);
-    return email;
-  } finally {
-    await admin.dispose();
-  }
-}
-
-/** Signs in through the UI and waits for the home page. */
+/** Signs in through the UI and waits for the back-office landing page (staff). */
 export async function signInAs(page: Page, email: string, password = TEST_PASSWORD): Promise<void> {
-  await page.goto('/login');
+  await page.goto('/sign-in');
   await page.getByLabel('Email address').fill(email);
   await page.getByLabel('Password', { exact: true }).fill(password);
-  await page.getByRole('button', { name: 'Sign in' }).click();
-  await expect(page.getByRole('heading', { level: 1, name: 'Home' })).toBeVisible();
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Back office' })).toBeVisible();
 }

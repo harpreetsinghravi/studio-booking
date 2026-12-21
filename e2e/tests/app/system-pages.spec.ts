@@ -1,0 +1,100 @@
+import { expect, signInAsAdmin, test } from '../../fixtures';
+
+test.describe('SCR-17 system pages and shells', () => {
+  test('an unknown public page says so, with a way back', { tag: ['@a11y'] }, async ({ page, expectAccessible }) => {
+    await page.goto('/no-such-page');
+    await expect(page.getByRole('heading', { level: 1, name: 'We can’t find that page' })).toBeVisible();
+    await expect(page).toHaveTitle(/^Page not found \| .+/);
+    await expect(page.getByRole('link', { name: 'Go to sign in' })).toBeVisible();
+    await expectAccessible();
+  });
+
+  test(
+    'an unknown back-office page says so inside the back-office shell',
+    { tag: ['@a11y'] },
+    async ({ page, expectAccessible }) => {
+      await signInAsAdmin(page);
+      await page.goto('/office/no-such-page');
+      await expect(page.getByRole('heading', { level: 1, name: 'We can’t find that page' })).toBeVisible();
+      await expect(page.getByRole('navigation', { name: 'Back office' })).toBeVisible();
+      await expect(page.getByRole('link', { name: 'Back to the back office' })).toBeVisible();
+      await expectAccessible();
+    },
+  );
+
+  test(
+    'the public shell has the demo notice, landmarks and studio contact details',
+    { tag: ['@smoke'] },
+    async ({ page }) => {
+      await page.goto('/sign-in');
+      await expect(page.getByText('Demo studio. Classes, teachers and people are sample data.')).toBeVisible();
+      await expect(page.getByRole('banner')).toBeVisible();
+      await expect(page.getByRole('main')).toBeVisible();
+      const footer = page.getByRole('contentinfo');
+      await expect(footer.getByRole('link', { name: /^\(\d{3}\) \d{3}-\d{4}$/ })).toHaveAttribute(
+        'href',
+        /^tel:\+?\d+$/,
+      );
+      await expect(footer.getByRole('link', { name: /@/ })).toHaveAttribute('href', /^mailto:/);
+    },
+  );
+
+  test('the skip link moves focus to the main content', async ({ page }) => {
+    await page.goto('/sign-in');
+    await page.keyboard.press('Tab');
+    const skip = page.getByRole('link', { name: 'Skip to the main content' });
+    await expect(skip).toBeFocused();
+    await skip.press('Enter');
+    await expect(page).toHaveURL(/#main$/);
+  });
+
+  test('the back-office shell has a skip link, a toolbar Sign out and the signed-in name', async ({ page }) => {
+    await signInAsAdmin(page);
+    await expect(page.getByRole('banner').getByRole('button', { name: 'Sign out' })).toBeVisible();
+    await page.keyboard.press('Tab');
+    await expect(page.getByRole('link', { name: 'Skip to the main content' })).toBeFocused();
+  });
+
+  test('route changes move focus to the page heading', async ({ page }) => {
+    await signInAsAdmin(page);
+    await page.getByRole('navigation', { name: 'Back office' }).getByRole('link', { name: 'Staff accounts' }).click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Staff accounts' })).toBeFocused();
+  });
+
+  test.describe('handset', () => {
+    test.use({ viewport: { width: 390, height: 800 } });
+
+    test(
+      'Sign out is in the toolbar and in the drawer (DI-04)',
+      { tag: ['@smoke', '@a11y'] },
+      async ({ page, expectAccessible }) => {
+        await signInAsAdmin(page);
+        await expect(page.getByRole('banner').getByRole('button', { name: 'Sign out' })).toBeVisible();
+
+        const menu = page.getByRole('button', { name: 'Menu' });
+        await expect(menu).toHaveAttribute('aria-expanded', 'false');
+        await menu.click();
+        const drawer = page.getByRole('navigation', { name: 'Back office' });
+        await expect(drawer.getByRole('link', { name: 'Staff accounts' })).toBeVisible();
+        await expect(page.locator('#office-nav').getByRole('button', { name: 'Sign out' })).toBeVisible();
+        await expectAccessible();
+
+        await page.keyboard.press('Escape');
+        await expect(menu).toBeFocused();
+        await expect(menu).toHaveAttribute('aria-expanded', 'false');
+
+        await menu.click();
+        await page.locator('#office-nav').getByRole('button', { name: 'Sign out' }).click();
+        await expect(page.getByRole('heading', { level: 1, name: 'Sign in' })).toBeVisible();
+      },
+    );
+
+    test('the staff list becomes a card list', { tag: ['@a11y'] }, async ({ page, expectAccessible }) => {
+      await signInAsAdmin(page);
+      await page.goto('/office/staff');
+      await expect(page.getByRole('list', { name: 'Staff accounts' })).toBeVisible();
+      await expect(page.getByRole('table')).toHaveCount(0);
+      await expectAccessible();
+    });
+  });
+});

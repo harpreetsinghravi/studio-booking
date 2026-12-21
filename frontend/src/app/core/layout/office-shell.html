@@ -26,7 +26,7 @@
     class="sidenav"
     [mode]="isHandset() ? 'over' : 'side'"
     [opened]="navOpen()"
-    [autoFocus]="'first-tabbable'"
+    [autoFocus]="isHandset() ? 'first-tabbable' : false"
     (closedStart)="navOpen.set(false)"
   >
     <nav aria-label="Back office">
