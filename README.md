@@ -40,14 +40,18 @@ docker compose --profile full up -d --build --wait
 **Day-to-day development** (hot reload):
 
 ```bash
-docker compose up -d db                   # PostgreSQL only
+docker compose up -d db mailpit           # PostgreSQL + Mailpit (the local mailbox, http://localhost:8025)
 cd backend && ./mvnw spring-boot:run -Dspring-boot.run.profiles=local     # API on :8080, Swagger UI at /swagger-ui.html
 cd frontend && npm ci && npm start        # SPA on http://localhost:4200, proxies /api to :8080
 ```
 
 `./mvnw spring-boot:test-run` starts the API with a throwaway Testcontainers database instead (no compose needed).
 
-Sign in with `APP_ADMIN_EMAIL` / `APP_ADMIN_INITIAL_PASSWORD` from `.env`. That account is created on the first start only, when the users table is empty.
+**First admin.** There is no admin password in any file. When no Active admin exists, the API invites `APP_ADMIN_EMAIL` at start-up and emails a set-password link (valid 72 hours) that you read in Mailpit at http://localhost:8025. Open it, choose a password, sign in at `/sign-in`. If the link expires, restart the API: it sends a new one.
+
+**Local sample staff** (only with the `local` profile, i.e. `./mvnw spring-boot:run -Dspring-boot.run.profiles=local`): Olu Adeyemi (`owner@example.com`, Admin) and Mira Chen (`mira@example.com`, Teacher), both with the dev-only password `terracotta glaze kiln 22`. Olu is Active, so no invitation is sent on a seeded database. Never loaded by the gate, the `full` profile or production.
+
+**Email.** Every email goes to Mailpit (SMTP `mailpit:1025` inside compose); nothing leaves the machine. Mailpit's UI is bound to `127.0.0.1` and its store is a temporary file, pruned after 30 days or 500 messages (`MP_MAX_AGE`, `MP_MAX_MESSAGES`: the captured mail holds names and link tokens).
 
 Stop with `docker compose --profile full down` (add `-v` to delete the local database).
 
@@ -60,7 +64,14 @@ All configuration is environment variables. Defaults suit local development; pro
 | `DB_URL` | api | JDBC URL, e.g. `jdbc:postgresql://db:5432/app` |
 | `DB_USERNAME`, `DB_PASSWORD` | api, db | Database credentials |
 | `DB_NAME` | db | Database name (compose) |
-| `APP_ADMIN_EMAIL`, `APP_ADMIN_INITIAL_PASSWORD` | api | First administrator, created only if there are no users. Change the password after first sign-in |
+| `APP_ADMIN_EMAIL` | api | First admin (FR-73): invited by email link while no Active admin exists. There is no password variable |
+| `APP_PUBLIC_BASE_URL` | api | Where emailed links point (token in the URL fragment), e.g. `http://localhost:8080` |
+| `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD` | api | SMTP. Locally `mailpit` / `1025`, no credentials |
+| `MAILPIT_PORT` | compose | Host port of the Mailpit UI (default 8025, bound to 127.0.0.1) |
+| `APP_STUDIO_NAME`, `APP_STUDIO_ADDRESS`, `APP_STUDIO_PHONE`, `APP_STUDIO_EMAIL` | api | Studio identity for `GET /studio` and email footers (address lines separated by `;`). Fictional defaults |
+| `APP_SEARCH_INDEXING` | api | `false` (default): every API response says `X-Robots-Tag: noindex` (NFR-29) |
+| `APP_LOGIN_IP_LIMIT` | api | Sign-in attempts per IP per 15 minutes (default 30, NFR-12). Raised only for gate and load-test stacks |
+| `APP_JOBS_ENABLED` | api | `false` switches the in-process jobs off (email sender, limiter clean-up). Default `true` |
 | `SESSION_COOKIE_SECURE` | api | `true` (default) outside local http |
 | `APP_PROBLEMS_BASE_URI` | api | Base URI of error `type` links in API problem responses |
 | `SPRING_PROFILES_ACTIVE` | api | `local` for development; the image defaults to `prod` (JSON logs) |
@@ -104,5 +115,8 @@ A failing check can be waived only with an entry in `.factory/waivers.yaml` (`id
 - **Database migrations:** Flyway runs on API start-up (`backend/src/main/resources/db/migration`, `V<yyyyMMddHHmm>__<description>.sql`). Migrations are forward-only; never edit an applied migration.
 - **Images:** CI builds and scans `api` and `web` images and pushes them to GHCR tagged with the commit SHA. `docker-compose.prod.yml` runs them by digest behind a TLS proxy.
 - **Deploying** to production is a human-approved step (factory approval A4) after a backup is verified. There is no automatic production deploy.
-- **Rate limits** (nginx): sign-in 10/min per IP (burst 5), API 100/s per IP. Excess requests get `429`.
-- **Locked out?** Five failed sign-ins in 15 minutes lock an account for 15 minutes; it unlocks automatically.
+- **Rate limits:** nginx allows sign-in 10/min per IP (burst 5) and the API 100/s per IP; excess requests get `429`. The API adds its own limits: 30 sign-in attempts per IP per 15 minutes. nginx overwrites `X-Forwarded-For` with the connecting address, so a client can't choose the address the limit keys on. ⚠️ On Docker Desktop for Mac every published-port client can reach nginx from one gateway address, so the per-IP limit acts as a shared limit locally. Behind the Caddy edge (A4) nginx needs the `realip` module first (deploy-prep checklist).
+- **Locked out?** Five failed sign-ins for one address in 15 minutes lock it for 15 minutes (known and unknown addresses alike), even with the right password. The limits live in API memory: restarting the API clears them.
+- **Email:** emails are queued in the database (`email_outbox`) inside the business transaction and sent by a job every 15 s. A failed send is retried after 1 min, 5 min, 30 min, 2 h, 6 h and 15 h, then marked FAILED and logged by id (never the address). Sent and failed rows are removed after 30 days.
+- **Sessions:** 60 minutes idle, 12 hours in total. Every request re-reads the account, so deactivation, a password reset or a role change takes effect on the next request. Sessions are in API memory: restarting the API signs everyone out.
+- **Gate stack and the first admin:** `scripts/gate.sh` starts its own stack (own project, ports 18080 and 18025 for Mailpit), activates the first admin through the set-password email with `scripts/lib/bootstrap-admin.mjs`, and passes the random password to E2E and k6 in memory only.

@@ -10,7 +10,7 @@ This app is built by the AI Software Factory, but it stands on its own: everythi
 
 ## Working on this app (stack pack: angular-spring-postgres)
 - **Run everything:** `docker compose --profile full up -d --build --wait` → http://localhost:8080 (copy `.env.example` to `.env` first).
-- **Develop:** `docker compose up -d db`, then `cd backend && ./mvnw spring-boot:run -Dspring-boot.run.profiles=local` and `cd frontend && npm start` (http://localhost:4200).
+- **Develop:** `docker compose up -d db mailpit`, then `cd backend && ./mvnw spring-boot:run -Dspring-boot.run.profiles=local` and `cd frontend && npm start` (http://localhost:4200).
 - **Done = gates pass:** `scripts/gate.sh slice` per change, `scripts/gate.sh pr` before merge. Reports in `.factory/reports/`.
 - **API changes are contract-first:** edit `docs/design/api/openapi.yaml`, then `cd frontend && npm run api:generate`; the backend must match (ContractConformanceIT).
 - **Database:** Flyway migrations in `backend/src/main/resources/db/migration`, `V<yyyyMMddHHmm>__<description>.sql`, forward-only.
