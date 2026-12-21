@@ -36,3 +36,23 @@ interventions:
     phase: discovery
     category: privacy
     summary: "Q-09 answered by the owner: accepted the recommended default"
+  - at: "2026-12-21T18:36:52Z"
+    phase: requirements
+    category: notifications
+    summary: "Q-06 answered by the owner: accepted the recommended default (blanket answer 2026-12-21)"
+  - at: "2026-12-21T18:36:52Z"
+    phase: requirements
+    category: business-rules
+    summary: "Q-07 answered by the owner: accepted the recommended default (blanket answer 2026-12-21)"
+  - at: "2026-12-21T18:36:52Z"
+    phase: requirements
+    category: locale
+    summary: "Q-10 answered by the owner: accepted the recommended default (blanket answer 2026-12-21)"
+  - at: "2026-12-21T18:36:52Z"
+    phase: requirements
+    category: business-rules
+    summary: "Q-11 answered by the owner: accepted the recommended default (blanket answer 2026-12-21)"
+  - at: "2026-12-21T18:36:52Z"
+    phase: requirements
+    category: business-rules
+    summary: "Q-12 answered by the owner: accepted the recommended default (blanket answer 2026-12-21)"

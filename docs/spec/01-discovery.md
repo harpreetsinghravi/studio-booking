@@ -175,8 +175,8 @@ Preliminary legal applicability (the register itself is `docs/legal/obligations.
 | Seat | One place in a class for one customer | Booking |
 | Seats left | Capacity minus confirmed bookings, never below 0 | Waitlist length |
 | Full | A class with 0 seats left | Cancelled class |
-| Booking | A customer's claim on one seat in one class; status Confirmed, Cancelled by customer, Cancelled by studio | Waitlist entry; reservation (not used) |
-| Cancel-by time | The last moment a customer may cancel a booking in the app: class start − 24 h (RULE-04) | Promotion cut-off |
+| Booking | A customer's claim on one seat in one class; status Confirmed, Cancelled by customer, Cancelled by staff (P2, staff cancel for a customer), Cancelled by studio (class cancelled) | Waitlist entry; reservation (not used) |
+| Cancel-by time | The last moment a customer may cancel a booking in the app: class start − 24 h (RULE-04), or the promotion cut-off for a booking promoted after that moment (RULE-09, P2) | Promotion cut-off |
 | Late cancellation | A cancellation after the cancel-by time; only staff can make it (Q-04) | No-show |
 | Waitlist | The ordered list of customers waiting for a seat in a full class | Booking list (roster) |
 | Waitlist entry | One customer's place in a waitlist; status Waiting, Promoted, Left, Not promoted, Cancelled by studio | Booking |

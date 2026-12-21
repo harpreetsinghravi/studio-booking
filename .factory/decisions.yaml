@@ -82,9 +82,9 @@ decisions:
     reversibility: easy
     impact: low
     predicted_at: "2026-12-21T18:34:51Z"
-    answer: null
-    agree: null
-    resolved_at: null
+    answer: "Owner: go with the recommended default"
+    agree: true
+    resolved_at: "2026-12-21T18:36:52Z"
   - id: Q-07
     category: business-rules
     question: "What may staff change on a class with bookings?"
@@ -94,9 +94,9 @@ decisions:
     reversibility: easy
     impact: high
     predicted_at: "2026-12-21T18:34:51Z"
-    answer: null
-    agree: null
-    resolved_at: null
+    answer: "Owner: go with the recommended default"
+    agree: true
+    resolved_at: "2026-12-21T18:36:52Z"
   - id: Q-08
     category: roles
     question: "Which staff roles are there?"
@@ -130,9 +130,9 @@ decisions:
     reversibility: easy
     impact: low
     predicted_at: "2026-12-21T18:34:51Z"
-    answer: null
-    agree: null
-    resolved_at: null
+    answer: "Owner: go with the recommended default"
+    agree: true
+    resolved_at: "2026-12-21T18:36:52Z"
   - id: Q-11
     category: business-rules
     question: "Can a customer book more than one seat in a class?"
@@ -142,9 +142,9 @@ decisions:
     reversibility: easy
     impact: low
     predicted_at: "2026-12-21T18:34:51Z"
-    answer: null
-    agree: null
-    resolved_at: null
+    answer: "Owner: go with the recommended default"
+    agree: true
+    resolved_at: "2026-12-21T18:36:52Z"
   - id: Q-12
     category: business-rules
     question: "Single sessions or multi-week courses?"
@@ -154,9 +154,9 @@ decisions:
     reversibility: easy
     impact: low
     predicted_at: "2026-12-21T18:34:51Z"
-    answer: null
-    agree: null
-    resolved_at: null
+    answer: "Owner: go with the recommended default"
+    agree: true
+    resolved_at: "2026-12-21T18:36:52Z"
   - id: Q-13
     category: roles
     question: "Can staff book a seat for a customer?"
