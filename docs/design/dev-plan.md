@@ -1,0 +1,566 @@
+# Development plan: Studio Booking
+
+Vertical slices in the product-owner's backlog order (agile-delivery). Slice 0 = foundation (pack template, adaptation, branding, CI); slice 1 = walking skeleton. Architect, P7, 2026-12-21.
+
+**Inputs:** `docs/spec/backlog.md` (order, sizes, A1 re-estimate of 17.7 sessions), `docs/spec/04-user-stories.md` (40 stories, 188 ACs), `architecture.md` (§3 modules, §5 concurrency, §11 FR map, §14 open issues), `data-model.md` (migration plan), `api/openapi.yaml` (46 operations), ADR-001..007, `ux/navigation.md` and `ux/pages/SCR-01..17`, pack `stacks/angular-spring-postgres` (`stack.yaml`, template, `core/scripts/apply-pack.mjs`, `scripts/gate.sh`, `scripts/lib/traceability.mjs`, `ContractConformanceIT`), all read 2026-12-21.
+
+**Direction-independent.** The client chooses art direction A, B or C at A2. No slice depends on the choice: every screen's structure, states, routes and tests come from the page specs. The direction only changes the token set and the art-directed CSS of SCR-01, SCR-02 and SCR-08, which slice 0 loads from `ux/tokens.md` for the chosen direction. The back office uses the same Material 3 mapping whatever the choice.
+
+## 1. Summary
+
+| Slice | Goal | Stories | ACs | Endpoints (new ops) | Migrations | Screens | Size (expected sessions) |
+|---|---|---|---|---|---|---|---|
+| **0** Foundation | The pack runs as Studio Booking. Staff can be invited, sign in and out, reset passwords and be deactivated. Emails are caught by Mailpit. CI and gates are green | 6 (5 Must, 1 Should): US-01, 02, 03, 06, 04, 05 | 27 | 13 | 5 V + 1 R | Shells, SCR-04, 06, 07, 15, 17 | L, split 0a + 0b (1.42) |
+| **1** Walking skeleton (M3) | Staff create a class, and it shows on the public schedule and details page with seats left and the cancel-by time | 8 (6 Must, 2 Should): US-08, 09, 10, 11, 12, 07, 13, 14 | 36 | 8 | 1 V | SCR-01, 02 (info), 10, 11, 12 | L, split 1a + 1b (1.92) |
+| **2** Booking and cancellation | Customers sign up, confirm, sign in, book (never overbooked), see and cancel bookings. Staff see the roster and cancel for a customer | 10 (all Must): US-40, 15, 16, 17, 18, 19, 20, 21, 22, 23 | 42 | 10 | 1 V + R v1 | SCR-02 (booking), 03, 04 (customer), 05, 08, 10 (content), 13 (bookings) | L, split 2a + 2b + 2c (2.63) |
+| **3** Waitlist, class changes, attendance (M4) | Full classes have a fair waitlist with automatic promotion and a cut-off. Staff change capacity, cancel classes, see waitlists, mark attendance and book for customers | 9 (8 Must, 1 Should): US-26, 28, 27, 29, 30, 31, 32, 33, 24 | 56 | 9 | 3 V + R v2 | SCR-01/02/08 (waitlist), 11/12/13 (cancel, capacity, waitlist, attendance), 14 | L, split 3a + 3b + 3c (2.71) |
+| **4** Account and privacy | Customers correct, download and close their data. Retention runs daily (anonymise, warn, delete). Email and password change | 7 (5 Must, 2 Should): US-37, 36, 25, 38, 39, 34, 35 | 27 | 6 | 1 V | SCR-09, 16 | L, split 4a + 4b (1.38) |
+| **Total** | | **40** (34 Must, 6 Should) | **188** | **46** | **11 V + 3 R** (R__booking_invariants twice) | 17 | **10.06** |
+
+The estimates are the A1-approved work-package figures (backlog.md, WP4..WP7a). Splitting them into increments (§2) is ⚠️ judgement, weighted by story units plus each increment's foundation work. Release review, UAT and deploy-prep (WP8–WP10) follow slice 4 and are not slices.
+
+## 2. How the plan is run
+**Flow (agile-delivery):**
+- WIP 1, worked in the order of §1.
+- States per increment: `ready → contract → build (BE ‖ FE) → integrate → verify (E2E) → review → done`.
+- The contract is already complete, so "contract" means generating the client and checking the delta. Any change follows the contract-change rule: edit `openapi.yaml`, add a changelog entry, flag breaking changes.
+- Each slice's goal is fixed once its first increment starts.
+
+**Why slices are split into increments.** Every slice is larger than one agent session (1.4–2.7 expected), and the readiness rule caps a unit of work at one session. Each slice is therefore cut into increments (0a, 0b, 1a, …) of about 0.6–1.0 session. Each increment:
+- is vertical (UI + API + DB + tests);
+- passes `scripts/gate.sh slice` on its own;
+- is merged by its own PR.
+
+The slices stay the backlog's slices, milestones and product-owner review units. The order is the backlog order, with no re-ordering. The only dependency handling is the **carried ACs** below.
+
+**Carried ACs (unavoidable technical dependencies).** A story is built in exactly one slice. Twelve ACs have a "Then" clause that needs a capability from a later increment. Each such AC is tagged and tested where that capability lands, and is accepted at that slice's review:
+
+| AC | Story (built in) | Needs | Tagged and accepted in |
+|---|---|---|---|
+| AC-02.1 (lands on the back-office class list) | US-02 (0a) | SCR-11 class list | 1b |
+| AC-02.5 (customer refused the class list, no roster data) | US-02 (0a) | `GET /staff/classes` | 1b |
+| AC-04.1 (past classes still show "Mira Chen") | US-04 (0b) | classes | 1a |
+| AC-04.3 (refused: teaches an upcoming class) | US-04 (0b) | classes (`TeachingSchedule`) | 1a |
+| AC-09.2 ("Full" **and an option to join the waitlist**) | US-09 (1a) | waitlist join | 3a |
+| AC-12.1 (edit with 5 bookings, **no email to the 5 customers**) | US-12 (1b) | real bookings and customers | 2b |
+| AC-14.2 (delete refused, **offered to cancel the class**) | US-14 (1b) | class cancellation | 3b |
+| AC-19.2, AC-19.3 (waitlist offered / not offered after "just filled up") | US-19 (2b) | waitlist UI | 3a |
+| AC-20.1 (My bookings shows "Waitlist position 2") | US-20 (2c) | waitlist entries | 3a |
+| AC-20.2 (attended class under past items with its status) | US-20 (2c) | attendance marks | 3c |
+| AC-28.9 (… **by 16:35 the entry is Not promoted**) | US-28 (3a) | waitlist-closure job | 3b |
+
+Each AC whose "Given" state can be reached directly (for example "has 8 of 8 booked and 2 waiting" in AC-11.1, or "has 1 Confirmed booking" in AC-12.3) is tested in its own slice. Its fixture sets `classes.confirmed_count` and `waiting_count` directly, because no triggers exist yet. **Increment 2b replaces those counter fixtures with real bookings** (test-data builder `aClassWithBookings(n)`), so no test relies on counters that disagree with rows once the triggers exist.
+
+**Definition of Done per increment:**
+- The G1–G7 slice set passes.
+- Every AC in scope has a passing tagged test (`@AC-nn.m` in Playwright, `@DisplayName("AC-nn.m …")` in JUnit).
+- `docs/spec/traceability.md` is regenerated.
+- README, `.env.example` and runbook notes are updated where behaviour, configuration or environment changed.
+- The PR is merged to `main`.
+
+A slice is done when its last increment is done **and** the product-owner has accepted it with evidence (gate report, AC-tagged results, screenshots). Nothing is "done except tests".
+
+**Review loop (owner feedback: every slice).** Each increment goes through:
+1. Gate.
+2. a11y and design audit of the touched screens: axe states plus a design-critic pass against the page spec and the chosen direction.
+3. Independent code review: the code-review and security checklists.
+4. Fixes by **a different agent** from the author.
+5. Re-review until clean.
+
+High-risk increments (marked **HR**) also get a time-boxed **exploratory QA session** with a charter. Findings become bugs or new tests before the increment is done. Then a micro-retro (≤ 10 lines) is appended to `.factory/retro.md`, and flow metrics are recorded in `registry/metrics.yaml` (start, finish, cycle time, fix iterations, first-pass gate result).
+
+**Test rule for time.** The server clock can't be moved in E2E. Every time-boundary AC is therefore tested as a backend integration test with the `MutableClock` bean (±1 s around the line, ADR-003). E2E uses classes far enough in the future and covers the user-visible flow. Concurrency ACs are Testcontainers ITs (ADR-001). E2E data is created through the real API: customers by sign-up plus confirmation read from Mailpit, and staff by invitation plus Mailpit. Each test uses unique addresses (`ana+<run-id>@example.com`), so parallel tests never read each other's mail.
+
+**Activity data from day one (RULE-17, FR-96).** `last_sign_in_at` is written from 0a and `email_confirmed_at` from 2a. `last_booking_at` (in the booking transaction's conditional UPDATE) is written from 2b. Slice 4's retention rules therefore see correct history for every account created earlier.
+
+## 3. Before slice 0 (readiness)
+| Item | Owner | Blocking? |
+|---|---|---|
+| A2 approved. `apply-pack.mjs` refuses without a valid A2 record | Owner | Hard stop |
+| Direction A/B/C chosen; Q-UX-2 (placeholder studio name), Q-UX-3/4 (Visit and Booking-rules pages) and OI-7 (class list tabs) answered at A2 | Owner | Direction: yes (tokens in 0a); others: before 1b |
+| **OI-9 (new): gate scope for incremental delivery** (§10). `ContractConformanceIT` fails for every contract operation not yet implemented, and `traceability.mjs` fails for every Must AC without a passing test. With the full contract and backlog in place, the slice-0 gate cannot pass | Orchestrator (factory pack fix or app-local change, §10) | **Yes, before the 0a gate** |
+| Java package: `com.example.studiobooking`. `architecture.md` writes `com.<org>.studiobooking`; `example` is the reserved domain the app already uses for all sample data. If the owner wants a real reverse domain, change it here: moving packages later touches every file | Owner (default applies if silent) | No |
+| UX conflicts C-1..C-4 (§11) filed in `docs/design/open-issues.md` and settled at the A2 review | Orchestrator | C-1 before 0a |
+
+## 4. Slice 0: foundation
+**Goal:** Studio Booking runs from one `docker compose --profile full up` with Mailpit. The first admin is invited from configuration, staff are invited and managed, everyone can sign in, sign out and reset a password, and every gate in the slice set is green on the real app.
+**Dependencies:** A2; OI-9 decided; direction chosen. No external services (Mailpit is local, A1-approved).
+
+### 0a: pack, accounts, first admin, sign-in, invitations (≈ 0.85 session) **HR** (threats S-1, S-3, S-4, E-1)
+**Stories (backlog order):** US-01, US-02, US-03.
+**ACs:** AC-01.1..01.4, AC-02.2, 02.3, 02.4, 02.6, AC-03.1..03.7 (15). AC-02.1 and AC-02.5 are carried to 1b.
+
+**Apply the pack** (factory repo root; on a slice branch so `main` never holds the template's `create_users` migration; `apply-pack` commits on the current branch):
+```bash
+git -C /Users/harpreetsingh/workspaces/factory-apps/studio-booking switch -c slice-0a/foundation
+cd "/Users/harpreetsingh/workspaces/Software Factory"
+node core/scripts/apply-pack.mjs /Users/harpreetsingh/workspaces/factory-apps/studio-booking \
+  --pack angular-spring-postgres --java-package com.example.studiobooking
+```
+- **Modules:** `auth` is kept (not optional). `user-admin` is **kept and adapted**, per stack-decision §4 and ADR-004. So there is **no `--without`**, and no module is dropped.
+- The app's own `docs/design/api/openapi.yaml` wins over the template's (`apply-pack` protects `docs/design`). The template's `/users` paths are therefore never copied, and the template code that serves them must be adapted in this increment.
+- Then run the printed post-steps in the app root:
+  ```bash
+  cd frontend && npm ci --no-audit --no-fund && npx prettier --write "src/**/*.{ts,html,scss}"
+  cd backend && ./mvnw -B -q -ntp spotless:apply
+  ```
+- Also run `cd frontend && npm run api:generate`. The module post-step that normally does this only runs for removed modules, and the app's contract differs from the template's.
+- The build is expected to be red until the adaptation below compiles.
+
+**User-admin adaptation (ADR-004, stack-decision §4):**
+| Template (`com.example.app` → `com.example.studiobooking`) | Becomes |
+|---|---|
+| `users/User`, `UserRepository`, `UserStatus`, `Role`, `UserAccounts`, `LoginOutcome`, `PasswordPolicy` | `accounts/Account`, `AccountRepository`, `AccountStatus` (role-dependent), `Role` (CUSTOMER, TEACHER, ADMIN), `AccountCredentials`, `LoginOutcome`, `PasswordPolicy` (15–64, new blocklist) |
+| `users/UserController`, `UserService`, `UserMapper`, `UserSpecifications`, `dto/*` | `staff/StaffAccountController` (`/api/v1/admin/staff-accounts`), `StaffAccountService`, `StaffAccountMapper`, `StaffSpecifications` (`role IN ('TEACHER','ADMIN')` hard-coded, FR-90). `CreateUserRequest` → `InviteStaffRequest` (no `initialPassword`). `UpdateUserRequest` and the free status edit are removed. Role change returns in 0b as `PUT …/role` |
+| `users/BootstrapAdmin` (email + password env) | `staff/FirstAdminInvitation` on `ApplicationReadyEvent` (FR-73). `APP_ADMIN_EMAIL` only. Create or reuse an Invited ADMIN and issue a fresh SET_PASSWORD link while no Active admin exists. Refuse (ERROR log, no PII) if the email belongs to a customer or another staff account |
+| `V202612200910__create_users.sql` (+ `user_roles`) | Deleted in the same change and replaced by `V…__create_accounts.sql`. Nothing has been merged and no shared database exists, so no expand/contract is needed (data-model.md) |
+| `SecurityConfig` `/api/v1/users/**` → ADMIN | `/api/v1/admin/**` → ADMIN, `/api/v1/staff/**` → STAFF, `/api/v1/me/**` → CUSTOMER, the public `permitAll` list of architecture §4.2, everything else `denyAll`. Authorities: TEACHER → `ROLE_TEACHER` + `ROLE_STAFF`; ADMIN → `ROLE_ADMIN` + `ROLE_STAFF` |
+| `AccountAuthenticationProvider` with `failed_login_attempts`/`locked_until` | FR-15 eligibility (Active or Unconfirmed customers, Active staff), dummy-hash timing kept, lockout moved to `auth.AbuseLimiter` (ADR-007) |
+| Users tests (`UserApiIT`, `UserControllerTest`, `UserServiceTest`) | `staff/StaffAccountApiIT`, `…ControllerTest`, `…ServiceTest` |
+| `frontend/src/app/features/users`, route `admin/users`, nav item "Users" | `features/admin` (Sheriff tag `feature-admin`) with SCR-15 at `/office/staff` (`roleGuard('ADMIN')`), nav group "Studio › Staff accounts" (navigation.md §2) |
+| `e2e/tests/users` | `e2e/tests/staff` |
+| `application.yaml` `app.bootstrap.admin-password`, `server.servlet.session.timeout: 30m` | Removed; `60m` (NFR-11) |
+| `.env.example`, `docker-compose*.yml`, README: `APP_ADMIN_INITIAL_PASSWORD` | Removed everywhere. The new variables of architecture §12 are added with dummy values |
+
+**Other foundation work in 0a:**
+- **nginx X-Forwarded-For override (OI-2; pack defect).** In `frontend/nginx/proxy.inc`, replace `proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;` with `proxy_set_header X-Forwarded-For $remote_addr;`, so the header is overwritten, not appended (ADR-007 §3).
+  - Test: `ClientIpForgeryIT` sends `X-Forwarded-For: 203.0.113.7` through the gate stack, and the limiter keys on the real peer.
+  - ⚠️ On Docker Desktop for Mac every published-port client may reach nginx from the same gateway address, so the 30-per-IP limit behaves like a shared limit in the localhost pilot. That is acceptable before A4.
+  - At A4 the Caddy edge sits in front of nginx. nginx must then take the client address from Caddy with the `realip` module (`set_real_ip_from` Caddy's network) before overwriting. That goes on the deploy-prep checklist.
+  - The orchestrator raises the pack fix.
+- **First-admin bootstrap for E2E and k6 through Mailpit (OI-3).** The gate script reads `APP_ADMIN_INITIAL_PASSWORD` from `.env.example` (`admin_password()`, `scripts/gate.sh` line 43), and that variable is removed. Add `scripts/lib/bootstrap-admin.mjs`, which the gate runs once after `stack_up`:
+  1. Find the newest set-password email for `APP_ADMIN_EMAIL` in Mailpit: `GET /api/v1/search?query=to:"owner@example.com"`, falling back to `GET /api/v1/messages` filtered on the To address, then `GET /api/v1/message/{id}` for the text body. The Mailpit endpoints were verified in its OpenAPI document. ⚠️ Search by a full address, and the body field name, are not confirmed by the docs; the script falls back to client-side filtering.
+  2. Parse `#token=…` from the link.
+  3. `GET /api/v1/auth/csrf`, then `POST /auth/link-checks` (expect VALID), then `POST /auth/password-sets` (SET_PASSWORD) with a random 32-character password from `crypto.randomBytes`.
+  4. If the admin is already Active (a kept gate stack, `GATE_KEEP_STACK=1`), request a reset, read the RESET_PASSWORD email and set a new password instead. That path is only exercised from 0b.
+  5. Print the password to stdout only. `gate.sh` keeps it in a shell variable and passes it as `E2E_ADMIN_PASSWORD`, to the visual-regression container (`-e`), and as `K6_ADMIN_PASSWORD`. It is never written to a file or a log.
+  - The compose `k6` service reads `K6_ADMIN_PASSWORD` instead of `APP_ADMIN_INITIAL_PASSWORD`. `e2e/setup/auth.setup.ts` and `perf/smoke.js` stay unchanged.
+  - This is an app-local change to a pack gate file that weakens no check. Raise it as a pack improvement: a pluggable admin-credential step.
+- **Mailpit service** (`axllent/mailpit`, pinned release tag, not `latest`) in the default and `full` profiles. SMTP 1025 is on the compose network. The UI and API are published on `127.0.0.1:${MAILPIT_PORT:-8025}`; the gate's `compose()` sets its own port so it never collides with a running dev stack. Update the app's `CLAUDE.md` and README dev step to `docker compose up -d db mailpit`.
+- **Gate rate limits.** The API per-IP sign-in limit is configurable (`APP_LOGIN_IP_LIMIT`, default 30 per 15 min). The gate stack raises it, like the template already raises the nginx `LOGIN_RATE_LIMIT`, because a whole E2E or k6 run signs in from one IP. API tests assert the default numbers exactly (NFR-12).
+- **Password blocklist size check (OI-6): done at P7, fails NFR-10.**
+  - The template's `security/common-passwords.txt` holds about **1,272 entries**: 1,275 non-empty lines minus 3 comment lines, counted 2026-12-21. It is the NCSC 100k list filtered to ≥ 12 characters. NFR-10 and ASSUMPTION-23 need ≥ 10,000.
+  - Replace it, with this order of preference:
+    1. A permissively licensed, breach-derived list (SecLists, MIT, is the template's source) filtered at build time to **15–64 characters**, lower-cased and de-duplicated, holding ≥ 10,000 entries. Every entry is then reachable under the 15-character minimum.
+    2. If no such source yields 10,000 at that length, the **unfiltered** NCSC 100k list. This meets the count; record the effective count of entries with 15 or more characters for the G9 review.
+  - The file header records the source URL, licence, fetch date, filter and count.
+  - `PasswordPolicyTest` asserts the loaded size is ≥ 10,000 and that "password1234567" is rejected (AC-03.3). The policy becomes 15–64 (FR-22).
+  - Never ship the 1,272-entry list.
+- **Security and platform:**
+  - `AccountSessionFilter`: epoch, 12 h absolute limit, role reload (ADR-004).
+  - `AbuseLimiter` (ADR-007).
+  - Jackson `fail-on-unknown-properties` (T-3).
+  - Hikari `connection-init-sql` with `lock_timeout=3s` and `statement_timeout=10s`.
+  - `SearchIndexingHeaderFilter` plus the nginx `X-Robots-Tag` (NFR-29). The tagged AC-09.7 test comes in 1a.
+  - ESLint bans on `innerHTML`, `bypassSecurityTrust*` and `toLocale*String` without `timeZone` (T-5, ADR-003).
+  - `app.problems.base-uri`.
+  - Spring Modulith `verify()`, plus ArchUnit layer rules.
+- **Shared kernel and modules created:** `common` (errors, paging, ETags, `BaseEntity`, `JobRunRecorder`), `config` (`Clock`, `MutableClock` test bean, `app.jobs.enabled`), `studio` (`GET /studio`), `accounts`, `auth`, `staff`, `notifications` (outbox, `email-sender` job every 15 s, SET_PASSWORD template, `EmailTemplateTest` with hostile input).
+- **Frontend foundation:**
+  - Public shell (G1: header, footer with studio contact from `GET /studio`) and back-office shell (G2: toolbar, side navigation, handset drawer).
+  - The chosen direction's tokens and self-hosted fonts. ⚠️ Confirm the OFL licences when the files are added (ux report).
+  - `StudioDatePipe` (needed for AC-02.3's retry time).
+  - Error interceptor mapping problem slugs to messages; guards.
+  - Staff land on `/office` until SCR-11 exists in 1b.
+- **Test harnesses:**
+  - Authz-negative test generator: one test per `x-roles` exclusion and `x-ownership` rule per in-scope operation (NFR-13).
+  - `AuditTrailIT` (accounts).
+  - `LogPiiTest` (captures logs, greps fixture emails and names).
+  - `e2e/support/mailpit.ts`: reads the newest mail to an address and extracts the link.
+- **Checks the architecture left for slice 0 (record the answers in the 0a report):**
+  - NFR-16: whether Docker console logs can outlive 30 days with the `local` driver. If they can, turn console logging off in the `full` profile.
+  - Whether a separate migration database role is worth it for the pilot (architecture §12 ⚠️).
+
+**Endpoints (10):** `getCsrfToken`, `login`, `logout`, `getCurrentUser`, `checkLink`, `setPasswordWithLink` (SET_PASSWORD), `getStudio`, `listStaffAccounts`, `inviteStaff`, `getStaffAccount`.
+**Migrations:** `V202612200900__enable_pg_trgm.sql` (template, unchanged), `V…__create_accounts.sql`, `V…__create_account_tokens.sql`, `V…__create_email_outbox.sql` (the CHECK lists all 10 templates now, so no later constraint change is needed), `V…__create_job_runs.sql` (seeds the 3 job rows), `R__accounts_guards.sql`. Local-only seed `db/seed-local/`: staff Olu Adeyemi and Mira Chen, with a dev-only password documented in the README and stored only as a bcrypt hash; never loaded by the gate or `full` profile.
+**Screens:** shells G1/G2, SCR-04 (staff sign-in), SCR-07 (set password, staff header variant), SCR-15 (list, invite dialog, empty state of AC-03.7), SCR-17 (403, 404, error, signed out).
+**Emails:** SET_PASSWORD.
+**Tests and boundaries:**
+- `AbuseLimiterTest`: the 5th failure inside 15 min locks; at +15 min −1 s still locked, at +15 min open; unknown emails behave the same.
+- AC-01.3: 72 h + 1 min, plus a ±1 s pair around `expires_at`. ⚠️ The links are implemented as valid while `now < expires_at`; the ACs only fix ±1 min, so the product-owner may object at A2.
+- AC-01.4: restart after expiry → new link, still one admin.
+- `AccountSessionFilterIT`: 12 h −1 s / +1 s; role re-read per request.
+- `TokenSingleUseConcurrencyIT`: two parallel `password-sets` with one token → exactly one 204, the other 422 `link-used`.
+- `EmailOutboxRetryIT`: NFR-08, with a failing SMTP stub and 6 retries; the business change is never rolled back.
+- `ClientIpForgeryIT`.
+**Exploratory charter:** "Explore sign-in, lockout and the set-password link with hostile input (forged XFF, replayed and superseded tokens, a token pasted into a query string, a customer email as `APP_ADMIN_EMAIL`), to discover enumeration, lock bypass or privilege escalation."
+
+### 0b: password reset, deactivation, role change (≈ 0.57 session)
+**Stories:** US-06, US-04, US-05 (Should).
+**ACs:** AC-06.1..06.6, AC-04.2, 04.4, 04.5, AC-05.1..05.3 (12). AC-04.1 and AC-04.3 are carried to 1a.
+**Endpoints (3):** `requestPasswordReset`, `deactivateStaff`, `changeStaffRole` (If-Match). `setPasswordWithLink` gains RESET_PASSWORD (ends all sessions).
+**Migrations:** none. **Screens:** SCR-06, SCR-07 (reset mode), SCR-15 (deactivate and role actions, confirmations, 412 handling). **Emails:** RESET_PASSWORD.
+**Notes:**
+- The `staff` → `classes` dependency (FR-78, ADR-004) is met by creating the `classes` module root with `TeachingSchedule.countUpcomingScheduled(staffId)`. Its 0b implementation returns 0, which is true while the classes table doesn't exist; 1a replaces it with the real query. This is why AC-04.3 is carried.
+- **Expired staff invitation (OI-4, non-blocking): "deactivate and re-invite", no new story.**
+  - Deactivating an Invited account nulls its email (FR-77, `ck_accounts_email_presence`), so the same address can be invited again (FR-76).
+  - Deactivation also marks the account's open tokens superseded, and `password-sets` refuses SET_PASSWORD unless the account is still Invited. An old invite link can therefore never activate a deactivated account.
+  - Tests (untagged, traced to FR-77 and FR-76): `InvitedDeactivateAndReinviteIT` and `DeactivatedInviteLinkRefusedIT`.
+  - SCR-15 shows no "Send a new link" action (UX OI-10, conflict C-3). For Invited rows the help text reads, in effect, "If the invitation has expired, deactivate this account and invite again." Exact copy comes from the ux-designer.
+- The first admin's expiry is covered by AC-01.4 (restart), as before.
+**Tests and boundaries:**
+- AC-06.3/06.4: 59 and 61 min, plus ±1 s at 60 min.
+- AC-06.5: used link.
+- `LastAdminConcurrencyIT`: two Active admins demote or deactivate each other at the same moment → exactly one succeeds and one Active admin remains (RULE-20; all Active admin rows locked).
+- AC-05.1: role applies on the next request.
+
+**Slice 0 review:** the product-owner accepts US-01, 02 (partially: AC-02.1 and AC-02.5 come at 1b), 03, 05 and 06. US-04 is accepted at the slice 1 review.
+
+## 5. Slice 1: walking skeleton (milestone M3)
+**Goal:** A teacher creates a class in the back office, and visitors see it on the public schedule and details page with seats left, studio times (EST/EDT) and "If you book now, you can cancel online until …". The back office lists, edits, copies and deletes classes, and the legal pages exist.
+**Dependencies:** slice 0. Q-UX-3/4 and OI-7 answered (before 1b).
+
+### 1a: create, schedule, details (≈ 0.95 session)
+**Stories:** US-08, US-09, US-10.
+**ACs:** AC-08.1..08.8, AC-09.1, 09.3..09.7, AC-10.1..10.3, plus the carried AC-04.1 and AC-04.3 (19). AC-09.2 is carried to 3a.
+**Endpoints (4):** `createClass`, `listTeachers`, `listSchedule`, `getClassDetails`.
+**Migrations:** `V…__create_classes.sql` (counters, `has_history`, `waitlist_closed_at`, `identity_retained_until` included, zero or null until later slices).
+**Screens:**
+- SCR-12 (create).
+- SCR-01 (schedule, empty state, "Full" from `availability`, Cancelled display from `status`).
+- SCR-02 (information state for everyone; no booking action yet, because customers can't exist before 2a).
+- Demo notice bar (FR-07, AC-09.6).
+**Backend:**
+- `classes` module with `ClassCatalogue` and the real `TeachingSchedule`.
+- `ClassLocks` and the `ClassSeatHooks` port with its `@ConditionalOnMissingBean` no-op.
+- `common.time.StudioTime` with `resolveClassStart`, `cancelBy`, `promotionCutoff`, `identityRetainedUntil` and `recentClassesFrom`.
+- SSR-ready coding rules from here on (stack-decision §5).
+**Tests and boundaries:**
+- `StudioTimeTest` starts here: DST gap and overlap for AC-08.7/08.8, cancel-by including the DST row of AC-20.5 (Sun 14 Mar 10:00 EDT → Sat 13 Mar 9:00 EST), and the +24 months identity date.
+- AC-08.2: start = now is refused, now + 5 min is accepted.
+- AC-09.3/09.4: 18:29:59 listed, 18:30:00 not listed.
+- AC-09.7: `X-Robots-Tag: noindex` on schedule, details, legal page, API, static file and unknown route. The unknown route is a soft 404 (OI-7).
+- AC-09.1: counter fixture.
+- AC-04.3: Mira teaches "Pinch pots" → 422 with `upcomingClassCount` 1.
+- AC-04.1: a past class still shows the teacher's name (`MutableClock` moved past the start).
+- k6: the `perf/` scenario for schedule and details reads is added, and `perf/seed.sql` holds classes.
+
+### 1b: class list, edit, legal pages, copy, delete (≈ 0.97 session)
+**Stories:** US-11, US-12, US-07, US-13 (Should), US-14 (Should).
+**ACs:** AC-11.1..11.4, AC-12.2..12.5, AC-07.1, 07.2, AC-13.1..13.3, AC-14.1, 14.3, plus the carried AC-02.1 and AC-02.5 (17). AC-12.1 is carried to 2b and AC-14.2 to 3b.
+**Endpoints (4):** `listStaffClasses` (UPCOMING, RECENT), `getStaffClass` (also serves copy, FR-64 UI-only), `updateClass` (If-Match), `deleteClass`.
+- `updateClass` accepts capacity with the FR-62 check from now on. It has no promotion side effect until 3b (the hook is a no-op), and the AC-30 tests land in 3b.
+**Migrations:** none.
+**Screens:**
+- SCR-11: two tabs if OI-7 is accepted.
+- SCR-12: edit and copy (`?copyOf=:id`), time fields locked when counts > 0.
+- SCR-10: three legal pages with the draft-review note. The first draft comes from `core/templates/legal/` (privacy-policy, terms-of-sale adapted to "terms of booking", accessibility-statement); the full content is US-40 in 2a.
+- If Q-UX-3/4 are accepted, `/booking-rules` and `/visit` are built with the SCR-10 layout. They are UI-only, have no story and need no endpoint.
+- The staff landing moves to `/office/classes`.
+**Tests and boundaries:**
+- AC-11.2: started 31 days ago is hidden; ±1 s at exactly 30 calendar days (`recentClassesFrom`).
+- AC-12.4: edit refused at start and after; allowed at start −1 s.
+- AC-12.3 and AC-11.1: counter fixtures.
+- `ClassEditETagIT`: two concurrent edits → one 200, one 412.
+- AC-14.1: with `has_history = false`.
+
+**Demo D1 (M3), after 1b:** a staff member signs in, creates "Wheel throwing basics" (Tue 12 Jan 2027 18:30), and opens the public schedule and details page in the chosen direction. Show the DST refusal (14 Mar 2:30 AM), the cancel-by line, the class list, edit and copy, and the legal pages. Evidence: gate report and screenshots (desktop and mobile). Owner feedback goes to the backlog, not into slice 1.
+
+## 6. Slice 2: booking and cancellation
+**Goal:** a visitor signs up, confirms their email, signs in back to the class, and books a seat that can never be overbooked. They see the booking with its cancel-by time and can cancel up to 24 hours before. Staff see the roster and cancel for a customer who phones.
+**Dependencies:** slice 1. UX conflict C-1 (token in the fragment) settled. OI-5 confirmed by the ux-designer.
+
+### 2a: legal content, sign-up, confirmation, customer sign-in (≈ 0.85 session)
+**Stories:** US-40, US-15, US-16, US-17.
+**ACs:** AC-40.1..40.4, AC-15.1..15.5, AC-16.1..16.4, AC-17.1..17.3 (16).
+**Endpoints (3):** `signUp`, `confirmEmail` (CONFIRM_EMAIL), `resendEmailConfirmation`. `login`, `checkLink` and `setPasswordWithLink` are reused.
+**Migrations:** none (customers use `accounts`).
+**Screens:**
+- SCR-03 sign-up, with the privacy and terms links before submit.
+- SCR-05 confirm email at `/confirm-email#token=…` (C-1).
+- SCR-04 customer mode with the return path (`?return=`, relative in-app paths only).
+- SCR-02 visitor call to action "Sign in to book".
+- Unconfirmed banner with resend.
+- SCR-10 full content (US-40), drafted with legal-compliance-expertise from `docs/legal/obligations.md`. It is marked as a draft awaiting legal review and is not legal advice.
+**Emails:** CONFIRM_EMAIL.
+**OI-5 resolved here:** sign-up starts no session (FR-09 is silent; that is the default). After confirming, SCR-05 offers "Sign in" and keeps the class return path, so NFR-20's 5-minute journey holds. An automatic sign-in would be an additive change if the owner asks for it at A2.
+**Tests and boundaries:**
+- AC-16.1/16.2: 23:59 and 24:01, plus ±1 s at 24 h.
+- AC-16.3: superseded link.
+- `ConfirmTokenSingleUseConcurrencyIT`.
+- Open-redirect test for `return` (absolute and protocol-relative URLs are rejected).
+- Resend limit of 5 per hour per address (NFR-12).
+- AC-15.4: case-insensitive duplicate.
+
+### 2b: book a seat, last seat to exactly one (≈ 0.90 session) **HR** (threat T-1, NFR-03, NFR-05)
+**Stories:** US-18, US-19.
+**ACs:** AC-18.1..18.9, AC-19.1, plus the carried AC-12.1 (11). AC-19.2 and AC-19.3 are carried to 3a.
+**Endpoints (2):** `createMyBooking`, `getMyClassState`.
+**Migrations:** `V…__create_bookings.sql` (without `promoted_from_entry_id`), `R__booking_invariants.sql` v1 (booking guard and counter triggers).
+**Screens:** SCR-02 booking states: book; the FR-32 warning before confirming; "Seat confirmed"; already booked; just filled up; not confirmed (with resend); started; cancelled; 503 busy retry; button disabled while pending.
+**Emails:** BOOKING_CONFIRMED (sender name, subject and footer per FR-94, AC-18.9).
+**Backend:**
+- `booking` module (implements `ClassSeatHooks`; the no-op steps aside).
+- `ClassLocks.lockForSeatChange`; `TransactionRetry` (40P01, 55P03, 40001 → 503 `busy`).
+- ArchUnit rule: only `booking` locks seats.
+- The conditional activity UPDATE on `accounts` (FR-30, FR-96).
+- Counter fixtures from slice 1 are replaced by real bookings (§2).
+**Tests and boundaries:**
+- **`LastSeatConcurrencyIT` × 50 (NFR-03, AC-19.1).**
+- Double submit within 2 s → one booking, 409 with `existingId`, rendered as booked (AC-18.7, NFR-05).
+- AC-18.5: booking at start −1 s accepted, at start refused.
+- AC-18.4: the `cancellableOnlineIfBookedNow` flip at cancel-by ±1 s.
+- `waitlistOpen` in the 409 `class-full` answer flips at the cut-off ±1 s (API part of AC-19.2/19.3).
+- `ClassEditVsBookingConcurrencyIT`: a start or duration edit racing a booking → either the booking stands and the edit gets 422 `time-locked`, or the edit stands and the booking's `cancel_by` matches the new start.
+- `DeleteVsBookingConcurrencyIT`: either 204 and the booking gets 404, or the booking stands and the delete gets 422 `class-has-history`.
+- One direct-SQL test per v1 trigger and constraint (`ck_classes_confirmed_within_capacity`, `trg_bookings_guard`, `trg_bookings_counts`).
+- AC-12.1 re-run with 5 real customers: no outbox rows.
+**Early warning, not part of the DoD:** a G8 k6 dry run with the booking write scenario, to see write p95 under contention (ADR-001 ⚠️ estimate).
+**Exploratory charter:** "Explore booking the last seat with two browsers, double clicks, a throttled network and a second tab, to discover overbooking, duplicate emails or confusing states."
+
+### 2c: My bookings, cancel, roster, staff cancel (≈ 0.88 session) **HR** (threat I-1, deadlines R5)
+**Stories:** US-20, US-21, US-22, US-23.
+**ACs:** AC-20.3..20.5, AC-21.1..21.5, AC-22.1..22.4, AC-23.1..23.3 (15). AC-20.1 is carried to 3a and AC-20.2 to 3c.
+**Endpoints (5):** `listMyBookingItems` (UPCOMING, PAST; bookings only until 3a), `getMyBooking`, `cancelMyBooking`, `getRoster`, `cancelBookingForCustomer`.
+**Migrations:** none.
+**Screens:** SCR-08 (bookings; empty state), SCR-13 (bookings section, staff cancel with confirmation), SCR-17 "Not found" for other people's ids.
+**Emails:** BOOKING_CANCELLED, sent to the customer only, never to staff (FR-52).
+**Tests and boundaries:**
+- AC-21.1..21.3: 09:59, 10:00:00 allowed, 10:00:01 refused with `studioPhone`.
+- AC-20.5: DST cancel-by shown as EST.
+- AC-23.2: staff cancel at start −1 s allowed, at start refused.
+- Idempotent repeat cancel → 200 unchanged (NFR-05).
+- `CustomerVsStaffCancelConcurrencyIT`: both at once → one terminal status, one email.
+- BOLA: AC-20.4 and AC-21.4 give 404, never 403, with no detail.
+- AC-22.4: no list or export endpoint exists (contract check).
+- AC-14.2 can now be set up with a real cancelled booking; its test still lands in 3b.
+**Exploratory charter:** "Explore cancelling around the 24-hour line and across the 14 Mar 2027 DST change, and change ids in URLs and bodies, to discover wrong deadlines or other people's data."
+
+**Slice 2 review:** the product-owner accepts US-40, 15, 16, 17, 18, 21, 22, 23, plus the carried AC-12.1 (completing US-12). US-19 and US-20 complete in slice 3.
+
+## 7. Slice 3: waitlist, class changes and attendance (milestone M4)
+**Goal:** a full class has a fair waitlist. Freed seats go automatically to the first person waiting until 2 hours before the start, and the waitlist then closes with a message. Staff can raise or lower capacity safely, cancel a class (everyone is told), see the waitlist, mark attendance, and book or waitlist a customer who phones.
+**Dependencies:** slice 2.
+
+### 3a: join, promotion, leave (≈ 0.95 session) **HR** (threat T-1, NFR-04, RULE-07/09)
+**Stories:** US-26, US-28, US-27.
+**ACs:** AC-26.1..26.9, AC-28.1..28.8, AC-27.1..27.3, plus the carried AC-09.2, AC-19.2, AC-19.3 and AC-20.1 (24). AC-28.9 is carried to 3b.
+**Endpoints (3):** `joinWaitlist`, `getMyWaitlistEntry`, `leaveWaitlist`. `listMyBookingItems` and `getMyClassState` gain waitlist items, and the cancel endpoints gain `fillFromWaitlist`.
+**Migrations:** `V…__create_waitlist_entries.sql` (+ `waitlist_queue_no_seq`), `V…__add_bookings_promoted_from_entry.sql` (additive), `R__booking_invariants.sql` v2 (waitlist triggers plus both "never booked and waiting" triggers).
+**Screens:**
+- SCR-02: join, "You're number n", leave; seats available → book instead; closed.
+- SCR-01: the waitlist entry point (AC-09.2).
+- SCR-08: waitlist items and positions; promoted bookings.
+- SCR-02 offer after "just filled up" (AC-19.2/19.3).
+**Emails:** SEAT_PROMOTED.
+**Tests and boundaries:**
+- AC-26.4/26.5: 07:59:59 joins, 08:00:00 refused.
+- AC-26.9: the DST cut-off at 1:00:00 AM EST.
+- AC-28.8: promotion at the cut-off −1 s.
+- AC-28.3..28.5: `cancelByForPromotion` at the 24-hour mark ±1 s, and cancel at 16:30:00 / 16:30:01.
+- AC-28.6: no promotion after the cut-off.
+- AC-28.7: email failing, the promotion stands.
+- **`PromotionVsBookingConcurrencyIT`** (AC-28.2): Cara cancels while Dan books → Ana gets the seat.
+- **`MixedOperationsConcurrencyIT` v1 × 20 (NFR-04):** book, cancel (customer and staff), join, leave, promotion; ≥ 20 snapshot checks and the end state; seed logged.
+- Direct-SQL tests for each v2 trigger.
+- Position renumbering after leave (AC-27.1, 27.2).
+**Exploratory charter:** "Explore promotion chains (several cancellations, leave and rejoin, the same person booking while waiting) to discover lost seats, wrong order or duplicate holds."
+
+### 3b: cut-off job, capacity, class cancellation (≈ 0.90 session) **HR** (jobs and time, NFR-09)
+**Stories:** US-29, US-30, US-31.
+**ACs:** AC-29.1..29.4, AC-30.1..30.4, AC-31.1..31.4, plus the carried AC-14.2 and AC-28.9 (14).
+**Endpoints (1):** `cancelClass`. `updateClass` gains the capacity-increase promotion through `ClassSeatHooks.afterCapacityIncreased` and the 422 `capacity-below-booked` + `lowestAllowed` answer.
+**Migrations:** none.
+**Jobs:** `waitlist-closure` (60 s fixed rate from boot; first run catches up all overdue classes; ADR-002).
+**Screens:**
+- SCR-12: capacity error and success.
+- SCR-11/SCR-13: "Cancel class" with the counts in the confirmation.
+- SCR-01/02: Cancelled display (AC-31.2).
+- SCR-08: past item "Waitlist closed, no seat".
+- SCR-11: the delete refusal offers "Cancel class" (AC-14.2).
+**Emails:** WAITLIST_CLOSED, CLASS_CANCELLED.
+**Tests and boundaries:**
+- `WaitlistClosureJobIT`: entries Not promoted ≤ 5 min after the cut-off (AC-29.1, AC-28.9, NFR-09); catch-up after downtime.
+- AC-29.4: booking at 16:31 while Waiting → the entry is Not promoted with no "no seat" email.
+- A cancellation stored exactly at the cut-off vs the job → never promoted.
+- `CapacityVsBookingConcurrencyIT`.
+- Class cancel vs concurrent book or join → the CHECK `ck_classes_cancelled_empty` holds.
+- AC-31.3: cancel at start −1 s allowed, at start refused.
+- **`MixedOperationsConcurrencyIT` v2 × 20:** the clock moves past the cut-off mid-run while the job runs; capacity changes; class cancellation in 10 of 20 runs (ADR-001).
+**Exploratory charter:** "Explore a class through its last 3 hours (capacity changes, cancellations, the cut-off, studio cancellation) to discover promotions after the cut-off or customers left without an email."
+
+### 3c: waitlist on roster, attendance, staff booking (≈ 0.86 session)
+**Stories:** US-32, US-33, US-24 (Should).
+**ACs:** AC-32.1..32.3, AC-33.1..33.8, AC-24.1..24.6, plus the carried AC-20.2 (18).
+**Endpoints (5):** `getClassWaitlist`, `markAttendance`, `searchCustomers` (≥ 3 characters, ≤ 10 results, Active only), `bookForCustomer`, `addToWaitlistForCustomer`.
+**Migrations:** `V…__create_attendance_marks.sql`.
+**Screens:** SCR-13 (waitlist section; attendance after the start; "Nobody was booked"), SCR-14 (book-for-customer dialog), SCR-08 past item with "Attended" (AC-20.2).
+**Emails:** BOOKING_CONFIRMED and SEAT_PROMOTED reused for staff bookings (FR-47).
+**Tests and boundaries:**
+- AC-33.3..33.5: 18:29 refused; 18:30:00 on day 7 allowed; 18:30:01 refused.
+- AC-33.8: the 7-calendar-day window across the 14 Mar DST change.
+- `AttendanceMarkConcurrencyIT`: two staff marking one booking → one row, last write wins with `updated_by`.
+- The search bounds (AC-24.3: "ru" → no query) and the trigram index.
+- Staff booking under the same lock (AC-24.4).
+- BOLA and role negatives (AC-24.6, 32.3, 33.6).
+- `MixedOperationsConcurrencyIT` gains staff booking and staff waitlist operations.
+
+**Milestone M4 checkpoint (after 3c):** a slice review with evidence and screenshots. A full owner demo is optional; D2 follows slice 4.
+
+## 8. Slice 4: account and privacy
+**Goal:** customers correct their details, download their data and close their account. Personal data disappears on schedule: anonymised after 24 months; unused accounts warned and then deleted; unconfirmed accounts deleted after 7 days. Customers and staff can change their password, and customers their email.
+**Dependencies:** slice 3 (closure reuses cancellation and promotion; US-39 relies on staff booking from 3c).
+
+### 4a: close account, download data, correct details (≈ 0.60 session) **HR** (privacy, erasure, NFR-17)
+**Stories:** US-37, US-36, US-25.
+**ACs:** AC-37.1..37.5, AC-36.1..36.3, AC-25.1..25.3 (11).
+**Endpoints (4):** `closeMyAccount` (password re-entry), `downloadMyData`, `getMyProfile`, `updateMyProfile` (If-Match).
+**Migrations:** `V…__create_account_closures.sql`.
+**Screens:** SCR-09 (profile, download, close). Before closing, SCR-09 suggests downloading the data first (OI-8 resolved in copy).
+**Emails:** ACCOUNT_CLOSED (with no separate per-booking cancellation emails, AC-37.1).
+**Backend:**
+- `privacy` module: `AccountClosure.close`, with lock order classes (id order) → account, then re-check (ADR-006).
+- Anonymisation sets `customer_id = NULL` and nulls the customer's actor ids.
+- `AFTER_COMMIT` closure-log append to the `closure-log` volume, plus re-export of unexported rows at start-up.
+- Replay mode `APP_REPLAY_CLOSURES=true`.
+**Tests and boundaries:**
+- AC-37.1: future bookings are cancelled whatever their cancel-by time; Ben is promoted.
+- AC-37.3: the same email can sign up again.
+- `ClosureVsBookingConcurrencyIT`: closure while staff book the customer → the closure retries with the changed class set.
+- **`MixedOperationsConcurrencyIT` v3:** account closure added (architecture §10 NFR-04).
+- `ClosureLogReplayIT`: restore an older dump, replay, and the closed accounts are gone with no email sent.
+- The data export matches the privacy notice's data map (AC-36.1).
+**Exploratory charter:** "Explore closing accounts that hold bookings, waitlist places and past attendance, then look at rosters, exports and sign-up, to discover leftover personal data."
+
+### 4b: retention daily run, email and password change (≈ 0.78 session)
+**Stories:** US-38, US-39, US-34 (Should), US-35 (Should).
+**ACs:** AC-38.1..38.3, AC-39.1..39.6, AC-34.1..34.4, AC-35.1..35.3 (16).
+**Endpoints (2):** `requestEmailChange`, `changePassword`. `confirmEmail` gains CHANGE_EMAIL.
+**Migrations:** none.
+**Jobs:** `daily-run` at 03:00 studio time, with the start-up slot check. It runs all 8 steps of ADR-002: anonymise, clear stale warnings, close, warn, delete unconfirmed, purge the outbox (NFR-28), purge tokens, export and prune the closure log.
+**Screens:** SCR-09 (email change, password change), SCR-16 (staff password change). The back-office toolbar "Profile" link appears here.
+**Emails:**
+- DELETION_WARNING.
+- The email-change link uses the CONFIRM_EMAIL template with CHANGE_EMAIL wording. The outbox CHECK has no separate template (data-model.md), so no migration is needed. ⚠️ If the ux-designer wants a distinct email, it is an additive slice-0-style decision to raise before 4b.
+**Tests and boundaries (`RetentionDailyRunIT`, `DailyRunCatchUpIT`, `StudioTimeTest` rows):**
+- AC-38.1..38.3: Thu 11 Jan 2029 kept; Fri 12 Jan 03:00 kept; Sat 13 Jan removed.
+- AC-39.1 and AC-39.6: the 23-month warning counts from when the booking was made.
+- AC-39.2: deleted on the 30th day.
+- AC-39.4: unconfirmed deleted on day 7.
+- AC-39.3 and AC-39.5: activity clears the warning.
+- Calendar-month arithmetic across DST days.
+- NFR-28: outbox rows deleted 30 days after they finish.
+- `InactivityClosureVsSignInIT`: a sign-in racing the closure step → the account survives (re-check under the account lock).
+- NFR-09: a missed 03:00 slot runs within 60 s of start-up.
+- AC-35.1: other sessions end, the current one continues (epoch re-issue).
+- AC-34.2: sign-in with the new email.
+
+**Demo D2 (after slice 4, before P11):** the full journey, rehearsing the UAT script (NFR-20):
+1. A visitor books within 5 minutes.
+2. A late cancellation is refused and the customer is told to phone.
+3. A waitlist promotion and its email.
+4. A studio cancellation.
+5. Attendance.
+6. The customer downloads and closes their account.
+7. The daily run on a moved clock (shown from an IT report, not live).
+
+Evidence: gate report, traceability matrix (166 of 166 Must ACs), screenshots and Mailpit captures.
+
+**After slice 4 (not slices):**
+- G8 with the full 10× data set and k6 scenarios for every write. `perf/seed.sql` is grown in each increment that adds a table.
+- G9 security review; G10 release audit; runbook with the security programme and breach procedure (NFR-26).
+- Deploy-prep rehearsal: restore drill with closure replay (NFR-07, NFR-17); the A4 checks for nginx `realip` behind Caddy, the `X-Robots-Tag` switch-off asserting absence (architecture §10 ⚠️), and SSR trigger T1.
+
+## 9. Concurrency and time-boundary tests by slice
+| Increment | Concurrency (Testcontainers PostgreSQL 18) | Time boundaries (`MutableClock`, ±1 s) |
+|---|---|---|
+| 0a | `TokenSingleUseConcurrencyIT` | Lockout window and unlock (NFR-12); 72 h link (AC-01.3); 12 h absolute session |
+| 0b | `LastAdminConcurrencyIT` (RULE-20) | 60 min reset link (AC-06.3/06.4) |
+| 1a | — | DST gap and overlap (AC-08.7/08.8); start ≥ now (AC-08.2); schedule at start (AC-09.3/09.4); cancel-by incl. DST (`StudioTimeTest`) |
+| 1b | `ClassEditETagIT` (412) | 30 calendar days (AC-11.2); edit at start (AC-12.4) |
+| 2a | `ConfirmTokenSingleUseConcurrencyIT` | 24 h confirmation link (AC-16.1/16.2) |
+| 2b | **`LastSeatConcurrencyIT` × 50** (NFR-03); double submit (NFR-05); `ClassEditVsBookingConcurrencyIT`; `DeleteVsBookingConcurrencyIT` | Booking at start (AC-18.5); FR-32 flag at cancel-by (AC-18.4); `waitlistOpen` at cut-off |
+| 2c | `CustomerVsStaffCancelConcurrencyIT`; idempotent repeat cancel | Cancel-by 10:00:00 / 10:00:01 (AC-21.2/21.3); DST cancel-by display (AC-20.5); staff cancel at start (AC-23.2) |
+| 3a | **`PromotionVsBookingConcurrencyIT`** (AC-28.2); **`MixedOperationsConcurrencyIT` v1 × 20** (NFR-04) | Join at cut-off (AC-26.4/26.5); DST cut-off (AC-26.9); promotion at cut-off (AC-28.8); promoted cancel-by at the 24 h mark (AC-28.3..28.5) |
+| 3b | `CapacityVsBookingConcurrencyIT`; class cancel vs book/join; cut-off cancel vs job; **Mixed v2 × 20** (clock past cut-off, class cancel) | Job lag ≤ 5 min (AC-29.1, AC-28.9, NFR-09); booking after cut-off while Waiting (AC-29.4); class cancel at start (AC-31.3) |
+| 3c | `AttendanceMarkConcurrencyIT`; Mixed + staff operations | Attendance window start and end incl. DST (AC-33.3..33.5, 33.8) |
+| 4a | `ClosureVsBookingConcurrencyIT`; **Mixed v3** (closure) | Future vs past bookings at the closure instant |
+| 4b | `InactivityClosureVsSignInIT` | 24 months (AC-38.1..38.3); 23 months + 30 days (AC-39.1, 39.2, 39.6); 7 days (AC-39.4); catch-up slot (NFR-09) |
+
+## 10. Architecture open issues → where each is resolved
+| # (architecture §14) | Resolution | Increment |
+|---|---|---|
+| OI-1 UX specs vs architecture (routes, copy, states) | Routes follow the UX specs (`/office/*`, `/office/staff`, `/office/profile`, `?return=`); architecture §3.2 said so. Problem `detail` texts take the AC wording. The one real conflict, token in query vs fragment, is C-1 (§11) | A2 review; applied from 0a (routes, SCR-07) and 2a (SCR-05) |
+| OI-2 `proxy.inc` appends X-Forwarded-For (pack defect) | App override `X-Forwarded-For $remote_addr` + `ClientIpForgeryIT`; `realip` behind Caddy at A4; orchestrator raises the pack fix | 0a (A4 follow-up in deploy-prep) |
+| OI-3 bootstrap admin password env vs invite | `FirstAdminInvitation` + `scripts/lib/bootstrap-admin.mjs` via the Mailpit API feeding `E2E_ADMIN_PASSWORD` / `K6_ADMIN_PASSWORD`; pack improvement raised | 0a |
+| OI-4 resend an expired staff invitation | **Deactivate and re-invite, no new story** (deactivation frees the email; old links refused); SCR-15 help text instead of "Send a new link" | 0b |
+| OI-5 sign-up does not start a session | Kept (FR-09 silent); SCR-05 offers "Sign in" with the return path; additive auto sign-in only if asked at A2 | 2a |
+| OI-6 blocklist size unverified | **Checked: about 1,272 entries (< 10,000).** Replaced per §4 0a; size asserted by test | 0a |
+| OI-7 soft 404 for unknown SPA routes | Accepted until SSR; AC-09.7 asserts the header on the unknown route | 1a (test); revisit at A4 with SSR |
+| OI-8 closure prevents a later download | SCR-09 copy suggests downloading first | 4a |
+| **OI-9 (new, blocking for the first gate)** The pack's G5-runtime (`ContractConformanceIT`: "in the contract but not implemented") and G7-trace (`traceability.mjs`: every Must AC in `04-user-stories.md`) assume the whole contract and backlog are delivered, so every slice before the last fails | Recommended: one cumulative scope file. `.factory/slice-scope.yaml` is generated from §14 of this plan. `ContractConformanceIT` treats out-of-scope operations as pending (and **fails** if a pending one is implemented); `traceability.mjs` requires Must ACs only in scope; `gate.sh release` ignores the file, so the release checks everything. Better as a factory pack change (other multi-slice apps will hit it) than app-local. Gates decide, so this needs the orchestrator, and the owner's awareness if the gate contract changes | Before the 0a gate |
+| **OI-10 (new)** `scripts/gate.sh` reads the admin password from `.env.example` | Covered by OI-3's bootstrap; app-local gate change, pack improvement raised | 0a |
+
+## 11. UX conflicts for `docs/design/open-issues.md` (not filed here: write scope)
+| # | UX spec says | Architecture says | Proposed resolution |
+|---|---|---|---|
+| C-1 | SCR-05 `/confirm-email?token=…`, SCR-07 `/set-password?token=…` | Token in the URL **fragment** (`#token=`), never in a query string that reaches server logs or `Referer` (ADR-004, threat S-3) | Fragment, for security. The SPA reads `location.hash` (through the injected `DOCUMENT`) and posts it to `/auth/link-checks`. The page specs' route lines are updated at A2. Behaviour and copy are unchanged |
+| C-2 | Routes `/office/...`, `?return=` | §3.2 `/staff/...`, `/admin/staff`, `returnUrl` | UX wins, as §3.2 anticipated. API paths are unchanged (`/api/v1/staff/**`, `/api/v1/admin/**`) |
+| C-3 | SCR-15 OI-10 proposes "Send a new link" for expired invitations | No requirement; OI-4 workaround | Not built in this release. SCR-15 gets help text for Invited rows. A Should story only if the product-owner wants it later (contract change: an additive `POST /admin/staff-accounts/{id}/invitation`) |
+| C-4 | `/booking-rules` and `/visit` content pages proposed (not in 06-screens) | Not in the FR map | UI-only pages with no endpoint, built in 1b if the owner accepts Q-UX-3/4 at A2; otherwise the content goes to the schedule footer |
+
+## 12. Demo points and reviews
+| When | What | Evidence |
+|---|---|---|
+| End of every increment | Gate, a11y/design audit, independent review, fixes by another agent, re-review; micro-retro | `.factory/reports/` gate and review reports |
+| End of every slice | Product-owner slice review (accept or reject with AC references), including carried ACs | Gate report, `traceability.md`, screenshots |
+| **D1 after slice 1 (M3)** | Walking skeleton with the owner (§5) | Screenshots desktop and mobile, gate report |
+| M4 after slice 3 | Slice review; owner demo optional | Same |
+| **D2 after slice 4** | Full journey and UAT rehearsal with the owner (§8) | Gate report, traceability 166/166 Must, Mailpit captures |
+
+Exploratory QA sessions: 0a, 2b, 2c, 3a, 3b, 4a (the increments that carry the four high-rated threats S-1, T-1, I-1, E-1, plus jobs and erasure).
+
+## 13. Completeness checks
+- **Stories:** 40 of 40 in exactly one slice (0: 6, 1: 8, 2: 10, 3: 9, 4: 7). All 34 Must stories are assigned; the 6 Shoulds sit in the backlog's slices.
+- **ACs:** 188 assigned (0a 15, 0b 12, 1a 19, 1b 17, 2a 16, 2b 11, 2c 15, 3a 24, 3b 14, 3c 18, 4a 11, 4b 16), of which 12 are carried (§2). Must ACs: 166.
+- **Endpoints:** 46 of 46 operations assigned (0a 10, 0b 3, 1a 4, 1b 4, 2a 3, 2b 2, 2c 5, 3a 3, 3b 1, 3c 5, 4a 4, 4b 2).
+- **Migrations:** every row of the data-model plan is assigned: 0a (template trgm, accounts, account_tokens, email_outbox, job_runs, `R__accounts_guards`), 1a (classes), 2b (bookings, `R__booking_invariants` v1), 3a (waitlist_entries, bookings promoted-from, `R__booking_invariants` v2), 3c (attendance_marks), 4a (account_closures).
+  - ⚠️ data-model.md lists attendance marks under slice 3 without fixing its position; 3c is where US-33 lands.
+- **Emails:** 10 of 10 templates (0a SET_PASSWORD; 0b RESET_PASSWORD; 2a CONFIRM_EMAIL; 2b BOOKING_CONFIRMED; 2c BOOKING_CANCELLED; 3a SEAT_PROMOTED; 3b WAITLIST_CLOSED, CLASS_CANCELLED; 4a ACCOUNT_CLOSED; 4b DELETION_WARNING).
+- **Jobs:** `email-sender` 0a, `waitlist-closure` 3b, `daily-run` 4b.
+- **Screens:** SCR-01..17 all placed. SCR-14 is in 3c and SCR-16 in 4b.
+- **Unassigned:** nothing. The UI-only FRs (FR-06, 07, 08, 19, 32 UI part, 64, 91–93) sit with their stories.
+
+## 14. Machine-readable scope (for OI-9; cumulative = all increments up to the current one)
+```yaml
+# slice-scope: generated source for .factory/slice-scope.yaml (OI-9). ACs are the ones tagged in that increment.
+increments:
+  0a: { stories: [US-01, US-02, US-03], acs: [AC-01.1, AC-01.2, AC-01.3, AC-01.4, AC-02.2, AC-02.3, AC-02.4, AC-02.6, AC-03.1, AC-03.2, AC-03.3, AC-03.4, AC-03.5, AC-03.6, AC-03.7],
+        operations: [getCsrfToken, login, logout, getCurrentUser, checkLink, setPasswordWithLink, getStudio, listStaffAccounts, inviteStaff, getStaffAccount] }
+  0b: { stories: [US-06, US-04, US-05], acs: [AC-06.1, AC-06.2, AC-06.3, AC-06.4, AC-06.5, AC-06.6, AC-04.2, AC-04.4, AC-04.5, AC-05.1, AC-05.2, AC-05.3],
+        operations: [requestPasswordReset, deactivateStaff, changeStaffRole] }
+  1a: { stories: [US-08, US-09, US-10], acs: [AC-08.1, AC-08.2, AC-08.3, AC-08.4, AC-08.5, AC-08.6, AC-08.7, AC-08.8, AC-09.1, AC-09.3, AC-09.4, AC-09.5, AC-09.6, AC-09.7, AC-10.1, AC-10.2, AC-10.3, AC-04.1, AC-04.3],
+        operations: [createClass, listTeachers, listSchedule, getClassDetails] }
+  1b: { stories: [US-11, US-12, US-07, US-13, US-14], acs: [AC-11.1, AC-11.2, AC-11.3, AC-11.4, AC-12.2, AC-12.3, AC-12.4, AC-12.5, AC-07.1, AC-07.2, AC-13.1, AC-13.2, AC-13.3, AC-14.1, AC-14.3, AC-02.1, AC-02.5],
+        operations: [listStaffClasses, getStaffClass, updateClass, deleteClass] }
+  2a: { stories: [US-40, US-15, US-16, US-17], acs: [AC-40.1, AC-40.2, AC-40.3, AC-40.4, AC-15.1, AC-15.2, AC-15.3, AC-15.4, AC-15.5, AC-16.1, AC-16.2, AC-16.3, AC-16.4, AC-17.1, AC-17.2, AC-17.3],
+        operations: [signUp, confirmEmail, resendEmailConfirmation] }
+  2b: { stories: [US-18, US-19], acs: [AC-18.1, AC-18.2, AC-18.3, AC-18.4, AC-18.5, AC-18.6, AC-18.7, AC-18.8, AC-18.9, AC-19.1, AC-12.1],
+        operations: [createMyBooking, getMyClassState] }
+  2c: { stories: [US-20, US-21, US-22, US-23], acs: [AC-20.3, AC-20.4, AC-20.5, AC-21.1, AC-21.2, AC-21.3, AC-21.4, AC-21.5, AC-22.1, AC-22.2, AC-22.3, AC-22.4, AC-23.1, AC-23.2, AC-23.3],
+        operations: [listMyBookingItems, getMyBooking, cancelMyBooking, getRoster, cancelBookingForCustomer] }
+  3a: { stories: [US-26, US-28, US-27], acs: [AC-26.1, AC-26.2, AC-26.3, AC-26.4, AC-26.5, AC-26.6, AC-26.7, AC-26.8, AC-26.9, AC-28.1, AC-28.2, AC-28.3, AC-28.4, AC-28.5, AC-28.6, AC-28.7, AC-28.8, AC-27.1, AC-27.2, AC-27.3, AC-09.2, AC-19.2, AC-19.3, AC-20.1],
+        operations: [joinWaitlist, getMyWaitlistEntry, leaveWaitlist] }
+  3b: { stories: [US-29, US-30, US-31], acs: [AC-29.1, AC-29.2, AC-29.3, AC-29.4, AC-30.1, AC-30.2, AC-30.3, AC-30.4, AC-31.1, AC-31.2, AC-31.3, AC-31.4, AC-14.2, AC-28.9],
+        operations: [cancelClass] }
+  3c: { stories: [US-32, US-33, US-24], acs: [AC-32.1, AC-32.2, AC-32.3, AC-33.1, AC-33.2, AC-33.3, AC-33.4, AC-33.5, AC-33.6, AC-33.7, AC-33.8, AC-24.1, AC-24.2, AC-24.3, AC-24.4, AC-24.5, AC-24.6, AC-20.2],
+        operations: [getClassWaitlist, markAttendance, searchCustomers, bookForCustomer, addToWaitlistForCustomer] }
+  4a: { stories: [US-37, US-36, US-25], acs: [AC-37.1, AC-37.2, AC-37.3, AC-37.4, AC-37.5, AC-36.1, AC-36.2, AC-36.3, AC-25.1, AC-25.2, AC-25.3],
+        operations: [closeMyAccount, downloadMyData, getMyProfile, updateMyProfile] }
+  4b: { stories: [US-38, US-39, US-34, US-35], acs: [AC-38.1, AC-38.2, AC-38.3, AC-39.1, AC-39.2, AC-39.3, AC-39.4, AC-39.5, AC-39.6, AC-34.1, AC-34.2, AC-34.3, AC-34.4, AC-35.1, AC-35.2, AC-35.3],
+        operations: [requestEmailChange, changePassword] }
+```
+
+## 15. Risks and levers
+| Risk | Effect | Response |
+|---|---|---|
+| OI-9 not decided before slice 0 | The first gate can't pass; slice 0 stalls | Raise at A2; the recommended fix is small (one scope file, two checks) |
+| 2b/3a concurrency tests flaky or slow (50 × and 20 × repeats) | Gate time and false failures | Seeded and replayable; failures are investigated, never retried away; if G4 time hurts, run the repeat counts nightly and 5 × per PR only with an explicit waiver (none planned) |
+| Replacement blocklist source or licence unclear | NFR-10 unmet | §4 fallback (unfiltered NCSC 100k, already the template's vetted source) |
+| Increments run over one session (estimates uncalibrated) | Longer cycle time | Split again at the story boundary (each increment lists stories in backlog order); flow metrics feed the first SLE |
+| Should scope | +8 story units | Owner lever (backlog.md): drop US-05 (0b), US-13/US-14 (1b), US-24 (3c), US-34/US-35 (4b), about −1.3 sessions. Dropping US-24 means `searchCustomers`, `bookForCustomer` and `addToWaitlistForCustomer` become unused (contract change); US-39's AC-39.5 then needs a self-booking variant |
+
+## Sources
+- Pack: `stacks/angular-spring-postgres/stack.yaml`, `templates/app/{frontend/nginx/proxy.inc, scripts/gate.sh, scripts/lib/traceability.mjs, backend/src/test/java/com/example/app/ContractConformanceIT.java, backend/src/main/resources/security/common-passwords.txt}`, `core/scripts/apply-pack.mjs` (factory repo, read 2026-12-21).
+- Mailpit API v1 OpenAPI document: https://raw.githubusercontent.com/axllent/mailpit/develop/server/ui/api/v1/openapi.json (accessed 2026-12-21: `GET /api/v1/messages`, `GET /api/v1/search?query=`, `GET /api/v1/message/{id}` with `latest`, `DELETE /api/v1/messages`).
+- Mailpit search filters: https://mailpit.axllent.org/docs/usage/search-filters/ (accessed 2026-12-21: `to:"…"`, `subject:"…"`; address-only matching not shown ⚠️).

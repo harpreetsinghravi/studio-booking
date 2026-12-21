@@ -346,6 +346,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Studio'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
   /classes:
     get:
       tags: [public]
