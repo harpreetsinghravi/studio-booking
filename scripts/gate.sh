@@ -27,6 +27,9 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 GATE_PROJECT="${GATE_PROJECT:-gate-$(basename "$ROOT" | tr -c 'a-z0-9\n' '-')}"
 GATE_PORT="${GATE_PORT:-18080}"
 GATE_URL="http://localhost:$GATE_PORT"
+GATE_MAILPIT_PORT="${GATE_MAILPIT_PORT:-18025}"
+MAILPIT_URL="http://localhost:$GATE_MAILPIT_PORT"
+ADMIN_PASSWORD="" # set by ensure_admin_password from the set-password email; shell variable only, never written down
 STACK_UP=0
 RAN_INTEGRATION=0
 REDOCLY_CLI="@redocly/cli@2.97.0" # pinned; bump deliberately
@@ -40,10 +43,24 @@ node_deps() {
   fi
 }
 
-compose() { WEB_PORT="$GATE_PORT" DB_PORT="${GATE_DB_PORT:-15432}" LOGIN_RATE_LIMIT=600r/m LOGIN_RATE_BURST=100 docker compose -p "$GATE_PROJECT" --env-file "$ROOT/.env.example" "$@"; }
+# The gate stack raises the per-IP sign-in limits (one E2E or k6 run signs in many times from one address), points
+# emailed links at its own port, uses its own Mailpit port and allows more captured messages (L-32 count cap).
+compose() {
+  WEB_PORT="$GATE_PORT" DB_PORT="${GATE_DB_PORT:-15432}" LOGIN_RATE_LIMIT=600r/m LOGIN_RATE_BURST=100 \
+    APP_LOGIN_IP_LIMIT=100000 APP_PUBLIC_BASE_URL="$GATE_URL" MAILPIT_PORT="$GATE_MAILPIT_PORT" MAILPIT_MAX_MESSAGES=5000 \
+    docker compose -p "$GATE_PROJECT" --env-file "$ROOT/.env.example" "$@"
+}
 
 admin_email() { grep -E '^APP_ADMIN_EMAIL=' "$ROOT/.env.example" | cut -d= -f2-; }
-admin_password() { grep -E '^APP_ADMIN_INITIAL_PASSWORD=' "$ROOT/.env.example" | cut -d= -f2-; }
+
+# The first admin has no password in any file (ADR-004): activate it through the set-password email in Mailpit and
+# keep the random password in ADMIN_PASSWORD for E2E (E2E_ADMIN_PASSWORD) and k6 (K6_ADMIN_PASSWORD).
+ensure_admin_password() {
+  [ -n "$ADMIN_PASSWORD" ] && return 0
+  need node
+  ADMIN_PASSWORD="$(BASE_URL="$GATE_URL" MAILPIT_URL="$MAILPIT_URL" ADMIN_EMAIL="$(admin_email)" node "$ROOT/scripts/lib/bootstrap-admin.mjs")" || return 1
+  [ -n "$ADMIN_PASSWORD" ]
+}
 
 stack_up() {
   [ "$STACK_UP" = 1 ] && return 0
@@ -163,8 +180,8 @@ run_playwright() {
   local projects="" project
   for project in ${E2E_PROJECTS:-chromium}; do projects="$projects --project=$project"; done
   # shellcheck disable=SC2086 # word splitting of $projects is intended
-  (cd e2e && E2E_BASE_URL="$GATE_URL" E2E_ADMIN_EMAIL="$(admin_email)" E2E_ADMIN_PASSWORD="$(admin_password)" \
-    npx playwright test $projects "$@")
+  (cd e2e && E2E_BASE_URL="$GATE_URL" E2E_MAILPIT_URL="$MAILPIT_URL" E2E_ADMIN_EMAIL="$(admin_email)" \
+    E2E_ADMIN_PASSWORD="$ADMIN_PASSWORD" npx playwright test $projects "$@")
 }
 
 gate_e2e() {
@@ -172,9 +189,11 @@ gate_e2e() {
   check G7-browsers "Playwright browsers installed" install_browsers
   check G7-stack "Full stack starts healthy (docker compose)" stack_up
   if [ "$STACK_UP" = 1 ]; then
+    check G7-admin "First admin activated through the set-password email in Mailpit" ensure_admin_password
     check G7-e2e "E2E flows + axe WCAG 2.2 A/AA + no console/CSP errors" run_playwright
+    # The visual container shares the web container's network, so Mailpit is reachable by its service name.
     check G7-visual "Visual regression (Playwright image, committed baselines)" run_visual "${GATE_PROJECT}-web-1" \
-      -e "E2E_ADMIN_EMAIL=$(admin_email)" -e "E2E_ADMIN_PASSWORD=$(admin_password)"
+      -e "E2E_ADMIN_EMAIL=$(admin_email)" -e "E2E_ADMIN_PASSWORD=$ADMIN_PASSWORD" -e "E2E_MAILPIT_URL=http://mailpit:8025"
     check G7-trace "Every Must acceptance criterion has a passing test" node scripts/lib/traceability.mjs
   else
     skip G7-e2e "E2E: stack did not start"
@@ -184,6 +203,7 @@ gate_e2e() {
 gate_a11y() {
   node_deps e2e
   check G7-stack "Full stack starts healthy (docker compose)" stack_up
+  [ "$STACK_UP" = 1 ] && check G7-admin "First admin activated through the set-password email in Mailpit" ensure_admin_password
   [ "$STACK_UP" = 1 ] && check G7-a11y "Accessibility scans (axe WCAG 2.2 A/AA)" run_playwright --grep @a11y
 }
 
@@ -192,11 +212,12 @@ gate_a11y() {
 run_k6() {
   compose exec -T db sh -c 'psql -q -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"' <perf/seed.sql &&
     mkdir -p perf/results &&
-    compose --profile perf run --rm -e PROFILE="${PERF_PROFILE:-load}" k6
+    compose --profile perf run --rm -e PROFILE="${PERF_PROFILE:-load}" -e K6_ADMIN_PASSWORD="$ADMIN_PASSWORD" k6
 }
 
 gate_perf() {
   check G8-stack "Full stack starts healthy (docker compose)" stack_up
+  [ "$STACK_UP" = 1 ] && check G8-admin "First admin activated through the set-password email in Mailpit" ensure_admin_password
   [ "$STACK_UP" = 1 ] && check G8-lighthouse "Lighthouse budgets (lighthouserc.json)" scan_lighthouse "${GATE_PROJECT}-web-1"
   [ "$STACK_UP" = 1 ] && check G8-k6 "k6 ${PERF_PROFILE:-load}: read p95<500ms, write p95<800ms, errors<1%, checks>99%" run_k6
 }
@@ -212,6 +233,7 @@ gate_docs() {
   check G10-stack "Stack starts from the README command (docker compose --profile full up)" stack_up
   if [ "$STACK_UP" = 1 ]; then
     check G10-health "All services healthy" health
+    check G10-admin "First admin activated through the set-password email in Mailpit" ensure_admin_password
     node_deps e2e
     check G10-smoke "Smoke E2E (@smoke)" run_playwright --grep @smoke
   fi
