@@ -1,0 +1,21 @@
+// Self-hosted, SIL OFL 1.1 (licence files sit beside the fonts in public/fonts). No CDN (NFR-15, CSP font-src 'self').
+// Direction A "Paper & Slip": Fraunces (display) and Instrument Sans (body). Latin subset only.
+@mixin face($family, $dir, $file, $weight, $style: normal) {
+  @font-face {
+    font-family: $family;
+    font-style: $style;
+    font-weight: $weight;
+    font-display: swap;
+    src: url('/fonts/#{$dir}/#{$file}-latin-#{$weight}-#{$style}.woff2') format('woff2');
+  }
+}
+
+@include face('Fraunces', 'fraunces', 'fraunces', 400);
+@include face('Fraunces', 'fraunces', 'fraunces', 600);
+@include face('Fraunces', 'fraunces', 'fraunces', 700);
+@include face('Fraunces', 'fraunces', 'fraunces', 400, italic);
+@include face('Fraunces', 'fraunces', 'fraunces', 600, italic);
+@include face('Instrument Sans', 'instrument-sans', 'instrument-sans', 400);
+@include face('Instrument Sans', 'instrument-sans', 'instrument-sans', 500);
+@include face('Instrument Sans', 'instrument-sans', 'instrument-sans', 600);
+@include face('Instrument Sans', 'instrument-sans', 'instrument-sans', 700);

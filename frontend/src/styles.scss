@@ -1,58 +1,58 @@
-// Global styles. Theme values come from the UX tokens (docs/design/ux/tokens.md),
-// regenerated per app with: ng generate @angular/material:theme-color
+// Global styles: Direction A "Paper & Slip" (docs/design/ux/tokens.md). Material 3 theme from the brand seeds.
 @use '@angular/material' as mat;
-@use '@fontsource-variable/inter';
 @use 'material-symbols/outlined';
+@use './styles/fonts';
 @use './styles/theme-colors' as brand;
 @use './styles/tokens';
 
 html {
-  color-scheme: light dark; // light-dark() follows the user's preference
+  color-scheme: light;
   height: 100%;
   @include mat.theme(
     (
       color: (
+        theme-type: light,
         primary: brand.$primary-palette,
         tertiary: brand.$tertiary-palette,
       ),
       typography: (
-        plain-family: 'Inter Variable',
-        brand-family: 'Inter Variable',
+        plain-family: 'Instrument Sans',
+        brand-family: 'Fraunces',
       ),
-      density: 0,
+      density: -1,
     )
   );
-
-  @media (prefers-contrast: more) {
-    @include brand.high-contrast-overrides(color-scheme);
-  }
-}
-
-html.theme-light {
-  color-scheme: light;
-}
-html.theme-dark {
-  color-scheme: dark;
+  @include brand.brand-overrides;
 }
 
 body {
   margin: 0;
-  height: 100%;
-  background: var(--mat-sys-surface);
-  color: var(--mat-sys-on-surface);
-  font: var(--mat-sys-body-medium);
+  min-height: 100%;
+  background: var(--c-bg);
+  color: var(--c-ink);
+  font: var(--mat-sys-body-large);
+  font-family: var(--font-body);
   -webkit-font-smoothing: antialiased;
 }
 
-// Visible focus everywhere (WCAG 2.4.7); never removed.
+// Visible focus everywhere (WCAG 2.4.7); 3px, offset 3px public (tokens.md §1).
 :focus-visible {
-  outline: 2px solid var(--mat-sys-primary);
-  outline-offset: 2px;
+  outline: var(--focus-width) solid var(--c-focus);
+  outline-offset: 3px;
 }
 
-// Sticky app bar must not obscure focused elements (WCAG 2.4.11).
+// Sticky toolbar must not obscure focused elements (WCAG 2.4.11).
 html {
   scroll-padding-top: calc(var(--app-toolbar-height) + var(--space-2));
+}
+
+a {
+  color: var(--c-accent);
+  text-underline-offset: 3px;
+  text-decoration-thickness: 1px;
+  &:hover {
+    text-decoration-thickness: 2px;
+  }
 }
 
 .visually-hidden {
@@ -69,6 +69,13 @@ html {
 
 .tabular-nums {
   font-variant-numeric: tabular-nums;
+}
+
+// DI-02: button labels are vertically centred in every Material button (the prototype's "Sign in" sat at the top).
+.mat-mdc-button-base {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
 }
 
 @media (prefers-reduced-motion: reduce) {
