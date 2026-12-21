@@ -12,3 +12,7 @@ interventions:
     phase: awaiting-A0
     category: volumes
     summary: Intake question answered by the owner (accepted the recommended default)
+  - at: "2026-12-21T18:27:16Z"
+    phase: awaiting-A0
+    category: approval
+    summary: "A0 approve: Client confirmation: written statement by the owner in the client role, 2026-12-21: \"As the studio owner, I accept the proposal\" (pilot convention, stakeholders.md)."

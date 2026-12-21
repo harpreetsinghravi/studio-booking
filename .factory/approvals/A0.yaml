@@ -1,0 +1,13 @@
+# Approval record. Created only by the human via /factory-approve. Do not edit.
+current:
+  gate: A0
+  decision: approve
+  notes: "Client confirmation: written statement by the owner in the client role, 2026-12-21: \"As the studio owner, I accept the proposal\" (pilot convention, stakeholders.md)."
+  decided_at: "2026-12-21T18:27:16Z"
+  decided_by: human via /factory-approve
+  git_head: 4936bbcfbd85afd0eaf32f399574e18f87ec6481
+  artifacts:
+    - path: docs/client/proposal.md
+      sha256: 0223d6021e2e2075dbed61da19816f77300a6b2c1e7d3fdb668abb8199899632
+  missing_artifacts: []
+history: []
