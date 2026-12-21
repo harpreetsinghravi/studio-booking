@@ -218,8 +218,8 @@ class ContractConformanceIT {
                 drift.add(where + ": body " + (expected == null ? "not in the contract" : "missing in the code"));
                 return;
             }
-            var e = resolve(contract, expected);
-            var a = resolve(runtime, actual);
+            var e = unwrapNullable(contract, resolve(contract, expected));
+            var a = unwrapNullable(runtime, resolve(runtime, actual));
             if (!Objects.equals(type(e), type(a))) {
                 drift.add(where + ": type " + type(a) + ", contract " + type(e));
                 return;
@@ -286,6 +286,27 @@ class ContractConformanceIT {
                 return schema.getType();
             }
             return schema.getProperties() != null ? "object" : null;
+        }
+
+        /**
+         * OpenAPI 3.1 writes "a string or null" as {@code oneOf: [X, {type: 'null'}]} while springdoc emits
+         * {@code type: [string, 'null']}. Both mean "X, or null", so compare the non-null branch (app-local change to
+         * the pack's check, needed by StaffAccount.email; nothing else is relaxed).
+         */
+        private static Schema<?> unwrapNullable(OpenAPI api, Schema<?> schema) {
+            var oneOf = schema.getOneOf();
+            if (oneOf == null || oneOf.size() != 2) {
+                return schema;
+            }
+            var branches = oneOf.stream().filter(branch -> !isNullType(branch)).toList();
+            return branches.size() == 1 ? unwrapNullable(api, resolve(api, branches.getFirst())) : schema;
+        }
+
+        private static boolean isNullType(Schema<?> schema) {
+            return "null".equals(schema.getType())
+                    || (schema.getTypes() != null
+                            && schema.getTypes().contains("null")
+                            && schema.getTypes().size() == 1);
         }
 
         private static Schema<?> resolve(OpenAPI api, Schema<?> schema) {

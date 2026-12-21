@@ -80,8 +80,11 @@ class ArchitectureTest {
             .should()
             .dependOnClassesThat()
             .resideInAnyPackage(
+                    "com.example.studiobooking.accounts..",
                     "com.example.studiobooking.auth..",
-                    "com.example.studiobooking.users..",
+                    "com.example.studiobooking.staff..",
+                    "com.example.studiobooking.studio..",
+                    "com.example.studiobooking.notifications..",
                     "com.example.studiobooking.config..");
 
     @ArchTest
