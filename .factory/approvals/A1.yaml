@@ -1,0 +1,23 @@
+# Approval record. Created only by the human via /factory-approve. Do not edit.
+current:
+  gate: A1
+  decision: approve-with-notes
+  notes: "Accept the re-estimate of 17.7 sessions (15–20, worst case 26) with the 87% Must scope."
+  decided_at: "2026-12-21T20:00:22Z"
+  decided_by: human via /factory-approve
+  git_head: 606efc805f492bf9b5bb29794f18224f08ccaa46
+  artifacts:
+    - path: docs/design/stack-decision.md
+      sha256: 5ebf830b773bdac411abb39d4c413ab28b5886eef0293b9b11a0cd81f9bfc2bc
+    - path: docs/legal/obligations.md
+      sha256: f9745d25ba6ecb1fd6f97da45621f626095d47b7c187e6beda8b9f4c51c4e6b1
+    - path: docs/spec/03-roles-permissions.md
+      sha256: af885f364f5674058f2d786e747c532676f76629e4bc84664e063d8c0d734953
+    - path: docs/spec/04-user-stories.md
+      sha256: eb326c0cd0491f3433d0fd3aa25d6908a91f17dbd0c7187a6d21525b6774826f
+    - path: docs/spec/SRS.md
+      sha256: 3da786c54b169be20fdbec8871237708a839c406e87bca2794a0cb2d3dcccf73
+    - path: docs/spec/backlog.md
+      sha256: f8c502fa2304e74fa57c7a54b67a03fba5ed424d79d38c319c14478ddbb70ef7
+  missing_artifacts: []
+history: []

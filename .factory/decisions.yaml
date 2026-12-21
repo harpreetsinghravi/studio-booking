@@ -178,6 +178,6 @@ decisions:
     reversibility: easy
     impact: high
     predicted_at: "2026-12-21T19:12:47Z"
-    answer: null
-    agree: null
-    resolved_at: null
+    answer: "approve-with-notes: Accept the re-estimate of 17.7 sessions (15–20, worst case 26) with the 87% Must scope."
+    agree: false
+    resolved_at: "2026-12-21T20:00:22Z"
