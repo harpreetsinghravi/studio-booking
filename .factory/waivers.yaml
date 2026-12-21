@@ -1,0 +1,4 @@
+# Waivers for failing gate checks (factory docs/architecture/quality-gates.md §3).
+# Required: id, gate, finding, reason, owner, expires (YYYY-MM-DD). Expired waivers fail every gate.
+# Critical security findings cannot be waived. Waivers are listed to the human at release approval (A3).
+waivers: []

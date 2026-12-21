@@ -1,0 +1,3 @@
+# Business decisions answered by the product-owner agent (shadow mode: prediction + the human's actual answer).
+# Agreement per category decides when a category is promoted (autonomy-roadmap.md §1a).
+decisions: []

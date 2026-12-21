@@ -1,0 +1,3 @@
+# Every human answer, correction, rejection and manual fix, with a category. Feeds autonomy decisions
+# (factory docs/roadmap/autonomy-roadmap.md). Appended by core/scripts/state.mjs intervention.
+interventions: []

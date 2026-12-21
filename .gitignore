@@ -1,0 +1,9 @@
+.env
+.env.*
+!.env.example
+.DS_Store
+.idea/
+*.iml
+.vscode/*
+.factory/logs/
+.factory/reports/
