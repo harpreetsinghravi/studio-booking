@@ -16,3 +16,23 @@ interventions:
     phase: awaiting-A0
     category: approval
     summary: "A0 approve: Client confirmation: written statement by the owner in the client role, 2026-12-21: \"As the studio owner, I accept the proposal\" (pilot convention, stakeholders.md)."
+  - at: "2026-12-21T18:36:25Z"
+    phase: discovery
+    category: business-rules
+    summary: "Q-04 answered by the owner: accepted the recommended default"
+  - at: "2026-12-21T18:36:25Z"
+    phase: discovery
+    category: business-rules
+    summary: "Q-05 answered by the owner: accepted the recommended default"
+  - at: "2026-12-21T18:36:25Z"
+    phase: discovery
+    category: roles
+    summary: "Q-08 answered by the owner: accepted the recommended default"
+  - at: "2026-12-21T18:36:25Z"
+    phase: discovery
+    category: roles
+    summary: "Q-13 answered by the owner: accepted the recommended default"
+  - at: "2026-12-21T18:36:25Z"
+    phase: discovery
+    category: privacy
+    summary: "Q-09 answered by the owner: accepted the recommended default"

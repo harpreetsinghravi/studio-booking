@@ -49,3 +49,123 @@ decisions:
     sources:
       - "https://snowfarm.org/studios/ceramics (max 8 per ceramics workshop, accessed 2026-12-21)"
       - "https://sfcc.spokane.edu/For-Our-Students/Around-Campus/Fine-Arts-Studios/Ceramics-Studio (max class size 18, accessed 2026-12-21)"
+  - id: Q-04
+    category: business-rules
+    question: "Where is the 24-hour cancel line, and what happens after it?"
+    agent: product-owner
+    prediction: "Accepts default: 24 elapsed hours, exact cancel-by shown, staff cancel late for the customer until start, no fee"
+    confidence: 0.8
+    reversibility: easy
+    impact: high
+    predicted_at: "2026-12-21T18:34:51Z"
+    answer: "Accepted default: 24 real hours, exact cancel-by shown, staff cancel for the customer until start, no fee"
+    agree: true
+    resolved_at: "2026-12-21T18:36:25Z"
+  - id: Q-05
+    category: business-rules
+    question: "Until when does automatic waitlist promotion run; can a late-promoted customer cancel?"
+    agent: product-owner
+    prediction: "Accepts default: promotion until 2 h before start, then waitlist closes; promoted inside 24 h may cancel until the 2 h cut-off"
+    confidence: 0.7
+    reversibility: easy
+    impact: high
+    predicted_at: "2026-12-21T18:34:51Z"
+    answer: "Accepted default: auto-promotion until 2 h before start, waitlist then closes; promoted within 24 h may cancel until the 2 h point"
+    agree: true
+    resolved_at: "2026-12-21T18:36:25Z"
+  - id: Q-06
+    category: notifications
+    question: "Which events send messages, and how?"
+    agent: product-owner
+    prediction: "Accepts default: email only for transactional events, no reminders or staff emails, local test mailbox in the pilot"
+    confidence: 0.8
+    reversibility: easy
+    impact: low
+    predicted_at: "2026-12-21T18:34:51Z"
+    answer: null
+    agree: null
+    resolved_at: null
+  - id: Q-07
+    category: business-rules
+    question: "What may staff change on a class with bookings?"
+    agent: product-owner
+    prediction: "Accepts default: cancel any time (emails all), no date/time change, capacity not below bookings, delete only if empty"
+    confidence: 0.75
+    reversibility: easy
+    impact: high
+    predicted_at: "2026-12-21T18:34:51Z"
+    answer: null
+    agree: null
+    resolved_at: null
+  - id: Q-08
+    category: roles
+    question: "Which staff roles are there?"
+    agent: product-owner
+    prediction: "Accepts default Admin/Teacher split; may add that staff can book for a phoning customer"
+    confidence: 0.65
+    reversibility: hard
+    impact: high
+    predicted_at: "2026-12-21T18:34:51Z"
+    answer: "Accepted default: Admin + Teacher roles as described"
+    agree: true
+    resolved_at: "2026-12-21T18:36:25Z"
+  - id: Q-09
+    category: privacy
+    question: "How long is data kept; what happens on account closure?"
+    agent: product-owner
+    prediction: "Accepts default: self-service closure with erasure, 24-month retention then anonymise, inactive deletion after 30-day warning, self download"
+    confidence: 0.7
+    reversibility: hard
+    impact: high
+    predicted_at: "2026-12-21T18:34:51Z"
+    answer: "Accepted default: self-service closure and download, 24-month anonymisation, inactive deletion after 30-day warning"
+    agree: true
+    resolved_at: "2026-12-21T18:36:25Z"
+  - id: Q-10
+    category: locale
+    question: "Where is the studio and in which time zone?"
+    agent: product-owner
+    prediction: "Accepts default: New York City, America/New_York, GDPR-standard rights for every customer"
+    confidence: 0.75
+    reversibility: easy
+    impact: low
+    predicted_at: "2026-12-21T18:34:51Z"
+    answer: null
+    agree: null
+    resolved_at: null
+  - id: Q-11
+    category: business-rules
+    question: "Can a customer book more than one seat in a class?"
+    agent: product-owner
+    prediction: "Accepts default: one seat per account per class, never booked and waitlisted at once"
+    confidence: 0.85
+    reversibility: easy
+    impact: low
+    predicted_at: "2026-12-21T18:34:51Z"
+    answer: null
+    agree: null
+    resolved_at: null
+  - id: Q-12
+    category: business-rules
+    question: "Single sessions or multi-week courses?"
+    agent: product-owner
+    prediction: "Accepts default: single sessions only"
+    confidence: 0.85
+    reversibility: easy
+    impact: low
+    predicted_at: "2026-12-21T18:34:51Z"
+    answer: null
+    agree: null
+    resolved_at: null
+  - id: Q-13
+    category: roles
+    question: "Can staff book a seat for a customer?"
+    agent: product-owner
+    prediction: "Yes: staff book a free seat or waitlist place for an existing customer account, same rules"
+    confidence: 0.65
+    reversibility: easy
+    impact: low
+    predicted_at: "2026-12-21T18:34:51Z"
+    answer: "Yes: Admin and Teacher can book a seat or waitlist place for an existing customer account"
+    agree: true
+    resolved_at: "2026-12-21T18:36:25Z"
