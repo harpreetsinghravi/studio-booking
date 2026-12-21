@@ -3,7 +3,7 @@ app: studio-booking
 name: Studio Booking
 pack: null
 track: full
-phase: intake
+phase: awaiting-A0
 slice: null
 build: unknown
 tests: unknown
@@ -13,3 +13,7 @@ last_gate: null
 history:
   - phase: intake
     at: "2026-12-21T17:55:46Z"
+  - phase: proposal
+    at: "2026-12-21T18:06:22Z"
+  - phase: awaiting-A0
+    at: "2026-12-21T18:10:56Z"
