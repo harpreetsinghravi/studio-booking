@@ -1,0 +1,10 @@
+package com.example.studiobooking.notifications;
+
+/**
+ * Email templates. The database CHECK already lists all ten (ADR-005); each enum value is added with the increment
+ * that sends it.
+ */
+public enum EmailTemplate {
+    /** Staff invitation and first-admin invitation (FR-73, FR-74). Payload: name, roleLabel, link, validHours. */
+    SET_PASSWORD
+}

@@ -3,6 +3,9 @@
 spring:
   config:
     import: optional:file:../.env[.properties]
+  flyway:
+    # Local-only sample staff (never loaded by the gate, the full profile or production).
+    locations: classpath:db/migration,classpath:db/seed-local
 server:
   servlet:
     session:

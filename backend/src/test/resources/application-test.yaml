@@ -9,3 +9,7 @@ spring:
 logging:
   level:
     org.hibernate.engine.internal.StatisticalLoggingSessionEventListener: WARN
+app:
+  jobs:
+    # Jobs are invoked directly by tests with a fixed clock (ADR-002).
+    enabled: false

@@ -1,6 +1,9 @@
 package com.example.studiobooking.config;
 
+import com.example.studiobooking.auth.AccountSessionFilter;
+import com.example.studiobooking.auth.SessionAccounts;
 import com.example.studiobooking.common.error.ProblemSecurityHandlers;
+import java.time.Clock;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnBooleanProperty;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -15,6 +18,7 @@ import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.context.DelegatingSecurityContextRepository;
 import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
 import org.springframework.security.web.context.RequestAttributeSecurityContextRepository;
+import org.springframework.security.web.context.SecurityContextHolderFilter;
 import org.springframework.security.web.context.SecurityContextRepository;
 import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
 import org.springframework.security.web.csrf.CsrfTokenRepository;
@@ -34,21 +38,41 @@ class SecurityConfig {
             HttpSecurity http,
             ProblemSecurityHandlers problemHandlers,
             CsrfTokenRepository csrfTokenRepository,
-            SecurityContextRepository securityContextRepository)
+            SecurityContextRepository securityContextRepository,
+            SessionAccounts sessionAccounts,
+            Clock clock)
             throws Exception {
         http.authorizeHttpRequests(authorize -> authorize
-                        .requestMatchers(HttpMethod.GET, "/api/v1/auth/csrf")
+                        // Public (architecture §4.2). Later increments add their own public paths here.
+                        .requestMatchers(HttpMethod.GET, "/api/v1/auth/csrf", "/api/v1/studio")
                         .permitAll()
-                        .requestMatchers(HttpMethod.POST, "/api/v1/auth/login")
+                        .requestMatchers(
+                                HttpMethod.POST,
+                                "/api/v1/auth/login",
+                                "/api/v1/auth/link-checks",
+                                "/api/v1/auth/password-sets")
                         .permitAll()
                         .requestMatchers("/actuator/health", "/actuator/health/**", "/actuator/info")
                         .permitAll()
-                        .requestMatchers("/api/v1/users", "/api/v1/users/**")
-                        .hasRole("ADMIN")
-                        .requestMatchers("/api/**")
+                        // Any signed-in account, whatever its role.
+                        .requestMatchers(HttpMethod.POST, "/api/v1/auth/logout")
                         .authenticated()
+                        .requestMatchers(HttpMethod.GET, "/api/v1/auth/me")
+                        .authenticated()
+                        // Role areas. Services repeat the rule with @PreAuthorize (defence in depth, FR-81).
+                        .requestMatchers("/api/v1/admin/**")
+                        .hasRole("ADMIN")
+                        .requestMatchers("/api/v1/staff/**")
+                        .hasRole("STAFF")
+                        .requestMatchers("/api/v1/me/**")
+                        .hasRole("CUSTOMER")
+                        // Everything else is denied until a contract operation names it.
+                        .requestMatchers("/api/**")
+                        .denyAll()
                         .anyRequest()
                         .denyAll())
+                // Account re-read per request: epoch, 12 h limit, role reload (ADR-004 §5).
+                .addFilterAfter(new AccountSessionFilter(sessionAccounts, clock), SecurityContextHolderFilter.class)
                 // Security 7 SPA preset (CookieCsrfTokenRepository.withHttpOnlyFalse + SpaCsrfTokenRequestHandler),
                 // with our repository bean so the login controller rotates the same cookie.
                 .csrf(csrf -> csrf.spa().csrfTokenRepository(csrfTokenRepository))

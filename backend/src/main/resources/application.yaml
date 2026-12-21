@@ -15,6 +15,8 @@ spring:
     hikari:
       auto-commit: false
       maximum-pool-size: 10
+      # A request never waits more than 3 s for a row lock or runs a statement longer than 10 s (ADR-001, NFR-01).
+      connection-init-sql: "SET lock_timeout = '3s'; SET statement_timeout = '10s'"
   jpa:
     open-in-view: false
     hibernate:
@@ -34,6 +36,16 @@ spring:
           provider_disables_autocommit: true
   flyway:
     clean-disabled: true
+  mail:
+    # SMTP from the environment: Mailpit in the pilot, a provider later (ADR-005). No credentials in files.
+    host: ${MAIL_HOST:localhost}
+    port: ${MAIL_PORT:1025}
+    username: ${MAIL_USERNAME:}
+    password: ${MAIL_PASSWORD:}
+    properties:
+      "[mail.smtp.connectiontimeout]": 10000
+      "[mail.smtp.timeout]": 10000
+      "[mail.smtp.writetimeout]": 10000
   mvc:
     problemdetails:
       enabled: true
@@ -50,7 +62,7 @@ server:
     include-message: never
   servlet:
     session:
-      timeout: 30m
+      timeout: 60m # idle limit; the 12 h absolute limit is the session filter's (NFR-11)
       cookie:
         name: SESSION
         http-only: true
@@ -58,6 +70,10 @@ server:
         secure: ${SESSION_COOKIE_SECURE:true}
 
 management:
+  health:
+    mail:
+      # A mail outage must not make the API unhealthy: emails wait in the outbox and are retried (NFR-08).
+      enabled: false
   endpoints:
     web:
       exposure:
@@ -84,5 +100,18 @@ app:
   problems:
     base-uri: ${APP_PROBLEMS_BASE_URI:https://example.com/problems/}
   bootstrap:
+    # The first admin is invited by email link when no Active admin exists (FR-73). No password variable (ADR-004).
     admin-email: ${APP_ADMIN_EMAIL:}
-    admin-password: ${APP_ADMIN_INITIAL_PASSWORD:}
+  public-base-url: ${APP_PUBLIC_BASE_URL:http://localhost:8080}
+  studio:
+    name: ${APP_STUDIO_NAME:Fig Street Pottery}
+    address: ${APP_STUDIO_ADDRESS:41 Fig Street;Brooklyn, NY 11201}
+    phone: ${APP_STUDIO_PHONE:(212) 555-0147}
+    email: ${APP_STUDIO_EMAIL:hello@example.com}
+    time-zone: America/New_York
+  search-indexing: ${APP_SEARCH_INDEXING:false}
+  jobs:
+    enabled: ${APP_JOBS_ENABLED:true}
+  login:
+    # Sign-in attempts per IP address per 15 minutes (NFR-12). Raised only for gate and load-test stacks.
+    ip-limit: ${APP_LOGIN_IP_LIMIT:30}

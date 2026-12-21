@@ -1,5 +1,6 @@
 package com.example.studiobooking.common.error;
 
+import com.example.studiobooking.common.security.SessionEnded;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -25,7 +26,8 @@ public class ProblemSecurityHandlers implements AuthenticationEntryPoint, Access
 
     @Override
     public void commence(HttpServletRequest request, HttpServletResponse response, AuthenticationException ex) {
-        resolver.resolveException(request, response, null, ex);
+        var cause = request.getAttribute(SessionEnded.REQUEST_ATTRIBUTE) != null ? new SessionEndedException() : ex;
+        resolver.resolveException(request, response, null, cause);
     }
 
     @Override

@@ -1,16 +1,15 @@
 package com.example.studiobooking.auth;
 
+import com.example.studiobooking.accounts.AccountCredentials;
+import com.example.studiobooking.common.error.SessionEndedException;
 import com.example.studiobooking.common.security.AppUserPrincipal;
-import com.example.studiobooking.users.UserAccounts;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
-import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.InsufficientAuthenticationException;
-import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -39,23 +38,23 @@ import org.springframework.web.bind.annotation.RestController;
 @Tag(name = "auth")
 class AuthController {
 
-    private final AuthenticationManager authenticationManager;
+    private final SignInService signInService;
     private final SecurityContextRepository securityContextRepository;
     private final SessionAuthenticationStrategy sessionStrategy;
-    private final UserAccounts accounts;
+    private final AccountCredentials credentials;
     private final CsrfLogoutHandler csrfLogout;
     private final SecurityContextHolderStrategy contextHolder = SecurityContextHolder.getContextHolderStrategy();
 
     AuthController(
-            AuthenticationManager authenticationManager,
+            SignInService signInService,
             SecurityContextRepository securityContextRepository,
             SessionAuthenticationStrategy loginSessionStrategy,
-            UserAccounts accounts,
+            AccountCredentials credentials,
             CsrfTokenRepository csrfTokenRepository) {
-        this.authenticationManager = authenticationManager;
+        this.signInService = signInService;
         this.securityContextRepository = securityContextRepository;
         this.sessionStrategy = loginSessionStrategy;
-        this.accounts = accounts;
+        this.credentials = credentials;
         this.csrfLogout = new CsrfLogoutHandler(csrfTokenRepository);
     }
 
@@ -71,8 +70,7 @@ class AuthController {
             @Valid @RequestBody LoginRequest request,
             HttpServletRequest httpRequest,
             HttpServletResponse httpResponse) {
-        var authentication = authenticationManager.authenticate(
-                UsernamePasswordAuthenticationToken.unauthenticated(request.email(), request.password()));
+        var authentication = signInService.signIn(request.email(), request.password(), httpRequest.getRemoteAddr());
         sessionStrategy.onAuthentication(authentication, httpRequest, httpResponse);
         var context = contextHolder.createEmptyContext();
         context.setAuthentication(authentication);
@@ -81,9 +79,10 @@ class AuthController {
         if (!(authentication.getPrincipal() instanceof AppUserPrincipal principal)) {
             throw new InsufficientAuthenticationException("Unexpected principal");
         }
-        return accounts.findActive(principal.id())
+        return credentials
+                .findSessionAccount(principal.id())
                 .map(CurrentUserResponse::of)
-                .orElseThrow(() -> new InsufficientAuthenticationException("Account not active"));
+                .orElseThrow(SessionEndedException::new);
     }
 
     @PostMapping("/logout")
@@ -95,18 +94,12 @@ class AuthController {
         new CookieClearingLogoutHandler("SESSION").logout(request, response, auth);
     }
 
-    /** Re-reads the account so a disabled or locked user's session stops working here. */
+    /** The session filter already checked the account; this reads its current data for the SPA's guards. */
     @GetMapping("/me")
-    CurrentUserResponse getCurrentUser(
-            @AuthenticationPrincipal AppUserPrincipal principal,
-            HttpServletRequest request,
-            HttpServletResponse response,
-            @Parameter(hidden = true) Authentication auth) {
-        var account = accounts.findActive(principal.id());
-        if (account.isEmpty()) {
-            new SecurityContextLogoutHandler().logout(request, response, auth);
-            throw new InsufficientAuthenticationException("Account not active");
-        }
-        return CurrentUserResponse.of(account.get());
+    CurrentUserResponse getCurrentUser(@AuthenticationPrincipal AppUserPrincipal principal) {
+        return credentials
+                .findSessionAccount(principal.id())
+                .map(CurrentUserResponse::of)
+                .orElseThrow(SessionEndedException::new);
     }
 }

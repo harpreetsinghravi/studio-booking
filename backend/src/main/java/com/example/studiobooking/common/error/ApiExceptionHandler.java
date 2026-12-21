@@ -18,7 +18,6 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.authentication.BadCredentialsException;
-import org.springframework.security.authentication.LockedException;
 import org.springframework.security.core.AuthenticationException;
 import org.springframework.security.web.csrf.CsrfException;
 import org.springframework.validation.FieldError;
@@ -53,20 +52,22 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
         if (ex instanceof RequestValidationException validation) {
             problem.setProperty("errors", validation.errors());
         }
-        return ResponseEntity.status(ex.status()).body(problem);
+        ex.extensions().forEach(problem::setProperty);
+        var response = ResponseEntity.status(ex.status());
+        if (ex.retryAfterSeconds() != null) {
+            response.header(HttpHeaders.RETRY_AFTER, String.valueOf(ex.retryAfterSeconds()));
+        }
+        return response.body(problem);
+    }
+
+    @ExceptionHandler(SessionEndedException.class)
+    ResponseEntity<ProblemDetail> handleSessionEnded() {
+        return respond(HttpStatus.UNAUTHORIZED, "session-ended", "You were signed out. Sign in again to continue.");
     }
 
     @ExceptionHandler(BadCredentialsException.class)
     ResponseEntity<ProblemDetail> handleBadCredentials() {
         return respond(HttpStatus.UNAUTHORIZED, "invalid-credentials", "Email or password is incorrect.");
-    }
-
-    @ExceptionHandler(LockedException.class)
-    ResponseEntity<ProblemDetail> handleLocked() {
-        return respond(
-                HttpStatus.LOCKED,
-                "account-locked",
-                "This account is locked. Try again in 15 minutes or ask an administrator to unlock it.");
     }
 
     @ExceptionHandler(AuthenticationException.class)
@@ -102,7 +103,7 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
     ResponseEntity<ProblemDetail> handleTypeMismatch(MethodArgumentTypeMismatchException ex) {
         var problem = problem(HttpStatus.BAD_REQUEST, "validation", "Check the highlighted fields.");
         problem.setProperty(
-                "errors", List.of(new FieldErrorItem(ex.getName(), "Enter a valid value.", "TypeMismatch")));
+                "errors", List.of(new FieldErrorItem(ex.getName(), "Enter a valid value.", "type-mismatch")));
         return ResponseEntity.badRequest().body(problem);
     }
 
@@ -132,7 +133,7 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
                         .map(error -> new FieldErrorItem(
                                 fieldName(result.getMethodParameter().getParameterName(), error),
                                 Objects.requireNonNullElse(error.getDefaultMessage(), "Enter a valid value."),
-                                code(error))))
+                                ErrorCodes.of(error))))
                 .toList();
         return validationProblem(errors);
     }
@@ -172,7 +173,7 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
         return new FieldErrorItem(
                 error.getField(),
                 Objects.requireNonNullElse(error.getDefaultMessage(), "Enter a valid value."),
-                Objects.requireNonNullElse(error.getCode(), "Invalid"));
+                ErrorCodes.of(error));
     }
 
     private static String fieldName(@Nullable String parameterName, MessageSourceResolvable error) {
@@ -180,14 +181,5 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
             return fieldError.getField();
         }
         return Objects.requireNonNullElse(parameterName, "request");
-    }
-
-    private static String code(MessageSourceResolvable error) {
-        var codes = error.getCodes();
-        if (codes == null || codes.length == 0) {
-            return "Invalid";
-        }
-        var last = codes[codes.length - 1];
-        return last.contains(".") ? last.substring(last.lastIndexOf('.') + 1) : last;
     }
 }
