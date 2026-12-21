@@ -35,8 +35,12 @@ export function parseScope(text) {
   const lines = text.split('\n').map(stripComment);
   const top = lines.findIndex((l) => /^increments\s*:\s*$/.test(l));
   for (const l of lines)
-    if (/^current\s*:/.test(l)) errors.push('`current` must not be in the scope file: the current increment lives in .factory/state.yaml (increment) so this file stays immutable after A2');
-    else if (/^\S/.test(l) && l.trim() && !/^increments\s*:/.test(l)) errors.push(`unexpected top-level line "${l.trim()}" (only \`increments:\` is allowed)`);
+    if (/^current\s*:/.test(l))
+      errors.push(
+        '`current` must not be in the scope file: the current increment lives in .factory/state.yaml (increment) so this file stays immutable after A2',
+      );
+    else if (/^\S/.test(l) && l.trim() && !/^increments\s*:/.test(l))
+      errors.push(`unexpected top-level line "${l.trim()}" (only \`increments:\` is allowed)`);
   if (top < 0) return { increments, errors: [...errors, '`increments:` mapping not found'] };
 
   const body = lines.slice(top + 1).filter((l) => l.trim() !== '');
@@ -58,13 +62,21 @@ export function parseScope(text) {
     const inc = { id, stories: [], acs: [], operations: [] };
     const outsideLists = text.replace(/\[[^\]]*\]/g, ' ');
     for (const key of outsideLists.matchAll(/(?:^|[\s{,])([A-Za-z_]\w*)\s*:/g))
-      if (!FIELDS.includes(key[1])) errors.push(`increment ${id}: unknown key "${key[1]}" (allowed: ${FIELDS.join(', ')})`);
+      if (!FIELDS.includes(key[1]))
+        errors.push(`increment ${id}: unknown key "${key[1]}" (allowed: ${FIELDS.join(', ')})`);
     for (const field of FIELDS) {
       const inline = text.match(new RegExp(`(?:^|[\\s{,])${field}\\s*:\\s*\\[([^\\]]*)\\]`));
-      const block = text.match(new RegExp(`(?:^|\\n)\\s*${field}\\s*:[ \\t]*\\n((?:[ \\t]*-[ \\t]*\\S+[ \\t]*(?:\\n|$))+)`));
+      const block = text.match(
+        new RegExp(`(?:^|\\n)\\s*${field}\\s*:[ \\t]*\\n((?:[ \\t]*-[ \\t]*\\S+[ \\t]*(?:\\n|$))+)`),
+      );
       if (inline) inc[field] = splitList(inline[1]);
-      else if (block) inc[field] = block[1].split('\n').map((l) => unquote(l.replace(/^\s*-\s*/, ''))).filter(Boolean);
-      else if (new RegExp(`(?:^|[\\s{,])${field}\\s*:`).test(outsideLists)) errors.push(`increment ${id}: "${field}" must be a list`);
+      else if (block)
+        inc[field] = block[1]
+          .split('\n')
+          .map((l) => unquote(l.replace(/^\s*-\s*/, '')))
+          .filter(Boolean);
+      else if (new RegExp(`(?:^|[\\s{,])${field}\\s*:`).test(outsideLists))
+        errors.push(`increment ${id}: "${field}" must be a list`);
       for (const value of inc[field])
         if (!ID_PATTERNS[field].test(value)) errors.push(`increment ${id}: "${value}" is not a valid ${field} id`);
     }
@@ -81,7 +93,8 @@ export function parseStories(text) {
     const story = line.match(/\b(US-\d+)\s*\[(Must|Should|Could|Won't)\]/i);
     if (story) priorities.set(story[1], story[2]);
     const ac = line.match(/\b(AC-(\d+)\.\d+)\b\s*(.*)/);
-    if (ac && !criteria.has(ac[1])) criteria.set(ac[1], { story: `US-${ac[2]}`, text: ac[3].replace(/[|*`]/g, '').trim().slice(0, 90) });
+    if (ac && !criteria.has(ac[1]))
+      criteria.set(ac[1], { story: `US-${ac[2]}`, text: ac[3].replace(/[|*`]/g, '').trim().slice(0, 90) });
   }
   for (const ac of criteria.values()) ac.priority = priorities.get(ac.story) ?? 'Unknown';
   return { criteria, priorities };
@@ -99,15 +112,25 @@ export function validateScope(scope, { criteria, priorities, operationIds }) {
     for (const field of FIELDS)
       for (const value of inc[field]) {
         const label = { stories: 'story', acs: 'acceptance criterion', operations: 'operationId' }[field];
-        if (!known[field].has(value)) errors.push(`increment ${inc.id}: ${label} "${value}" does not exist in ${field === 'operations' ? CONTRACT_FILE : STORIES_FILE}`);
-        if (owner[field].has(value)) errors.push(`${label} "${value}" is in two increments (${owner[field].get(value)} and ${inc.id})`);
+        if (!known[field].has(value))
+          errors.push(
+            `increment ${inc.id}: ${label} "${value}" does not exist in ${field === 'operations' ? CONTRACT_FILE : STORIES_FILE}`,
+          );
+        if (owner[field].has(value))
+          errors.push(`${label} "${value}" is in two increments (${owner[field].get(value)} and ${inc.id})`);
         else owner[field].set(value, inc.id);
       }
   const mustAcs = [...criteria].filter(([, ac]) => ac.priority.toLowerCase() === 'must').map(([id]) => id);
   const unplacedAcs = mustAcs.filter((id) => !owner.acs.has(id));
-  if (unplacedAcs.length) errors.push(`${unplacedAcs.length} Must acceptance criteria are in no increment: ${unplacedAcs.slice(0, 12).join(', ')}${unplacedAcs.length > 12 ? ', ...' : ''}`);
+  if (unplacedAcs.length)
+    errors.push(
+      `${unplacedAcs.length} Must acceptance criteria are in no increment: ${unplacedAcs.slice(0, 12).join(', ')}${unplacedAcs.length > 12 ? ', ...' : ''}`,
+    );
   const unplacedOps = [...operationIds].filter((id) => !owner.operations.has(id));
-  if (unplacedOps.length) errors.push(`${unplacedOps.length} contract operations are in no increment: ${unplacedOps.slice(0, 12).join(', ')}${unplacedOps.length > 12 ? ', ...' : ''}`);
+  if (unplacedOps.length)
+    errors.push(
+      `${unplacedOps.length} contract operations are in no increment: ${unplacedOps.slice(0, 12).join(', ')}${unplacedOps.length > 12 ? ', ...' : ''}`,
+    );
   return { errors, owner, mustAcs };
 }
 
@@ -120,10 +143,24 @@ export function cumulative(scope, current) {
     upTo = ids.indexOf(current);
     if (upTo < 0) errors.push(`current increment "${current}" is not in ${SCOPE_FILE} (increments: ${ids.join(', ')})`);
   }
-  const result = { current, errors, acs: new Set(), operations: new Set(), stories: new Set(), plannedAcs: new Map(), plannedOperations: new Map() };
+  const result = {
+    current,
+    errors,
+    acs: new Set(),
+    operations: new Set(),
+    stories: new Set(),
+    plannedAcs: new Map(),
+    plannedOperations: new Map(),
+  };
   scope.increments.forEach((inc, index) => {
-    for (const [field, inScope, planned] of [['acs', result.acs, result.plannedAcs], ['operations', result.operations, result.plannedOperations], ['stories', result.stories, new Map()]])
-      for (const value of inc[field]) if (index <= upTo) inScope.add(value); else planned.set(value, inc.id);
+    for (const [field, inScope, planned] of [
+      ['acs', result.acs, result.plannedAcs],
+      ['operations', result.operations, result.plannedOperations],
+      ['stories', result.stories, new Map()],
+    ])
+      for (const value of inc[field])
+        if (index <= upTo) inScope.add(value);
+        else planned.set(value, inc.id);
   });
   return result;
 }
@@ -132,7 +169,10 @@ export function readCurrentIncrement(root, env = process.env) {
   if (env.GATE_INCREMENT) return env.GATE_INCREMENT;
   const state = join(root, '.factory/state.yaml');
   if (!existsSync(state)) return null;
-  const value = readFileSync(state, 'utf8').match(/^increment\s*:\s*(.*)$/m)?.[1]?.replace(/(^|\s)#.*$/, '').trim();
+  const value = readFileSync(state, 'utf8')
+    .match(/^increment\s*:\s*(.*)$/m)?.[1]
+    ?.replace(/(^|\s)#.*$/, '')
+    .trim();
   const clean = value ? unquote(value) : '';
   return clean === '' || clean === 'null' || clean === '~' || clean === 'none' ? null : clean;
 }
@@ -156,7 +196,9 @@ export function resolveScope(root = '.', env = process.env) {
   const mustInScope = validated.mustAcs.filter((id) => cum.acs.has(id)).length;
   const label = cum.current == null ? 'foundation only, no increment started' : `cumulative to ${cum.current}`;
   const summary = `scope: ${label} (${mustInScope} of ${validated.mustAcs.length} Must ACs, ${cum.operations.size} of ${specs.operationIds.size} operations)`;
-  const lines = [...specs.operationIds].sort().map((id) => `${id} ${cum.operations.has(id) ? 'in' : 'out'} ${cum.plannedOperations.get(id) ?? '-'}`);
+  const lines = [...specs.operationIds]
+    .sort()
+    .map((id) => `${id} ${cum.operations.has(id) ? 'in' : 'out'} ${cum.plannedOperations.get(id) ?? '-'}`);
   return { ...cum, summary, lines };
 }
 
