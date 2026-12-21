@@ -1,0 +1,26 @@
+# Cumulative slice scope (factory quality-gates.md §2b). Immutable after A2; the current increment lives in .factory/state.yaml (increment).
+increments:
+  0a: { stories: [US-01, US-02, US-03], acs: [AC-01.1, AC-01.2, AC-01.3, AC-01.4, AC-02.2, AC-02.3, AC-02.4, AC-02.6, AC-03.1, AC-03.2, AC-03.3, AC-03.4, AC-03.5, AC-03.6, AC-03.7],
+        operations: [getCsrfToken, login, logout, getCurrentUser, checkLink, setPasswordWithLink, getStudio, listStaffAccounts, inviteStaff, getStaffAccount] }
+  0b: { stories: [US-06, US-04, US-05], acs: [AC-06.1, AC-06.2, AC-06.3, AC-06.4, AC-06.5, AC-06.6, AC-04.2, AC-04.4, AC-04.5, AC-05.1, AC-05.2, AC-05.3],
+        operations: [requestPasswordReset, deactivateStaff, changeStaffRole] }
+  1a: { stories: [US-08, US-09, US-10], acs: [AC-08.1, AC-08.2, AC-08.3, AC-08.4, AC-08.5, AC-08.6, AC-08.7, AC-08.8, AC-09.1, AC-09.3, AC-09.4, AC-09.5, AC-09.6, AC-09.7, AC-10.1, AC-10.2, AC-10.3, AC-04.1, AC-04.3],
+        operations: [createClass, listTeachers, listSchedule, getClassDetails] }
+  1b: { stories: [US-11, US-12, US-07, US-13, US-14], acs: [AC-11.1, AC-11.2, AC-11.3, AC-11.4, AC-12.2, AC-12.3, AC-12.4, AC-12.5, AC-07.1, AC-07.2, AC-13.1, AC-13.2, AC-13.3, AC-14.1, AC-14.3, AC-02.1, AC-02.5],
+        operations: [listStaffClasses, getStaffClass, updateClass, deleteClass] }
+  2a: { stories: [US-40, US-15, US-16, US-17], acs: [AC-40.1, AC-40.2, AC-40.3, AC-40.4, AC-15.1, AC-15.2, AC-15.3, AC-15.4, AC-15.5, AC-16.1, AC-16.2, AC-16.3, AC-16.4, AC-17.1, AC-17.2, AC-17.3],
+        operations: [signUp, confirmEmail, resendEmailConfirmation] }
+  2b: { stories: [US-18, US-19], acs: [AC-18.1, AC-18.2, AC-18.3, AC-18.4, AC-18.5, AC-18.6, AC-18.7, AC-18.8, AC-18.9, AC-19.1, AC-12.1],
+        operations: [createMyBooking, getMyClassState] }
+  2c: { stories: [US-20, US-21, US-22, US-23], acs: [AC-20.3, AC-20.4, AC-20.5, AC-21.1, AC-21.2, AC-21.3, AC-21.4, AC-21.5, AC-22.1, AC-22.2, AC-22.3, AC-22.4, AC-23.1, AC-23.2, AC-23.3],
+        operations: [listMyBookingItems, getMyBooking, cancelMyBooking, getRoster, cancelBookingForCustomer] }
+  3a: { stories: [US-26, US-28, US-27], acs: [AC-26.1, AC-26.2, AC-26.3, AC-26.4, AC-26.5, AC-26.6, AC-26.7, AC-26.8, AC-26.9, AC-28.1, AC-28.2, AC-28.3, AC-28.4, AC-28.5, AC-28.6, AC-28.7, AC-28.8, AC-27.1, AC-27.2, AC-27.3, AC-09.2, AC-19.2, AC-19.3, AC-20.1],
+        operations: [joinWaitlist, getMyWaitlistEntry, leaveWaitlist] }
+  3b: { stories: [US-29, US-30, US-31], acs: [AC-29.1, AC-29.2, AC-29.3, AC-29.4, AC-30.1, AC-30.2, AC-30.3, AC-30.4, AC-31.1, AC-31.2, AC-31.3, AC-31.4, AC-14.2, AC-28.9],
+        operations: [cancelClass] }
+  3c: { stories: [US-32, US-33, US-24], acs: [AC-32.1, AC-32.2, AC-32.3, AC-33.1, AC-33.2, AC-33.3, AC-33.4, AC-33.5, AC-33.6, AC-33.7, AC-33.8, AC-24.1, AC-24.2, AC-24.3, AC-24.4, AC-24.5, AC-24.6, AC-20.2],
+        operations: [getClassWaitlist, markAttendance, searchCustomers, bookForCustomer, addToWaitlistForCustomer] }
+  4a: { stories: [US-37, US-36, US-25], acs: [AC-37.1, AC-37.2, AC-37.3, AC-37.4, AC-37.5, AC-36.1, AC-36.2, AC-36.3, AC-25.1, AC-25.2, AC-25.3],
+        operations: [closeMyAccount, downloadMyData, getMyProfile, updateMyProfile] }
+  4b: { stories: [US-38, US-39, US-34, US-35], acs: [AC-38.1, AC-38.2, AC-38.3, AC-39.1, AC-39.2, AC-39.3, AC-39.4, AC-39.5, AC-39.6, AC-34.1, AC-34.2, AC-34.3, AC-34.4, AC-35.1, AC-35.2, AC-35.3],
+        operations: [requestEmailChange, changePassword] }
