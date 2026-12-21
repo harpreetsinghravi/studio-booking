@@ -4,53 +4,167 @@ export type ClientOptions = {
     baseUrl: `${string}://${string}/api/v1` | (string & {});
 };
 
-export type Role = 'ADMIN' | 'USER';
+export type Role = 'CUSTOMER' | 'TEACHER' | 'ADMIN';
 
-export type UserStatus = 'ACTIVE' | 'LOCKED' | 'DISABLED';
+export type StaffRole = 'TEACHER' | 'ADMIN';
+
+export type AccountStatus = 'UNCONFIRMED' | 'ACTIVE' | 'INVITED' | 'DEACTIVATED';
+
+export type StaffStatus = 'INVITED' | 'ACTIVE' | 'DEACTIVATED';
+
+export type ClassStatus = 'SCHEDULED' | 'CANCELLED';
+
+/**
+ * AVAILABLE (seats left), FULL (0 seats left, Scheduled) or CANCELLED
+ */
+export type Availability = 'AVAILABLE' | 'FULL' | 'CANCELLED';
+
+export type ClassPeriod = 'UPCOMING' | 'RECENT';
+
+export type BookingStatus = 'CONFIRMED' | 'CANCELLED_BY_CUSTOMER' | 'CANCELLED_BY_STAFF' | 'CANCELLED_BY_STUDIO';
+
+export type BookingSource = 'SELF' | 'STAFF' | 'PROMOTION';
+
+export type WaitlistStatus = 'WAITING' | 'PROMOTED' | 'LEFT' | 'NOT_PROMOTED' | 'CANCELLED_BY_STUDIO';
+
+export type AttendanceValue = 'ATTENDED' | 'NO_SHOW';
+
+export type LinkPurpose = 'CONFIRM_EMAIL' | 'RESET_PASSWORD' | 'SET_PASSWORD' | 'CHANGE_EMAIL';
+
+export type LinkState = 'VALID' | 'EXPIRED' | 'USED' | 'SUPERSEDED' | 'INVALID';
+
+export type MyItemScope = 'UPCOMING' | 'PAST';
+
+export type MyItemKind = 'BOOKING' | 'WAITLIST_ENTRY';
+
+export type Email = string;
+
+export type PersonName = string;
+
+export type Phone = string;
+
+/**
+ * 15 to 64 characters, any characters, not on the blocklist (FR-22, NFR-10)
+ */
+export type NewPassword = string;
+
+/**
+ * US dollars as a decimal string, 0.00 to 999.99
+ */
+export type MoneyUsd = string;
+
+/**
+ * Studio wall-clock date and time (America/New_York), no offset, for example 2027-01-12T18:30
+ */
+export type StudioLocalDateTime = string;
 
 export type LoginRequest = {
-    email: string;
+    email: Email;
     password: string;
 };
 
 export type CurrentUser = {
     id: string;
+    name: string;
     email: string;
-    displayName: string;
-    roles: Array<Role>;
+    role: Role;
+    status: AccountStatus;
 };
 
-export type User = {
+export type SignUpRequest = {
+    name: PersonName;
+    email: Email;
+    password: NewPassword;
+    phone?: Phone | null;
+    /**
+     * Must be true ("I am 18 or older"); false answers 400 with code adult-required (FR-10)
+     */
+    adultConfirmed: boolean;
+};
+
+export type SignUpResponse = {
     id: string;
-    email: string;
-    displayName: string;
-    roles: Array<Role>;
-    status: UserStatus;
-    createdAt: string;
-    updatedAt: string;
-    version: number;
+    status: AccountStatus;
 };
 
-export type UserSummary = {
+export type TokenRequest = {
+    token: string;
+};
+
+export type LinkCheckResponse = {
+    state: LinkState;
+    /**
+     * Absent when state is INVALID
+     */
+    purpose?: LinkPurpose;
+    expiresAt?: string;
+};
+
+export type EmailConfirmationResponse = {
+    outcome: 'CONFIRMED' | 'ALREADY_CONFIRMED';
+    purpose: 'CONFIRM_EMAIL' | 'CHANGE_EMAIL';
+};
+
+export type ResendConfirmationRequest = {
+    token?: string;
+};
+
+export type PasswordResetRequest = {
+    email: Email;
+};
+
+export type SetPasswordRequest = {
+    token: string;
+    newPassword: NewPassword;
+};
+
+export type ChangePasswordRequest = {
+    currentPassword: string;
+    newPassword: NewPassword;
+};
+
+export type Studio = {
+    name: string;
+    addressLines: Array<string>;
+    phone: string;
+    email: string;
+    /**
+     * IANA zone of studio time
+     */
+    timeZone: string;
+};
+
+export type ClassSummary = {
     id: string;
-    email: string;
-    displayName: string;
-    roles: Array<Role>;
-    status: UserStatus;
-    createdAt: string;
+    title: string;
+    startAt: string;
+    startLocal: StudioLocalDateTime;
+    endAt: string;
+    durationMinutes: number;
+    teacherName: string;
+    capacity: number;
+    seatsLeft: number;
+    status: ClassStatus;
+    availability: Availability;
+    /**
+     * True while the class is Full, Scheduled and before its promotion cut-off (FR-03)
+     */
+    waitlistOpen: boolean;
 };
 
-export type CreateUserRequest = {
-    email: string;
-    displayName: string;
-    roles: Array<Role>;
-    initialPassword: string;
-};
-
-export type UpdateUserRequest = {
-    displayName: string;
-    roles: Array<Role>;
-    status: UserStatus;
+export type ClassDetails = ClassSummary & {
+    description: string;
+    priceUsd?: MoneyUsd | null;
+    started: boolean;
+    promotionCutoff: string;
+    /**
+     * start minus 24 hours (FR-05, RULE-04)
+     */
+    cancelByIfBookedNow: string;
+    /**
+     * False once the cancel-by time has passed; the SPA then shows the FR-32 warning
+     */
+    cancellableOnlineIfBookedNow: boolean;
 };
 
 export type PageMetadata = {
@@ -60,35 +174,401 @@ export type PageMetadata = {
     totalPages: number;
 };
 
-export type UserPage = {
-    content: Array<UserSummary>;
+export type PageClassSummary = {
+    content: Array<ClassSummary>;
     page: PageMetadata;
+};
+
+export type ClassRef = {
+    id: string;
+    title: string;
+    startAt: string;
+    endAt: string;
+    teacherName: string;
+    status: ClassStatus;
+};
+
+export type MyProfile = {
+    id: string;
+    name: string;
+    email: string;
+    phone?: string | null;
+    status: AccountStatus;
+    /**
+     * New address waiting for confirmation (FR-24), if any
+     */
+    pendingEmail?: string | null;
+    createdAt: string;
+    version: number;
+};
+
+export type UpdateMyProfileRequest = {
+    name: PersonName;
+    phone?: Phone | null;
+};
+
+export type EmailChangeRequest = {
+    newEmail: Email;
+};
+
+export type CloseAccountRequest = {
+    password: string;
+};
+
+export type MyBooking = {
+    id: string;
+    classInfo: ClassRef;
+    status: BookingStatus;
+    source: BookingSource;
+    bookedAt: string;
+    /**
+     * Last moment the customer may cancel online, inclusive (FR-36)
+     */
+    cancelBy: string;
+    /**
+     * Confirmed and now is at or before cancelBy (server time of the response)
+     */
+    cancellableOnline: boolean;
+    cancelledAt?: string | null;
+    attendance?: AttendanceValue | null;
+};
+
+export type MyWaitlistEntry = {
+    id: string;
+    classInfo: ClassRef;
+    status: WaitlistStatus;
+    /**
+     * 1-based position while Waiting; null otherwise
+     */
+    position?: number | null;
+    joinedAt: string;
+    endedAt?: string | null;
+    promotedBookingId?: string | null;
+};
+
+export type MyClassState = {
+    classId: string;
+    /**
+     * The caller's Confirmed booking for this class, if any
+     */
+    booking: MyBooking | null;
+    /**
+     * The caller's Waiting entry for this class, if any
+     */
+    waitlistEntry: MyWaitlistEntry | null;
+};
+
+export type MyBookingItem = {
+    kind: MyItemKind;
+    id: string;
+    classInfo: ClassRef;
+    /**
+     * The class start (list order)
+     */
+    sortAt: string;
+    /**
+     * Present when kind is BOOKING
+     */
+    booking?: MyBooking | null;
+    /**
+     * Present when kind is WAITLIST_ENTRY
+     */
+    waitlistEntry?: MyWaitlistEntry | null;
+};
+
+export type PageMyBookingItem = {
+    content: Array<MyBookingItem>;
+    page: PageMetadata;
+};
+
+export type CreateBookingRequest = {
+    classId: string;
+};
+
+export type JoinWaitlistRequest = {
+    classId: string;
+};
+
+export type MyDataExport = {
+    exportedAt: string;
+    account: {
+        id: string;
+        name: string;
+        email: string;
+        phone?: string | null;
+        status: AccountStatus;
+        signedUpAt: string;
+        adultConfirmedAt?: string;
+        emailConfirmedAt?: string | null;
+        lastSignInAt?: string | null;
+        deletionDueAt?: string | null;
+    };
+    bookings: Array<MyBooking>;
+    waitlistEntries: Array<MyWaitlistEntry>;
+    attendanceMarks: Array<{
+        bookingId: string;
+        classTitle: string;
+        classStartAt: string;
+        value: AttendanceValue;
+    }>;
+};
+
+export type ClassInput = {
+    title: string;
+    description: string;
+    startLocal: StudioLocalDateTime;
+    durationMinutes: number;
+    teacherId: string;
+    capacity: number;
+    priceUsd?: MoneyUsd | null;
+};
+
+export type StaffClassListItem = {
+    id: string;
+    title: string;
+    startAt: string;
+    startLocal: StudioLocalDateTime;
+    durationMinutes: number;
+    teacherName: string;
+    capacity: number;
+    confirmedCount: number;
+    waitingCount: number;
+    status: ClassStatus;
+    started: boolean;
+};
+
+export type PageStaffClassListItem = {
+    content: Array<StaffClassListItem>;
+    page: PageMetadata;
+};
+
+export type StaffClass = {
+    id: string;
+    title: string;
+    description: string;
+    startAt: string;
+    startLocal: StudioLocalDateTime;
+    endAt: string;
+    durationMinutes: number;
+    teacherId: string;
+    teacherName: string;
+    capacity: number;
+    priceUsd?: MoneyUsd | null;
+    status: ClassStatus;
+    confirmedCount: number;
+    waitingCount: number;
+    /**
+     * A booking or waitlist entry has ever existed (delete not allowed, FR-66)
+     */
+    hasHistory: boolean;
+    /**
+     * Start and duration are locked because someone is booked or waiting (FR-60)
+     */
+    timeLocked: boolean;
+    started: boolean;
+    promotionCutoff: string;
+    cancelledAt?: string | null;
+    createdAt: string;
+    updatedAt: string;
+    version: number;
+};
+
+export type CancelClassResponse = {
+    classId: string;
+    status: ClassStatus;
+    cancelledBookings: number;
+    cancelledWaitlistEntries: number;
+};
+
+export type CustomerContact = {
+    id: string;
+    name: string;
+    email: string;
+    phone?: string | null;
+};
+
+export type AttendanceWindow = {
+    opensAt: string;
+    closesAt: string;
+    open: boolean;
+};
+
+export type RosterBooking = {
+    bookingId: string;
+    /**
+     * Null when the record has been anonymised ("Former customer")
+     */
+    customer: CustomerContact | null;
+    bookedAt: string;
+    source: BookingSource;
+    attendance: AttendanceValue | null;
+};
+
+export type Roster = {
+    classInfo: StaffClassListItem;
+    bookings: Array<RosterBooking>;
+    attendanceWindow: AttendanceWindow;
+};
+
+export type RosterWaitlistEntry = {
+    entryId: string;
+    position: number;
+    customer: CustomerContact | null;
+    joinedAt: string;
+    source: 'SELF' | 'STAFF';
+};
+
+export type PageRosterWaitlistEntry = {
+    content: Array<RosterWaitlistEntry>;
+    page: PageMetadata;
+};
+
+export type StaffBookingRequest = {
+    customerId: string;
+};
+
+export type StaffBooking = {
+    id: string;
+    classId: string;
+    customer: CustomerContact | null;
+    status: BookingStatus;
+    source: BookingSource;
+    bookedAt: string;
+    cancelBy: string;
+    cancelledAt?: string | null;
+};
+
+export type AttendanceRequest = {
+    value: AttendanceValue;
+};
+
+export type AttendanceMark = {
+    bookingId: string;
+    value: AttendanceValue;
+    firstMarkedAt: string;
+    updatedAt: string;
+};
+
+export type CustomerMatch = {
+    id: string;
+    name: string;
+    email: string;
+};
+
+export type CustomerSearchResult = {
+    content: Array<CustomerMatch>;
+};
+
+export type TeacherOption = {
+    id: string;
+    name: string;
+    role: StaffRole;
+};
+
+export type TeacherList = {
+    content: Array<TeacherOption>;
+};
+
+export type StaffAccount = {
+    id: string;
+    name: string;
+    /**
+     * Null once deactivated (FR-77)
+     */
+    email: string | null;
+    role: StaffRole;
+    status: StaffStatus;
+    createdAt: string;
+    deactivatedAt?: string | null;
+    version: number;
+};
+
+export type PageStaffAccount = {
+    content: Array<StaffAccount>;
+    page: PageMetadata;
+};
+
+export type InviteStaffRequest = {
+    name: PersonName;
+    email: Email;
+    role: StaffRole;
+};
+
+export type ChangeStaffRoleRequest = {
+    role: StaffRole;
 };
 
 export type FieldError = {
     field: string;
     message: string;
+    /**
+     * Stable code, e.g. required, min-length, max-length, pattern, range, step, email, common-password, adult-required, start-in-past, nonexistent-local-time, ambiguous-local-time, teacher-not-active
+     */
     code: string;
 };
 
 export type ProblemDetail = {
+    /**
+     * Stable URI (app.problems.base-uri + slug). Generic: bad-request, validation, unauthenticated, session-ended, forbidden, csrf-token, not-found, stale-version, if-match-required, rate-limited, busy, internal-error. Auth: invalid-credentials, sign-in-locked, email-in-use, link-expired, link-used, link-superseded, link-invalid, wrong-password, email-not-confirmed. Booking: class-full, already-booked, already-waiting, seats-available, waitlist-closed, class-started, class-cancelled, too-late-to-cancel, entry-not-waiting, booking-not-confirmed, customer-not-active. Classes: time-locked, capacity-below-booked, class-has-history, attendance-window-not-open, attendance-window-closed. Staff: self-deactivation, last-admin, teaches-upcoming-classes.
+     */
     type: string;
     title: string;
     status: number;
+    /**
+     * Human-readable message; for refusals the exact wording of the AC (e.g. "This class has just filled up")
+     */
     detail?: string;
     instance?: string;
     correlationId?: string;
     errors?: Array<FieldError>;
+    /**
+     * sign-in-locked
+     */
+    retryAt?: string;
+    /**
+     * capacity-below-booked
+     */
+    lowestAllowed?: number;
+    /**
+     * too-late-to-cancel
+     */
+    studioPhone?: string;
+    /**
+     * already-booked or already-waiting (the caller's existing booking or entry)
+     */
+    existingId?: string;
+    /**
+     * class-full (whether joining the waitlist is offered, FR-28)
+     */
+    waitlistOpen?: boolean;
+    /**
+     * teaches-upcoming-classes
+     */
+    upcomingClassCount?: number;
+    /**
+     * attendance-window-not-open
+     */
+    markableFrom?: string;
+    /**
+     * attendance-window-closed
+     */
+    markableUntil?: string;
 };
 
-export type Id = string;
+export type ClassId = string;
+
+export type BookingId = string;
+
+export type EntryId = string;
+
+export type StaffId = string;
 
 export type Page = number;
 
 export type Size = number;
 
 /**
- * ETag of the version being edited (optimistic locking)
+ * ETag of the version being edited (optimistic locking); missing answers 428, stale 412
  */
 export type IfMatch = string;
 
@@ -101,8 +581,7 @@ export type GetCsrfTokenData = {
 
 export type GetCsrfTokenErrors = {
     /**
-     * RFC 9457 problem. `type` is a stable URI ending in a slug: unauthenticated, invalid-credentials, account-locked, forbidden, csrf-token, not-found, duplicate-email, stale-version, if-match-required, self-lockout, validation, bad-request, conflict, internal-error.
-     *
+     * 429 rate-limited (per-IP limits, NFR-12)
      */
     429: ProblemDetail;
 };
@@ -127,23 +606,25 @@ export type LoginData = {
 
 export type LoginErrors = {
     /**
-     * RFC 9457 problem with field errors
+     * 400 validation (field errors in errors[]) or bad-request (malformed body, unknown property)
      */
     400: ProblemDetail;
     /**
-     * RFC 9457 problem. `type` is a stable URI ending in a slug: unauthenticated, invalid-credentials, account-locked, forbidden, csrf-token, not-found, duplicate-email, stale-version, if-match-required, self-lockout, validation, bad-request, conflict, internal-error.
-     *
+     * 401 unauthenticated, session-ended or invalid-credentials
      */
     401: ProblemDetail;
     /**
-     * Missing or invalid CSRF token (login CSRF protection)
+     * 403 forbidden (role not allowed, FR-81; no data is returned), csrf-token (missing or invalid CSRF token), or email-not-confirmed (Unconfirmed customer booking or joining, FR-30)
      */
     403: ProblemDetail;
     /**
-     * RFC 9457 problem. `type` is a stable URI ending in a slug: unauthenticated, invalid-credentials, account-locked, forbidden, csrf-token, not-found, duplicate-email, stale-version, if-match-required, self-lockout, validation, bad-request, conflict, internal-error.
-     *
+     * 423 sign-in-locked; retryAt says when sign-in can be tried again (FR-17)
      */
     423: ProblemDetail;
+    /**
+     * 429 rate-limited (per-IP limits, NFR-12)
+     */
+    429: ProblemDetail;
 };
 
 export type LoginError = LoginErrors[keyof LoginErrors];
@@ -166,8 +647,7 @@ export type LogoutData = {
 
 export type LogoutErrors = {
     /**
-     * RFC 9457 problem. `type` is a stable URI ending in a slug: unauthenticated, invalid-credentials, account-locked, forbidden, csrf-token, not-found, duplicate-email, stale-version, if-match-required, self-lockout, validation, bad-request, conflict, internal-error.
-     *
+     * 403 forbidden (role not allowed, FR-81; no data is returned), csrf-token (missing or invalid CSRF token), or email-not-confirmed (Unconfirmed customer booking or joining, FR-30)
      */
     403: ProblemDetail;
 };
@@ -192,8 +672,7 @@ export type GetCurrentUserData = {
 
 export type GetCurrentUserErrors = {
     /**
-     * RFC 9457 problem. `type` is a stable URI ending in a slug: unauthenticated, invalid-credentials, account-locked, forbidden, csrf-token, not-found, duplicate-email, stale-version, if-match-required, self-lockout, validation, bad-request, conflict, internal-error.
-     *
+     * 401 unauthenticated, session-ended or invalid-credentials
      */
     401: ProblemDetail;
 };
@@ -209,187 +688,1627 @@ export type GetCurrentUserResponses = {
 
 export type GetCurrentUserResponse = GetCurrentUserResponses[keyof GetCurrentUserResponses];
 
-export type ListUsersData = {
+export type SignUpData = {
+    body: SignUpRequest;
+    path?: never;
+    query?: never;
+    url: '/auth/sign-up';
+};
+
+export type SignUpErrors = {
+    /**
+     * 400 validation (field errors in errors[]) or bad-request (malformed body, unknown property)
+     */
+    400: ProblemDetail;
+    /**
+     * 403 forbidden (role not allowed, FR-81; no data is returned), csrf-token (missing or invalid CSRF token), or email-not-confirmed (Unconfirmed customer booking or joining, FR-30)
+     */
+    403: ProblemDetail;
+    /**
+     * 409 state conflict (email-in-use, class-full, already-booked, already-waiting, seats-available)
+     */
+    409: ProblemDetail;
+    /**
+     * 429 rate-limited (per-IP limits, NFR-12)
+     */
+    429: ProblemDetail;
+};
+
+export type SignUpError = SignUpErrors[keyof SignUpErrors];
+
+export type SignUpResponses = {
+    /**
+     * Account created; confirmation email queued
+     */
+    201: SignUpResponse;
+};
+
+export type SignUpResponse2 = SignUpResponses[keyof SignUpResponses];
+
+export type CheckLinkData = {
+    body: TokenRequest;
+    path?: never;
+    query?: never;
+    url: '/auth/link-checks';
+};
+
+export type CheckLinkErrors = {
+    /**
+     * 400 validation (field errors in errors[]) or bad-request (malformed body, unknown property)
+     */
+    400: ProblemDetail;
+    /**
+     * 403 forbidden (role not allowed, FR-81; no data is returned), csrf-token (missing or invalid CSRF token), or email-not-confirmed (Unconfirmed customer booking or joining, FR-30)
+     */
+    403: ProblemDetail;
+    /**
+     * 429 rate-limited (per-IP limits, NFR-12)
+     */
+    429: ProblemDetail;
+};
+
+export type CheckLinkError = CheckLinkErrors[keyof CheckLinkErrors];
+
+export type CheckLinkResponses = {
+    /**
+     * Link state
+     */
+    200: LinkCheckResponse;
+};
+
+export type CheckLinkResponse = CheckLinkResponses[keyof CheckLinkResponses];
+
+export type ConfirmEmailData = {
+    body: TokenRequest;
+    path?: never;
+    query?: never;
+    url: '/auth/email-confirmations';
+};
+
+export type ConfirmEmailErrors = {
+    /**
+     * 400 validation (field errors in errors[]) or bad-request (malformed body, unknown property)
+     */
+    400: ProblemDetail;
+    /**
+     * 403 forbidden (role not allowed, FR-81; no data is returned), csrf-token (missing or invalid CSRF token), or email-not-confirmed (Unconfirmed customer booking or joining, FR-30)
+     */
+    403: ProblemDetail;
+    /**
+     * 409 state conflict (email-in-use, class-full, already-booked, already-waiting, seats-available)
+     */
+    409: ProblemDetail;
+    /**
+     * 422 business rule refused the change (slug in type; see Problem)
+     */
+    422: ProblemDetail;
+    /**
+     * 429 rate-limited (per-IP limits, NFR-12)
+     */
+    429: ProblemDetail;
+};
+
+export type ConfirmEmailError = ConfirmEmailErrors[keyof ConfirmEmailErrors];
+
+export type ConfirmEmailResponses = {
+    /**
+     * Outcome
+     */
+    200: EmailConfirmationResponse;
+};
+
+export type ConfirmEmailResponse = ConfirmEmailResponses[keyof ConfirmEmailResponses];
+
+export type ResendEmailConfirmationData = {
+    body?: ResendConfirmationRequest;
+    path?: never;
+    query?: never;
+    url: '/auth/email-confirmations/resend';
+};
+
+export type ResendEmailConfirmationErrors = {
+    /**
+     * 400 validation (field errors in errors[]) or bad-request (malformed body, unknown property)
+     */
+    400: ProblemDetail;
+    /**
+     * 403 forbidden (role not allowed, FR-81; no data is returned), csrf-token (missing or invalid CSRF token), or email-not-confirmed (Unconfirmed customer booking or joining, FR-30)
+     */
+    403: ProblemDetail;
+    /**
+     * 429 rate-limited (per-IP limits, NFR-12)
+     */
+    429: ProblemDetail;
+};
+
+export type ResendEmailConfirmationError = ResendEmailConfirmationErrors[keyof ResendEmailConfirmationErrors];
+
+export type ResendEmailConfirmationResponses = {
+    /**
+     * Accepted; a new link is sent if the account is still Unconfirmed
+     */
+    202: unknown;
+};
+
+export type RequestPasswordResetData = {
+    body: PasswordResetRequest;
+    path?: never;
+    query?: never;
+    url: '/auth/password-resets';
+};
+
+export type RequestPasswordResetErrors = {
+    /**
+     * 400 validation (field errors in errors[]) or bad-request (malformed body, unknown property)
+     */
+    400: ProblemDetail;
+    /**
+     * 403 forbidden (role not allowed, FR-81; no data is returned), csrf-token (missing or invalid CSRF token), or email-not-confirmed (Unconfirmed customer booking or joining, FR-30)
+     */
+    403: ProblemDetail;
+    /**
+     * 429 rate-limited (per-IP limits, NFR-12)
+     */
+    429: ProblemDetail;
+};
+
+export type RequestPasswordResetError = RequestPasswordResetErrors[keyof RequestPasswordResetErrors];
+
+export type RequestPasswordResetResponses = {
+    /**
+     * Accepted; a 60-minute link is sent only to an Active account
+     */
+    202: unknown;
+};
+
+export type SetPasswordWithLinkData = {
+    body: SetPasswordRequest;
+    path?: never;
+    query?: never;
+    url: '/auth/password-sets';
+};
+
+export type SetPasswordWithLinkErrors = {
+    /**
+     * 400 validation (field errors in errors[]) or bad-request (malformed body, unknown property)
+     */
+    400: ProblemDetail;
+    /**
+     * 403 forbidden (role not allowed, FR-81; no data is returned), csrf-token (missing or invalid CSRF token), or email-not-confirmed (Unconfirmed customer booking or joining, FR-30)
+     */
+    403: ProblemDetail;
+    /**
+     * 422 business rule refused the change (slug in type; see Problem)
+     */
+    422: ProblemDetail;
+    /**
+     * 429 rate-limited (per-IP limits, NFR-12)
+     */
+    429: ProblemDetail;
+};
+
+export type SetPasswordWithLinkError = SetPasswordWithLinkErrors[keyof SetPasswordWithLinkErrors];
+
+export type SetPasswordWithLinkResponses = {
+    /**
+     * Password set
+     */
+    204: void;
+};
+
+export type SetPasswordWithLinkResponse = SetPasswordWithLinkResponses[keyof SetPasswordWithLinkResponses];
+
+export type ChangePasswordData = {
+    body: ChangePasswordRequest;
+    path?: never;
+    query?: never;
+    url: '/auth/password-change';
+};
+
+export type ChangePasswordErrors = {
+    /**
+     * 400 validation (field errors in errors[]) or bad-request (malformed body, unknown property)
+     */
+    400: ProblemDetail;
+    /**
+     * 401 unauthenticated, session-ended or invalid-credentials
+     */
+    401: ProblemDetail;
+    /**
+     * 403 forbidden (role not allowed, FR-81; no data is returned), csrf-token (missing or invalid CSRF token), or email-not-confirmed (Unconfirmed customer booking or joining, FR-30)
+     */
+    403: ProblemDetail;
+    /**
+     * 422 business rule refused the change (slug in type; see Problem)
+     */
+    422: ProblemDetail;
+};
+
+export type ChangePasswordError = ChangePasswordErrors[keyof ChangePasswordErrors];
+
+export type ChangePasswordResponses = {
+    /**
+     * Changed; this session continues, other sessions end
+     */
+    204: void;
+};
+
+export type ChangePasswordResponse = ChangePasswordResponses[keyof ChangePasswordResponses];
+
+export type GetStudioData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/studio';
+};
+
+export type GetStudioErrors = {
+    /**
+     * 429 rate-limited (per-IP limits, NFR-12)
+     */
+    429: ProblemDetail;
+};
+
+export type GetStudioError = GetStudioErrors[keyof GetStudioErrors];
+
+export type GetStudioResponses = {
+    /**
+     * Studio information
+     */
+    200: Studio;
+};
+
+export type GetStudioResponse = GetStudioResponses[keyof GetStudioResponses];
+
+export type ListScheduleData = {
     body?: never;
     path?: never;
     query?: {
         page?: number;
         size?: number;
-        sort?: 'displayName,asc' | 'displayName,desc' | 'email,asc' | 'email,desc' | 'createdAt,desc' | 'createdAt,asc';
-        /**
-         * Case-insensitive search in display name and email
-         */
-        q?: string;
-        role?: Role;
-        status?: UserStatus;
     };
-    url: '/users';
+    url: '/classes';
 };
 
-export type ListUsersErrors = {
+export type ListScheduleErrors = {
     /**
-     * RFC 9457 problem with field errors
+     * 400 validation (field errors in errors[]) or bad-request (malformed body, unknown property)
      */
     400: ProblemDetail;
-    /**
-     * RFC 9457 problem. `type` is a stable URI ending in a slug: unauthenticated, invalid-credentials, account-locked, forbidden, csrf-token, not-found, duplicate-email, stale-version, if-match-required, self-lockout, validation, bad-request, conflict, internal-error.
-     *
-     */
-    401: ProblemDetail;
-    /**
-     * RFC 9457 problem. `type` is a stable URI ending in a slug: unauthenticated, invalid-credentials, account-locked, forbidden, csrf-token, not-found, duplicate-email, stale-version, if-match-required, self-lockout, validation, bad-request, conflict, internal-error.
-     *
-     */
-    403: ProblemDetail;
 };
 
-export type ListUsersError = ListUsersErrors[keyof ListUsersErrors];
+export type ListScheduleError = ListScheduleErrors[keyof ListScheduleErrors];
 
-export type ListUsersResponses = {
+export type ListScheduleResponses = {
     /**
-     * A page of users
+     * A page of upcoming classes
      */
-    200: UserPage;
+    200: PageClassSummary;
 };
 
-export type ListUsersResponse = ListUsersResponses[keyof ListUsersResponses];
+export type ListScheduleResponse = ListScheduleResponses[keyof ListScheduleResponses];
 
-export type CreateUserData = {
-    body: CreateUserRequest;
-    path?: never;
-    query?: never;
-    url: '/users';
-};
-
-export type CreateUserErrors = {
-    /**
-     * RFC 9457 problem with field errors
-     */
-    400: ProblemDetail;
-    /**
-     * RFC 9457 problem. `type` is a stable URI ending in a slug: unauthenticated, invalid-credentials, account-locked, forbidden, csrf-token, not-found, duplicate-email, stale-version, if-match-required, self-lockout, validation, bad-request, conflict, internal-error.
-     *
-     */
-    401: ProblemDetail;
-    /**
-     * RFC 9457 problem. `type` is a stable URI ending in a slug: unauthenticated, invalid-credentials, account-locked, forbidden, csrf-token, not-found, duplicate-email, stale-version, if-match-required, self-lockout, validation, bad-request, conflict, internal-error.
-     *
-     */
-    403: ProblemDetail;
-    /**
-     * RFC 9457 problem. `type` is a stable URI ending in a slug: unauthenticated, invalid-credentials, account-locked, forbidden, csrf-token, not-found, duplicate-email, stale-version, if-match-required, self-lockout, validation, bad-request, conflict, internal-error.
-     *
-     */
-    409: ProblemDetail;
-};
-
-export type CreateUserError = CreateUserErrors[keyof CreateUserErrors];
-
-export type CreateUserResponses = {
-    /**
-     * Created
-     */
-    201: User;
-};
-
-export type CreateUserResponse = CreateUserResponses[keyof CreateUserResponses];
-
-export type GetUserData = {
+export type GetClassDetailsData = {
     body?: never;
     path: {
-        id: string;
+        classId: string;
     };
     query?: never;
-    url: '/users/{id}';
+    url: '/classes/{classId}';
 };
 
-export type GetUserErrors = {
+export type GetClassDetailsErrors = {
     /**
-     * RFC 9457 problem. `type` is a stable URI ending in a slug: unauthenticated, invalid-credentials, account-locked, forbidden, csrf-token, not-found, duplicate-email, stale-version, if-match-required, self-lockout, validation, bad-request, conflict, internal-error.
-     *
-     */
-    401: ProblemDetail;
-    /**
-     * RFC 9457 problem. `type` is a stable URI ending in a slug: unauthenticated, invalid-credentials, account-locked, forbidden, csrf-token, not-found, duplicate-email, stale-version, if-match-required, self-lockout, validation, bad-request, conflict, internal-error.
-     *
-     */
-    403: ProblemDetail;
-    /**
-     * RFC 9457 problem. `type` is a stable URI ending in a slug: unauthenticated, invalid-credentials, account-locked, forbidden, csrf-token, not-found, duplicate-email, stale-version, if-match-required, self-lockout, validation, bad-request, conflict, internal-error.
-     *
+     * 404 not-found; also used for records that exist but are not the caller's (FR-35)
      */
     404: ProblemDetail;
 };
 
-export type GetUserError = GetUserErrors[keyof GetUserErrors];
+export type GetClassDetailsError = GetClassDetailsErrors[keyof GetClassDetailsErrors];
 
-export type GetUserResponses = {
+export type GetClassDetailsResponses = {
     /**
-     * The user
+     * Class details
      */
-    200: User;
+    200: ClassDetails;
 };
 
-export type GetUserResponse = GetUserResponses[keyof GetUserResponses];
+export type GetClassDetailsResponse = GetClassDetailsResponses[keyof GetClassDetailsResponses];
 
-export type UpdateUserData = {
-    body: UpdateUserRequest;
+export type GetMyProfileData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/me/profile';
+};
+
+export type GetMyProfileErrors = {
+    /**
+     * 401 unauthenticated, session-ended or invalid-credentials
+     */
+    401: ProblemDetail;
+    /**
+     * 403 forbidden (role not allowed, FR-81; no data is returned), csrf-token (missing or invalid CSRF token), or email-not-confirmed (Unconfirmed customer booking or joining, FR-30)
+     */
+    403: ProblemDetail;
+};
+
+export type GetMyProfileError = GetMyProfileErrors[keyof GetMyProfileErrors];
+
+export type GetMyProfileResponses = {
+    /**
+     * Profile
+     */
+    200: MyProfile;
+};
+
+export type GetMyProfileResponse = GetMyProfileResponses[keyof GetMyProfileResponses];
+
+export type UpdateMyProfileData = {
+    body: UpdateMyProfileRequest;
     headers: {
         /**
-         * ETag of the version being edited (optimistic locking)
+         * ETag of the version being edited (optimistic locking); missing answers 428, stale 412
          */
         'If-Match': string;
     };
-    path: {
-        id: string;
-    };
+    path?: never;
     query?: never;
-    url: '/users/{id}';
+    url: '/me/profile';
 };
 
-export type UpdateUserErrors = {
+export type UpdateMyProfileErrors = {
     /**
-     * RFC 9457 problem with field errors
+     * 400 validation (field errors in errors[]) or bad-request (malformed body, unknown property)
      */
     400: ProblemDetail;
     /**
-     * RFC 9457 problem. `type` is a stable URI ending in a slug: unauthenticated, invalid-credentials, account-locked, forbidden, csrf-token, not-found, duplicate-email, stale-version, if-match-required, self-lockout, validation, bad-request, conflict, internal-error.
-     *
+     * 401 unauthenticated, session-ended or invalid-credentials
      */
     401: ProblemDetail;
     /**
-     * RFC 9457 problem. `type` is a stable URI ending in a slug: unauthenticated, invalid-credentials, account-locked, forbidden, csrf-token, not-found, duplicate-email, stale-version, if-match-required, self-lockout, validation, bad-request, conflict, internal-error.
-     *
+     * 403 forbidden (role not allowed, FR-81; no data is returned), csrf-token (missing or invalid CSRF token), or email-not-confirmed (Unconfirmed customer booking or joining, FR-30)
      */
     403: ProblemDetail;
     /**
-     * RFC 9457 problem. `type` is a stable URI ending in a slug: unauthenticated, invalid-credentials, account-locked, forbidden, csrf-token, not-found, duplicate-email, stale-version, if-match-required, self-lockout, validation, bad-request, conflict, internal-error.
-     *
-     */
-    404: ProblemDetail;
-    /**
-     * RFC 9457 problem. `type` is a stable URI ending in a slug: unauthenticated, invalid-credentials, account-locked, forbidden, csrf-token, not-found, duplicate-email, stale-version, if-match-required, self-lockout, validation, bad-request, conflict, internal-error.
-     *
+     * 412 stale-version (If-Match does not match the current version)
      */
     412: ProblemDetail;
     /**
-     * Business rule violated (e.g. removing your own ADMIN role or deactivating yourself)
-     */
-    422: ProblemDetail;
-    /**
-     * RFC 9457 problem. `type` is a stable URI ending in a slug: unauthenticated, invalid-credentials, account-locked, forbidden, csrf-token, not-found, duplicate-email, stale-version, if-match-required, self-lockout, validation, bad-request, conflict, internal-error.
-     *
+     * 428 if-match-required
      */
     428: ProblemDetail;
 };
 
-export type UpdateUserError = UpdateUserErrors[keyof UpdateUserErrors];
+export type UpdateMyProfileError = UpdateMyProfileErrors[keyof UpdateMyProfileErrors];
 
-export type UpdateUserResponses = {
+export type UpdateMyProfileResponses = {
     /**
      * Updated
      */
-    200: User;
+    200: MyProfile;
 };
 
-export type UpdateUserResponse = UpdateUserResponses[keyof UpdateUserResponses];
+export type UpdateMyProfileResponse = UpdateMyProfileResponses[keyof UpdateMyProfileResponses];
+
+export type RequestEmailChangeData = {
+    body: EmailChangeRequest;
+    path?: never;
+    query?: never;
+    url: '/me/email-change';
+};
+
+export type RequestEmailChangeErrors = {
+    /**
+     * 400 validation (field errors in errors[]) or bad-request (malformed body, unknown property)
+     */
+    400: ProblemDetail;
+    /**
+     * 401 unauthenticated, session-ended or invalid-credentials
+     */
+    401: ProblemDetail;
+    /**
+     * 403 forbidden (role not allowed, FR-81; no data is returned), csrf-token (missing or invalid CSRF token), or email-not-confirmed (Unconfirmed customer booking or joining, FR-30)
+     */
+    403: ProblemDetail;
+    /**
+     * 409 state conflict (email-in-use, class-full, already-booked, already-waiting, seats-available)
+     */
+    409: ProblemDetail;
+    /**
+     * 429 rate-limited (per-IP limits, NFR-12)
+     */
+    429: ProblemDetail;
+};
+
+export type RequestEmailChangeError = RequestEmailChangeErrors[keyof RequestEmailChangeErrors];
+
+export type RequestEmailChangeResponses = {
+    /**
+     * Confirmation link queued to the new address
+     */
+    202: unknown;
+};
+
+export type DownloadMyDataData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/me/data-export';
+};
+
+export type DownloadMyDataErrors = {
+    /**
+     * 401 unauthenticated, session-ended or invalid-credentials
+     */
+    401: ProblemDetail;
+    /**
+     * 403 forbidden (role not allowed, FR-81; no data is returned), csrf-token (missing or invalid CSRF token), or email-not-confirmed (Unconfirmed customer booking or joining, FR-30)
+     */
+    403: ProblemDetail;
+};
+
+export type DownloadMyDataError = DownloadMyDataErrors[keyof DownloadMyDataErrors];
+
+export type DownloadMyDataResponses = {
+    /**
+     * JSON file (Content-Disposition attachment; Cache-Control no-store)
+     */
+    200: MyDataExport;
+};
+
+export type DownloadMyDataResponse = DownloadMyDataResponses[keyof DownloadMyDataResponses];
+
+export type CloseMyAccountData = {
+    body: CloseAccountRequest;
+    path?: never;
+    query?: never;
+    url: '/me/closure';
+};
+
+export type CloseMyAccountErrors = {
+    /**
+     * 400 validation (field errors in errors[]) or bad-request (malformed body, unknown property)
+     */
+    400: ProblemDetail;
+    /**
+     * 401 unauthenticated, session-ended or invalid-credentials
+     */
+    401: ProblemDetail;
+    /**
+     * 403 forbidden (role not allowed, FR-81; no data is returned), csrf-token (missing or invalid CSRF token), or email-not-confirmed (Unconfirmed customer booking or joining, FR-30)
+     */
+    403: ProblemDetail;
+    /**
+     * 422 business rule refused the change (slug in type; see Problem)
+     */
+    422: ProblemDetail;
+    /**
+     * 503 busy; the class was locked by other requests for too long (ADR-001); retry shortly
+     */
+    503: ProblemDetail;
+};
+
+export type CloseMyAccountError = CloseMyAccountErrors[keyof CloseMyAccountErrors];
+
+export type CloseMyAccountResponses = {
+    /**
+     * Closed; the session cookie is cleared
+     */
+    204: void;
+};
+
+export type CloseMyAccountResponse = CloseMyAccountResponses[keyof CloseMyAccountResponses];
+
+export type ListMyBookingItemsData = {
+    body?: never;
+    path?: never;
+    query: {
+        scope: MyItemScope;
+        page?: number;
+        size?: number;
+    };
+    url: '/me/booking-items';
+};
+
+export type ListMyBookingItemsErrors = {
+    /**
+     * 400 validation (field errors in errors[]) or bad-request (malformed body, unknown property)
+     */
+    400: ProblemDetail;
+    /**
+     * 401 unauthenticated, session-ended or invalid-credentials
+     */
+    401: ProblemDetail;
+    /**
+     * 403 forbidden (role not allowed, FR-81; no data is returned), csrf-token (missing or invalid CSRF token), or email-not-confirmed (Unconfirmed customer booking or joining, FR-30)
+     */
+    403: ProblemDetail;
+};
+
+export type ListMyBookingItemsError = ListMyBookingItemsErrors[keyof ListMyBookingItemsErrors];
+
+export type ListMyBookingItemsResponses = {
+    /**
+     * A page of items
+     */
+    200: PageMyBookingItem;
+};
+
+export type ListMyBookingItemsResponse = ListMyBookingItemsResponses[keyof ListMyBookingItemsResponses];
+
+export type GetMyClassStateData = {
+    body?: never;
+    path: {
+        classId: string;
+    };
+    query?: never;
+    url: '/me/class-states/{classId}';
+};
+
+export type GetMyClassStateErrors = {
+    /**
+     * 401 unauthenticated, session-ended or invalid-credentials
+     */
+    401: ProblemDetail;
+    /**
+     * 403 forbidden (role not allowed, FR-81; no data is returned), csrf-token (missing or invalid CSRF token), or email-not-confirmed (Unconfirmed customer booking or joining, FR-30)
+     */
+    403: ProblemDetail;
+    /**
+     * 404 not-found; also used for records that exist but are not the caller's (FR-35)
+     */
+    404: ProblemDetail;
+};
+
+export type GetMyClassStateError = GetMyClassStateErrors[keyof GetMyClassStateErrors];
+
+export type GetMyClassStateResponses = {
+    /**
+     * Own state (both fields null if none)
+     */
+    200: MyClassState;
+};
+
+export type GetMyClassStateResponse = GetMyClassStateResponses[keyof GetMyClassStateResponses];
+
+export type CreateMyBookingData = {
+    body: CreateBookingRequest;
+    path?: never;
+    query?: never;
+    url: '/me/bookings';
+};
+
+export type CreateMyBookingErrors = {
+    /**
+     * 400 validation (field errors in errors[]) or bad-request (malformed body, unknown property)
+     */
+    400: ProblemDetail;
+    /**
+     * 401 unauthenticated, session-ended or invalid-credentials
+     */
+    401: ProblemDetail;
+    /**
+     * 403 forbidden (role not allowed, FR-81; no data is returned), csrf-token (missing or invalid CSRF token), or email-not-confirmed (Unconfirmed customer booking or joining, FR-30)
+     */
+    403: ProblemDetail;
+    /**
+     * 404 not-found; also used for records that exist but are not the caller's (FR-35)
+     */
+    404: ProblemDetail;
+    /**
+     * 409 state conflict (email-in-use, class-full, already-booked, already-waiting, seats-available)
+     */
+    409: ProblemDetail;
+    /**
+     * 422 business rule refused the change (slug in type; see Problem)
+     */
+    422: ProblemDetail;
+    /**
+     * 503 busy; the class was locked by other requests for too long (ADR-001); retry shortly
+     */
+    503: ProblemDetail;
+};
+
+export type CreateMyBookingError = CreateMyBookingErrors[keyof CreateMyBookingErrors];
+
+export type CreateMyBookingResponses = {
+    /**
+     * Confirmed booking
+     */
+    201: MyBooking;
+};
+
+export type CreateMyBookingResponse = CreateMyBookingResponses[keyof CreateMyBookingResponses];
+
+export type GetMyBookingData = {
+    body?: never;
+    path: {
+        bookingId: string;
+    };
+    query?: never;
+    url: '/me/bookings/{bookingId}';
+};
+
+export type GetMyBookingErrors = {
+    /**
+     * 401 unauthenticated, session-ended or invalid-credentials
+     */
+    401: ProblemDetail;
+    /**
+     * 403 forbidden (role not allowed, FR-81; no data is returned), csrf-token (missing or invalid CSRF token), or email-not-confirmed (Unconfirmed customer booking or joining, FR-30)
+     */
+    403: ProblemDetail;
+    /**
+     * 404 not-found; also used for records that exist but are not the caller's (FR-35)
+     */
+    404: ProblemDetail;
+};
+
+export type GetMyBookingError = GetMyBookingErrors[keyof GetMyBookingErrors];
+
+export type GetMyBookingResponses = {
+    /**
+     * The booking
+     */
+    200: MyBooking;
+};
+
+export type GetMyBookingResponse = GetMyBookingResponses[keyof GetMyBookingResponses];
+
+export type CancelMyBookingData = {
+    body?: never;
+    path: {
+        bookingId: string;
+    };
+    query?: never;
+    url: '/me/bookings/{bookingId}/cancel';
+};
+
+export type CancelMyBookingErrors = {
+    /**
+     * 401 unauthenticated, session-ended or invalid-credentials
+     */
+    401: ProblemDetail;
+    /**
+     * 403 forbidden (role not allowed, FR-81; no data is returned), csrf-token (missing or invalid CSRF token), or email-not-confirmed (Unconfirmed customer booking or joining, FR-30)
+     */
+    403: ProblemDetail;
+    /**
+     * 404 not-found; also used for records that exist but are not the caller's (FR-35)
+     */
+    404: ProblemDetail;
+    /**
+     * 422 business rule refused the change (slug in type; see Problem)
+     */
+    422: ProblemDetail;
+    /**
+     * 503 busy; the class was locked by other requests for too long (ADR-001); retry shortly
+     */
+    503: ProblemDetail;
+};
+
+export type CancelMyBookingError = CancelMyBookingErrors[keyof CancelMyBookingErrors];
+
+export type CancelMyBookingResponses = {
+    /**
+     * Cancelled booking
+     */
+    200: MyBooking;
+};
+
+export type CancelMyBookingResponse = CancelMyBookingResponses[keyof CancelMyBookingResponses];
+
+export type JoinWaitlistData = {
+    body: JoinWaitlistRequest;
+    path?: never;
+    query?: never;
+    url: '/me/waitlist-entries';
+};
+
+export type JoinWaitlistErrors = {
+    /**
+     * 400 validation (field errors in errors[]) or bad-request (malformed body, unknown property)
+     */
+    400: ProblemDetail;
+    /**
+     * 401 unauthenticated, session-ended or invalid-credentials
+     */
+    401: ProblemDetail;
+    /**
+     * 403 forbidden (role not allowed, FR-81; no data is returned), csrf-token (missing or invalid CSRF token), or email-not-confirmed (Unconfirmed customer booking or joining, FR-30)
+     */
+    403: ProblemDetail;
+    /**
+     * 404 not-found; also used for records that exist but are not the caller's (FR-35)
+     */
+    404: ProblemDetail;
+    /**
+     * 409 state conflict (email-in-use, class-full, already-booked, already-waiting, seats-available)
+     */
+    409: ProblemDetail;
+    /**
+     * 422 business rule refused the change (slug in type; see Problem)
+     */
+    422: ProblemDetail;
+    /**
+     * 503 busy; the class was locked by other requests for too long (ADR-001); retry shortly
+     */
+    503: ProblemDetail;
+};
+
+export type JoinWaitlistError = JoinWaitlistErrors[keyof JoinWaitlistErrors];
+
+export type JoinWaitlistResponses = {
+    /**
+     * Waiting entry
+     */
+    201: MyWaitlistEntry;
+};
+
+export type JoinWaitlistResponse = JoinWaitlistResponses[keyof JoinWaitlistResponses];
+
+export type GetMyWaitlistEntryData = {
+    body?: never;
+    path: {
+        entryId: string;
+    };
+    query?: never;
+    url: '/me/waitlist-entries/{entryId}';
+};
+
+export type GetMyWaitlistEntryErrors = {
+    /**
+     * 401 unauthenticated, session-ended or invalid-credentials
+     */
+    401: ProblemDetail;
+    /**
+     * 403 forbidden (role not allowed, FR-81; no data is returned), csrf-token (missing or invalid CSRF token), or email-not-confirmed (Unconfirmed customer booking or joining, FR-30)
+     */
+    403: ProblemDetail;
+    /**
+     * 404 not-found; also used for records that exist but are not the caller's (FR-35)
+     */
+    404: ProblemDetail;
+};
+
+export type GetMyWaitlistEntryError = GetMyWaitlistEntryErrors[keyof GetMyWaitlistEntryErrors];
+
+export type GetMyWaitlistEntryResponses = {
+    /**
+     * The entry
+     */
+    200: MyWaitlistEntry;
+};
+
+export type GetMyWaitlistEntryResponse = GetMyWaitlistEntryResponses[keyof GetMyWaitlistEntryResponses];
+
+export type LeaveWaitlistData = {
+    body?: never;
+    path: {
+        entryId: string;
+    };
+    query?: never;
+    url: '/me/waitlist-entries/{entryId}/leave';
+};
+
+export type LeaveWaitlistErrors = {
+    /**
+     * 401 unauthenticated, session-ended or invalid-credentials
+     */
+    401: ProblemDetail;
+    /**
+     * 403 forbidden (role not allowed, FR-81; no data is returned), csrf-token (missing or invalid CSRF token), or email-not-confirmed (Unconfirmed customer booking or joining, FR-30)
+     */
+    403: ProblemDetail;
+    /**
+     * 404 not-found; also used for records that exist but are not the caller's (FR-35)
+     */
+    404: ProblemDetail;
+    /**
+     * 422 business rule refused the change (slug in type; see Problem)
+     */
+    422: ProblemDetail;
+    /**
+     * 503 busy; the class was locked by other requests for too long (ADR-001); retry shortly
+     */
+    503: ProblemDetail;
+};
+
+export type LeaveWaitlistError = LeaveWaitlistErrors[keyof LeaveWaitlistErrors];
+
+export type LeaveWaitlistResponses = {
+    /**
+     * The entry, now Left
+     */
+    200: MyWaitlistEntry;
+};
+
+export type LeaveWaitlistResponse = LeaveWaitlistResponses[keyof LeaveWaitlistResponses];
+
+export type ListStaffClassesData = {
+    body?: never;
+    path?: never;
+    query: {
+        period: ClassPeriod;
+        page?: number;
+        size?: number;
+    };
+    url: '/staff/classes';
+};
+
+export type ListStaffClassesErrors = {
+    /**
+     * 400 validation (field errors in errors[]) or bad-request (malformed body, unknown property)
+     */
+    400: ProblemDetail;
+    /**
+     * 401 unauthenticated, session-ended or invalid-credentials
+     */
+    401: ProblemDetail;
+    /**
+     * 403 forbidden (role not allowed, FR-81; no data is returned), csrf-token (missing or invalid CSRF token), or email-not-confirmed (Unconfirmed customer booking or joining, FR-30)
+     */
+    403: ProblemDetail;
+};
+
+export type ListStaffClassesError = ListStaffClassesErrors[keyof ListStaffClassesErrors];
+
+export type ListStaffClassesResponses = {
+    /**
+     * A page of classes
+     */
+    200: PageStaffClassListItem;
+};
+
+export type ListStaffClassesResponse = ListStaffClassesResponses[keyof ListStaffClassesResponses];
+
+export type CreateClassData = {
+    body: ClassInput;
+    path?: never;
+    query?: never;
+    url: '/staff/classes';
+};
+
+export type CreateClassErrors = {
+    /**
+     * 400 validation (field errors in errors[]) or bad-request (malformed body, unknown property)
+     */
+    400: ProblemDetail;
+    /**
+     * 401 unauthenticated, session-ended or invalid-credentials
+     */
+    401: ProblemDetail;
+    /**
+     * 403 forbidden (role not allowed, FR-81; no data is returned), csrf-token (missing or invalid CSRF token), or email-not-confirmed (Unconfirmed customer booking or joining, FR-30)
+     */
+    403: ProblemDetail;
+};
+
+export type CreateClassError = CreateClassErrors[keyof CreateClassErrors];
+
+export type CreateClassResponses = {
+    /**
+     * Created
+     */
+    201: StaffClass;
+};
+
+export type CreateClassResponse = CreateClassResponses[keyof CreateClassResponses];
+
+export type DeleteClassData = {
+    body?: never;
+    path: {
+        classId: string;
+    };
+    query?: never;
+    url: '/staff/classes/{classId}';
+};
+
+export type DeleteClassErrors = {
+    /**
+     * 401 unauthenticated, session-ended or invalid-credentials
+     */
+    401: ProblemDetail;
+    /**
+     * 403 forbidden (role not allowed, FR-81; no data is returned), csrf-token (missing or invalid CSRF token), or email-not-confirmed (Unconfirmed customer booking or joining, FR-30)
+     */
+    403: ProblemDetail;
+    /**
+     * 404 not-found; also used for records that exist but are not the caller's (FR-35)
+     */
+    404: ProblemDetail;
+    /**
+     * 422 business rule refused the change (slug in type; see Problem)
+     */
+    422: ProblemDetail;
+    /**
+     * 503 busy; the class was locked by other requests for too long (ADR-001); retry shortly
+     */
+    503: ProblemDetail;
+};
+
+export type DeleteClassError = DeleteClassErrors[keyof DeleteClassErrors];
+
+export type DeleteClassResponses = {
+    /**
+     * Deleted
+     */
+    204: void;
+};
+
+export type DeleteClassResponse = DeleteClassResponses[keyof DeleteClassResponses];
+
+export type GetStaffClassData = {
+    body?: never;
+    path: {
+        classId: string;
+    };
+    query?: never;
+    url: '/staff/classes/{classId}';
+};
+
+export type GetStaffClassErrors = {
+    /**
+     * 401 unauthenticated, session-ended or invalid-credentials
+     */
+    401: ProblemDetail;
+    /**
+     * 403 forbidden (role not allowed, FR-81; no data is returned), csrf-token (missing or invalid CSRF token), or email-not-confirmed (Unconfirmed customer booking or joining, FR-30)
+     */
+    403: ProblemDetail;
+    /**
+     * 404 not-found; also used for records that exist but are not the caller's (FR-35)
+     */
+    404: ProblemDetail;
+};
+
+export type GetStaffClassError = GetStaffClassErrors[keyof GetStaffClassErrors];
+
+export type GetStaffClassResponses = {
+    /**
+     * The class
+     */
+    200: StaffClass;
+};
+
+export type GetStaffClassResponse = GetStaffClassResponses[keyof GetStaffClassResponses];
+
+export type UpdateClassData = {
+    body: ClassInput;
+    headers: {
+        /**
+         * ETag of the version being edited (optimistic locking); missing answers 428, stale 412
+         */
+        'If-Match': string;
+    };
+    path: {
+        classId: string;
+    };
+    query?: never;
+    url: '/staff/classes/{classId}';
+};
+
+export type UpdateClassErrors = {
+    /**
+     * 400 validation (field errors in errors[]) or bad-request (malformed body, unknown property)
+     */
+    400: ProblemDetail;
+    /**
+     * 401 unauthenticated, session-ended or invalid-credentials
+     */
+    401: ProblemDetail;
+    /**
+     * 403 forbidden (role not allowed, FR-81; no data is returned), csrf-token (missing or invalid CSRF token), or email-not-confirmed (Unconfirmed customer booking or joining, FR-30)
+     */
+    403: ProblemDetail;
+    /**
+     * 404 not-found; also used for records that exist but are not the caller's (FR-35)
+     */
+    404: ProblemDetail;
+    /**
+     * 412 stale-version (If-Match does not match the current version)
+     */
+    412: ProblemDetail;
+    /**
+     * 422 business rule refused the change (slug in type; see Problem)
+     */
+    422: ProblemDetail;
+    /**
+     * 428 if-match-required
+     */
+    428: ProblemDetail;
+    /**
+     * 503 busy; the class was locked by other requests for too long (ADR-001); retry shortly
+     */
+    503: ProblemDetail;
+};
+
+export type UpdateClassError = UpdateClassErrors[keyof UpdateClassErrors];
+
+export type UpdateClassResponses = {
+    /**
+     * Updated
+     */
+    200: StaffClass;
+};
+
+export type UpdateClassResponse = UpdateClassResponses[keyof UpdateClassResponses];
+
+export type CancelClassData = {
+    body?: never;
+    path: {
+        classId: string;
+    };
+    query?: never;
+    url: '/staff/classes/{classId}/cancel';
+};
+
+export type CancelClassErrors = {
+    /**
+     * 401 unauthenticated, session-ended or invalid-credentials
+     */
+    401: ProblemDetail;
+    /**
+     * 403 forbidden (role not allowed, FR-81; no data is returned), csrf-token (missing or invalid CSRF token), or email-not-confirmed (Unconfirmed customer booking or joining, FR-30)
+     */
+    403: ProblemDetail;
+    /**
+     * 404 not-found; also used for records that exist but are not the caller's (FR-35)
+     */
+    404: ProblemDetail;
+    /**
+     * 422 business rule refused the change (slug in type; see Problem)
+     */
+    422: ProblemDetail;
+    /**
+     * 503 busy; the class was locked by other requests for too long (ADR-001); retry shortly
+     */
+    503: ProblemDetail;
+};
+
+export type CancelClassError = CancelClassErrors[keyof CancelClassErrors];
+
+export type CancelClassResponses = {
+    /**
+     * Cancelled
+     */
+    200: CancelClassResponse;
+};
+
+export type CancelClassResponse2 = CancelClassResponses[keyof CancelClassResponses];
+
+export type GetRosterData = {
+    body?: never;
+    path: {
+        classId: string;
+    };
+    query?: never;
+    url: '/staff/classes/{classId}/roster';
+};
+
+export type GetRosterErrors = {
+    /**
+     * 401 unauthenticated, session-ended or invalid-credentials
+     */
+    401: ProblemDetail;
+    /**
+     * 403 forbidden (role not allowed, FR-81; no data is returned), csrf-token (missing or invalid CSRF token), or email-not-confirmed (Unconfirmed customer booking or joining, FR-30)
+     */
+    403: ProblemDetail;
+    /**
+     * 404 not-found; also used for records that exist but are not the caller's (FR-35)
+     */
+    404: ProblemDetail;
+};
+
+export type GetRosterError = GetRosterErrors[keyof GetRosterErrors];
+
+export type GetRosterResponses = {
+    /**
+     * Roster
+     */
+    200: Roster;
+};
+
+export type GetRosterResponse = GetRosterResponses[keyof GetRosterResponses];
+
+export type GetClassWaitlistData = {
+    body?: never;
+    path: {
+        classId: string;
+    };
+    query?: {
+        page?: number;
+        size?: number;
+    };
+    url: '/staff/classes/{classId}/waitlist';
+};
+
+export type GetClassWaitlistErrors = {
+    /**
+     * 400 validation (field errors in errors[]) or bad-request (malformed body, unknown property)
+     */
+    400: ProblemDetail;
+    /**
+     * 401 unauthenticated, session-ended or invalid-credentials
+     */
+    401: ProblemDetail;
+    /**
+     * 403 forbidden (role not allowed, FR-81; no data is returned), csrf-token (missing or invalid CSRF token), or email-not-confirmed (Unconfirmed customer booking or joining, FR-30)
+     */
+    403: ProblemDetail;
+    /**
+     * 404 not-found; also used for records that exist but are not the caller's (FR-35)
+     */
+    404: ProblemDetail;
+};
+
+export type GetClassWaitlistError = GetClassWaitlistErrors[keyof GetClassWaitlistErrors];
+
+export type GetClassWaitlistResponses = {
+    /**
+     * A page of Waiting entries
+     */
+    200: PageRosterWaitlistEntry;
+};
+
+export type GetClassWaitlistResponse = GetClassWaitlistResponses[keyof GetClassWaitlistResponses];
+
+export type BookForCustomerData = {
+    body: StaffBookingRequest;
+    path: {
+        classId: string;
+    };
+    query?: never;
+    url: '/staff/classes/{classId}/bookings';
+};
+
+export type BookForCustomerErrors = {
+    /**
+     * 400 validation (field errors in errors[]) or bad-request (malformed body, unknown property)
+     */
+    400: ProblemDetail;
+    /**
+     * 401 unauthenticated, session-ended or invalid-credentials
+     */
+    401: ProblemDetail;
+    /**
+     * 403 forbidden (role not allowed, FR-81; no data is returned), csrf-token (missing or invalid CSRF token), or email-not-confirmed (Unconfirmed customer booking or joining, FR-30)
+     */
+    403: ProblemDetail;
+    /**
+     * 404 not-found; also used for records that exist but are not the caller's (FR-35)
+     */
+    404: ProblemDetail;
+    /**
+     * 409 state conflict (email-in-use, class-full, already-booked, already-waiting, seats-available)
+     */
+    409: ProblemDetail;
+    /**
+     * 422 business rule refused the change (slug in type; see Problem)
+     */
+    422: ProblemDetail;
+    /**
+     * 503 busy; the class was locked by other requests for too long (ADR-001); retry shortly
+     */
+    503: ProblemDetail;
+};
+
+export type BookForCustomerError = BookForCustomerErrors[keyof BookForCustomerErrors];
+
+export type BookForCustomerResponses = {
+    /**
+     * Confirmed booking
+     */
+    201: StaffBooking;
+};
+
+export type BookForCustomerResponse = BookForCustomerResponses[keyof BookForCustomerResponses];
+
+export type AddToWaitlistForCustomerData = {
+    body: StaffBookingRequest;
+    path: {
+        classId: string;
+    };
+    query?: never;
+    url: '/staff/classes/{classId}/waitlist-entries';
+};
+
+export type AddToWaitlistForCustomerErrors = {
+    /**
+     * 400 validation (field errors in errors[]) or bad-request (malformed body, unknown property)
+     */
+    400: ProblemDetail;
+    /**
+     * 401 unauthenticated, session-ended or invalid-credentials
+     */
+    401: ProblemDetail;
+    /**
+     * 403 forbidden (role not allowed, FR-81; no data is returned), csrf-token (missing or invalid CSRF token), or email-not-confirmed (Unconfirmed customer booking or joining, FR-30)
+     */
+    403: ProblemDetail;
+    /**
+     * 404 not-found; also used for records that exist but are not the caller's (FR-35)
+     */
+    404: ProblemDetail;
+    /**
+     * 409 state conflict (email-in-use, class-full, already-booked, already-waiting, seats-available)
+     */
+    409: ProblemDetail;
+    /**
+     * 422 business rule refused the change (slug in type; see Problem)
+     */
+    422: ProblemDetail;
+    /**
+     * 503 busy; the class was locked by other requests for too long (ADR-001); retry shortly
+     */
+    503: ProblemDetail;
+};
+
+export type AddToWaitlistForCustomerError = AddToWaitlistForCustomerErrors[keyof AddToWaitlistForCustomerErrors];
+
+export type AddToWaitlistForCustomerResponses = {
+    /**
+     * Waiting entry
+     */
+    201: RosterWaitlistEntry;
+};
+
+export type AddToWaitlistForCustomerResponse = AddToWaitlistForCustomerResponses[keyof AddToWaitlistForCustomerResponses];
+
+export type CancelBookingForCustomerData = {
+    body?: never;
+    path: {
+        bookingId: string;
+    };
+    query?: never;
+    url: '/staff/bookings/{bookingId}/cancel';
+};
+
+export type CancelBookingForCustomerErrors = {
+    /**
+     * 401 unauthenticated, session-ended or invalid-credentials
+     */
+    401: ProblemDetail;
+    /**
+     * 403 forbidden (role not allowed, FR-81; no data is returned), csrf-token (missing or invalid CSRF token), or email-not-confirmed (Unconfirmed customer booking or joining, FR-30)
+     */
+    403: ProblemDetail;
+    /**
+     * 404 not-found; also used for records that exist but are not the caller's (FR-35)
+     */
+    404: ProblemDetail;
+    /**
+     * 422 business rule refused the change (slug in type; see Problem)
+     */
+    422: ProblemDetail;
+    /**
+     * 503 busy; the class was locked by other requests for too long (ADR-001); retry shortly
+     */
+    503: ProblemDetail;
+};
+
+export type CancelBookingForCustomerError = CancelBookingForCustomerErrors[keyof CancelBookingForCustomerErrors];
+
+export type CancelBookingForCustomerResponses = {
+    /**
+     * Cancelled booking
+     */
+    200: StaffBooking;
+};
+
+export type CancelBookingForCustomerResponse = CancelBookingForCustomerResponses[keyof CancelBookingForCustomerResponses];
+
+export type MarkAttendanceData = {
+    body: AttendanceRequest;
+    path: {
+        bookingId: string;
+    };
+    query?: never;
+    url: '/staff/bookings/{bookingId}/attendance';
+};
+
+export type MarkAttendanceErrors = {
+    /**
+     * 400 validation (field errors in errors[]) or bad-request (malformed body, unknown property)
+     */
+    400: ProblemDetail;
+    /**
+     * 401 unauthenticated, session-ended or invalid-credentials
+     */
+    401: ProblemDetail;
+    /**
+     * 403 forbidden (role not allowed, FR-81; no data is returned), csrf-token (missing or invalid CSRF token), or email-not-confirmed (Unconfirmed customer booking or joining, FR-30)
+     */
+    403: ProblemDetail;
+    /**
+     * 404 not-found; also used for records that exist but are not the caller's (FR-35)
+     */
+    404: ProblemDetail;
+    /**
+     * 422 business rule refused the change (slug in type; see Problem)
+     */
+    422: ProblemDetail;
+};
+
+export type MarkAttendanceError = MarkAttendanceErrors[keyof MarkAttendanceErrors];
+
+export type MarkAttendanceResponses = {
+    /**
+     * The mark
+     */
+    200: AttendanceMark;
+};
+
+export type MarkAttendanceResponse = MarkAttendanceResponses[keyof MarkAttendanceResponses];
+
+export type SearchCustomersData = {
+    body?: never;
+    path?: never;
+    query: {
+        q: string;
+    };
+    url: '/staff/customers';
+};
+
+export type SearchCustomersErrors = {
+    /**
+     * 400 validation (field errors in errors[]) or bad-request (malformed body, unknown property)
+     */
+    400: ProblemDetail;
+    /**
+     * 401 unauthenticated, session-ended or invalid-credentials
+     */
+    401: ProblemDetail;
+    /**
+     * 403 forbidden (role not allowed, FR-81; no data is returned), csrf-token (missing or invalid CSRF token), or email-not-confirmed (Unconfirmed customer booking or joining, FR-30)
+     */
+    403: ProblemDetail;
+};
+
+export type SearchCustomersError = SearchCustomersErrors[keyof SearchCustomersErrors];
+
+export type SearchCustomersResponses = {
+    /**
+     * Up to 10 matches, ordered by name
+     */
+    200: CustomerSearchResult;
+};
+
+export type SearchCustomersResponse = SearchCustomersResponses[keyof SearchCustomersResponses];
+
+export type ListTeachersData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/staff/teachers';
+};
+
+export type ListTeachersErrors = {
+    /**
+     * 401 unauthenticated, session-ended or invalid-credentials
+     */
+    401: ProblemDetail;
+    /**
+     * 403 forbidden (role not allowed, FR-81; no data is returned), csrf-token (missing or invalid CSRF token), or email-not-confirmed (Unconfirmed customer booking or joining, FR-30)
+     */
+    403: ProblemDetail;
+};
+
+export type ListTeachersError = ListTeachersErrors[keyof ListTeachersErrors];
+
+export type ListTeachersResponses = {
+    /**
+     * Active staff, ordered by name
+     */
+    200: TeacherList;
+};
+
+export type ListTeachersResponse = ListTeachersResponses[keyof ListTeachersResponses];
+
+export type ListStaffAccountsData = {
+    body?: never;
+    path?: never;
+    query?: {
+        page?: number;
+        size?: number;
+        sort?: 'name,asc' | 'name,desc' | 'createdAt,desc' | 'createdAt,asc';
+        status?: StaffStatus;
+    };
+    url: '/admin/staff-accounts';
+};
+
+export type ListStaffAccountsErrors = {
+    /**
+     * 400 validation (field errors in errors[]) or bad-request (malformed body, unknown property)
+     */
+    400: ProblemDetail;
+    /**
+     * 401 unauthenticated, session-ended or invalid-credentials
+     */
+    401: ProblemDetail;
+    /**
+     * 403 forbidden (role not allowed, FR-81; no data is returned), csrf-token (missing or invalid CSRF token), or email-not-confirmed (Unconfirmed customer booking or joining, FR-30)
+     */
+    403: ProblemDetail;
+};
+
+export type ListStaffAccountsError = ListStaffAccountsErrors[keyof ListStaffAccountsErrors];
+
+export type ListStaffAccountsResponses = {
+    /**
+     * A page of staff accounts
+     */
+    200: PageStaffAccount;
+};
+
+export type ListStaffAccountsResponse = ListStaffAccountsResponses[keyof ListStaffAccountsResponses];
+
+export type InviteStaffData = {
+    body: InviteStaffRequest;
+    path?: never;
+    query?: never;
+    url: '/admin/staff-accounts';
+};
+
+export type InviteStaffErrors = {
+    /**
+     * 400 validation (field errors in errors[]) or bad-request (malformed body, unknown property)
+     */
+    400: ProblemDetail;
+    /**
+     * 401 unauthenticated, session-ended or invalid-credentials
+     */
+    401: ProblemDetail;
+    /**
+     * 403 forbidden (role not allowed, FR-81; no data is returned), csrf-token (missing or invalid CSRF token), or email-not-confirmed (Unconfirmed customer booking or joining, FR-30)
+     */
+    403: ProblemDetail;
+    /**
+     * 409 state conflict (email-in-use, class-full, already-booked, already-waiting, seats-available)
+     */
+    409: ProblemDetail;
+};
+
+export type InviteStaffError = InviteStaffErrors[keyof InviteStaffErrors];
+
+export type InviteStaffResponses = {
+    /**
+     * Invited
+     */
+    201: StaffAccount;
+};
+
+export type InviteStaffResponse = InviteStaffResponses[keyof InviteStaffResponses];
+
+export type GetStaffAccountData = {
+    body?: never;
+    path: {
+        staffId: string;
+    };
+    query?: never;
+    url: '/admin/staff-accounts/{staffId}';
+};
+
+export type GetStaffAccountErrors = {
+    /**
+     * 401 unauthenticated, session-ended or invalid-credentials
+     */
+    401: ProblemDetail;
+    /**
+     * 403 forbidden (role not allowed, FR-81; no data is returned), csrf-token (missing or invalid CSRF token), or email-not-confirmed (Unconfirmed customer booking or joining, FR-30)
+     */
+    403: ProblemDetail;
+    /**
+     * 404 not-found; also used for records that exist but are not the caller's (FR-35)
+     */
+    404: ProblemDetail;
+};
+
+export type GetStaffAccountError = GetStaffAccountErrors[keyof GetStaffAccountErrors];
+
+export type GetStaffAccountResponses = {
+    /**
+     * The staff account
+     */
+    200: StaffAccount;
+};
+
+export type GetStaffAccountResponse = GetStaffAccountResponses[keyof GetStaffAccountResponses];
+
+export type ChangeStaffRoleData = {
+    body: ChangeStaffRoleRequest;
+    headers: {
+        /**
+         * ETag of the version being edited (optimistic locking); missing answers 428, stale 412
+         */
+        'If-Match': string;
+    };
+    path: {
+        staffId: string;
+    };
+    query?: never;
+    url: '/admin/staff-accounts/{staffId}/role';
+};
+
+export type ChangeStaffRoleErrors = {
+    /**
+     * 400 validation (field errors in errors[]) or bad-request (malformed body, unknown property)
+     */
+    400: ProblemDetail;
+    /**
+     * 401 unauthenticated, session-ended or invalid-credentials
+     */
+    401: ProblemDetail;
+    /**
+     * 403 forbidden (role not allowed, FR-81; no data is returned), csrf-token (missing or invalid CSRF token), or email-not-confirmed (Unconfirmed customer booking or joining, FR-30)
+     */
+    403: ProblemDetail;
+    /**
+     * 404 not-found; also used for records that exist but are not the caller's (FR-35)
+     */
+    404: ProblemDetail;
+    /**
+     * 412 stale-version (If-Match does not match the current version)
+     */
+    412: ProblemDetail;
+    /**
+     * 422 business rule refused the change (slug in type; see Problem)
+     */
+    422: ProblemDetail;
+    /**
+     * 428 if-match-required
+     */
+    428: ProblemDetail;
+};
+
+export type ChangeStaffRoleError = ChangeStaffRoleErrors[keyof ChangeStaffRoleErrors];
+
+export type ChangeStaffRoleResponses = {
+    /**
+     * Updated
+     */
+    200: StaffAccount;
+};
+
+export type ChangeStaffRoleResponse = ChangeStaffRoleResponses[keyof ChangeStaffRoleResponses];
+
+export type DeactivateStaffData = {
+    body?: never;
+    path: {
+        staffId: string;
+    };
+    query?: never;
+    url: '/admin/staff-accounts/{staffId}/deactivate';
+};
+
+export type DeactivateStaffErrors = {
+    /**
+     * 401 unauthenticated, session-ended or invalid-credentials
+     */
+    401: ProblemDetail;
+    /**
+     * 403 forbidden (role not allowed, FR-81; no data is returned), csrf-token (missing or invalid CSRF token), or email-not-confirmed (Unconfirmed customer booking or joining, FR-30)
+     */
+    403: ProblemDetail;
+    /**
+     * 404 not-found; also used for records that exist but are not the caller's (FR-35)
+     */
+    404: ProblemDetail;
+    /**
+     * 422 business rule refused the change (slug in type; see Problem)
+     */
+    422: ProblemDetail;
+};
+
+export type DeactivateStaffError = DeactivateStaffErrors[keyof DeactivateStaffErrors];
+
+export type DeactivateStaffResponses = {
+    /**
+     * Deactivated
+     */
+    200: StaffAccount;
+};
+
+export type DeactivateStaffResponse = DeactivateStaffResponses[keyof DeactivateStaffResponses];
