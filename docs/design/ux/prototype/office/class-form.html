@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Edit class: Wheel throwing basics | Fig Street Pottery back office</title>
+<link rel="stylesheet" href="../tokens.css">
+<link rel="stylesheet" href="../office.css">
+<style>.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}.skip{position:absolute;left:8px;top:-60px;background:var(--mat-sys-inverse-surface);color:var(--mat-sys-inverse-on-surface);padding:12px}.skip:focus{top:8px}</style>
+</head>
+<body data-app="office">
+<a class="skip" href="#main">Skip to content</a>
+<header class="o-top"><button class="menu-btn" aria-label="Open navigation menu">Menu</button><span class="brand">Fig Street Pottery</span><span class="grow"></span><span>Mira Chen (Teacher)</span><a href="#">Profile</a></header>
+<div class="o-shell">
+<nav class="o-side" aria-label="Back office">
+  <h2>Classes</h2><ul><li><a href="class-list.html" aria-current="page">Classes</a></li></ul>
+  <h2>Studio</h2><ul><li><a href="#">Staff accounts</a></li></ul>
+  <h2>Public site</h2><ul><li><a href="#">View schedule</a></li></ul>
+</nav>
+<main id="main" class="o-main">
+  <nav class="o-crumb" aria-label="Breadcrumb"><a href="class-list.html">Classes</a> / <a href="roster.html">Wheel throwing basics</a> / Edit</nav>
+  <div class="o-head"><div><h1>Edit class</h1><p class="sub">Tue 12 Jan 2027, 6:30 PM EST</p></div></div>
+
+  <div class="o-banner" role="alert" tabindex="-1"><b>1 problem to fix</b><a href="#capacity" style="color:inherit">Capacity: 8 people are booked. Lowest allowed: 8</a></div>
+  <div class="o-info"><b>The start time and length are locked.</b> People are booked or waiting on this class. To change the time, cancel the class and create a new one.</div>
+
+  <form novalidate>
+    <section class="o-card"><h2>About the class</h2>
+      <div class="o-grid2">
+        <div class="o-field full"><label for="title">Title</label><input id="title" value="Wheel throwing basics" aria-describedby="title-h"><span id="title-h" class="help">3 to 80 characters. Shown on the public schedule.</span></div>
+        <div class="o-field full"><label for="desc">Description</label><textarea id="desc">Centre a ball of clay, open it, pull up the walls. By the end of the evening you will have thrown two small bowls.</textarea><span class="help">What people will make, and what to wear or bring. Up to 1,000 characters. Changes are not emailed to booked customers.</span></div>
+        <div class="o-field"><label for="teacher">Teacher</label><select id="teacher"><option>Mira Chen</option><option>Olu Adeyemi</option></select><span class="help">Only active staff are listed.</span></div>
+      </div></section>
+    <section class="o-card"><h2>When</h2>
+      <div class="o-grid2">
+        <div class="o-field"><label for="date">Date</label><input id="date" value="Tue 12 Jan 2027" disabled aria-describedby="lock-h"></div>
+        <div class="o-field"><label for="time">Start time (New York)</label><input id="time" value="6:30 PM" disabled aria-describedby="lock-h"></div>
+        <div class="o-field"><label for="dur">Length</label><input id="dur" value="2 hours" disabled aria-describedby="lock-h"><span id="lock-h" class="help">Locked: people are booked.</span></div>
+      </div></section>
+    <section class="o-card"><h2>Seats and price</h2>
+      <div class="o-grid2">
+        <div class="o-field o-field--invalid"><label for="capacity">Capacity</label><input id="capacity" inputmode="numeric" value="7" aria-invalid="true" aria-describedby="cap-e cap-h"><span id="cap-e" class="err">8 people are booked. Lowest allowed: 8</span><span id="cap-h" class="help">1 to 30 seats.</span></div>
+        <div class="o-field"><label for="price">Price, paid at the studio (optional)</label><input id="price" inputmode="decimal" value="45.00" aria-describedby="p-h"><span id="p-h" class="help">US dollars. Leave empty to show no price.</span></div>
+      </div></section>
+    <div class="o-sticky"><a class="o-btn" href="roster.html">Cancel</a><button class="o-btn o-btn--filled" type="submit">Save changes</button></div>
+  </form>
+</main>
+</div>
+</body>
+</html>

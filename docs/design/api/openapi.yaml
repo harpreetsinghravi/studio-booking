@@ -1,0 +1,2600 @@
+openapi: 3.1.0
+info:
+  title: Studio Booking API
+  version: 0.1.0
+  license:
+    name: Proprietary
+    url: https://example.com/license
+  description: >-
+    Contract-first API for Studio Booking (architect, P4, 2026-12-21). This file is the source of truth:
+    the backend implements it, the Angular client is generated from it, and the gate diffs the runtime
+    springdoc document against it (G5). Conventions follow api-standards. All instants are RFC 3339
+    date-time in UTC; studio-local values (startLocal) are America/New_York wall-clock times without an
+    offset (ADR-003). Every operation states x-roles (allowed roles) and x-ownership (object rule) and
+    x-requirements (FRs). Errors are RFC 9457 problems (application/problem+json) whose type ends in a
+    stable slug (see components.schemas.ProblemDetail.type).
+    Changelog: 0.1.0 (2026-12-21) initial contract covering every Must story and the Should stories
+    US-05, US-13 (UI-only, uses getStaffClass), US-14, US-24, US-34 and US-35.
+servers:
+  - url: /api/v1
+security:
+  - sessionCookie: []
+tags:
+  - name: auth
+    description: Sign-in, sign-out, current user, CSRF, sign-up, email confirmation, password links
+  - name: public
+    description: Studio information, public schedule and class details (no sign-in)
+  - name: me
+    description: The signed-in customer's own account, bookings and waitlist entries (ROLE customer)
+  - name: staff
+    description: Back office for teachers and admins (classes, rosters, attendance, bookings for customers)
+  - name: admin
+    description: Staff-account management (ROLE admin only)
+paths:
+  /auth/csrf:
+    get:
+      tags: [auth]
+      operationId: getCsrfToken
+      summary: Issue the XSRF-TOKEN cookie (call at start-up and after sign-in or sign-out)
+      security: []
+      x-roles: [VISITOR, CUSTOMER, TEACHER, ADMIN]
+      x-ownership: none
+      x-requirements: [NFR-11]
+      responses:
+        '204':
+          description: Cookie set
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /auth/login:
+    post:
+      tags: [auth]
+      operationId: login
+      summary: Sign in with email and password
+      description: >-
+        Starts a session for an Active or Unconfirmed customer or an Active staff member (FR-15). Any other
+        case answers invalid-credentials with the same timing (FR-16). Five consecutive failures for one
+        address within 15 minutes block that address for 15 minutes, known or unknown, even with the right
+        password (FR-17, ADR-007). Rotates the session id and the CSRF token.
+      security: []
+      x-roles: [VISITOR]
+      x-ownership: none
+      x-requirements: [FR-15, FR-16, FR-17, NFR-11, NFR-12]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+      responses:
+        '200':
+          description: Signed in; session cookie set
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CurrentUser'
+        '400':
+          $ref: '#/components/responses/ValidationProblem'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '423':
+          $ref: '#/components/responses/SignInLocked'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /auth/logout:
+    post:
+      tags: [auth]
+      operationId: logout
+      summary: Sign out and end this session
+      x-roles: [CUSTOMER, TEACHER, ADMIN]
+      x-ownership: the caller's own session
+      x-requirements: [FR-18]
+      responses:
+        '204':
+          description: Signed out
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /auth/me:
+    get:
+      tags: [auth]
+      operationId: getCurrentUser
+      summary: Get the signed-in user (drives the SPA guards)
+      description: >-
+        Role and status are re-read from the account on every request (ADR-004), so a role change applies
+        from the next request (FR-79) and a deactivated or closed account gets 401 session-ended.
+      x-roles: [CUSTOMER, TEACHER, ADMIN]
+      x-ownership: the caller's own account
+      x-requirements: [FR-15, FR-79]
+      responses:
+        '200':
+          description: The signed-in user
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CurrentUser'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+  /auth/sign-up:
+    post:
+      tags: [auth]
+      operationId: signUp
+      summary: Create a customer account (status Unconfirmed) and send a confirmation link
+      description: >-
+        Field rules per 02-requirements.md. Duplicate email in any letter case, customer or staff, answers
+        409 email-in-use with the FR-11 message (ASSUMPTION-19 accepts that this reveals registration).
+        Does not start a session.
+      security: []
+      x-roles: [VISITOR]
+      x-ownership: none
+      x-requirements: [FR-09, FR-10, FR-11, FR-22, NFR-10, NFR-23]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SignUpRequest'
+      responses:
+        '201':
+          description: Account created; confirmation email queued
+          headers:
+            Location:
+              $ref: '#/components/headers/Location'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SignUpResponse'
+        '400':
+          $ref: '#/components/responses/ValidationProblem'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /auth/link-checks:
+    post:
+      tags: [auth]
+      operationId: checkLink
+      summary: Check an emailed link's token before showing its form
+      description: >-
+        The token travels in the link's URL fragment and is posted here, so it never appears in a URL that
+        reaches a server log (ADR-004). Unknown tokens answer state INVALID, never 404.
+      security: []
+      x-roles: [VISITOR, CUSTOMER, TEACHER, ADMIN]
+      x-ownership: holder of the token
+      x-requirements: [FR-13, FR-75, FR-21]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TokenRequest'
+      responses:
+        '200':
+          description: Link state
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LinkCheckResponse'
+        '400':
+          $ref: '#/components/responses/ValidationProblem'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /auth/email-confirmations:
+    post:
+      tags: [auth]
+      operationId: confirmEmail
+      summary: Use an email-confirmation link (sign-up or email change)
+      description: >-
+        CONFIRM_EMAIL sets an Unconfirmed account to Active (FR-12); CHANGE_EMAIL replaces the email address
+        (FR-24, Should). Expired, used or superseded links answer 422 with type link-expired, link-used or
+        link-superseded (FR-13); a link for an already confirmed account answers 200 ALREADY_CONFIRMED
+        (AC-16.4). Confirmation counts as account activity (RULE-17).
+      security: []
+      x-roles: [VISITOR, CUSTOMER]
+      x-ownership: holder of the token
+      x-requirements: [FR-12, FR-13, FR-24]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TokenRequest'
+      responses:
+        '200':
+          description: Outcome
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EmailConfirmationResponse'
+        '400':
+          $ref: '#/components/responses/ValidationProblem'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/BusinessRule'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /auth/email-confirmations/resend:
+    post:
+      tags: [auth]
+      operationId: resendEmailConfirmation
+      summary: Send a new confirmation link and invalidate earlier ones
+      description: >-
+        Either a signed-in Unconfirmed customer (no body needed) or the holder of an expired or superseded
+        confirmation token. Always answers 202 with the same body; at most 5 per address per hour
+        (NFR-12), excess requests send nothing.
+      security:
+        - {}
+        - sessionCookie: []
+      x-roles: [VISITOR, CUSTOMER]
+      x-ownership: the caller's own Unconfirmed account, or the account of the posted token
+      x-requirements: [FR-13, FR-14, NFR-12]
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ResendConfirmationRequest'
+      responses:
+        '202':
+          description: Accepted; a new link is sent if the account is still Unconfirmed
+        '400':
+          $ref: '#/components/responses/ValidationProblem'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /auth/password-resets:
+    post:
+      tags: [auth]
+      operationId: requestPasswordReset
+      summary: Request a password-reset link (same answer whether or not the account exists)
+      security: []
+      x-roles: [VISITOR, CUSTOMER, TEACHER, ADMIN]
+      x-ownership: none
+      x-requirements: [FR-20, NFR-12]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PasswordResetRequest'
+      responses:
+        '202':
+          description: Accepted; a 60-minute link is sent only to an Active account
+        '400':
+          $ref: '#/components/responses/ValidationProblem'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /auth/password-sets:
+    post:
+      tags: [auth]
+      operationId: setPasswordWithLink
+      summary: Set a password through a reset link or a staff set-password link
+      description: >-
+        RESET_PASSWORD replaces the password, consumes the link and ends all of the account's sessions
+        (FR-21). SET_PASSWORD activates an Invited staff account (FR-75). Password rules per FR-22 (15 to 64
+        characters, blocklist). Invalid links answer 422 link-expired, link-used, link-superseded or
+        link-invalid. Does not start a session.
+      security: []
+      x-roles: [VISITOR, CUSTOMER, TEACHER, ADMIN]
+      x-ownership: holder of the token
+      x-requirements: [FR-21, FR-22, FR-75, NFR-10]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SetPasswordRequest'
+      responses:
+        '204':
+          description: Password set
+        '400':
+          $ref: '#/components/responses/ValidationProblem'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/BusinessRule'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /auth/password-change:
+    post:
+      tags: [auth]
+      operationId: changePassword
+      summary: Change the signed-in user's password (ends their other sessions)
+      x-roles: [CUSTOMER, TEACHER, ADMIN]
+      x-ownership: the caller's own account only; the body carries no account id (AC-35.3)
+      x-requirements: [FR-25, FR-22]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChangePasswordRequest'
+      responses:
+        '204':
+          description: Changed; this session continues, other sessions end
+        '400':
+          $ref: '#/components/responses/ValidationProblem'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/BusinessRule'
+  /studio:
+    get:
+      tags: [public]
+      operationId: getStudio
+      summary: Studio identity, contact details and time zone (from operator configuration)
+      security: []
+      x-roles: [VISITOR, CUSTOMER, TEACHER, ADMIN]
+      x-ownership: none
+      x-requirements: [FR-06, FR-38, FR-93, FR-94]
+      responses:
+        '200':
+          description: Studio information
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Studio'
+  /classes:
+    get:
+      tags: [public]
+      operationId: listSchedule
+      summary: Public schedule of classes starting later than now, in start order
+      description: >-
+        Scheduled and Cancelled classes with start later than the server's now (RULE-15), ascending by start
+        then id. Fixed sort (no sort parameter).
+      security: []
+      x-roles: [VISITOR, CUSTOMER, TEACHER, ADMIN]
+      x-ownership: none (public data; no customer names, RULE-14)
+      x-requirements: [FR-01, FR-02, FR-03, FR-04, FR-06]
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Size'
+      responses:
+        '200':
+          description: A page of upcoming classes
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PageClassSummary'
+        '400':
+          $ref: '#/components/responses/ValidationProblem'
+  /classes/{classId}:
+    parameters:
+      - $ref: '#/components/parameters/ClassId'
+    get:
+      tags: [public]
+      operationId: getClassDetails
+      summary: One class's public details, incl. the cancel-by time a booking made now would get
+      description: >-
+        Visible while the class exists (including after it started, for links from My bookings); unknown or
+        deleted ids answer 404 not-found (AC-10.3).
+      security: []
+      x-roles: [VISITOR, CUSTOMER, TEACHER, ADMIN]
+      x-ownership: none (public data)
+      x-requirements: [FR-05, FR-06, FR-32]
+      responses:
+        '200':
+          description: Class details
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ClassDetails'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /me/profile:
+    get:
+      tags: [me]
+      operationId: getMyProfile
+      summary: The signed-in customer's own account details
+      x-roles: [CUSTOMER]
+      x-ownership: principal's own account (no id in the path)
+      x-requirements: [FR-23]
+      responses:
+        '200':
+          description: Profile
+          headers:
+            ETag:
+              $ref: '#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MyProfile'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    put:
+      tags: [me]
+      operationId: updateMyProfile
+      summary: Correct own name and phone (optimistic locking via If-Match)
+      x-roles: [CUSTOMER]
+      x-ownership: principal's own account; the body carries no account id (AC-25.3)
+      x-requirements: [FR-23]
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateMyProfileRequest'
+      responses:
+        '200':
+          description: Updated
+          headers:
+            ETag:
+              $ref: '#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MyProfile'
+        '400':
+          $ref: '#/components/responses/ValidationProblem'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '412':
+          $ref: '#/components/responses/PreconditionFailed'
+        '428':
+          $ref: '#/components/responses/PreconditionRequired'
+  /me/email-change:
+    post:
+      tags: [me]
+      operationId: requestEmailChange
+      summary: Send a confirmation link to a new email address (old address kept until it is used)
+      x-roles: [CUSTOMER]
+      x-ownership: principal's own account
+      x-requirements: [FR-24]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EmailChangeRequest'
+      responses:
+        '202':
+          description: Confirmation link queued to the new address
+        '400':
+          $ref: '#/components/responses/ValidationProblem'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /me/data-export:
+    get:
+      tags: [me]
+      operationId: downloadMyData
+      summary: Download own data as a JSON file
+      x-roles: [CUSTOMER]
+      x-ownership: principal's own data only (AC-36.3)
+      x-requirements: [FR-82]
+      responses:
+        '200':
+          description: JSON file (Content-Disposition attachment; Cache-Control no-store)
+          headers:
+            Content-Disposition:
+              description: attachment; filename="studio-booking-my-data-YYYY-MM-DD.json"
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MyDataExport'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /me/closure:
+    post:
+      tags: [me]
+      operationId: closeMyAccount
+      summary: Close own account after re-entering the password
+      description: >-
+        Cancels Confirmed bookings for classes that have not started (whatever the cancel-by time), sets
+        Waiting entries to Left (promotion runs), anonymises all own records, deletes the account, ends all
+        sessions and emails an account-closed notice (FR-83 to FR-85, ADR-006). Wrong password answers 422
+        wrong-password and changes nothing (AC-37.4).
+      x-roles: [CUSTOMER]
+      x-ownership: principal's own account only (AC-37.5)
+      x-requirements: [FR-83, FR-84, FR-85, FR-44, FR-49]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CloseAccountRequest'
+      responses:
+        '204':
+          description: Closed; the session cookie is cleared
+        '400':
+          $ref: '#/components/responses/ValidationProblem'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/BusinessRule'
+        '503':
+          $ref: '#/components/responses/Busy'
+  /me/booking-items:
+    get:
+      tags: [me]
+      operationId: listMyBookingItems
+      summary: Own bookings and waitlist entries (My bookings)
+      description: >-
+        scope=UPCOMING lists Confirmed bookings and Waiting entries for classes that have not started, by
+        class start ascending, each with cancel-by or position (FR-33). scope=PAST lists everything else
+        still retained (past, cancelled, ended entries), newest class start first (FR-34). Anonymised rows
+        no longer belong to anyone and never appear.
+      x-roles: [CUSTOMER]
+      x-ownership: principal's own items only (query scoped by session account id)
+      x-requirements: [FR-33, FR-34, FR-35, FR-36, FR-06]
+      parameters:
+        - name: scope
+          in: query
+          required: true
+          schema:
+            $ref: '#/components/schemas/MyItemScope'
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Size'
+      responses:
+        '200':
+          description: A page of items
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PageMyBookingItem'
+        '400':
+          $ref: '#/components/responses/ValidationProblem'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /me/class-states/{classId}:
+    parameters:
+      - $ref: '#/components/parameters/ClassId'
+    get:
+      tags: [me]
+      operationId: getMyClassState
+      summary: The caller's own booking or waitlist entry for one class (class details page)
+      x-roles: [CUSTOMER]
+      x-ownership: principal's own booking and entry for that class only
+      x-requirements: [FR-33, FR-29]
+      responses:
+        '200':
+          description: Own state (both fields null if none)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MyClassState'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /me/bookings:
+    post:
+      tags: [me]
+      operationId: createMyBooking
+      summary: Book one seat in a class for oneself
+      description: >-
+        Decided under the class lock with the transaction's own time (ADR-001, time rule 1). Refusals:
+        403 email-not-confirmed (FR-30); 409 already-booked or already-waiting with existingId (FR-29;
+        a double submit within 2 s lands here and the SPA shows the booked state, NFR-05); 409 class-full
+        with waitlistOpen (FR-28); 422 class-started or class-cancelled (FR-31). From the cut-off a still
+        Waiting entry of the caller becomes Not promoted in the same operation (FR-26). The request has no
+        customer field; unknown properties are rejected with 400 (AC-18.8).
+      x-roles: [CUSTOMER]
+      x-ownership: always books for the principal
+      x-requirements: [FR-26, FR-27, FR-28, FR-29, FR-30, FR-31, FR-46, FR-47, FR-96, NFR-03, NFR-05]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateBookingRequest'
+      responses:
+        '201':
+          description: Confirmed booking
+          headers:
+            Location:
+              $ref: '#/components/headers/Location'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MyBooking'
+        '400':
+          $ref: '#/components/responses/ValidationProblem'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/BusinessRule'
+        '503':
+          $ref: '#/components/responses/Busy'
+  /me/bookings/{bookingId}:
+    parameters:
+      - $ref: '#/components/parameters/BookingId'
+    get:
+      tags: [me]
+      operationId: getMyBooking
+      summary: One of the caller's own bookings
+      x-roles: [CUSTOMER]
+      x-ownership: principal's own booking; another customer's id answers 404 (FR-35, AC-20.4)
+      x-requirements: [FR-33, FR-35, FR-36]
+      responses:
+        '200':
+          description: The booking
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MyBooking'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /me/bookings/{bookingId}/cancel:
+    parameters:
+      - $ref: '#/components/parameters/BookingId'
+    post:
+      tags: [me]
+      operationId: cancelMyBooking
+      summary: Cancel own booking up to its cancel-by time (inclusive)
+      description: >-
+        Allowed while the transaction's time is at or before cancelBy (FR-37, RULE-04, RULE-09); later
+        answers 422 too-late-to-cancel with studioPhone (FR-38). Frees the seat and promotes the earliest
+        Waiting entry before the cut-off in the same operation (FR-44). Repeating it on a booking already
+        Cancelled by customer answers 200 with the unchanged booking (NFR-05).
+      x-roles: [CUSTOMER]
+      x-ownership: principal's own booking; another customer's id answers 404 (AC-21.4)
+      x-requirements: [FR-37, FR-38, FR-44, FR-48, FR-49, NFR-04, NFR-05]
+      responses:
+        '200':
+          description: Cancelled booking
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MyBooking'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/BusinessRule'
+        '503':
+          $ref: '#/components/responses/Busy'
+  /me/waitlist-entries:
+    post:
+      tags: [me]
+      operationId: joinWaitlist
+      summary: Join the waitlist of a full class for oneself
+      description: >-
+        Refusals: 403 email-not-confirmed (FR-30); 409 already-booked or already-waiting with existingId
+        (FR-29, NFR-05); 409 seats-available (FR-41); 422 waitlist-closed at or after the cut-off (FR-42),
+        class-started or class-cancelled. Position is returned (FR-40).
+      x-roles: [CUSTOMER]
+      x-ownership: always joins for the principal (AC-26.8)
+      x-requirements: [FR-40, FR-41, FR-42, FR-29, FR-30, NFR-04, NFR-05]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/JoinWaitlistRequest'
+      responses:
+        '201':
+          description: Waiting entry
+          headers:
+            Location:
+              $ref: '#/components/headers/Location'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MyWaitlistEntry'
+        '400':
+          $ref: '#/components/responses/ValidationProblem'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/BusinessRule'
+        '503':
+          $ref: '#/components/responses/Busy'
+  /me/waitlist-entries/{entryId}:
+    parameters:
+      - $ref: '#/components/parameters/EntryId'
+    get:
+      tags: [me]
+      operationId: getMyWaitlistEntry
+      summary: One of the caller's own waitlist entries, with its current position
+      x-roles: [CUSTOMER]
+      x-ownership: principal's own entry; another customer's id answers 404 (FR-35)
+      x-requirements: [FR-33, FR-35]
+      responses:
+        '200':
+          description: The entry
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MyWaitlistEntry'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /me/waitlist-entries/{entryId}/leave:
+    parameters:
+      - $ref: '#/components/parameters/EntryId'
+    post:
+      tags: [me]
+      operationId: leaveWaitlist
+      summary: Leave a waitlist (entry becomes Left; later entries move up)
+      description: >-
+        Repeating it on an entry already Left answers 200 unchanged (NFR-05). An entry that already ended
+        otherwise (Promoted, Not promoted, Cancelled by studio) answers 422 entry-not-waiting.
+      x-roles: [CUSTOMER]
+      x-ownership: principal's own entry; another customer's id answers 404 (AC-27.3)
+      x-requirements: [FR-43, NFR-04, NFR-05]
+      responses:
+        '200':
+          description: The entry, now Left
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MyWaitlistEntry'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/BusinessRule'
+        '503':
+          $ref: '#/components/responses/Busy'
+  /staff/classes:
+    get:
+      tags: [staff]
+      operationId: listStaffClasses
+      summary: Back-office class list (upcoming, or started in the last 30 days)
+      description: >-
+        period=UPCOMING lists classes that have not started, by start ascending; period=RECENT lists classes
+        that started within the last 30 calendar days, by start descending (FR-57, ASSUMPTION-29).
+      x-roles: [TEACHER, ADMIN]
+      x-ownership: any class (all staff see all classes)
+      x-requirements: [FR-57]
+      parameters:
+        - name: period
+          in: query
+          required: true
+          schema:
+            $ref: '#/components/schemas/ClassPeriod'
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Size'
+      responses:
+        '200':
+          description: A page of classes
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PageStaffClassListItem'
+        '400':
+          $ref: '#/components/responses/ValidationProblem'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      tags: [staff]
+      operationId: createClass
+      summary: Create a class (status Scheduled)
+      description: >-
+        startLocal is studio wall-clock time; the server resolves it and refuses times skipped or repeated
+        by a DST change as field errors with codes nonexistent-local-time or ambiguous-local-time and the
+        exact FR-95 messages; start-in-past if not later than now (FR-55). teacherId must be an Active staff
+        account (FR-56).
+      x-roles: [TEACHER, ADMIN]
+      x-ownership: none (any staff member may create)
+      x-requirements: [FR-54, FR-55, FR-56, FR-95]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ClassInput'
+      responses:
+        '201':
+          description: Created
+          headers:
+            Location:
+              $ref: '#/components/headers/Location'
+            ETag:
+              $ref: '#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StaffClass'
+        '400':
+          $ref: '#/components/responses/ValidationProblem'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /staff/classes/{classId}:
+    parameters:
+      - $ref: '#/components/parameters/ClassId'
+    get:
+      tags: [staff]
+      operationId: getStaffClass
+      summary: One class for editing (also used to prefill a copy, FR-64)
+      x-roles: [TEACHER, ADMIN]
+      x-ownership: any class
+      x-requirements: [FR-58, FR-59, FR-60, FR-64]
+      responses:
+        '200':
+          description: The class
+          headers:
+            ETag:
+              $ref: '#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StaffClass'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    put:
+      tags: [staff]
+      operationId: updateClass
+      summary: Edit a class that has not started (If-Match)
+      description: >-
+        Title, description, teacher and price change freely without emails (FR-58). Start and duration may
+        change only while no Confirmed booking and no Waiting entry exists, otherwise 422 time-locked
+        (FR-59, FR-60). Capacity 1 to 30 and not below Confirmed bookings, otherwise 422
+        capacity-below-booked with lowestAllowed (FR-62); an increase fills seats from the waitlist in the
+        same operation (FR-61). A started class answers 422 class-started; a Cancelled class answers 422
+        class-cancelled. Seat counters do not change the ETag (ADR-001).
+      x-roles: [TEACHER, ADMIN]
+      x-ownership: any class
+      x-requirements: [FR-58, FR-59, FR-60, FR-61, FR-62, FR-95, FR-44, FR-48]
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ClassInput'
+      responses:
+        '200':
+          description: Updated
+          headers:
+            ETag:
+              $ref: '#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StaffClass'
+        '400':
+          $ref: '#/components/responses/ValidationProblem'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '412':
+          $ref: '#/components/responses/PreconditionFailed'
+        '422':
+          $ref: '#/components/responses/BusinessRule'
+        '428':
+          $ref: '#/components/responses/PreconditionRequired'
+        '503':
+          $ref: '#/components/responses/Busy'
+    delete:
+      tags: [staff]
+      operationId: deleteClass
+      summary: Delete a class that never had a booking or waitlist entry
+      description: Otherwise 422 class-has-history, and the SPA offers cancellation instead (FR-66).
+      x-roles: [TEACHER, ADMIN]
+      x-ownership: any class
+      x-requirements: [FR-65, FR-66]
+      responses:
+        '204':
+          description: Deleted
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/BusinessRule'
+        '503':
+          $ref: '#/components/responses/Busy'
+  /staff/classes/{classId}/cancel:
+    parameters:
+      - $ref: '#/components/parameters/ClassId'
+    post:
+      tags: [staff]
+      operationId: cancelClass
+      summary: Cancel a class that has not started (bookings and entries become Cancelled by studio)
+      description: >-
+        Under the class lock: every Confirmed booking and Waiting entry becomes Cancelled by studio, each
+        customer gets a "Class cancelled" email, then the class becomes Cancelled (FR-63, FR-51). Started
+        answers 422 class-started; repeating on a Cancelled class answers 200 with zero counts.
+      x-roles: [TEACHER, ADMIN]
+      x-ownership: any class
+      x-requirements: [FR-63, FR-51, FR-04]
+      responses:
+        '200':
+          description: Cancelled
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CancelClassResponse'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/BusinessRule'
+        '503':
+          $ref: '#/components/responses/Busy'
+  /staff/classes/{classId}/roster:
+    parameters:
+      - $ref: '#/components/parameters/ClassId'
+    get:
+      tags: [staff]
+      operationId: getRoster
+      summary: Confirmed customers of a class with contact details and attendance marks
+      description: >-
+        At most capacity (30) rows, so not paged. Anonymised bookings appear with customer null ("Former
+        customer") so counts stay right (AC-37.2). Includes the attendance window (RULE-12).
+      x-roles: [TEACHER, ADMIN]
+      x-ownership: any class; customer data shown only here, on the waitlist and in the search (FR-90)
+      x-requirements: [FR-67, FR-69, FR-90]
+      responses:
+        '200':
+          description: Roster
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Roster'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /staff/classes/{classId}/waitlist:
+    parameters:
+      - $ref: '#/components/parameters/ClassId'
+    get:
+      tags: [staff]
+      operationId: getClassWaitlist
+      summary: Waiting entries of a class in position order, with contact details
+      x-roles: [TEACHER, ADMIN]
+      x-ownership: any class (FR-90)
+      x-requirements: [FR-68, FR-90]
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Size'
+      responses:
+        '200':
+          description: A page of Waiting entries
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PageRosterWaitlistEntry'
+        '400':
+          $ref: '#/components/responses/ValidationProblem'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /staff/classes/{classId}/bookings:
+    parameters:
+      - $ref: '#/components/parameters/ClassId'
+    post:
+      tags: [staff]
+      operationId: bookForCustomer
+      summary: Book a seat for an existing Active customer (same rules as the customer's own booking)
+      description: >-
+        Same refusals as createMyBooking, worded with the customer's name (FR-72, AC-24.4); a customer that
+        is not Active answers 422 customer-not-active. The customer gets the usual email (RULE-16).
+      x-roles: [TEACHER, ADMIN]
+      x-ownership: any Active customer chosen through searchCustomers
+      x-requirements: [FR-72, FR-26, FR-27, FR-28, FR-29, FR-31, FR-47, FR-96]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StaffBookingRequest'
+      responses:
+        '201':
+          description: Confirmed booking
+          headers:
+            Location:
+              $ref: '#/components/headers/Location'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StaffBooking'
+        '400':
+          $ref: '#/components/responses/ValidationProblem'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/BusinessRule'
+        '503':
+          $ref: '#/components/responses/Busy'
+  /staff/classes/{classId}/waitlist-entries:
+    parameters:
+      - $ref: '#/components/parameters/ClassId'
+    post:
+      tags: [staff]
+      operationId: addToWaitlistForCustomer
+      summary: Add an existing Active customer to a full class's waitlist (same rules as joining)
+      x-roles: [TEACHER, ADMIN]
+      x-ownership: any Active customer chosen through searchCustomers
+      x-requirements: [FR-72, FR-40, FR-41, FR-42, FR-29]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StaffBookingRequest'
+      responses:
+        '201':
+          description: Waiting entry
+          headers:
+            Location:
+              $ref: '#/components/headers/Location'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RosterWaitlistEntry'
+        '400':
+          $ref: '#/components/responses/ValidationProblem'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/BusinessRule'
+        '503':
+          $ref: '#/components/responses/Busy'
+  /staff/bookings/{bookingId}/cancel:
+    parameters:
+      - $ref: '#/components/parameters/BookingId'
+    post:
+      tags: [staff]
+      operationId: cancelBookingForCustomer
+      summary: Cancel a customer's Confirmed booking until the class starts (Cancelled by staff)
+      description: >-
+        Allowed while the transaction's time is before the class start (FR-39, RULE-05); later answers 422
+        class-started. Frees the seat with promotion before the cut-off (FR-44). The customer gets a
+        cancellation email; staff get none (FR-52). Repeating on a booking already Cancelled by staff
+        answers 200 unchanged.
+      x-roles: [TEACHER, ADMIN]
+      x-ownership: any booking
+      x-requirements: [FR-39, FR-44, FR-48, FR-49, FR-52, NFR-04]
+      responses:
+        '200':
+          description: Cancelled booking
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StaffBooking'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/BusinessRule'
+        '503':
+          $ref: '#/components/responses/Busy'
+  /staff/bookings/{bookingId}/attendance:
+    parameters:
+      - $ref: '#/components/parameters/BookingId'
+    put:
+      tags: [staff]
+      operationId: markAttendance
+      summary: Set or change a Confirmed booking's attendance mark (Attended or No-show)
+      description: >-
+        Allowed from class start to start + 7 calendar days at the same studio time, both ends included
+        (RULE-12, ADR-003); outside it answers 422 attendance-window-not-open (with markableFrom) or
+        attendance-window-closed (with markableUntil). Idempotent PUT of the whole mark; last writer wins
+        and the audit records who changed it (no If-Match: the mark is a single value and a stale write
+        cannot break an invariant). A booking that is not Confirmed answers 422 booking-not-confirmed.
+      x-roles: [TEACHER, ADMIN]
+      x-ownership: any Confirmed booking
+      x-requirements: [FR-69, FR-70]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AttendanceRequest'
+      responses:
+        '200':
+          description: The mark
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AttendanceMark'
+        '400':
+          $ref: '#/components/responses/ValidationProblem'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/BusinessRule'
+  /staff/customers:
+    get:
+      tags: [staff]
+      operationId: searchCustomers
+      summary: Find Active customers by at least 3 characters of name or email (at most 10 results)
+      description: >-
+        Not paged by design: results are capped at 10 and there is no way to list all customers (FR-90).
+        Fewer than 3 characters answers 400 with field q code min-length (AC-24.3).
+      x-roles: [TEACHER, ADMIN]
+      x-ownership: Active customers only; returns name and email only
+      x-requirements: [FR-71, FR-90]
+      parameters:
+        - name: q
+          in: query
+          required: true
+          schema:
+            type: string
+            minLength: 3
+            maxLength: 100
+      responses:
+        '200':
+          description: Up to 10 matches, ordered by name
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CustomerSearchResult'
+        '400':
+          $ref: '#/components/responses/ValidationProblem'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /staff/teachers:
+    get:
+      tags: [staff]
+      operationId: listTeachers
+      summary: Active staff members offered as a class's teacher
+      description: Not paged; staff accounts are capped by the studio's size (2 now, 20 in the 10x set).
+      x-roles: [TEACHER, ADMIN]
+      x-ownership: none (names of Active staff only)
+      x-requirements: [FR-56]
+      responses:
+        '200':
+          description: Active staff, ordered by name
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TeacherList'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /admin/staff-accounts:
+    get:
+      tags: [admin]
+      operationId: listStaffAccounts
+      summary: List staff accounts (never customers)
+      x-roles: [ADMIN]
+      x-ownership: staff accounts only (role TEACHER or ADMIN is fixed in the query, FR-90)
+      x-requirements: [FR-74, FR-81]
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Size'
+        - name: sort
+          in: query
+          schema:
+            type: string
+            enum: ['name,asc', 'name,desc', 'createdAt,desc', 'createdAt,asc']
+            default: 'name,asc'
+        - name: status
+          in: query
+          schema:
+            $ref: '#/components/schemas/StaffStatus'
+      responses:
+        '200':
+          description: A page of staff accounts
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PageStaffAccount'
+        '400':
+          $ref: '#/components/responses/ValidationProblem'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      tags: [admin]
+      operationId: inviteStaff
+      summary: Invite a staff member (status Invited, 72-hour set-password link emailed)
+      description: An email already used by any account, in any letter case, answers 409 email-in-use (FR-76).
+      x-roles: [ADMIN]
+      x-ownership: none
+      x-requirements: [FR-74, FR-76, FR-81]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InviteStaffRequest'
+      responses:
+        '201':
+          description: Invited
+          headers:
+            Location:
+              $ref: '#/components/headers/Location'
+            ETag:
+              $ref: '#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StaffAccount'
+        '400':
+          $ref: '#/components/responses/ValidationProblem'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /admin/staff-accounts/{staffId}:
+    parameters:
+      - $ref: '#/components/parameters/StaffId'
+    get:
+      tags: [admin]
+      operationId: getStaffAccount
+      summary: One staff account
+      x-roles: [ADMIN]
+      x-ownership: staff accounts only; a customer id answers 404
+      x-requirements: [FR-74, FR-79]
+      responses:
+        '200':
+          description: The staff account
+          headers:
+            ETag:
+              $ref: '#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StaffAccount'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /admin/staff-accounts/{staffId}/role:
+    parameters:
+      - $ref: '#/components/parameters/StaffId'
+    put:
+      tags: [admin]
+      operationId: changeStaffRole
+      summary: Change a staff member's role (applies from their next request; If-Match)
+      description: A change that would leave no Active admin answers 422 last-admin (FR-80, RULE-20).
+      x-roles: [ADMIN]
+      x-ownership: staff accounts only; a customer id answers 404
+      x-requirements: [FR-79, FR-80]
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChangeStaffRoleRequest'
+      responses:
+        '200':
+          description: Updated
+          headers:
+            ETag:
+              $ref: '#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StaffAccount'
+        '400':
+          $ref: '#/components/responses/ValidationProblem'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '412':
+          $ref: '#/components/responses/PreconditionFailed'
+        '422':
+          $ref: '#/components/responses/BusinessRule'
+        '428':
+          $ref: '#/components/responses/PreconditionRequired'
+  /admin/staff-accounts/{staffId}/deactivate:
+    parameters:
+      - $ref: '#/components/parameters/StaffId'
+    post:
+      tags: [admin]
+      operationId: deactivateStaff
+      summary: Permanently deactivate a staff account (sessions end; email and password erased; name kept)
+      description: >-
+        Refusals: 422 self-deactivation, last-admin, or teaches-upcoming-classes with upcomingClassCount
+        (FR-78, RULE-20, AC-04.3). Repeating on a Deactivated account answers 200 unchanged.
+      x-roles: [ADMIN]
+      x-ownership: staff accounts only, never the caller's own; a customer id answers 404
+      x-requirements: [FR-77, FR-78]
+      responses:
+        '200':
+          description: Deactivated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StaffAccount'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/BusinessRule'
+components:
+  securitySchemes:
+    sessionCookie:
+      type: apiKey
+      in: cookie
+      name: SESSION
+      description: >-
+        HttpOnly, SameSite=Lax session cookie (Secure over HTTPS) set by POST /auth/login. Ends after 60
+        minutes idle or 12 hours. Mutating requests also need the X-XSRF-TOKEN header copied from the
+        XSRF-TOKEN cookie (Spring Security SPA CSRF).
+  parameters:
+    ClassId:
+      name: classId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    BookingId:
+      name: bookingId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    EntryId:
+      name: entryId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    StaffId:
+      name: staffId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    Page:
+      name: page
+      in: query
+      schema:
+        type: integer
+        minimum: 0
+        default: 0
+    Size:
+      name: size
+      in: query
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+        default: 20
+    IfMatch:
+      name: If-Match
+      in: header
+      required: true
+      description: ETag of the version being edited (optimistic locking); missing answers 428, stale 412
+      schema:
+        type: string
+  headers:
+    ETag:
+      description: Version of the resource, quoted (for example "3")
+      schema:
+        type: string
+    Location:
+      description: URL of the created resource
+      schema:
+        type: string
+    RetryAfter:
+      description: Seconds to wait before retrying
+      schema:
+        type: integer
+  responses:
+    ValidationProblem:
+      description: 400 validation (field errors in errors[]) or bad-request (malformed body, unknown property)
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ProblemDetail'
+    Unauthenticated:
+      description: 401 unauthenticated, session-ended or invalid-credentials
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ProblemDetail'
+    Forbidden:
+      description: >-
+        403 forbidden (role not allowed, FR-81; no data is returned), csrf-token (missing or invalid CSRF
+        token), or email-not-confirmed (Unconfirmed customer booking or joining, FR-30)
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ProblemDetail'
+    NotFound:
+      description: 404 not-found; also used for records that exist but are not the caller's (FR-35)
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ProblemDetail'
+    Conflict:
+      description: 409 state conflict (email-in-use, class-full, already-booked, already-waiting, seats-available)
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ProblemDetail'
+    BusinessRule:
+      description: 422 business rule refused the change (slug in type; see Problem)
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ProblemDetail'
+    PreconditionFailed:
+      description: 412 stale-version (If-Match does not match the current version)
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ProblemDetail'
+    PreconditionRequired:
+      description: 428 if-match-required
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ProblemDetail'
+    SignInLocked:
+      description: 423 sign-in-locked; retryAt says when sign-in can be tried again (FR-17)
+      headers:
+        Retry-After:
+          $ref: '#/components/headers/RetryAfter'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ProblemDetail'
+    TooManyRequests:
+      description: 429 rate-limited (per-IP limits, NFR-12)
+      headers:
+        Retry-After:
+          $ref: '#/components/headers/RetryAfter'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ProblemDetail'
+    Busy:
+      description: 503 busy; the class was locked by other requests for too long (ADR-001); retry shortly
+      headers:
+        Retry-After:
+          $ref: '#/components/headers/RetryAfter'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ProblemDetail'
+  schemas:
+    Role:
+      type: string
+      enum: [CUSTOMER, TEACHER, ADMIN]
+    StaffRole:
+      type: string
+      enum: [TEACHER, ADMIN]
+    AccountStatus:
+      type: string
+      enum: [UNCONFIRMED, ACTIVE, INVITED, DEACTIVATED]
+    StaffStatus:
+      type: string
+      enum: [INVITED, ACTIVE, DEACTIVATED]
+    ClassStatus:
+      type: string
+      enum: [SCHEDULED, CANCELLED]
+    Availability:
+      type: string
+      description: AVAILABLE (seats left), FULL (0 seats left, Scheduled) or CANCELLED
+      enum: [AVAILABLE, FULL, CANCELLED]
+    ClassPeriod:
+      type: string
+      enum: [UPCOMING, RECENT]
+    BookingStatus:
+      type: string
+      enum: [CONFIRMED, CANCELLED_BY_CUSTOMER, CANCELLED_BY_STAFF, CANCELLED_BY_STUDIO]
+    BookingSource:
+      type: string
+      enum: [SELF, STAFF, PROMOTION]
+    WaitlistStatus:
+      type: string
+      enum: [WAITING, PROMOTED, LEFT, NOT_PROMOTED, CANCELLED_BY_STUDIO]
+    AttendanceValue:
+      type: string
+      enum: [ATTENDED, NO_SHOW]
+    LinkPurpose:
+      type: string
+      enum: [CONFIRM_EMAIL, RESET_PASSWORD, SET_PASSWORD, CHANGE_EMAIL]
+    LinkState:
+      type: string
+      enum: [VALID, EXPIRED, USED, SUPERSEDED, INVALID]
+    MyItemScope:
+      type: string
+      enum: [UPCOMING, PAST]
+    MyItemKind:
+      type: string
+      enum: [BOOKING, WAITLIST_ENTRY]
+    Email:
+      type: string
+      format: email
+      maxLength: 254
+    PersonName:
+      type: string
+      minLength: 1
+      maxLength: 100
+    Phone:
+      type: string
+      pattern: '^[0-9 +()-]{7,20}$'
+    NewPassword:
+      type: string
+      minLength: 15
+      maxLength: 64
+      description: 15 to 64 characters, any characters, not on the blocklist (FR-22, NFR-10)
+    MoneyUsd:
+      type: string
+      pattern: '^[0-9]{1,3}\.[0-9]{2}$'
+      description: US dollars as a decimal string, 0.00 to 999.99
+    StudioLocalDateTime:
+      type: string
+      pattern: '^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}$'
+      description: Studio wall-clock date and time (America/New_York), no offset, for example 2027-01-12T18:30
+      examples:
+        - '2027-01-12T18:30'
+    LoginRequest:
+      type: object
+      additionalProperties: false
+      required: [email, password]
+      properties:
+        email:
+          $ref: '#/components/schemas/Email'
+        password:
+          type: string
+          minLength: 1
+          maxLength: 128
+    CurrentUser:
+      type: object
+      required: [id, name, email, role, status]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        email:
+          type: string
+          format: email
+        role:
+          $ref: '#/components/schemas/Role'
+        status:
+          $ref: '#/components/schemas/AccountStatus'
+    SignUpRequest:
+      type: object
+      additionalProperties: false
+      required: [name, email, password, adultConfirmed]
+      properties:
+        name:
+          $ref: '#/components/schemas/PersonName'
+        email:
+          $ref: '#/components/schemas/Email'
+        password:
+          $ref: '#/components/schemas/NewPassword'
+        phone:
+          oneOf:
+            - $ref: '#/components/schemas/Phone'
+            - type: 'null'
+        adultConfirmed:
+          type: boolean
+          description: Must be true ("I am 18 or older"); false answers 400 with code adult-required (FR-10)
+    SignUpResponse:
+      type: object
+      required: [id, status]
+      properties:
+        id:
+          type: string
+          format: uuid
+        status:
+          $ref: '#/components/schemas/AccountStatus'
+    TokenRequest:
+      type: object
+      additionalProperties: false
+      required: [token]
+      properties:
+        token:
+          type: string
+          minLength: 43
+          maxLength: 64
+          pattern: '^[A-Za-z0-9_-]+$'
+    LinkCheckResponse:
+      type: object
+      required: [state]
+      properties:
+        state:
+          $ref: '#/components/schemas/LinkState'
+        purpose:
+          description: Absent when state is INVALID
+          $ref: '#/components/schemas/LinkPurpose'
+        expiresAt:
+          type: string
+          format: date-time
+    EmailConfirmationResponse:
+      type: object
+      required: [outcome, purpose]
+      properties:
+        outcome:
+          type: string
+          enum: [CONFIRMED, ALREADY_CONFIRMED]
+        purpose:
+          type: string
+          enum: [CONFIRM_EMAIL, CHANGE_EMAIL]
+    ResendConfirmationRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        token:
+          type: string
+          minLength: 43
+          maxLength: 64
+          pattern: '^[A-Za-z0-9_-]+$'
+    PasswordResetRequest:
+      type: object
+      additionalProperties: false
+      required: [email]
+      properties:
+        email:
+          $ref: '#/components/schemas/Email'
+    SetPasswordRequest:
+      type: object
+      additionalProperties: false
+      required: [token, newPassword]
+      properties:
+        token:
+          type: string
+          minLength: 43
+          maxLength: 64
+          pattern: '^[A-Za-z0-9_-]+$'
+        newPassword:
+          $ref: '#/components/schemas/NewPassword'
+    ChangePasswordRequest:
+      type: object
+      additionalProperties: false
+      required: [currentPassword, newPassword]
+      properties:
+        currentPassword:
+          type: string
+          minLength: 1
+          maxLength: 128
+        newPassword:
+          $ref: '#/components/schemas/NewPassword'
+    Studio:
+      type: object
+      required: [name, addressLines, phone, email, timeZone]
+      properties:
+        name:
+          type: string
+        addressLines:
+          type: array
+          items:
+            type: string
+        phone:
+          type: string
+        email:
+          type: string
+          format: email
+        timeZone:
+          type: string
+          description: IANA zone of studio time
+          examples:
+            - America/New_York
+    ClassSummary:
+      type: object
+      required: [id, title, startAt, startLocal, endAt, durationMinutes, teacherName, capacity, seatsLeft, status, availability, waitlistOpen]
+      properties:
+        id:
+          type: string
+          format: uuid
+        title:
+          type: string
+        startAt:
+          type: string
+          format: date-time
+        startLocal:
+          $ref: '#/components/schemas/StudioLocalDateTime'
+        endAt:
+          type: string
+          format: date-time
+        durationMinutes:
+          type: integer
+        teacherName:
+          type: string
+        capacity:
+          type: integer
+        seatsLeft:
+          type: integer
+          minimum: 0
+        status:
+          $ref: '#/components/schemas/ClassStatus'
+        availability:
+          $ref: '#/components/schemas/Availability'
+        waitlistOpen:
+          type: boolean
+          description: True while the class is Full, Scheduled and before its promotion cut-off (FR-03)
+    ClassDetails:
+      allOf:
+        - $ref: '#/components/schemas/ClassSummary'
+        - type: object
+          required: [description, started, promotionCutoff, cancelByIfBookedNow, cancellableOnlineIfBookedNow]
+          properties:
+            description:
+              type: string
+            priceUsd:
+              oneOf:
+                - $ref: '#/components/schemas/MoneyUsd'
+                - type: 'null'
+            started:
+              type: boolean
+            promotionCutoff:
+              type: string
+              format: date-time
+            cancelByIfBookedNow:
+              type: string
+              format: date-time
+              description: start minus 24 hours (FR-05, RULE-04)
+            cancellableOnlineIfBookedNow:
+              type: boolean
+              description: False once the cancel-by time has passed; the SPA then shows the FR-32 warning
+    PageMetadata:
+      type: object
+      required: [number, size, totalElements, totalPages]
+      properties:
+        number:
+          type: integer
+        size:
+          type: integer
+        totalElements:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+    PageClassSummary:
+      type: object
+      required: [content, page]
+      properties:
+        content:
+          type: array
+          items:
+            $ref: '#/components/schemas/ClassSummary'
+        page:
+          $ref: '#/components/schemas/PageMetadata'
+    ClassRef:
+      type: object
+      required: [id, title, startAt, endAt, teacherName, status]
+      properties:
+        id:
+          type: string
+          format: uuid
+        title:
+          type: string
+        startAt:
+          type: string
+          format: date-time
+        endAt:
+          type: string
+          format: date-time
+        teacherName:
+          type: string
+        status:
+          $ref: '#/components/schemas/ClassStatus'
+    MyProfile:
+      type: object
+      required: [id, name, email, status, createdAt, version]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        email:
+          type: string
+          format: email
+        phone:
+          oneOf:
+            - type: string
+            - type: 'null'
+        status:
+          $ref: '#/components/schemas/AccountStatus'
+        pendingEmail:
+          description: New address waiting for confirmation (FR-24), if any
+          oneOf:
+            - type: string
+              format: email
+            - type: 'null'
+        createdAt:
+          type: string
+          format: date-time
+        version:
+          type: integer
+          format: int64
+    UpdateMyProfileRequest:
+      type: object
+      additionalProperties: false
+      required: [name]
+      properties:
+        name:
+          $ref: '#/components/schemas/PersonName'
+        phone:
+          oneOf:
+            - $ref: '#/components/schemas/Phone'
+            - type: 'null'
+    EmailChangeRequest:
+      type: object
+      additionalProperties: false
+      required: [newEmail]
+      properties:
+        newEmail:
+          $ref: '#/components/schemas/Email'
+    CloseAccountRequest:
+      type: object
+      additionalProperties: false
+      required: [password]
+      properties:
+        password:
+          type: string
+          minLength: 1
+          maxLength: 128
+    MyBooking:
+      type: object
+      required: [id, classInfo, status, source, bookedAt, cancelBy, cancellableOnline]
+      properties:
+        id:
+          type: string
+          format: uuid
+        classInfo:
+          $ref: '#/components/schemas/ClassRef'
+        status:
+          $ref: '#/components/schemas/BookingStatus'
+        source:
+          $ref: '#/components/schemas/BookingSource'
+        bookedAt:
+          type: string
+          format: date-time
+        cancelBy:
+          type: string
+          format: date-time
+          description: Last moment the customer may cancel online, inclusive (FR-36)
+        cancellableOnline:
+          type: boolean
+          description: Confirmed and now is at or before cancelBy (server time of the response)
+        cancelledAt:
+          oneOf:
+            - type: string
+              format: date-time
+            - type: 'null'
+        attendance:
+          oneOf:
+            - $ref: '#/components/schemas/AttendanceValue'
+            - type: 'null'
+    MyWaitlistEntry:
+      type: object
+      required: [id, classInfo, status, joinedAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        classInfo:
+          $ref: '#/components/schemas/ClassRef'
+        status:
+          $ref: '#/components/schemas/WaitlistStatus'
+        position:
+          description: 1-based position while Waiting; null otherwise
+          oneOf:
+            - type: integer
+              minimum: 1
+            - type: 'null'
+        joinedAt:
+          type: string
+          format: date-time
+        endedAt:
+          oneOf:
+            - type: string
+              format: date-time
+            - type: 'null'
+        promotedBookingId:
+          oneOf:
+            - type: string
+              format: uuid
+            - type: 'null'
+    MyClassState:
+      type: object
+      required: [classId, booking, waitlistEntry]
+      properties:
+        classId:
+          type: string
+          format: uuid
+        booking:
+          description: The caller's Confirmed booking for this class, if any
+          oneOf:
+            - $ref: '#/components/schemas/MyBooking'
+            - type: 'null'
+        waitlistEntry:
+          description: The caller's Waiting entry for this class, if any
+          oneOf:
+            - $ref: '#/components/schemas/MyWaitlistEntry'
+            - type: 'null'
+    MyBookingItem:
+      type: object
+      required: [kind, id, classInfo, sortAt]
+      properties:
+        kind:
+          $ref: '#/components/schemas/MyItemKind'
+        id:
+          type: string
+          format: uuid
+        classInfo:
+          $ref: '#/components/schemas/ClassRef'
+        sortAt:
+          type: string
+          format: date-time
+          description: The class start (list order)
+        booking:
+          description: Present when kind is BOOKING
+          oneOf:
+            - $ref: '#/components/schemas/MyBooking'
+            - type: 'null'
+        waitlistEntry:
+          description: Present when kind is WAITLIST_ENTRY
+          oneOf:
+            - $ref: '#/components/schemas/MyWaitlistEntry'
+            - type: 'null'
+    PageMyBookingItem:
+      type: object
+      required: [content, page]
+      properties:
+        content:
+          type: array
+          items:
+            $ref: '#/components/schemas/MyBookingItem'
+        page:
+          $ref: '#/components/schemas/PageMetadata'
+    CreateBookingRequest:
+      type: object
+      additionalProperties: false
+      required: [classId]
+      properties:
+        classId:
+          type: string
+          format: uuid
+    JoinWaitlistRequest:
+      type: object
+      additionalProperties: false
+      required: [classId]
+      properties:
+        classId:
+          type: string
+          format: uuid
+    MyDataExport:
+      type: object
+      required: [exportedAt, account, bookings, waitlistEntries, attendanceMarks]
+      properties:
+        exportedAt:
+          type: string
+          format: date-time
+        account:
+          type: object
+          required: [id, name, email, status, signedUpAt]
+          properties:
+            id:
+              type: string
+              format: uuid
+            name:
+              type: string
+            email:
+              type: string
+              format: email
+            phone:
+              oneOf:
+                - type: string
+                - type: 'null'
+            status:
+              $ref: '#/components/schemas/AccountStatus'
+            signedUpAt:
+              type: string
+              format: date-time
+            adultConfirmedAt:
+              type: string
+              format: date-time
+            emailConfirmedAt:
+              oneOf:
+                - type: string
+                  format: date-time
+                - type: 'null'
+            lastSignInAt:
+              oneOf:
+                - type: string
+                  format: date-time
+                - type: 'null'
+            deletionDueAt:
+              oneOf:
+                - type: string
+                  format: date-time
+                - type: 'null'
+        bookings:
+          type: array
+          items:
+            $ref: '#/components/schemas/MyBooking'
+        waitlistEntries:
+          type: array
+          items:
+            $ref: '#/components/schemas/MyWaitlistEntry'
+        attendanceMarks:
+          type: array
+          items:
+            type: object
+            required: [bookingId, classTitle, classStartAt, value]
+            properties:
+              bookingId:
+                type: string
+                format: uuid
+              classTitle:
+                type: string
+              classStartAt:
+                type: string
+                format: date-time
+              value:
+                $ref: '#/components/schemas/AttendanceValue'
+    ClassInput:
+      type: object
+      additionalProperties: false
+      required: [title, description, startLocal, durationMinutes, teacherId, capacity]
+      properties:
+        title:
+          type: string
+          minLength: 3
+          maxLength: 80
+        description:
+          type: string
+          minLength: 10
+          maxLength: 1000
+        startLocal:
+          $ref: '#/components/schemas/StudioLocalDateTime'
+        durationMinutes:
+          type: integer
+          minimum: 30
+          maximum: 480
+          multipleOf: 15
+        teacherId:
+          type: string
+          format: uuid
+        capacity:
+          type: integer
+          minimum: 1
+          maximum: 30
+        priceUsd:
+          oneOf:
+            - $ref: '#/components/schemas/MoneyUsd'
+            - type: 'null'
+    StaffClassListItem:
+      type: object
+      required: [id, title, startAt, startLocal, durationMinutes, teacherName, capacity, confirmedCount, waitingCount, status, started]
+      properties:
+        id:
+          type: string
+          format: uuid
+        title:
+          type: string
+        startAt:
+          type: string
+          format: date-time
+        startLocal:
+          $ref: '#/components/schemas/StudioLocalDateTime'
+        durationMinutes:
+          type: integer
+        teacherName:
+          type: string
+        capacity:
+          type: integer
+        confirmedCount:
+          type: integer
+        waitingCount:
+          type: integer
+        status:
+          $ref: '#/components/schemas/ClassStatus'
+        started:
+          type: boolean
+    PageStaffClassListItem:
+      type: object
+      required: [content, page]
+      properties:
+        content:
+          type: array
+          items:
+            $ref: '#/components/schemas/StaffClassListItem'
+        page:
+          $ref: '#/components/schemas/PageMetadata'
+    StaffClass:
+      type: object
+      required: [id, title, description, startAt, startLocal, endAt, durationMinutes, teacherId, teacherName, capacity, status, confirmedCount, waitingCount, hasHistory, timeLocked, started, promotionCutoff, createdAt, updatedAt, version]
+      properties:
+        id:
+          type: string
+          format: uuid
+        title:
+          type: string
+        description:
+          type: string
+        startAt:
+          type: string
+          format: date-time
+        startLocal:
+          $ref: '#/components/schemas/StudioLocalDateTime'
+        endAt:
+          type: string
+          format: date-time
+        durationMinutes:
+          type: integer
+        teacherId:
+          type: string
+          format: uuid
+        teacherName:
+          type: string
+        capacity:
+          type: integer
+        priceUsd:
+          oneOf:
+            - $ref: '#/components/schemas/MoneyUsd'
+            - type: 'null'
+        status:
+          $ref: '#/components/schemas/ClassStatus'
+        confirmedCount:
+          type: integer
+        waitingCount:
+          type: integer
+        hasHistory:
+          type: boolean
+          description: A booking or waitlist entry has ever existed (delete not allowed, FR-66)
+        timeLocked:
+          type: boolean
+          description: Start and duration are locked because someone is booked or waiting (FR-60)
+        started:
+          type: boolean
+        promotionCutoff:
+          type: string
+          format: date-time
+        cancelledAt:
+          oneOf:
+            - type: string
+              format: date-time
+            - type: 'null'
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+        version:
+          type: integer
+          format: int64
+    CancelClassResponse:
+      type: object
+      required: [classId, status, cancelledBookings, cancelledWaitlistEntries]
+      properties:
+        classId:
+          type: string
+          format: uuid
+        status:
+          $ref: '#/components/schemas/ClassStatus'
+        cancelledBookings:
+          type: integer
+        cancelledWaitlistEntries:
+          type: integer
+    CustomerContact:
+      type: object
+      required: [id, name, email]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        email:
+          type: string
+          format: email
+        phone:
+          oneOf:
+            - type: string
+            - type: 'null'
+    AttendanceWindow:
+      type: object
+      required: [opensAt, closesAt, open]
+      properties:
+        opensAt:
+          type: string
+          format: date-time
+        closesAt:
+          type: string
+          format: date-time
+        open:
+          type: boolean
+    RosterBooking:
+      type: object
+      required: [bookingId, customer, bookedAt, source, attendance]
+      properties:
+        bookingId:
+          type: string
+          format: uuid
+        customer:
+          description: Null when the record has been anonymised ("Former customer")
+          oneOf:
+            - $ref: '#/components/schemas/CustomerContact'
+            - type: 'null'
+        bookedAt:
+          type: string
+          format: date-time
+        source:
+          $ref: '#/components/schemas/BookingSource'
+        attendance:
+          oneOf:
+            - $ref: '#/components/schemas/AttendanceValue'
+            - type: 'null'
+    Roster:
+      type: object
+      required: [classInfo, bookings, attendanceWindow]
+      properties:
+        classInfo:
+          $ref: '#/components/schemas/StaffClassListItem'
+        bookings:
+          type: array
+          maxItems: 30
+          items:
+            $ref: '#/components/schemas/RosterBooking'
+        attendanceWindow:
+          $ref: '#/components/schemas/AttendanceWindow'
+    RosterWaitlistEntry:
+      type: object
+      required: [entryId, position, customer, joinedAt, source]
+      properties:
+        entryId:
+          type: string
+          format: uuid
+        position:
+          type: integer
+          minimum: 1
+        customer:
+          oneOf:
+            - $ref: '#/components/schemas/CustomerContact'
+            - type: 'null'
+        joinedAt:
+          type: string
+          format: date-time
+        source:
+          type: string
+          enum: [SELF, STAFF]
+    PageRosterWaitlistEntry:
+      type: object
+      required: [content, page]
+      properties:
+        content:
+          type: array
+          items:
+            $ref: '#/components/schemas/RosterWaitlistEntry'
+        page:
+          $ref: '#/components/schemas/PageMetadata'
+    StaffBookingRequest:
+      type: object
+      additionalProperties: false
+      required: [customerId]
+      properties:
+        customerId:
+          type: string
+          format: uuid
+    StaffBooking:
+      type: object
+      required: [id, classId, customer, status, source, bookedAt, cancelBy]
+      properties:
+        id:
+          type: string
+          format: uuid
+        classId:
+          type: string
+          format: uuid
+        customer:
+          oneOf:
+            - $ref: '#/components/schemas/CustomerContact'
+            - type: 'null'
+        status:
+          $ref: '#/components/schemas/BookingStatus'
+        source:
+          $ref: '#/components/schemas/BookingSource'
+        bookedAt:
+          type: string
+          format: date-time
+        cancelBy:
+          type: string
+          format: date-time
+        cancelledAt:
+          oneOf:
+            - type: string
+              format: date-time
+            - type: 'null'
+    AttendanceRequest:
+      type: object
+      additionalProperties: false
+      required: [value]
+      properties:
+        value:
+          $ref: '#/components/schemas/AttendanceValue'
+    AttendanceMark:
+      type: object
+      required: [bookingId, value, firstMarkedAt, updatedAt]
+      properties:
+        bookingId:
+          type: string
+          format: uuid
+        value:
+          $ref: '#/components/schemas/AttendanceValue'
+        firstMarkedAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+    CustomerMatch:
+      type: object
+      required: [id, name, email]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        email:
+          type: string
+          format: email
+    CustomerSearchResult:
+      type: object
+      required: [content]
+      properties:
+        content:
+          type: array
+          maxItems: 10
+          items:
+            $ref: '#/components/schemas/CustomerMatch'
+    TeacherOption:
+      type: object
+      required: [id, name, role]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        role:
+          $ref: '#/components/schemas/StaffRole'
+    TeacherList:
+      type: object
+      required: [content]
+      properties:
+        content:
+          type: array
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/TeacherOption'
+    StaffAccount:
+      type: object
+      required: [id, name, email, role, status, createdAt, version]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        email:
+          description: Null once deactivated (FR-77)
+          oneOf:
+            - type: string
+              format: email
+            - type: 'null'
+        role:
+          $ref: '#/components/schemas/StaffRole'
+        status:
+          $ref: '#/components/schemas/StaffStatus'
+        createdAt:
+          type: string
+          format: date-time
+        deactivatedAt:
+          oneOf:
+            - type: string
+              format: date-time
+            - type: 'null'
+        version:
+          type: integer
+          format: int64
+    PageStaffAccount:
+      type: object
+      required: [content, page]
+      properties:
+        content:
+          type: array
+          items:
+            $ref: '#/components/schemas/StaffAccount'
+        page:
+          $ref: '#/components/schemas/PageMetadata'
+    InviteStaffRequest:
+      type: object
+      additionalProperties: false
+      required: [name, email, role]
+      properties:
+        name:
+          $ref: '#/components/schemas/PersonName'
+        email:
+          $ref: '#/components/schemas/Email'
+        role:
+          $ref: '#/components/schemas/StaffRole'
+    ChangeStaffRoleRequest:
+      type: object
+      additionalProperties: false
+      required: [role]
+      properties:
+        role:
+          $ref: '#/components/schemas/StaffRole'
+    FieldError:
+      type: object
+      required: [field, message, code]
+      properties:
+        field:
+          type: string
+        message:
+          type: string
+        code:
+          type: string
+          description: >-
+            Stable code, e.g. required, min-length, max-length, pattern, range, step, email, common-password,
+            adult-required, start-in-past, nonexistent-local-time, ambiguous-local-time, teacher-not-active
+    ProblemDetail:
+      type: object
+      required: [type, title, status]
+      properties:
+        type:
+          type: string
+          format: uri
+          description: >-
+            Stable URI (app.problems.base-uri + slug). Generic: bad-request, validation, unauthenticated,
+            session-ended, forbidden, csrf-token, not-found, stale-version, if-match-required, rate-limited,
+            busy, internal-error. Auth: invalid-credentials, sign-in-locked, email-in-use, link-expired,
+            link-used, link-superseded, link-invalid, wrong-password, email-not-confirmed. Booking:
+            class-full, already-booked, already-waiting, seats-available, waitlist-closed, class-started,
+            class-cancelled, too-late-to-cancel, entry-not-waiting, booking-not-confirmed,
+            customer-not-active. Classes: time-locked, capacity-below-booked, class-has-history,
+            attendance-window-not-open, attendance-window-closed. Staff: self-deactivation, last-admin,
+            teaches-upcoming-classes.
+        title:
+          type: string
+        status:
+          type: integer
+        detail:
+          type: string
+          description: Human-readable message; for refusals the exact wording of the AC (e.g. "This class has just filled up")
+        instance:
+          type: string
+        correlationId:
+          type: string
+        errors:
+          type: array
+          items:
+            $ref: '#/components/schemas/FieldError'
+        retryAt:
+          type: string
+          format: date-time
+          description: sign-in-locked
+        lowestAllowed:
+          type: integer
+          description: capacity-below-booked
+        studioPhone:
+          type: string
+          description: too-late-to-cancel
+        existingId:
+          type: string
+          format: uuid
+          description: already-booked or already-waiting (the caller's existing booking or entry)
+        waitlistOpen:
+          type: boolean
+          description: class-full (whether joining the waitlist is offered, FR-28)
+        upcomingClassCount:
+          type: integer
+          description: teaches-upcoming-classes
+        markableFrom:
+          type: string
+          format: date-time
+          description: attendance-window-not-open
+        markableUntil:
+          type: string
+          format: date-time
+          description: attendance-window-closed

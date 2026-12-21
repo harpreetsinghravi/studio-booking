@@ -1,0 +1,51 @@
+# ADR-004: One accounts table for customers and staff; staff invited by link; sessions checked against the account on every request
+
+- **Status:** accepted
+- **Date:** 2026-12-21
+- **Requirements:** FR-09..FR-25, FR-73..FR-81, FR-84, FR-90; RULE-19, RULE-20; NFR-10, NFR-11, NFR-13; ASSUMPTION-04, ASSUMPTION-21, ASSUMPTION-22, ASSUMPTION-28; stack decision §4 (auth kept, user-admin kept and adapted)
+
+## Context
+- The pack's `auth` module gives JSON session login, SPA CSRF, a password blocklist, an authentication provider that hides account state, and `GET /auth/me`. The `user-admin` module gives the `users` + `user_roles` tables (roles ADMIN/USER, statuses ACTIVE/LOCKED/DISABLED), an admin-set initial password, a searchable list of *all* users, ETags, and a bootstrap admin created from an email plus a password held in environment variables.
+- This app needs:
+  - one email per account across customers and staff (FR-11, FR-76);
+  - roles CUSTOMER, TEACHER and ADMIN, one per person;
+  - customers who sign themselves up and confirm their email (Unconfirmed → Active);
+  - staff who are invited with a 72-hour set-password link, never an admin-set password (FR-74);
+  - a first admin invited from configuration on each start while no Active admin exists (FR-73);
+  - permanent deactivation that erases email and password (FR-77);
+  - no customer list for staff (FR-90);
+  - "end all of that user's sessions" on password reset, deactivation, closure and password change (FR-21, FR-25, FR-77, FR-84);
+  - a role change that takes effect from the next request (FR-79).
+- Sessions: 60 min idle, 12 h absolute (NFR-11). The template's session store is the servlet container's in-memory store (no Spring Session), and its idle timeout is 30 min.
+
+## Decision
+1. **One `accounts` table** (module `accounts`, renamed from the template's `users`). It has a single `role` column (`CUSTOMER`, `TEACHER`, `ADMIN`) and a `status` whose allowed values depend on the role, enforced by CHECK: customers are `UNCONFIRMED` or `ACTIVE`; staff are `INVITED`, `ACTIVE` or `DEACTIVATED`. "Warned" is an Active customer with `deletion_due_at` set; "Closed" and "Deleted" accounts no longer exist as rows (ADR-006). `user_roles` is dropped. `uq_accounts_email` (stored lower-case) makes the email unique across customers and staff in the database.
+   - A trigger forbids changing `role` between CUSTOMER and a staff role, so no code path can turn a customer into staff (threat E-1 in `architecture.md`).
+2. **The user-admin module becomes `staff`** (admin-only): list and search **staff only** (`role IN ('TEACHER','ADMIN')` is hard-coded in the query, never a client filter); invite; change role (If-Match); deactivate. The template's create/edit DTOs, paging, ETags, `UserSpecifications` and tests are the starting point; `initialPassword` and the free `status` edit are removed.
+   - RULE-20 is checked with every Active admin row locked (`SELECT … WHERE role = 'ADMIN' AND status = 'ACTIVE' FOR UPDATE`), so two admins cannot demote or deactivate each other at the same moment and leave none.
+   - FR-78 ("teaches an upcoming class") is answered by the `classes` module's public `TeachingSchedule.countUpcomingScheduled(staffId)`. `staff` depends on `classes`, never the other way round.
+3. **Link tokens** (`account_tokens`) for the purposes `CONFIRM_EMAIL` (24 h), `RESET_PASSWORD` (60 min), `SET_PASSWORD` (72 h) and `CHANGE_EMAIL` (24 h, Should):
+   - 32 random bytes from `SecureRandom`, sent base64url in the **URL fragment** (`/set-password#token=…`), so the token never reaches a server log or a `Referer`. Only the SHA-256 hash is stored.
+   - Single-use (`consumed_at`). Issuing a new token sets `superseded_at` on that account's open tokens of the same purpose.
+   - `POST /auth/link-checks` tells the SPA whether a link is valid, expired, used or superseded before the form is shown (AC-01.3, AC-06.4, AC-06.5, AC-16.2..16.4).
+4. **First admin (FR-73)** replaces the template's `BootstrapAdmin`. `APP_ADMIN_EMAIL` only; the password variable is removed. On `ApplicationReadyEvent`, if no Active admin exists: create an Invited ADMIN for that email, or reuse it if it exists as Invited, then issue a fresh SET_PASSWORD link. If the email belongs to a customer or an Active or Deactivated staff account, log an error with no PII and do nothing, because that is an operator mistake and must not escalate an account. E2E and k6 get their admin by reading the set-password email from Mailpit's API (ADR-005), so no password is ever held in the environment.
+5. **Per-request account check (session epoch).** The principal stores `accountId`, `sessionEpoch` and `authenticatedAt`. An `AccountSessionFilter` after the security context filter loads the account by id on every authenticated request (one primary-key lookup) and logs out with 401 `session-ended` if:
+   - the account is gone, deactivated or Invited;
+   - `accounts.session_epoch` ≠ the principal's epoch;
+   - `now − authenticatedAt > 12 h` (NFR-11 absolute limit).
+   Otherwise it **rebuilds the authorities from the current role** (FR-79 "from the next request"). Ending all sessions is `session_epoch = session_epoch + 1`. For a password change (FR-25) the current session is re-issued with the new epoch, so only the *other* sessions end. The idle timeout is `server.servlet.session.timeout: 60m`.
+6. **Authorities:** CUSTOMER → `ROLE_CUSTOMER`; TEACHER → `ROLE_TEACHER`, `ROLE_STAFF`; ADMIN → `ROLE_ADMIN`, `ROLE_STAFF`. URL rules: `/api/v1/me/**` CUSTOMER, `/api/v1/staff/**` STAFF, `/api/v1/admin/**` ADMIN. Service methods repeat the rule with `@PreAuthorize`, and `/me` queries are always scoped to the principal (FR-35).
+7. **Sign-in eligibility (FR-15):** Active or Unconfirmed customers and Active staff. All other cases, unknown emails included, give the same `invalid-credentials` answer after a dummy hash comparison (template behaviour). Lockout and IP limits are covered by ADR-007.
+
+## Consequences
+- Positive: cross-type email uniqueness, role/status validity and "staff never becomes customer" are database facts. Deactivation, closure, reset and role changes take effect on the very next request, with no session registry.
+- Positive: no admin password ever passes through the environment or a log.
+- Negative: one extra primary-key query per authenticated request (sub-millisecond at ≤ 3,000 accounts ⚠️, measured in G8).
+- Negative: in-memory sessions end on API restart, so users sign in again. That is acceptable for the pilot; Spring Session JDBC is the pack's path if more than one instance is ever needed (spring-expertise security.md §4). The epoch check works unchanged with it.
+- Neutral: the template's `failed_login_attempts`/`locked_until` columns are not carried over (ADR-007).
+
+## Alternatives considered
+- **Separate `customers` and `staff_accounts` tables:** cross-type email uniqueness would need a third table or a trigger, the sign-in lookup would need two queries, and the template's provider would change more. Rejected.
+- **Keeping `user_roles` (a set of roles):** a person has exactly one role here (ASSUMPTION-04), and a set invites "customer + admin" by accident. Rejected.
+- **Spring Security `SessionRegistry` plus `expireNow()`:** needs registration wired into the custom login controller and doesn't cover role reload or the 12 h limit. Rejected in favour of the epoch filter.
+- **Admin-set initial password (template):** contradicts FR-74 and puts a password in another person's hands. Rejected.

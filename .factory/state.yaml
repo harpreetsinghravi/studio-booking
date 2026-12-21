@@ -3,7 +3,7 @@ app: studio-booking
 name: Studio Booking
 pack: null
 track: full
-phase: design
+phase: dev-plan
 slice: null
 build: unknown
 tests: unknown
@@ -29,3 +29,5 @@ history:
     at: "2026-12-21T19:07:58Z"
   - phase: design
     at: "2026-12-21T20:00:35Z"
+  - phase: dev-plan
+    at: "2026-12-21T22:08:54Z"

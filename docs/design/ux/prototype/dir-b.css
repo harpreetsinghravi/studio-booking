@@ -1,0 +1,70 @@
+/* Direction B: Test Tiles. Layout and identity. Tokens only. */
+.b-head { border-bottom: 3px solid var(--c-ink); background: var(--c-bg); }
+.b-head .wrap { display: flex; align-items: center; justify-content: space-between; gap: var(--s-5); padding-top: var(--s-4); padding-bottom: var(--s-4); flex-wrap: wrap; }
+.b-mark { font-family: var(--font-display); font-weight: 800; text-transform: uppercase; letter-spacing: .04em; font-size: 1.375rem; color: var(--c-ink); text-decoration: none; line-height: .95; display: flex; align-items: center; gap: var(--s-3); }
+.b-mark .sq { width: 30px; height: 30px; background: var(--tile-1); border: 3px solid var(--c-ink); flex: none; }
+.b-nav ul { list-style: none; display: flex; gap: var(--s-5); margin: 0; padding: 0; align-items: center; flex-wrap: wrap; }
+.b-nav a { color: var(--c-ink); font-weight: 700; text-transform: uppercase; letter-spacing: .06em; font-size: .875rem; text-decoration: none; padding: var(--s-2) 0; display: inline-block; border-bottom: 3px solid transparent; }
+.b-nav a[aria-current="page"], .b-nav a:hover { border-bottom-color: var(--c-accent); }
+
+.b-intro { padding: var(--s-7) 0 var(--s-6); display: grid; grid-template-columns: 1.6fr 1fr; gap: var(--s-7); align-items: end; }
+.b-intro h1 { font-size: clamp(2.5rem, 7vw, 5.5rem); text-transform: uppercase; line-height: .92; letter-spacing: -.01em; }
+.b-intro h1 span { color: var(--c-accent); }
+.b-legend { border: 2px solid var(--c-ink); background: var(--c-surface); padding: var(--s-4); font-size: .9375rem; }
+.b-legend h2 { font-size: .875rem; text-transform: uppercase; letter-spacing: .08em; margin-bottom: var(--s-2); }
+
+.b-grid { list-style: none; padding: 0; margin: 0 0 var(--s-6); display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--s-5); }
+.b-tile { background: var(--c-surface); border: 3px solid var(--c-ink); display: flex; flex-direction: column; }
+.b-glaze { padding: var(--s-4) var(--s-4) var(--s-7); display: flex; justify-content: space-between; align-items: flex-start;
+  clip-path: polygon(0 0, 100% 0, 100% 78%, 95% 78%, 93% 96%, 88% 96%, 86% 80%, 71% 80%, 69% 90%, 64% 90%, 62% 78%, 45% 78%, 43% 100%, 37% 100%, 35% 80%, 20% 80%, 18% 92%, 13% 92%, 11% 78%, 0 78%); }
+.b-glaze--1 { background: var(--tile-1); color: var(--tile-ink-1); }
+.b-glaze--2 { background: var(--tile-2); color: var(--tile-ink-2); }
+.b-glaze--3 { background: var(--tile-3); color: var(--tile-ink-3); }
+.b-glaze--4 { background: var(--tile-4); color: var(--tile-ink-4); }
+.b-day { font-family: var(--font-display); font-weight: 800; font-size: 4.5rem; line-height: .85; text-shadow: 1px 1px 0 rgba(255,255,255,.35), -1px -1px 0 rgba(0,0,0,.25); }
+.b-when { text-align: right; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; font-size: .8125rem; }
+.b-body { padding: var(--s-4); display: flex; flex-direction: column; gap: var(--s-3); flex: 1; margin-top: calc(var(--s-4) * -1); }
+.b-body h3 { font-size: 1.5rem; text-transform: uppercase; line-height: 1; }
+.b-body h3 a { color: var(--c-ink); text-decoration: none; }
+.b-body h3 a:hover { text-decoration: underline; text-decoration-thickness: 3px; text-decoration-color: var(--c-accent); }
+.b-meta { margin: 0; color: var(--c-ink-muted); font-size: .9375rem; }
+.b-seats { display: flex; align-items: baseline; gap: var(--s-3); border-top: 2px solid var(--c-ink); padding-top: var(--s-3); margin-top: auto; }
+.b-seats .num { font-family: var(--font-display); font-weight: 800; font-size: 2.25rem; line-height: 1; }
+.b-seats .lbl { font-weight: 700; text-transform: uppercase; letter-spacing: .05em; font-size: .8125rem; }
+.b-seats .price { margin-left: auto; font-weight: 700; }
+.b-tile--full .b-seats .num { color: var(--c-err); }
+.b-tile--cancelled { background: var(--c-surface-2); }
+.b-tile--cancelled .b-glaze { background: var(--c-line); color: var(--c-ink); }
+.b-tile--cancelled h3 a { text-decoration: line-through; }
+.b-tile .btn { margin: 0 var(--s-4) var(--s-4); }
+
+.b-class { display: grid; grid-template-columns: 1fr 400px; gap: var(--s-7); padding: var(--s-6) 0; align-items: start; }
+.b-class h1 { font-size: clamp(2.5rem, 6vw, 4.5rem); text-transform: uppercase; line-height: .95; margin-bottom: var(--s-4); }
+.b-class h2 { font-size: 1.125rem; text-transform: uppercase; letter-spacing: .06em; margin: var(--s-6) 0 var(--s-3); border-top: 3px solid var(--c-ink); padding-top: var(--s-3); }
+.b-sheet { border: 3px solid var(--c-ink); background: var(--c-surface); position: sticky; top: var(--s-4); }
+.b-sheet .b-glaze { padding-bottom: var(--s-6); }
+.b-sheet dl { margin: 0; padding: var(--s-4); display: grid; gap: var(--s-3); }
+.b-sheet dt { font-size: .75rem; text-transform: uppercase; letter-spacing: .1em; font-weight: 700; color: var(--c-ink-muted); }
+.b-sheet dd { margin: 0; font-weight: 700; font-size: 1.125rem; }
+.b-sheet .pad { padding: 0 var(--s-4) var(--s-4); }
+
+.b-title { padding: var(--s-6) 0 var(--s-4); }
+.b-title h1 { font-size: clamp(2.5rem, 6vw, 4.5rem); text-transform: uppercase; line-height: .92; }
+.b-sec { font-size: 1rem; text-transform: uppercase; letter-spacing: .08em; border-top: 3px solid var(--c-ink); padding-top: var(--s-3); margin: var(--s-6) 0 var(--s-4); }
+.b-row { display: grid; grid-template-columns: 120px 1fr auto; gap: var(--s-5); border: 3px solid var(--c-ink); background: var(--c-surface); margin-bottom: var(--s-4); }
+.b-row .b-glaze { clip-path: none; padding: var(--s-4); flex-direction: column; justify-content: center; align-items: center; }
+.b-row .b-day { font-size: 3rem; }
+.b-row .info { padding: var(--s-4) 0; }
+.b-row h3 { text-transform: uppercase; font-size: 1.375rem; margin-bottom: var(--s-1); }
+.b-row .acts { padding: var(--s-4); display: grid; align-content: center; gap: var(--s-2); justify-items: end; }
+
+@media (max-width: 860px) {
+  .b-intro { grid-template-columns: 1fr; padding-top: var(--s-5); }
+  .b-grid { grid-template-columns: 1fr; }
+  .b-class { grid-template-columns: 1fr; }
+  .b-sheet { position: static; order: -1; }
+  .b-row { grid-template-columns: 84px 1fr; }
+  .b-row .acts { grid-column: 1 / -1; justify-items: start; padding-top: 0; }
+  .b-day { font-size: 3.5rem; }
+}
+@media (min-width: 861px) and (max-width: 1100px) { .b-grid { grid-template-columns: repeat(2, 1fr); } }

@@ -1,0 +1,36 @@
+# SCR-04 Sign in
+**Pattern:** Auth. **Route:** `/sign-in?return=/classes/12`. **Roles:** visitor; customer, teacher and admin accounts all use it. **Stories:** US-02 (AC-02.1..02.6), US-17 (AC-17.1..17.3). Shell: G1.
+
+## Wireframe
+```
+Sign in
+ Email     [                      ]
+ Password  [                ] [Show]       Forgot your password?
+ [ Sign in ]
+ New here? Create an account
+```
+If reached from a class: note above the form "Sign in to book Wheel throwing basics."
+
+## Components
+`app-error-summary`, fields, primary button, text links.
+## Fields
+| Field | Validation |
+|---|---|
+| Email (`autocomplete="username"`) | Required: "Enter your email address" |
+| Password (`autocomplete="current-password"`) | Required: "Enter your password" |
+## Actions
+| Label | Result |
+|---|---|
+| Sign in | Customer: returns to `return` path or `/my/bookings` (AC-17.1). Teacher/admin: `/office/classes` (AC-02.1). Wrong details: "Email or password is incorrect" (generic, AC-02.2, AC-17.2) |
+| Forgot your password? | SCR-06 |
+| Create an account | SCR-03 |
+## States
+- **Loading:** "Signing in…" disabled button.
+- **Lock-out (AC-02.3):** error "Too many failed attempts. Try again after 9:19 AM EST." (time of unlock, with zone), form stays enabled for email edits but submit disabled until then; no countdown that updates (avoids noisy announcements).
+- **Error:** summary; server down: "We couldn't sign you in right now. Try again in a moment."
+- **Return path safety:** `return` must be a same-site relative path, otherwise ignored (open-redirect).
+- **Session ended elsewhere/expired:** banner "You were signed out. Sign in again to continue."
+## Responsive / A11y
+Single column, 480 px max. No placeholder labels; password manager friendly (`autocomplete`); error moves focus to summary; the generic message does not reveal whether the email exists.
+## Open issues
+None.

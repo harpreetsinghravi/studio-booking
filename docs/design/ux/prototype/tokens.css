@@ -1,0 +1,112 @@
+/* Studio Booking: design tokens. One set per visual direction (public and customer pages)
+   plus the back-office mapping (Angular Material 3 --mat-sys-* names), which follows the chosen direction.
+   Source of truth: docs/design/ux/tokens.md. Prototype pages use ONLY these variables.
+   Font note: the first family in each stack is the production font (open licence, self-hosted woff2 at build,
+   NFR-15). The prototype runs offline, so the macOS fallbacks that follow are what the screenshots show. */
+
+:root {
+  /* spacing: 4px base, 8px rhythm */
+  --s-1: 4px; --s-2: 8px; --s-3: 12px; --s-4: 16px; --s-5: 24px; --s-6: 32px; --s-7: 48px; --s-8: 64px; --s-9: 96px;
+  /* motion (NN/g: 100-500 ms, ease-out) */
+  --dur-fast: 120ms; --dur-base: 220ms; --dur-slow: 400ms;
+  --ease-out: cubic-bezier(0.22, 0.61, 0.36, 1);
+  /* touch and focus (WCAG 2.5.8 min 24px, we use 44px) */
+  --hit: 44px;
+  --focus-width: 3px;
+  --measure: 66ch;
+  --page-max: 1120px;
+}
+
+/* ===== Direction A: "Paper & Slip" (recommended) ===== */
+[data-direction="a"] {
+  --font-display: "Fraunces", "Iowan Old Style", "Palatino", Georgia, serif;
+  --font-body: "Instrument Sans", "Avenir Next", "Avenir", "Segoe UI", sans-serif;
+  --font-data: "Instrument Sans", "Avenir Next", "Avenir", sans-serif;
+  --fw-display: 600;
+  --c-bg: #F4EDE1;          /* paper */
+  --c-surface: #FBF7F0;     /* slip white */
+  --c-surface-2: #EADFCC;   /* biscuit */
+  --c-ink: #2B221C;         /* 13.6:1 on bg */
+  --c-ink-muted: #5E5148;   /* 6.6:1 on bg */
+  --c-accent: #A8452A;      /* terracotta: 5.1:1 on bg, white on it 5.9:1 */
+  --c-on-accent: #FFFFFF;
+  --c-accent-soft: #E9C9B8;
+  --c-line: #D3C5AE;        /* decorative hairlines only */
+  --c-border-input: #7C6E60;/* 4.2:1 on bg (WCAG 1.4.11 needs 3:1) */
+  --c-ok: #2F5D3A; --c-warn: #7A5200; --c-err: #A32A1E; --c-focus: #1F3A5F;
+  --c-ok-bg: #DCE8D8; --c-warn-bg: #F2E3BE; --c-err-bg: #F3D6CF;
+  --radius-s: 2px; --radius-m: 4px; --radius-l: 999px;
+  --tile-1: #A8452A; --tile-2: #5E5148; --tile-3: #2F5D3A; --tile-4: #1F3A5F;
+  --texture: radial-gradient(rgba(43,34,28,.07) 1px, transparent 1.4px) 0 0 / 7px 7px; /* slip speckle */
+}
+
+/* ===== Direction B: "Test Tiles" ===== */
+[data-direction="b"] {
+  --font-display: "Archivo", "Futura", "Avenir Next Condensed", "Arial Narrow", sans-serif;
+  --font-body: "Archivo", "Avenir Next", "Avenir", "Helvetica Neue", sans-serif;
+  --font-data: "Archivo", "Avenir Next", "Avenir", sans-serif;
+  --fw-display: 800;
+  --c-bg: #F1EEE6;          /* bone */
+  --c-surface: #FFFFFF;
+  --c-surface-2: #E4DFD2;
+  --c-ink: #112A46;         /* 12.5:1 on bg */
+  --c-ink-muted: #4B5A6B;   /* 6.1:1 on bg */
+  --c-accent: #2F5DA8;      /* cobalt: 5.6:1 on bg, white on it 6.5:1 */
+  --c-on-accent: #FFFFFF;
+  --c-accent-soft: #C9D6EC;
+  --c-line: #C9C3B4;
+  --c-border-input: #6B7A8C;/* 3.8:1 */
+  --c-ok: #1F6B4B; --c-warn: #7A5200; --c-err: #B3261E; --c-focus: #112A46;
+  --c-ok-bg: #D5E9DF; --c-warn-bg: #F2E3BE; --c-err-bg: #F6D8D4;
+  --radius-s: 0; --radius-m: 0; --radius-l: 0;
+  --tile-1: #9CC5B0; /* celadon */ --tile-2: #E8B48A; /* shino */ --tile-3: #2F5DA8; /* cobalt */ --tile-4: #D9D2BE; /* ash */
+  --tile-ink-1: #112A46; --tile-ink-2: #112A46; --tile-ink-3: #FFFFFF; --tile-ink-4: #112A46;
+}
+
+/* ===== Direction C: "Ash & Ember" (dark) ===== */
+[data-direction="c"] {
+  --font-display: "DM Serif Display", "Didot", "Bodoni 72", Georgia, serif;
+  --font-body: "DM Sans", "Optima", "Gill Sans", "Avenir Next", sans-serif;
+  --font-data: "DM Mono", "Menlo", "SF Mono", monospace;
+  --fw-display: 400;
+  --c-bg: #1C1917;          /* iron-black ash */
+  --c-surface: #292420;
+  --c-surface-2: #342E29;
+  --c-ink: #F2EBE0;         /* 14.6:1 on bg */
+  --c-ink-muted: #B8AB9B;   /* 7.8:1 on bg, 6.8:1 on surface */
+  --c-accent: #E8793F;      /* ember: 6.0:1 on bg; dark text on it 6.0:1 */
+  --c-on-accent: #1C1917;
+  --c-accent-soft: #5A3322;
+  --c-line: #4A423A;
+  --c-border-input: #8A7E70;/* 4.4:1 on bg */
+  --c-ok: #8FCB9B; --c-warn: #E6C46A; --c-err: #FF8A7A; --c-focus: #FFD28A;
+  --c-ok-bg: #22352A; --c-warn-bg: #3B3220; --c-err-bg: #43231F;
+  --radius-s: 2px; --radius-m: 6px; --radius-l: 999px;
+}
+
+/* ===== Back office (SCR-11..17): follows direction A, light, denser =====
+   Mapped to the Material 3 system tokens the Angular template already consumes
+   (app-shell.scss uses --mat-sys-surface, -on-surface, -outline-variant ...).
+   In the app these are produced by mat.theme() from the palette; here they are written out for the prototype. */
+[data-app="office"] {
+  --mat-sys-primary: #A8452A;           --mat-sys-on-primary: #FFFFFF;
+  --mat-sys-primary-container: #F1D9CB; --mat-sys-on-primary-container: #3E1409;
+  --mat-sys-secondary: #5E5148;         --mat-sys-on-secondary: #FFFFFF;
+  --mat-sys-secondary-container: #EADFCC; --mat-sys-on-secondary-container: #2B221C;
+  --mat-sys-tertiary: #1F3A5F;          --mat-sys-on-tertiary: #FFFFFF;
+  --mat-sys-error: #A32A1E;             --mat-sys-on-error: #FFFFFF;
+  --mat-sys-error-container: #F3D6CF;   --mat-sys-on-error-container: #410A04;
+  --mat-sys-surface: #FBF7F0;           --mat-sys-on-surface: #2B221C;
+  --mat-sys-on-surface-variant: #5E5148;
+  --mat-sys-surface-container-low: #F6F0E4; --mat-sys-surface-container: #F0E8D8;
+  --mat-sys-surface-container-high: #EADFCC;
+  --mat-sys-outline: #7C6E60;           --mat-sys-outline-variant: #D3C5AE;
+  --mat-sys-inverse-surface: #2B221C;   --mat-sys-inverse-on-surface: #F4EDE1;
+  --mat-sys-background: #FBF7F0;
+  --font-body: "Instrument Sans", "Avenir Next", "Avenir", "Segoe UI", sans-serif;
+  --font-display: "Fraunces", "Iowan Old Style", "Palatino", Georgia, serif;
+  --c-ok: #2F5D3A; --c-warn: #7A5200; --c-err: #A32A1E; --c-focus: #1F3A5F;
+  --c-ok-bg: #DCE8D8; --c-warn-bg: #F2E3BE; --c-err-bg: #F3D6CF;
+  --radius-s: 4px; --radius-m: 8px; --radius-l: 999px; /* M3 shape: small 8, chips 8, buttons full */
+  --row-h: 48px; /* density -1 */
+}
