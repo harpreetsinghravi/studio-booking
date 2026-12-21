@@ -56,6 +56,38 @@ p { margin: 0 0 var(--s-3); max-width: var(--measure); }
 .field--invalid input { border: 2px solid var(--c-err); }
 [data-direction="c"] .field .error { color: var(--c-err); }
 
+/* header nav: "Menu" disclosure on handset, account menu (My account, Sign out) on desktop (navigation.md section 2) */
+.nav-toggle { display: none; align-items: center; min-height: var(--hit); padding: 0 var(--s-4); font: 600 1rem/1 var(--font-body);
+  color: var(--c-ink); background: transparent; border: 2px solid var(--c-border-input); border-radius: var(--radius-m); cursor: pointer; }
+.nav-toggle[aria-expanded="true"] { background: var(--c-surface-2); }
+.acct { position: relative; }
+.acct-btn { display: inline-flex; align-items: center; gap: var(--s-2); min-height: var(--hit); padding: 0; font: inherit; font-weight: 600; color: inherit;
+  background: none; border: 0; border-bottom: 2px solid transparent; cursor: pointer; }
+.acct-btn::after { content: ""; width: 0; height: 0; border-left: 5px solid transparent; border-right: 5px solid transparent; border-top: 6px solid currentColor; }
+.acct-btn[aria-expanded="true"]::after { border-top: 0; border-bottom: 6px solid currentColor; }
+nav.site-nav .acct-menu { display: flex; flex-direction: column; align-items: stretch; gap: 0; position: absolute; right: 0; top: 100%; z-index: 5; min-width: 200px;
+  margin: var(--s-1) 0 0; padding: var(--s-2); list-style: none; background: var(--c-surface); border: 2px solid var(--c-ink); border-radius: var(--radius-m); }
+nav.site-nav .acct-menu[hidden] { display: none; }
+nav.site-nav .acct-menu a { display: flex; align-items: center; min-height: var(--hit); padding: 0 var(--s-3); border-bottom: 0; color: var(--c-ink); text-transform: none; letter-spacing: 0; font-size: 1rem; }
+nav.site-nav .acct-menu a:hover { background: var(--c-surface-2); color: var(--c-ink); }
+@media (max-width: 860px) {
+  .nav-toggle { display: inline-flex; }
+  nav.site-nav > ul { display: none; }
+  nav.site-nav.is-open { flex-basis: 100%; }
+  nav.site-nav.is-open > ul { display: flex; flex-direction: column; align-items: stretch; gap: 0; margin-top: var(--s-3); border-top: 1px solid var(--c-line); }
+  nav.site-nav > ul > li > a, nav.site-nav .acct-btn { display: flex; align-items: center; min-height: var(--hit); width: 100%; }
+  nav.site-nav > ul > li > a.btn { margin: var(--s-2) 0; width: 100%; }
+  nav.site-nav .acct-menu { position: static; border: 0; border-left: 2px solid var(--c-line); border-radius: 0; margin: 0 0 var(--s-2) var(--s-3); padding: 0 0 0 var(--s-2); }
+}
+
+/* class page: the booking card follows the content in the DOM and on screen (WCAG 1.3.2); on handset a jump link
+   near the top reaches it and its heading names the class */
+.book-h { font-size: 1.25rem; margin: 0 0 var(--s-3); }
+.jump { display: none; }
+@media (min-width: 861px) { .book-h { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; } }
+@media (max-width: 860px) { .jump { display: inline-flex; align-items: center; min-height: var(--hit); font-weight: 600; margin: 0 0 var(--s-4); } }
+.book-line { display: block; margin: var(--s-3) 0 0; font-size: .875rem; color: var(--c-ink-muted); }
+
 .site-foot { border-top: 1px solid var(--c-line); margin-top: var(--s-8); padding: var(--s-6) 0 var(--s-7); color: var(--c-ink-muted); font-size: .9375rem; }
 .site-foot ul { list-style: none; padding: 0; margin: 0; display: flex; gap: var(--s-5); flex-wrap: wrap; }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }

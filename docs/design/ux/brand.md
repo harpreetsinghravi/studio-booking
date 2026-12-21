@@ -50,7 +50,7 @@ All three share the same information design (it is protected by principle 4): sa
 
 ### Direction A: "Paper & Slip" (recommended)
 - **Idea.** The schedule is a printed timetable set on warm paper: big date numerals, hairline rules, terracotta ink. The studio's clay shows up in the speckle texture and a drawn vessel with throwing rings.
-- **Type.** Display **Fraunces** (variable serif, 600, soft, slightly quirky; SIL OFL 1.1 ⚠️ confirm on the font page when self-hosting). Body **Instrument Sans** (SIL OFL 1.1 ⚠️). Two families. Body 16 to 18 px, leading 1.5, measure ≤ 66 ch, caps labels tracked 10%. Prototype shows macOS fallbacks (Iowan Old Style / Avenir Next) because the prototype loads no network fonts; production self-hosts woff2 (NFR-15, HC-6).
+- **Type.** Display **Fraunces** (variable serif, 600, soft, slightly quirky; SIL OFL 1.1, verified from the LICENSE file bundled with the font files). Body **Instrument Sans** (SIL OFL 1.1, verified the same way). Two families. Body 16 to 18 px, leading 1.5, measure ≤ 66 ch, caps labels tracked 10%. The prototype renders in these real typefaces: self-hosted woff2 in `prototype/fonts/` (source: Fontsource npm packages, 2026-12-21), loaded by `@font-face` with `font-display: swap`; production self-hosts the same files (NFR-15, HC-6).
 - **Colour.** Paper `#F4EDE1`, ink `#2B221C`, terracotta `#A8452A` (accent and primary button), slip white `#FBF7F0`, biscuit `#EADFCC`; focus ring blue `#1F3A5F`. Contrast table in `tokens.md`.
 - **Layout.** Left-aligned, asymmetric intro (text left, vessel drawing right), then a ruled timetable grouped by week: date numeral | title and teacher | seat rings and count | action. Class page: reading column + sticky booking card with a hard offset shadow in `accent-soft`. 8 px rhythm; max width 1120 px.
 - **Signature.** The **seat rings**: one small ring per seat, filled when taken (bowls seen from above), always with the text "3 seats left" beside it. Also the ring wordmark.
@@ -59,7 +59,7 @@ All three share the same information design (it is protected by principle 4): sa
 
 ### Direction B: "Test Tiles"
 - **Idea.** Every class is a glaze-test tile: a coloured glaze block with a dripped edge, a big stamped day number, hard ink borders. Bold, graphic, a little cheeky; a studio you would take friends to.
-- **Type.** **Archivo** at weights 800 (uppercase display, tight) and 400/700 (body); one family, two voices (SIL OFL 1.1 ⚠️). Fallbacks in prototype: Futura / Avenir Next.
+- **Type.** **Archivo** at weights 800 (uppercase display, tight) and 400/700 (body); one family, two voices (SIL OFL 1.1, verified from the bundled LICENSE file; self-hosted woff2, Fontsource, 2026-12-21).
 - **Colour.** Bone `#F1EEE6`, deep ink-blue `#112A46`, cobalt `#2F5DA8` (action), glaze set: celadon `#9CC5B0`, shino `#E8B48A`, cobalt, ash `#D9D2BE`. Square corners.
 - **Layout.** 3-column tile grid (2 on tablet, 1 on handset), thick 3 px borders, uppercase headings, large numerals. Class page: sheet with glaze header. Colour is decorative and rotates by position, never carries status.
 - **Signature.** The **drip edge** (CSS clip-path) on every glaze block; tile numbers stamped with an impressed text-shadow.
@@ -68,7 +68,7 @@ All three share the same information design (it is protected by principle 4): sa
 
 ### Direction C: "Ash & Ember"
 - **Idea.** An evening kiln-room: near-black ground, ember orange accent, large high-contrast serif. A kiln-log timetable with a **ring gauge** per class. Moody and grown-up; for date-night and "adults making things after work".
-- **Type.** Display **DM Serif Display** (SIL OFL 1.1 ⚠️), body **DM Sans** and data/time in **DM Mono** (both OFL ⚠️), three faces from one family tree. Fallbacks in prototype: Didot / Optima / Menlo.
+- **Type.** Display **DM Serif Display** (SIL OFL 1.1), body **DM Sans** and data/time in **DM Mono** (both SIL OFL 1.1), three faces from one family tree. All three verified from the bundled LICENSE files; self-hosted woff2, Fontsource, 2026-12-21.
 - **Colour.** Ash-black `#1C1917`, bone text `#F2EBE0`, muted `#B8AB9B`, ember `#E8793F` (dark text on ember buttons), surface `#292420`; error and success lightened for dark ground.
 - **Layout.** Wide log rows (time in mono | title | ring gauge | action) between a throwing-lines band and the footer; huge headline left. Dark mode is the only theme for the public site (no toggle) and the browser's colour-scheme is declared `dark` for form controls.
 - **Signature.** The **ring gauge**: a conic ring showing how full the class is with the seats-left number in the centre, plus the throwing-lines band.
@@ -87,12 +87,12 @@ Method: I read my own HTML and CSS against each item; I could not run a browser 
 | # | Check | Result |
 |---|---|---|
 | 1 ★ Swap test | Pass for A (ring motif, vessel drawing, timetable numerals) and B (drip tiles); C passes through the ring gauge and ember palette but its overall dark-serif look is the closest to a generic "moody restaurant" and is the weakest on the swap test. |
-| 2 ★ Generic-AI tells | Pass: no purple/indigo, no gradients as decoration (only functional conic gauge and a speckle texture), no glassmorphism, no emoji (glyphs used: bullet, circle, multiplication sign as text), no hero + 3 cards + CTA band, no stock images. Fonts are not Inter/Roboto/system stacks; **caveat:** the screenshots show macOS fallbacks, not the production fonts. |
+| 2 ★ Generic-AI tells | Pass: no purple/indigo, no gradients as decoration (only functional conic gauge and a speckle texture), no glassmorphism, no emoji (glyphs used: bullet, circle, multiplication sign as text), no hero + 3 cards + CTA band, no stock images. Fonts are not Inter/Roboto/system stacks, and the screenshots now render in the real production typefaces (self-hosted OFL woff2). |
 | 3 Traceability | Each direction cites principles above; tokens trace to the palette roles. |
 | 4 ★ Functional core | Pass: price, seats, time, teacher, action visible per row without hover; booking rules in the class card before the button. |
 | 5 ★ Price visible | Pass: "$45, paid at the studio" on every row and card (A), price in the tile footer (B, "paid at the studio" stated in the legend and class page), in the row meta (C). |
 | 9 Type numbers | Body 16 px, leading 1.5, measure 66 ch; caps labels 0.05 to 0.1 em. Pass. |
-| 10 ★ WCAG 2.2 AA | Contrast computed by hand (tokens.md, ⚠️ not tool-verified; run axe on the build). Focus ring 3 px offset 3 px (2.4.7, 2.4.11), targets ≥ 44 px (2.5.8), skip link, landmarks, `aria-current`, status never colour-only (chips carry text and a glyph), disabled cancel explains why in text. Prefers-reduced-motion honoured in base.css. |
+| 10 ★ WCAG 2.2 AA | Contrast computed by hand (tokens.md, ⚠️ not tool-verified; run axe on the build). Focus ring 3 px offset 3 px (2.4.7, 2.4.11), targets ≥ 44 px (2.5.8), skip link, landmarks, `aria-current`, status never colour-only (chips carry text and a glyph), a closed cancel is replaced by the reason in text (customer) or disabled with a visible reason line (staff). Prefers-reduced-motion honoured in base.css. |
 | 11 Motion | 120 to 400 ms ease-out; no scroll effects. |
 | 12 ★ Interruptions | None: no popups, no newsletter, no chat. |
 | 14 Copy | Real, in tone; no lorem. Sample data marked. One thing to check: the claim "we trim and fire them for you; collect about two weeks later" is invented sample detail that the studio owner must approve (C-05). |
@@ -101,7 +101,9 @@ Method: I read my own HTML and CSS against each item; I could not run a browser 
 
 **What I changed after the first pass:** (1) fixed the My-bookings sample so the "too late to cancel" example is consistent with the date shown (now Mon 11 Jan, 7:00 PM); (2) added visible text to every seat indicator (rings and gauge are decorative, `aria-hidden`); (3) gave the disabled cancel button an adjacent text reason rather than relying on the disabled state; (4) darkened the muted ink and accent after hand-calculating contrast.
 
-**Known gaps:** no rendered screenshot check by me; fonts not self-hosted in the prototype; mobile menu open state and loading/empty/error public states are specified in text, not drawn.
+**A2 fix round 1 (2026-12-21, from the design-critic):** real OFL fonts self-hosted in the prototype; price on Full rows; one "Booked" colour and no disabled-looking cancel on My bookings; "Menu" disclosure and account menu with Sign out in the public header; booking card follows the content on handset (reading order = visual order); "Sign in" button padding fixed in all three directions; back-office "Create a class" button text, roster cards on handset, after-start roster rules, no paging on the roster. Details: `.factory/reports/ux-designer-a2-fixes.md`.
+
+**Known gaps:** the "Menu" open state and the loading/empty/error public states are specified in text, not drawn; the screenshots are re-rendered by the orchestrator after each fix round; the C-only hero trope shared with A (serif plus italic accent) is left as is and only matters if C or a hybrid is chosen.
 
 ## 9. Open UX questions (recommended defaults)
 - **Q-UX-1** Which direction? Default: **A**. 

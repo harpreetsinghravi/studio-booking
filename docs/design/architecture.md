@@ -107,21 +107,23 @@ flowchart LR
 - **Pack module adaptation:** the template's `users` package splits into `accounts` (entity, repository, password policy, provider support) and `staff` (the user-admin controller, service, DTOs and tests). Its `/users` contract paths are replaced by `/admin/staff-accounts`, and its SecurityConfig matcher becomes `/api/v1/admin/**` → `ADMIN` (ADR-004).
 
 ### 3.2 Frontend (Angular feature folders, Sheriff tags; mirror the backend)
-| Area (tag) | Screens | Routes (final names follow the UX page specs) | Loads |
+Routes follow the UX sitemap (`ux/navigation.md` §1; reconciled at A2 fix round 1, OI-1/C-2). SPA routes and API paths are separate name spaces: the back office lives under `/office/*` in the SPA, while its API stays `/api/v1/staff/**` and `/api/v1/admin/**`.
+
+| Area (tag) | Screens | Routes | Loads |
 |---|---|---|---|
 | `core` | App shell, auth state signal store, guards (`authGuard`, `roleGuard`, `guestGuard`), CSRF bootstrap, `StudioDatePipe`, error interceptor mapping problem slugs to messages | — | eager |
 | `shared/ui`, `shared/data` | Design-system components; generated API client | — | eager |
-| `feature-public` | SCR-01, SCR-02, SCR-10, SCR-17 | `/`, `/classes/:id`, `/privacy`, `/terms`, `/accessibility`, `**` | eager, kept small (NFR-02) |
-| `feature-account` | SCR-03..07 | `/sign-up`, `/sign-in`, `/confirm-email`, `/forgot-password`, `/set-password` | lazy |
+| `feature-public` | SCR-01, SCR-02, SCR-10, SCR-17 | `/`, `/classes/:id`, `/privacy`, `/terms`, `/accessibility`, `**`; `/booking-rules` and `/visit` only if Q-UX-3/4 are accepted at A2 (C-4) | eager, kept small (NFR-02) |
+| `feature-account` | SCR-03..07 | `/sign-up`, `/sign-in`, `/confirm-email#token=…`, `/forgot-password`, `/set-password#token=…` (token in the fragment, C-1) | lazy |
 | `feature-customer` | SCR-08, SCR-09 | `/my/bookings`, `/my/account` (role CUSTOMER) | lazy |
-| `feature-staff` | SCR-11..14, SCR-16 | `/staff/classes`, `/staff/classes/new`, `/staff/classes/:id`, `/staff/classes/:id/edit`, `/staff/profile` (role STAFF) | lazy |
-| `feature-admin` | SCR-15 | `/admin/staff` (role ADMIN) | lazy |
+| `feature-staff` | SCR-11..14, SCR-16 | `/office/classes` (staff home), `/office/classes/new` (`?copyOf=:id` for copy), `/office/classes/:id`, `/office/classes/:id/edit`, `/office/profile` (role STAFF) | lazy |
+| `feature-admin` | SCR-15 | `/office/staff` (role ADMIN) | lazy |
 
 Rules:
 - Features never import each other (Sheriff).
 - Public features are SSR-ready per stack-decision §5: no direct `window`, `document` or `localStorage`; `DOCUMENT` is injected; browser-only code runs in `afterNextRender`.
 - Every route has a unique `title`. Real `<a routerLink>` links throughout.
-- FR-19's return path is a `returnUrl` query parameter, accepted only if it is a relative in-app path (open-redirect guard). No browser storage is used.
+- FR-19's return path is a `return` query parameter on `/sign-in` (`/sign-in?return=/classes/…`), accepted only if it is a relative in-app path (starts with a single `/`, not `//`, no scheme); anything else falls back to the role's home (open-redirect guard, test in 2a). No browser storage is used.
 
 ## 4. Authentication and authorisation
 ### 4.1 Mechanism (pack standard, spring-expertise security.md; ADR-004, ADR-007)
@@ -162,15 +164,16 @@ The qa-engineer generates one negative test per `x-roles` exclusion and per `x-o
 - Every command that can change a class's seats or waitlist takes the class row lock (`SELECT … FOR UPDATE`, bounded by `lock_timeout = 3s`) before it reads the clock.
 - It then decides every rule with that one time and writes in the same transaction. Promotion runs inside the freeing command.
 - PostgreSQL triggers maintain `confirmed_count` and `waiting_count`, and CHECK constraints, partial unique indexes and guard triggers make overbooking, double holds, activity on Cancelled classes and re-terminated entries impossible even if code is wrong.
+- **Seat math in write paths (ADR-001 §7):** decisions use the `ClassSeatSnapshot` record that `lockForSeatChange` reads from the database with `FOR UPDATE`, as the first access to the class in the transaction, minus a local `SeatLedger` (`released`, `added`). Free seats = `capacity` − (`snapshot.confirmedCount` − `released` + `added`). They never use the counter fields of a managed `Class` entity: the triggers update the row, not the persistence context, so those fields are stale after a flush (over-promotion → CHECK failure → 500). Commands that also update the class row load or refresh the entity after the lock and ignore its counters.
 
 | Command (endpoint or job) | Locks, in order | Time checks with the locked `now` (rules) | Writes and side effects |
 |---|---|---|---|
-| Book for self or for a customer (`POST /me/bookings`, `POST /staff/classes/{id}/bookings`) | class → account (conditional UPDATE) | Scheduled; `now < start`; seats left ≥ 1; no Confirmed and no Waiting before the cut-off (RULE-01..03, RULE-08) | If `now ≥ cut-off` and the customer has a Waiting entry: entry → NOT_PROMOTED first (no email). Insert booking with `cancel_by = start − 24 h`. `UPDATE accounts SET last_booking_at = now, inactivity_warned_at = NULL, deletion_due_at = NULL WHERE id = ? AND role = 'CUSTOMER' AND status = 'ACTIVE'` (0 rows → refuse; FR-30, FR-96). Enqueue BOOKING_CONFIRMED |
+| Book for self or for a customer (`POST /me/bookings`, `POST /staff/classes/{id}/bookings`) | class → account (conditional UPDATE) | Scheduled; `now < start`; seats left ≥ 1 (from the locked snapshot, below); no Confirmed and no Waiting before the cut-off (RULE-01..03, RULE-08) | In this order: (1) if `now ≥ cut-off` and the customer has a Waiting entry: entry → NOT_PROMOTED (no email), flushed. (2) **First** `UPDATE accounts SET last_booking_at = now, inactivity_warned_at = NULL, deletion_due_at = NULL WHERE id = ? AND role = 'CUSTOMER' AND status = 'ACTIVE'` (FR-30, FR-96). **0 rows → refuse and insert nothing**: account gone → 401 `session-ended` (self) or 422 `customer-not-active` (staff); not Active → 403 `email-not-confirmed` (self) or 422 `customer-not-active` (staff). The UPDATE waits for a concurrent closure and re-checks its `WHERE`, so a closed account can never reach the INSERT (ADR-001 §2). (3) **Then** insert the booking with `cancel_by = start − 24 h`; its FK check is on a row already held, so no 23503. (4) Enqueue BOOKING_CONFIRMED |
 | Cancel own (`POST /me/bookings/{id}/cancel`) | class → booking row | `now ≤ cancel_by` (RULE-04, RULE-09) | Booking → CANCELLED_BY_CUSTOMER; enqueue BOOKING_CANCELLED; `fillFromWaitlist` |
 | Staff cancel (`POST /staff/bookings/{id}/cancel`) | class → booking row | `now < start` (RULE-05) | → CANCELLED_BY_STAFF; email the customer only (FR-52); `fillFromWaitlist` |
 | Join (self or staff) | class | Scheduled; full; `now < cut-off` and `waitlist_closed_at IS NULL`; no holds | Insert entry (sequence `queue_no`); return position |
 | Leave | class → entry row | — (any time while Waiting) | Entry → LEFT; positions shift by rank |
-| `fillFromWaitlist(class, now)` (inside the above) | already held | `now < cut-off` and `waitlist_closed_at IS NULL` | Loop: lowest `queue_no` WAITING → PROMOTED, insert booking (source PROMOTION, `cancel_by` per RULE-09), account activity UPDATE, enqueue SEAT_PROMOTED; until no seat or no entry (FR-44) |
+| `fillFromWaitlist(class, now)` (inside the above) | already held | `now < cut-off` and `waitlist_closed_at IS NULL` `free` = snapshot − ledger (above), computed once; fetch at most `free` WAITING entries by `queue_no` in one query; for each in order: entry → PROMOTED, account activity UPDATE (before the insert, as for Book), insert booking (source PROMOTION, `cancel_by` per RULE-09), `added + 1`, enqueue SEAT_PROMOTED (FR-44). Test: 2 seats freed with 3 waiting → exactly 2 promoted (`MultiSeatPromotionIT`) |
 | Capacity change (`PUT /staff/classes/{id}`) | class | Not started; `capacity ≥ confirmed_count` (FR-62) | Update; on increase, `ClassSeatHooks.afterCapacityIncreased` → `fillFromWaitlist` (FR-61) |
 | Start or duration edit | class | Not started; `confirmed_count = 0 AND waiting_count = 0` (FR-59, FR-60) | Update; recompute `identity_retained_until` |
 | Class cancel (`POST /staff/classes/{id}/cancel`) | class | `now < start` | `ClassSeatHooks.beforeClassCancelled`: bulk bookings → CANCELLED_BY_STUDIO, entries → CANCELLED_BY_STUDIO, enqueue CLASS_CANCELLED each; then class → CANCELLED and `waitlist_closed_at` set (the CHECK requires zero counts) |
@@ -182,7 +185,7 @@ The qa-engineer generates one negative test per `x-roles` exclusion and per `x-o
 
 **Double submits (NFR-05):** a repeated book or join finds the first one under the lock and answers 409 with `existingId`, which the SPA renders as the booked or waiting state. A repeated cancel or leave answers 200 unchanged. The SPA also disables the action button while a request is pending.
 
-**How races are tested:** ADR-001 "How races are tested" (`LastSeatConcurrencyIT` × 50, `MixedOperationsConcurrencyIT` × 20 with ≥ 20 snapshot checks, plus one direct-SQL test per constraint and trigger).
+**How races are tested:** ADR-001 "How races are tested" (`LastSeatConcurrencyIT` × 50, `MixedOperationsConcurrencyIT` × 20 with ≥ 20 snapshot checks, `MultiSeatPromotionIT` (2 freed seats, 3 waiting), the self-booking case of `ClosureVsBookingConcurrencyIT`, plus one direct-SQL test per constraint and trigger).
 
 ## 6. Scheduled jobs (ADR-002)
 | Job | Cadence | Meets | Catch-up |
@@ -204,6 +207,7 @@ Jobs are guarded against overlapping themselves, process small batches in short 
 - `Notifications.enqueue` writes `email_outbox` in the business transaction. The sender claims due rows with `SKIP LOCKED`, renders text + HTML from Java text-block templates (escaped), sends via `spring-boot-starter-mail` to `MAIL_HOST`, and retries at 1 m, 5 m, 30 m, 2 h, 6 h and 15 h before marking the row FAILED and logging its id.
 - Sender name = studio name; subject = event + class or account; footer = studio name and postal address (FR-94). Links use `APP_PUBLIC_BASE_URL`, with tokens in the URL fragment.
 - Mailpit runs in compose (SMTP on the internal network, UI on `127.0.0.1:8025`). E2E reads delivered mail through its API, including the first admin's set-password link (FR-73).
+- Mailpit's store holds copies of every email, so it falls under the 30-day limit of L-32: `MP_MAX_AGE=30d` and `MP_MAX_MESSAGES=500`, and no `MP_DATABASE`, so the store is a temporary file deleted when the container stops (data-model.md "Retention and deletion"; Mailpit runtime options, accessed 2026-12-21).
 - Staff receive only set-password and reset emails (FR-52, ASSUMPTION-24). Outbox rows are deleted 30 days after they finish (NFR-28).
 
 ## 9. Threat model (STRIDE-lite)
@@ -258,7 +262,7 @@ Rating = likelihood × impact for this app before mitigation (H/M/L). Every resp
 | I-2 | Staff surfaces | Bulk extraction of customer PII by a staff account or a stolen staff session (I) | M | No customer list or export; search needs ≥ 3 chars and returns ≤ 10, name + email only, Active only; rosters only per class; staff sessions follow the same limits | FR-71, FR-90; AC-22.4, AC-24.3 |
 | I-3 | Sign-up, reset, login responses | Account enumeration (I) | M | Same reset and resend answer; lockout applies to unknown emails; sign-up duplicate message **accepted** (ASSUMPTION-19, owner decision) | FR-16, FR-20; AC-06.2 |
 | I-4 | Logs, errors | PII or secrets in logs or error bodies (I) | M | IDs only; emails never logged; no stack traces or messages in errors (template); outbox logs ids | NFR-16; `LogPiiTest` (captures logs during the E2E-like IT and greps for fixture emails and names) |
-| I-5 | Backups, closure log, Mailpit | Erased data surviving; local mailbox exposing tokens (I) | M | Backup retention ≤ 30 days; closure-log replay; Mailpit UI bound to 127.0.0.1; disk encryption on the Mac (FileVault) ⚠️ operator runbook | NFR-07, NFR-17; restore drill |
+| I-5 | Backups, closure log, Mailpit | Erased data surviving; local mailbox exposing tokens (I) | M | Backup retention ≤ 30 days; closure-log replay; Mailpit UI bound to 127.0.0.1, store capped at 30 days (`MP_MAX_AGE=30d`) and not persisted; disk encryption on the Mac (FileVault) ⚠️ operator runbook | NFR-07, NFR-17; restore drill |
 | I-6 | Public pages | Sample data indexed by search engines (I/content integrity) | L | `X-Robots-Tag: noindex` on 100% of responses until A4; `robots.txt` blocks nothing | NFR-29; AC-09.7 |
 | I-7 | Repository | Secrets or real personal data committed (I) | M | `.env.example` with dummy values; gitleaks (G6); fixture scan for reserved domains and 555-01xx numbers | NFR-27; G6, CI scan |
 | D-1 | Login, link and search endpoints | Floods (D) | M | nginx per-IP rate + API limits; search min length + `LIMIT 10` + trigram index | NFR-12; G8 |
@@ -329,7 +333,7 @@ Rating = likelihood × impact for this app before mitigation (H/M/L). Every resp
 | FR-14 | accounts | `POST /auth/email-confirmations/resend` |
 | FR-15, FR-16, FR-17 | auth | `POST /auth/login` (200 / 401 / 423) |
 | FR-18 | auth | `POST /auth/logout` |
-| FR-19 | UI | Guard + `returnUrl` on `/sign-in`; uses `POST /auth/login` |
+| FR-19 | UI | Guard + `?return=` on `/sign-in`; uses `POST /auth/login` |
 | FR-20 | accounts | `POST /auth/password-resets` |
 | FR-21 | accounts | `POST /auth/password-sets` (RESET_PASSWORD) |
 | FR-22 | accounts | Password policy in `POST /auth/sign-up`, `POST /auth/password-sets`, `POST /auth/password-change` |
@@ -427,7 +431,7 @@ All 87 Must FRs are mapped; 9 Should FRs are mapped too (FR-24, 25, 64, 65, 66, 
 ## 14. Open issues and conflicts (no `open-issues.md` written: outside this task's write scope; the orchestrator files them)
 | # | Item | Impact | Proposed owner and action |
 |---|---|---|---|
-| OI-1 | The UX page specs (P5) are being written in parallel and were not available. Route names (§3.2), refusal copy (the problem `detail` texts take the AC wording) and state lists must be reconciled | Low | ux-designer and architect at A2 review; contract wording changes are additive |
+| OI-1 | The UX page specs (P5) were written in parallel. Route names, refusal copy (the problem `detail` texts take the AC wording) and state lists had to be reconciled | Low | **Routes reconciled** (A2 fix round 1): §3.2 now follows `ux/navigation.md` (`/office/*`, `?return=`), as dev-plan §10 and C-2 state. Token in the fragment remains conflict C-1 (dev-plan §11), settled at A2 |
 | OI-2 | Pack template `nginx/proxy.inc` appends `X-Forwarded-For` (`$proxy_add_x_forwarded_for`), so the client IP can be forged behind a private-range peer ⚠️ (ADR-007) | Medium (NFR-12 per-IP limit) | Slice 0 overrides it in this app; the orchestrator raises a factory pack fix |
 | OI-3 | The template's bootstrap admin needs a password in env; this app invites instead (FR-73). E2E and k6 harnesses must obtain the admin through Mailpit's API | Low | Slice 0 (backend-dev + qa) |
 | OI-4 | No requirement covers re-sending an expired staff invitation (other than the first admin, FR-73). Workaround: deactivate the Invited account (frees the email) and invite again | Low | Product-owner: decide whether a Should story "Resend invitation" is wanted |
@@ -465,7 +469,7 @@ None needs a human decision. The only technology outside the pack is Mailpit, ap
 | D3.2 FK indexes; each index names its query | `data-model.md` index table |
 | D3.3 Forward-only migrations | Migration plan per slice; the one replacement happens before any merge |
 | D3.4 States enforced centrally | CHECKs + guard triggers + one transition method per entity |
-| D4.1 Contract lints clean, covers Musts | ⚠️ **Not machine-validated in this session**: no shell was available to run `npx @redocly/cli lint` or a YAML parser. Written carefully to OpenAPI 3.1; G5 runs Redocly in slice 0 |
+| D4.1 Contract lints clean, covers Musts | **Machine-validated** with Redocly CLI 2.97.0 on 2026-12-21: valid, 0 warnings after the 429 fix. G5 re-runs the lint on every gate |
 | D4.2 Problem Details with slugs | `ProblemDetail.type` slug catalogue; every operation lists its 4xx |
 | D4.3 Bounded collections | Paged lists ≤ 100; roster ≤ 30; search ≤ 10; teachers ≤ 100 |
 | D4.4 ETag/If-Match where edits race | Class edit, profile edit, staff role; commands are decided under lock instead (§5) |

@@ -6,6 +6,8 @@ Vertical slices in the product-owner's backlog order (agile-delivery). Slice 0 =
 
 **Direction-independent.** The client chooses art direction A, B or C at A2. No slice depends on the choice: every screen's structure, states, routes and tests come from the page specs. The direction only changes the token set and the art-directed CSS of SCR-01, SCR-02 and SCR-08, which slice 0 loads from `ux/tokens.md` for the chosen direction. The back office uses the same Material 3 mapping whatever the choice.
 
+**Exception, only if direction C is chosen (design-critic A2, D5):** C is dark on the public side. The Material-based customer screens SCR-03..07, SCR-09 and SCR-10 then need a **dark Material 3 theme** (dark palette mapping, contrast re-check of form fields, error and focus states, and the axe states for those screens), while the back office stays light. That is about **+0.2–0.4 session ⚠️ judgement**, landing in 0a (theme) with small touch-ups in 2a and 4a. A and B need no second theme. The cost is included in the A2 re-estimate (§1.1) as a conditional line.
+
 ## 1. Summary
 
 | Slice | Goal | Stories | ACs | Endpoints (new ops) | Migrations | Screens | Size (expected sessions) |
@@ -17,7 +19,36 @@ Vertical slices in the product-owner's backlog order (agile-delivery). Slice 0 =
 | **4** Account and privacy | Customers correct, download and close their data. Retention runs daily (anonymise, warn, delete). Email and password change | 7 (5 Must, 2 Should): US-37, 36, 25, 38, 39, 34, 35 | 27 | 6 | 1 V | SCR-09, 16 | L, split 4a + 4b (1.38) |
 | **Total** | | **40** (34 Must, 6 Should) | **188** | **46** | **11 V + 3 R** (R__booking_invariants twice) | 17 | **10.06** |
 
-The estimates are the A1-approved work-package figures (backlog.md, WP4..WP7a). Splitting them into increments (§2) is ⚠️ judgement, weighted by story units plus each increment's foundation work. Release review, UAT and deploy-prep (WP8–WP10) follow slice 4 and are not slices.
+The estimates are the A1-approved work-package figures (backlog.md, WP4..WP7a). Splitting them into increments (§2) is ⚠️ judgement, weighted by story units plus each increment's foundation work. Release review, UAT and deploy-prep (WP8–WP10) follow slice 4 and are not slices. **The 10.06 sessions do not cover all of the per-increment review overhead of §2; §1.1 adds it.**
+
+### 1.1 Re-estimate for A2 (A2 fix round 1, design-critic finding D5.3)
+Same method and units as backlog.md "Re-estimate for A1": **factory sessions**, three-point per package, E = (O + 4M + P) / 6, σ ≈ (P − O) / 6, uncalibrated. backlog.md is A1-approved and is not edited; this note restates the total for the owner at A2.
+
+**What the A1 work packages already include** (proposal §5, accessed in the app repo 2026-12-21):
+- **The review loop, once per slice.** The proposal states: "The review loop (code, security, design and a11y reviews, fixes by a different agent, re-review) is included in each slice package." WP4–WP7a were re-estimated at A1 with the same method, so each slice package carries one pass of the loop. The review work that scales with code (reading and fixing the slice's code) is inside those packages, whatever the number of passes.
+- **Retrospectives** sit in WP10 ("status updates, M3/M4 demos, retros, usage and metrics reports"), at slice granularity.
+
+**What they do not include:**
+- **7 extra loop passes.** This plan runs the loop per increment (12 passes: §2), not per slice (5). Each extra pass has a fixed cost that does not shrink with a smaller increment: a full gate run (Testcontainers, E2E, axe), starting the design/a11y auditor, the code and security reviewer, the fixer and the re-reviewer with fresh contexts and handoff files, at least one re-review round, plus that increment's micro-retro and metrics record. The extra passes are the second and later increments of each slice: 0b, 1b, 2b, 2c, 3b, 3c, 4b.
+- **6 exploratory QA sessions** (0a, 2b, 2c, 3a, 3b, 4a; §12). They are not named in the proposal or the A1 re-estimate. Each is time-boxed, with a charter, and turns its findings into bugs or tests; fixing the defects it finds goes through the loop and is not counted again here.
+
+| Overhead package (per increment, then total) | Count | Per increment O / M / P | Total O | M | P | Expected | σ |
+|---|---|---|---|---|---|---|---|
+| Extra review-loop pass (gate, design/a11y audit, code + security review, fixes by a different agent, re-review, micro-retro, metrics) | 7 | 0.05 / 0.10 / 0.20 | 0.35 | 0.70 | 1.40 | 0.76 | 0.18 |
+| Exploratory QA session (HR increments) | 6 | 0.05 / 0.10 / 0.20 | 0.30 | 0.60 | 1.20 | 0.65 | 0.15 |
+| **WP-R Review overhead (new)** | 13 | — | **0.65** | **1.30** | **2.60** | **1.41** | **0.33** |
+| *Conditional: dark Material theme, only if direction C is chosen* | 1 | — | 0.2 | 0.3 | 0.4 | 0.30 | 0.03 |
+
+Per-increment figures are ⚠️ judgement (no calibrated factory data yet). σ for WP-R treats its 13 items as fully correlated, like the A1 method's packages.
+
+**Restated total (directions A or B):**
+- Build (WP4–WP7a + WP-R): 10.06 + 1.41 = **11.47 sessions**.
+- Whole project: 17.67 + 1.41 = **about 19.1 sessions** (A1: 17.7).
+- Range E ± 2σ with σ = √(1.30² + 0.33²) = 1.34: **about 16.4–21.8, i.e. about 16–22** (A1: 15–20).
+- Realistic upper bound with correlated errors (Σσ, as at A1): 2 × (4.01 + 0.33) = 8.7, so 19.1 ± 8.7 = **about 10–28; treat 28 as the worst case** (A1: 26).
+- If direction C is chosen: add 0.3 (about 19.4 expected; worst case still about 28).
+
+Against A1: +1.4 sessions (+8%) expected; the expected value stays inside A1's 15–20 range, but the top of the range rises from 20 to 22 and the worst case from 26 to 28. The price stays $0. Levers for the owner: drop the Should stories (about −1.3 sessions, backlog.md), which brings the expected total back to about 17.8. Running the loop once per slice instead of per increment would save most of WP-R, but increments would then be merged to `main` before any independent review, against the owner's per-feature review rule (§2 "Review loop"); it is **not recommended**.
 
 ## 2. How the plan is run
 **Flow (agile-delivery):**
@@ -30,6 +61,8 @@ The estimates are the A1-approved work-package figures (backlog.md, WP4..WP7a). 
 - is vertical (UI + API + DB + tests);
 - passes `scripts/gate.sh slice` on its own;
 - is merged by its own PR.
+
+**Gate scope (OI-9, implemented by the factory in commit bb8a17c; factory `docs/architecture/quality-gates.md` §2b).** The increments, their stories, ACs and operationIds live in **`docs/design/slice-scope.yaml`**, the single source of truth. It is committed, approved with A2 and immutable after it. The **current increment** is `increment:` in `.factory/state.yaml` (set with `state.mjs set <app> increment=<id>`), never in the scope file. The `slice`, `pr` and `merge` gates check the cumulative scope (every increment up to and including the current one): G7-trace requires passing tests only for in-scope Must ACs, and G5-runtime tolerates "in the contract but not implemented" only for operationIds outside it. `release` checks everything. §14 is a pointer to that file, not a copy.
 
 The slices stay the backlog's slices, milestones and product-owner review units. The order is the backlog order, with no re-ordering. The only dependency handling is the **carried ACs** below.
 
@@ -69,6 +102,8 @@ A slice is done when its last increment is done **and** the product-owner has ac
 
 High-risk increments (marked **HR**) also get a time-boxed **exploratory QA session** with a charter. Findings become bugs or new tests before the increment is done. Then a micro-retro (≤ 10 lines) is appended to `.factory/retro.md`, and flow metrics are recorded in `registry/metrics.yaml` (start, finish, cycle time, fix iterations, first-pass gate result).
 
+**Cost of the loop.** The per-increment session figures in §4–§8 are the A1 slice packages split up; they carry one loop pass per slice (proposal §5) but not the 7 extra passes, the 6 exploratory sessions or the extra micro-retros. Those are costed separately as WP-R in §1.1 (+1.41 sessions expected).
+
 **Test rule for time.** The server clock can't be moved in E2E. Every time-boundary AC is therefore tested as a backend integration test with the `MutableClock` bean (±1 s around the line, ADR-003). E2E uses classes far enough in the future and covers the user-visible flow. Concurrency ACs are Testcontainers ITs (ADR-001). E2E data is created through the real API: customers by sign-up plus confirmation read from Mailpit, and staff by invitation plus Mailpit. Each test uses unique addresses (`ana+<run-id>@example.com`), so parallel tests never read each other's mail.
 
 **Activity data from day one (RULE-17, FR-96).** `last_sign_in_at` is written from 0a and `email_confirmed_at` from 2a. `last_booking_at` (in the booking transaction's conditional UPDATE) is written from 2b. Slice 4's retention rules therefore see correct history for every account created earlier.
@@ -78,13 +113,13 @@ High-risk increments (marked **HR**) also get a time-boxed **exploratory QA sess
 |---|---|---|
 | A2 approved. `apply-pack.mjs` refuses without a valid A2 record | Owner | Hard stop |
 | Direction A/B/C chosen; Q-UX-2 (placeholder studio name), Q-UX-3/4 (Visit and Booking-rules pages) and OI-7 (class list tabs) answered at A2 | Owner | Direction: yes (tokens in 0a); others: before 1b |
-| **OI-9 (new): gate scope for incremental delivery** (§10). `ContractConformanceIT` fails for every contract operation not yet implemented, and `traceability.mjs` fails for every Must AC without a passing test. With the full contract and backlog in place, the slice-0 gate cannot pass | Orchestrator (factory pack fix or app-local change, §10) | **Yes, before the 0a gate** |
+| **OI-9: gate scope for incremental delivery** (§10). **Resolved by the factory** (commit bb8a17c, quality-gates.md §2b): `docs/design/slice-scope.yaml` (approved with A2) plus `increment:` in `.factory/state.yaml`. Before the 0a gate the orchestrator sets `increment=0a` | Orchestrator | No longer blocking; set the increment before the 0a gate |
 | Java package: `com.example.studiobooking`. `architecture.md` writes `com.<org>.studiobooking`; `example` is the reserved domain the app already uses for all sample data. If the owner wants a real reverse domain, change it here: moving packages later touches every file | Owner (default applies if silent) | No |
 | UX conflicts C-1..C-4 (§11) filed in `docs/design/open-issues.md` and settled at the A2 review | Orchestrator | C-1 before 0a |
 
 ## 4. Slice 0: foundation
 **Goal:** Studio Booking runs from one `docker compose --profile full up` with Mailpit. The first admin is invited from configuration, staff are invited and managed, everyone can sign in, sign out and reset a password, and every gate in the slice set is green on the real app.
-**Dependencies:** A2; OI-9 decided; direction chosen. No external services (Mailpit is local, A1-approved).
+**Dependencies:** A2; `increment=0a` set in `.factory/state.yaml` (OI-9); direction chosen. No external services (Mailpit is local, A1-approved).
 
 ### 0a: pack, accounts, first admin, sign-in, invitations (≈ 0.85 session) **HR** (threats S-1, S-3, S-4, E-1)
 **Stories (backlog order):** US-01, US-02, US-03.
@@ -137,6 +172,8 @@ node core/scripts/apply-pack.mjs /Users/harpreetsingh/workspaces/factory-apps/st
   - The compose `k6` service reads `K6_ADMIN_PASSWORD` instead of `APP_ADMIN_INITIAL_PASSWORD`. `e2e/setup/auth.setup.ts` and `perf/smoke.js` stay unchanged.
   - This is an app-local change to a pack gate file that weakens no check. Raise it as a pack improvement: a pluggable admin-credential step.
 - **Mailpit service** (`axllent/mailpit`, pinned release tag, not `latest`) in the default and `full` profiles. SMTP 1025 is on the compose network. The UI and API are published on `127.0.0.1:${MAILPIT_PORT:-8025}`; the gate's `compose()` sets its own port so it never collides with a running dev stack. Update the app's `CLAUDE.md` and README dev step to `docker compose up -d db mailpit`.
+  - **Retention (L-32, data-model.md "Retention and deletion"):** the service's `environment` sets `MP_MAX_AGE: 30d` and `MP_MAX_MESSAGES: 500`, and no `MP_DATABASE` (temporary store, deleted when Mailpit exits). Option names and formats verified on https://mailpit.axllent.org/docs/configuration/runtime-options/ (accessed 2026-12-21). ⚠️ When pinning the tag, confirm that release supports `MP_MAX_AGE` (check its changelog). A compose-config test (or the G9 config review) asserts both variables are present.
+  - If one gate or E2E stack produces more than 500 emails, the gate's compose override raises `MP_MAX_MESSAGES` for that stack only.
 - **Gate rate limits.** The API per-IP sign-in limit is configurable (`APP_LOGIN_IP_LIMIT`, default 30 per 15 min). The gate stack raises it, like the template already raises the nginx `LOGIN_RATE_LIMIT`, because a whole E2E or k6 run signs in from one IP. API tests assert the default numbers exactly (NFR-12).
 - **Password blocklist size check (OI-6): done at P7, fails NFR-10.**
   - The template's `security/common-passwords.txt` holds about **1,272 entries**: 1,275 non-empty lines minus 3 comment lines, counted 2026-12-21. It is the NCSC 100k list filtered to ≥ 12 characters. NFR-10 and ASSUMPTION-23 need ≥ 10,000.
@@ -293,7 +330,8 @@ node core/scripts/apply-pack.mjs /Users/harpreetsingh/workspaces/factory-apps/st
 - `booking` module (implements `ClassSeatHooks`; the no-op steps aside).
 - `ClassLocks.lockForSeatChange`; `TransactionRetry` (40P01, 55P03, 40001 → 503 `busy`).
 - ArchUnit rule: only `booking` locks seats.
-- The conditional activity UPDATE on `accounts` (FR-30, FR-96).
+- The conditional activity UPDATE on `accounts` (FR-30, FR-96) runs **before** the booking INSERT; 0 rows refuses without inserting (architecture §5, ADR-001 §2).
+- `ClassLocks.lockForSeatChange` returns the `ClassSeatSnapshot` from a `FOR UPDATE` projection query, and seat decisions use snapshot − `SeatLedger`, never the managed entity's counters (ADR-001 §7). `SeatLedgerTest` starts here.
 - Counter fixtures from slice 1 are replaced by real bookings (§2).
 **Tests and boundaries:**
 - **`LastSeatConcurrencyIT` × 50 (NFR-03, AC-19.1).**
@@ -351,6 +389,7 @@ node core/scripts/apply-pack.mjs /Users/harpreetsingh/workspaces/factory-apps/st
 - AC-28.6: no promotion after the cut-off.
 - AC-28.7: email failing, the promotion stands.
 - **`PromotionVsBookingConcurrencyIT`** (AC-28.2): Cara cancels while Dan books → Ana gets the seat.
+- A cancellation with 3 waiting promotes exactly 1 (`MultiSeatPromotionIT`, single-seat case; ADR-001 §7).
 - **`MixedOperationsConcurrencyIT` v1 × 20 (NFR-04):** book, cancel (customer and staff), join, leave, promotion; ≥ 20 snapshot checks and the end state; seed logged.
 - Direct-SQL tests for each v2 trigger.
 - Position renumbering after leave (AC-27.1, 27.2).
@@ -374,6 +413,7 @@ node core/scripts/apply-pack.mjs /Users/harpreetsingh/workspaces/factory-apps/st
 - AC-29.4: booking at 16:31 while Waiting → the entry is Not promoted with no "no seat" email.
 - A cancellation stored exactly at the cut-off vs the job → never promoted.
 - `CapacityVsBookingConcurrencyIT`.
+- **`MultiSeatPromotionIT`, 2 freed seats with 3 waiting** (design-critic D3.4): capacity 8 → 10 with 8 Confirmed and 3 Waiting, in a command that loads the class entity first → exactly the 2 lowest `queue_no` entries promoted, the third Waiting at position 1, `confirmed_count = 10`, no CHECK violation, no 500.
 - Class cancel vs concurrent book or join → the CHECK `ck_classes_cancelled_empty` holds.
 - AC-31.3: cancel at start −1 s allowed, at start refused.
 - **`MixedOperationsConcurrencyIT` v2 × 20:** the clock moves past the cut-off mid-run while the job runs; capacity changes; class cancellation in 10 of 20 runs (ADR-001).
@@ -416,7 +456,7 @@ node core/scripts/apply-pack.mjs /Users/harpreetsingh/workspaces/factory-apps/st
 **Tests and boundaries:**
 - AC-37.1: future bookings are cancelled whatever their cancel-by time; Ben is promoted.
 - AC-37.3: the same email can sign up again.
-- `ClosureVsBookingConcurrencyIT`: closure while staff book the customer → the closure retries with the changed class set.
+- `ClosureVsBookingConcurrencyIT`: closure while staff book the customer → the closure retries with the changed class set. Self-booking case (design-critic D2.1): the customer books a class they hold nothing in while their account closes → either the booking commits and the closure cancels it, or the booking answers 401 `session-ended`; never 500 or FK 23503.
 - **`MixedOperationsConcurrencyIT` v3:** account closure added (architecture §10 NFR-04).
 - `ClosureLogReplayIT`: restore an older dump, replay, and the closed accounts are gone with no email sent.
 - The data export matches the privacy notice's data map (AC-36.1).
@@ -471,10 +511,10 @@ Evidence: gate report, traceability matrix (166 of 166 Must ACs), screenshots an
 | 2a | `ConfirmTokenSingleUseConcurrencyIT` | 24 h confirmation link (AC-16.1/16.2) |
 | 2b | **`LastSeatConcurrencyIT` × 50** (NFR-03); double submit (NFR-05); `ClassEditVsBookingConcurrencyIT`; `DeleteVsBookingConcurrencyIT` | Booking at start (AC-18.5); FR-32 flag at cancel-by (AC-18.4); `waitlistOpen` at cut-off |
 | 2c | `CustomerVsStaffCancelConcurrencyIT`; idempotent repeat cancel | Cancel-by 10:00:00 / 10:00:01 (AC-21.2/21.3); DST cancel-by display (AC-20.5); staff cancel at start (AC-23.2) |
-| 3a | **`PromotionVsBookingConcurrencyIT`** (AC-28.2); **`MixedOperationsConcurrencyIT` v1 × 20** (NFR-04) | Join at cut-off (AC-26.4/26.5); DST cut-off (AC-26.9); promotion at cut-off (AC-28.8); promoted cancel-by at the 24 h mark (AC-28.3..28.5) |
-| 3b | `CapacityVsBookingConcurrencyIT`; class cancel vs book/join; cut-off cancel vs job; **Mixed v2 × 20** (clock past cut-off, class cancel) | Job lag ≤ 5 min (AC-29.1, AC-28.9, NFR-09); booking after cut-off while Waiting (AC-29.4); class cancel at start (AC-31.3) |
+| 3a | **`PromotionVsBookingConcurrencyIT`** (AC-28.2); **`MixedOperationsConcurrencyIT` v1 × 20** (NFR-04); `MultiSeatPromotionIT` single-seat case (1 freed, 3 waiting → 1 promoted) | Join at cut-off (AC-26.4/26.5); DST cut-off (AC-26.9); promotion at cut-off (AC-28.8); promoted cancel-by at the 24 h mark (AC-28.3..28.5) |
+| 3b | `CapacityVsBookingConcurrencyIT`; **`MultiSeatPromotionIT`: 2 freed seats, 3 waiting → exactly 2 promoted** (ADR-001 §7); class cancel vs book/join; cut-off cancel vs job; **Mixed v2 × 20** (clock past cut-off, class cancel) | Job lag ≤ 5 min (AC-29.1, AC-28.9, NFR-09); booking after cut-off while Waiting (AC-29.4); class cancel at start (AC-31.3) |
 | 3c | `AttendanceMarkConcurrencyIT`; Mixed + staff operations | Attendance window start and end incl. DST (AC-33.3..33.5, 33.8) |
-| 4a | `ClosureVsBookingConcurrencyIT`; **Mixed v3** (closure) | Future vs past bookings at the closure instant |
+| 4a | `ClosureVsBookingConcurrencyIT` (staff and self-booking cases); **Mixed v3** (closure) | Future vs past bookings at the closure instant |
 | 4b | `InactivityClosureVsSignInIT` | 24 months (AC-38.1..38.3); 23 months + 30 days (AC-39.1, 39.2, 39.6); 7 days (AC-39.4); catch-up slot (NFR-09) |
 
 ## 10. Architecture open issues → where each is resolved
@@ -488,14 +528,14 @@ Evidence: gate report, traceability matrix (166 of 166 Must ACs), screenshots an
 | OI-6 blocklist size unverified | **Checked: about 1,272 entries (< 10,000).** Replaced per §4 0a; size asserted by test | 0a |
 | OI-7 soft 404 for unknown SPA routes | Accepted until SSR; AC-09.7 asserts the header on the unknown route | 1a (test); revisit at A4 with SSR |
 | OI-8 closure prevents a later download | SCR-09 copy suggests downloading first | 4a |
-| **OI-9 (new, blocking for the first gate)** The pack's G5-runtime (`ContractConformanceIT`: "in the contract but not implemented") and G7-trace (`traceability.mjs`: every Must AC in `04-user-stories.md`) assume the whole contract and backlog are delivered, so every slice before the last fails | Recommended: one cumulative scope file. `.factory/slice-scope.yaml` is generated from §14 of this plan. `ContractConformanceIT` treats out-of-scope operations as pending (and **fails** if a pending one is implemented); `traceability.mjs` requires Must ACs only in scope; `gate.sh release` ignores the file, so the release checks everything. Better as a factory pack change (other multi-slice apps will hit it) than app-local. Gates decide, so this needs the orchestrator, and the owner's awareness if the gate contract changes | Before the 0a gate |
+| **OI-9 (new, blocking for the first gate)** The pack's G5-runtime (`ContractConformanceIT`: "in the contract but not implemented") and G7-trace (`traceability.mjs`: every Must AC in `04-user-stories.md`) assume the whole contract and backlog are delivered, so every slice before the last fails | **Resolved as a factory change** (commit bb8a17c, quality-gates.md §2b), not app-local. The scope is `docs/design/slice-scope.yaml` (approved with A2, immutable after it); the current increment is `increment:` in `.factory/state.yaml`. `slice`/`pr`/`merge` check the cumulative scope (G7-trace: in-scope Must ACs; G5-runtime: tolerates unimplemented operations only outside the scope); `release` and `all` check everything; `G0-scope` fails on a malformed file, an unknown or duplicate id, or a Must AC or operation in no increment | Set `increment=0a` before the 0a gate |
 | **OI-10 (new)** `scripts/gate.sh` reads the admin password from `.env.example` | Covered by OI-3's bootstrap; app-local gate change, pack improvement raised | 0a |
 
 ## 11. UX conflicts for `docs/design/open-issues.md` (not filed here: write scope)
 | # | UX spec says | Architecture says | Proposed resolution |
 |---|---|---|---|
 | C-1 | SCR-05 `/confirm-email?token=…`, SCR-07 `/set-password?token=…` | Token in the URL **fragment** (`#token=`), never in a query string that reaches server logs or `Referer` (ADR-004, threat S-3) | Fragment, for security. The SPA reads `location.hash` (through the injected `DOCUMENT`) and posts it to `/auth/link-checks`. The page specs' route lines are updated at A2. Behaviour and copy are unchanged |
-| C-2 | Routes `/office/...`, `?return=` | §3.2 `/staff/...`, `/admin/staff`, `returnUrl` | UX wins, as §3.2 anticipated. API paths are unchanged (`/api/v1/staff/**`, `/api/v1/admin/**`) |
+| C-2 | Routes `/office/...`, `?return=` | §3.2 `/staff/...`, `/admin/staff`, `returnUrl` | UX wins, as §3.2 anticipated. API paths are unchanged (`/api/v1/staff/**`, `/api/v1/admin/**`). **Applied:** architecture §3.2 and §11 now use `/office/*` and `?return=` (A2 fix round 1) |
 | C-3 | SCR-15 OI-10 proposes "Send a new link" for expired invitations | No requirement; OI-4 workaround | Not built in this release. SCR-15 gets help text for Invited rows. A Should story only if the product-owner wants it later (contract change: an additive `POST /admin/staff-accounts/{id}/invitation`) |
 | C-4 | `/booking-rules` and `/visit` content pages proposed (not in 06-screens) | Not in the FR map | UI-only pages with no endpoint, built in 1b if the owner accepts Q-UX-3/4 at A2; otherwise the content goes to the schedule footer |
 
@@ -521,40 +561,17 @@ Exploratory QA sessions: 0a, 2b, 2c, 3a, 3b, 4a (the increments that carry the f
 - **Screens:** SCR-01..17 all placed. SCR-14 is in 3c and SCR-16 in 4b.
 - **Unassigned:** nothing. The UI-only FRs (FR-06, 07, 08, 19, 32 UI part, 64, 91–93) sit with their stories.
 
-## 14. Machine-readable scope (for OI-9; cumulative = all increments up to the current one)
-```yaml
-# slice-scope: generated source for .factory/slice-scope.yaml (OI-9). ACs are the ones tagged in that increment.
-increments:
-  0a: { stories: [US-01, US-02, US-03], acs: [AC-01.1, AC-01.2, AC-01.3, AC-01.4, AC-02.2, AC-02.3, AC-02.4, AC-02.6, AC-03.1, AC-03.2, AC-03.3, AC-03.4, AC-03.5, AC-03.6, AC-03.7],
-        operations: [getCsrfToken, login, logout, getCurrentUser, checkLink, setPasswordWithLink, getStudio, listStaffAccounts, inviteStaff, getStaffAccount] }
-  0b: { stories: [US-06, US-04, US-05], acs: [AC-06.1, AC-06.2, AC-06.3, AC-06.4, AC-06.5, AC-06.6, AC-04.2, AC-04.4, AC-04.5, AC-05.1, AC-05.2, AC-05.3],
-        operations: [requestPasswordReset, deactivateStaff, changeStaffRole] }
-  1a: { stories: [US-08, US-09, US-10], acs: [AC-08.1, AC-08.2, AC-08.3, AC-08.4, AC-08.5, AC-08.6, AC-08.7, AC-08.8, AC-09.1, AC-09.3, AC-09.4, AC-09.5, AC-09.6, AC-09.7, AC-10.1, AC-10.2, AC-10.3, AC-04.1, AC-04.3],
-        operations: [createClass, listTeachers, listSchedule, getClassDetails] }
-  1b: { stories: [US-11, US-12, US-07, US-13, US-14], acs: [AC-11.1, AC-11.2, AC-11.3, AC-11.4, AC-12.2, AC-12.3, AC-12.4, AC-12.5, AC-07.1, AC-07.2, AC-13.1, AC-13.2, AC-13.3, AC-14.1, AC-14.3, AC-02.1, AC-02.5],
-        operations: [listStaffClasses, getStaffClass, updateClass, deleteClass] }
-  2a: { stories: [US-40, US-15, US-16, US-17], acs: [AC-40.1, AC-40.2, AC-40.3, AC-40.4, AC-15.1, AC-15.2, AC-15.3, AC-15.4, AC-15.5, AC-16.1, AC-16.2, AC-16.3, AC-16.4, AC-17.1, AC-17.2, AC-17.3],
-        operations: [signUp, confirmEmail, resendEmailConfirmation] }
-  2b: { stories: [US-18, US-19], acs: [AC-18.1, AC-18.2, AC-18.3, AC-18.4, AC-18.5, AC-18.6, AC-18.7, AC-18.8, AC-18.9, AC-19.1, AC-12.1],
-        operations: [createMyBooking, getMyClassState] }
-  2c: { stories: [US-20, US-21, US-22, US-23], acs: [AC-20.3, AC-20.4, AC-20.5, AC-21.1, AC-21.2, AC-21.3, AC-21.4, AC-21.5, AC-22.1, AC-22.2, AC-22.3, AC-22.4, AC-23.1, AC-23.2, AC-23.3],
-        operations: [listMyBookingItems, getMyBooking, cancelMyBooking, getRoster, cancelBookingForCustomer] }
-  3a: { stories: [US-26, US-28, US-27], acs: [AC-26.1, AC-26.2, AC-26.3, AC-26.4, AC-26.5, AC-26.6, AC-26.7, AC-26.8, AC-26.9, AC-28.1, AC-28.2, AC-28.3, AC-28.4, AC-28.5, AC-28.6, AC-28.7, AC-28.8, AC-27.1, AC-27.2, AC-27.3, AC-09.2, AC-19.2, AC-19.3, AC-20.1],
-        operations: [joinWaitlist, getMyWaitlistEntry, leaveWaitlist] }
-  3b: { stories: [US-29, US-30, US-31], acs: [AC-29.1, AC-29.2, AC-29.3, AC-29.4, AC-30.1, AC-30.2, AC-30.3, AC-30.4, AC-31.1, AC-31.2, AC-31.3, AC-31.4, AC-14.2, AC-28.9],
-        operations: [cancelClass] }
-  3c: { stories: [US-32, US-33, US-24], acs: [AC-32.1, AC-32.2, AC-32.3, AC-33.1, AC-33.2, AC-33.3, AC-33.4, AC-33.5, AC-33.6, AC-33.7, AC-33.8, AC-24.1, AC-24.2, AC-24.3, AC-24.4, AC-24.5, AC-24.6, AC-20.2],
-        operations: [getClassWaitlist, markAttendance, searchCustomers, bookForCustomer, addToWaitlistForCustomer] }
-  4a: { stories: [US-37, US-36, US-25], acs: [AC-37.1, AC-37.2, AC-37.3, AC-37.4, AC-37.5, AC-36.1, AC-36.2, AC-36.3, AC-25.1, AC-25.2, AC-25.3],
-        operations: [closeMyAccount, downloadMyData, getMyProfile, updateMyProfile] }
-  4b: { stories: [US-38, US-39, US-34, US-35], acs: [AC-38.1, AC-38.2, AC-38.3, AC-39.1, AC-39.2, AC-39.3, AC-39.4, AC-39.5, AC-39.6, AC-34.1, AC-34.2, AC-34.3, AC-34.4, AC-35.1, AC-35.2, AC-35.3],
-        operations: [requestEmailChange, changePassword] }
-```
+## 14. Machine-readable scope: see `docs/design/slice-scope.yaml`
+The gate scope is **`docs/design/slice-scope.yaml`** (factory quality-gates.md §2b). It is the single source of truth for each increment's stories, ACs and operationIds, and it is committed, approved with A2 and immutable after it. It is not copied here, so the two cannot drift. Its content is the one this plan was written against: the 12 increments 0a..4b in delivery order, with the stories, AC lists (including the carried ACs of §2) and operations named in §4–§8, and the counts in §13.
+
+- **Current increment:** `increment:` in `.factory/state.yaml` (`state.mjs set <app> increment=<id>`; `GATE_INCREMENT` overrides it for one run). It is never written into the scope file.
+- **Cumulative scope** = every increment from 0a up to and including the current one.
+- **Checks:** `G0-scope` fails on a malformed file, an unknown or duplicate id, or a Must AC or operation in no increment. The gate report's first line states the scope.
 
 ## 15. Risks and levers
 | Risk | Effect | Response |
 |---|---|---|
-| OI-9 not decided before slice 0 | The first gate can't pass; slice 0 stalls | Raise at A2; the recommended fix is small (one scope file, two checks) |
+| Scope and plan drift apart (OI-9) | A gate checks the wrong increment, or the plan describes increments the gate doesn't know | `slice-scope.yaml` is the only source and is immutable after A2; this plan points at it (§14) instead of copying it. The file is immutable after A2 (quality-gates.md §2b), so re-cutting increments later is the orchestrator's and owner's call, not the plan's |
 | 2b/3a concurrency tests flaky or slow (50 × and 20 × repeats) | Gate time and false failures | Seeded and replayable; failures are investigated, never retried away; if G4 time hurts, run the repeat counts nightly and 5 × per PR only with an explicit waiver (none planned) |
 | Replacement blocklist source or licence unclear | NFR-10 unmet | §4 fallback (unfiltered NCSC 100k, already the template's vetted source) |
 | Increments run over one session (estimates uncalibrated) | Longer cycle time | Split again at the story boundary (each increment lists stories in backlog order); flow metrics feed the first SLE |

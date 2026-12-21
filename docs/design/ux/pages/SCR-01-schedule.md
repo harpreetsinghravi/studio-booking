@@ -14,19 +14,20 @@ THIS WEEK AND NEXT ------------------------------------------------------
 12  Wheel throwing basics            oooooo...   3 seats left   [Book a seat]
 TUE 6:30 PM-8:30 PM EST . 2 h . Mira   $45, paid at the studio
 16  Pinch pots                       oooooooo    Full   [Join the waitlist]
-SAT ...                              Waitlist open until Sat 8:00 AM
+SAT ...                              $35, paid at the studio
+                                     Waitlist open until Sat 8:00 AM
 WEEK OF 18 JANUARY ------------------------------------------------------
 24  ~~Tile making and glaze tests~~              Cancelled
 Times are New York time. Adults 18+. Inside 24 h? Call (212) 555-0147.
 Footer: address . phone . Privacy . Terms . Accessibility
 ```
-Handset: one column; date numeral left (72 px), title/time/teacher, seat text, action full-width below.
+Handset: one column; date numeral left (72 px), title/time/teacher, seat text, action full-width below (every row, including Full rows, shows its price; the prototype A vessel drawing is hidden on handset so the first class is in the first screen). Nav is a "Menu" disclosure button.
 
 ## Components
 `app-shell` (public), `app-page-header` (intro h1), class row (list item: date block, title link, meta, seat indicator G4, action), `app-empty-state`, `app-error-state`, week group heading (`h2`). Not a table: a list (`<ol>`), because rows are not comparable columns for assistive tech.
 
 ## Data and behaviour
-Classes with start ≥ now, in start order, class leaves the list at start (RULE-15, AC-09.3/09.4). Group by week with `h2`. Server-paged by window: first 20 classes, "Show more classes" button (appends, announces "10 more classes loaded", focus on first new row) when more exist. Each row: date numeral + month + weekday, start–end with zone, duration, teacher, seats text, price "$45, paid at the studio" (omitted if no price, AC-10.2).
+Classes with start ≥ now, in start order, class leaves the list at start (RULE-15, AC-09.3/09.4). Group by week with `h2`. Server-paged by window: first 20 classes, "Show more classes" button (appends, announces "10 more classes loaded", focus on first new row) when more exist. Each row: date numeral + month + weekday, start–end with zone, duration, teacher, seats text, price "$45, paid at the studio" on every row, Full rows included (omitted only if the class has no price, AC-10.2).
 
 ## Actions
 | Label | Role | Result |

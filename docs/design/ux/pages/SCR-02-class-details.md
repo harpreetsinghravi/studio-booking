@@ -50,7 +50,7 @@ Leave: "You left the waitlist for Pinch pots." Positions of others update on the
 - **Populated:** above.
 
 ## Responsive
-Desktop two columns (article | sticky card 380 px). Below 860: single column, card first. Sticky card disabled on handset (no obscured focus, WCAG 2.4.11).
+Desktop two columns (article | sticky card 380 px). Below 860: single column in DOM order (title, then content, then the booking card), so reading order equals visual order (WCAG 1.3.2; A2 fix, the card is no longer reordered above the `h1`). A "Book a seat: 3 left, $45" jump link under the `h1` reaches the card, and the card heading names the class ("Book Wheel throwing basics, Tue 12 Jan"). Sticky card disabled on handset (no obscured focus, WCAG 2.4.11).
 
 ## Accessibility
 Focus order: nav, breadcrumb, h1, article, booking card (card appears after article in DOM on desktop, before on handset via order; DOM order must match reading order, so the card is placed **before** the article in the DOM and positioned right with CSS grid). Action outcomes announced in a single `role="status"` region; errors `role="alert"`. Buttons name the class for screen readers only where several exist on the page (not here). The disabled-looking states are text, not disabled buttons, where an action does not exist. 24 px minimum target (2.5.8) met (44 px).

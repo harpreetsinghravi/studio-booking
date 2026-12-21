@@ -14,20 +14,25 @@
 <div class="demo"><div class="wrap"><strong>Demo studio</strong><span>Classes, teachers and people are sample data.</span></div></div>
 <header class="c-head"><div class="wrap">
   <a class="c-mark" href="schedule.html">Fig Street <i>Pottery</i></a>
-  <nav class="c-nav" aria-label="Main"><ul>
-    <li><a href="schedule.html">Schedule</a></li><li><a href="#">Booking rules</a></li><li><a href="#">Visit</a></li><li><a href="my-bookings.html" aria-current="page">My bookings</a></li><li><a href="#">Ana Ruiz</a></li>
+  <nav class="c-nav site-nav" aria-label="Main">
+    <button type="button" class="nav-toggle" aria-expanded="false" aria-controls="nav-list">Menu</button>
+    <ul id="nav-list">
+    <li><a href="schedule.html">Schedule</a></li><li><a href="#">Booking rules</a></li><li><a href="#">Visit</a></li><li><a href="my-bookings.html" aria-current="page">My bookings</a></li>
+    <li class="acct"><button type="button" class="acct-btn" aria-expanded="false" aria-controls="acct-menu">Ana Ruiz</button>
+      <ul id="acct-menu" class="acct-menu" hidden><li><a href="#">My account</a></li><li><a href="#">Sign out</a></li></ul></li>
   </ul></nav>
 </div></header>
 <div class="c-lines" aria-hidden="true"></div>
 <main id="main" class="wrap">
   <div class="c-title"><h1>My bookings</h1></div>
+  <div class="note note--ok" role="status"><b>Seat confirmed</b>You now have a seat in Glazing workshop on Thu 21 Jan. Cancel online until Wed 20 Jan 2027, 7:00 PM EST.</div>
   <h2 class="c-sec">Coming up</h2>
   <ol style="list-style:none;padding:0;margin:0;border-top:1px solid var(--c-ink-muted)">
     <li class="c-book">
       <div class="c-when"><b>Tue 12 Jan</b>6:30 PM EST</div>
       <div><h3>Wheel throwing basics</h3><p class="c-meta">With Mira Chen &middot; $45, paid at the studio</p>
-        <p style="margin:var(--s-2) 0 0"><span class="chip chip--neutral">&bull; Booked</span> <strong>Too late to cancel online.</strong> Please call the studio on (212) 555-0147.</p></div>
-      <div class="acts"><button class="btn" disabled aria-disabled="true">Cancel booking<span class="sr-only">: not available online</span></button></div>
+        <p style="margin:var(--s-2) 0 0"><span class="chip chip--ok">&bull; Booked</span> <strong>Too late to cancel online.</strong> To cancel, call the studio on <a href="tel:+12125550147">(212) 555-0147</a>.</p></div>
+      <div class="acts"></div>
     </li>
     <li class="c-book">
       <div class="c-when"><b>Sat 16 Jan</b>10:00 AM EST</div>
@@ -52,5 +57,6 @@
   <p>Fig Street Pottery &middot; 41 Fig Street, Brooklyn, NY 11201 (fictional) &middot; hello@example.com &middot; (212) 555-0147</p>
   <ul><li><a href="#">Privacy notice</a></li><li><a href="#">Terms of booking</a></li><li><a href="#">Accessibility statement</a></li></ul>
 </div></footer>
+<script src="../../nav.js" defer></script>
 </body>
 </html>

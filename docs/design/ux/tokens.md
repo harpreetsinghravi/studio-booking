@@ -30,7 +30,7 @@ Machine-readable twin: `prototype/tokens.css` (one block per direction: `[data-d
 | Warning | `--c-warn` / bg | #7A5200 / #F2E3BE | 6.0:1 on bg; ≈ 4.9:1 on warn-bg ⚠️ |
 | Error | `--c-err` / bg | #A32A1E / #F3D6CF | 6.2:1 on bg; ≈ 5.1:1 on err-bg ⚠️ |
 | Focus | `--c-focus` | #1F3A5F | > 9:1 on bg |
-Fonts: Fraunces 600 (display), Instrument Sans 400/600/700 (body). Radius: 2, 4 px, pill for chips. Signature tokens: `--texture` speckle (radial dots at 7% ink), seat ring 14 px with 2 px ink border.
+Fonts: Fraunces 600 (display), Instrument Sans 400/600/700 (body); all fonts in this file are SIL OFL 1.1, self-hosted as woff2 in `prototype/fonts/<family>/` with the LICENSE beside them and loaded by `@font-face` (relative URL, `font-display: swap`) at the top of `prototype/tokens.css`. Radius: 2, 4 px, pill for chips. Signature tokens: `--texture` speckle (radial dots at 7% ink), seat ring 14 px with 2 px ink border.
 
 ## 3. Direction B: "Test Tiles"
 Bone #F1EEE6 · surface #FFFFFF · ink #112A46 (12.5:1) · muted #4B5A6B (6.1:1) · action cobalt #2F5DA8 (5.6:1 on bg, white 6.5:1) · input border #6B7A8C (3.8:1) · ok #1F6B4B · warn #7A5200 · err #B3261E · focus #112A46. Glaze set (decorative, never status): celadon #9CC5B0 (ink on it 7.6:1), shino #E8B48A (7.9:1), cobalt #2F5DA8 (white on it 6.5:1), ash #D9D2BE. Fonts: Archivo 800 (display, caps) / 400 / 700. Radius 0. Borders 3 px ink.

@@ -7,7 +7,7 @@ My bookings
 [Seat confirmed] You now have a seat in Glazing workshop ... (only right after booking)
 COMING UP
 12 TUE  Wheel throwing basics   6:30 PM-8:30 PM EST . Mira Chen . $45, paid at the studio
-        [. Booked] Too late to cancel online. Please call the studio on (212) 555-0147.   [Cancel booking (disabled)]
+        [. Booked] Too late to cancel online. To cancel, call the studio on (212) 555-0147.   (no button)
 16 SAT  Pinch pots              [o Waitlist position 2] Closes Sat 16 Jan, 8:00 AM EST ...  [Leave waitlist]
 21 THU  Glazing workshop        [. Booked] Cancel online until Wed 20 Jan 2027, 7:00 PM EST  [Cancel booking]
 PAST AND CANCELLED (newest first)
@@ -22,7 +22,7 @@ Upcoming in start order: Booked / Waitlist position n / promoted ("You have a se
 | Label | Role | Confirmation | Result |
 |---|---|---|---|
 | Cancel booking | customer (own) | dialog "Cancel your booking for Wheel throwing basics on Tue 12 Jan? Your seat will go to someone else." [Keep my seat] (default focus) [Cancel booking] | Row moves to past as "Cancelled by you"; status announce "Booking cancelled. 1 seat is free again."; AC-21.1/21.2 (at the exact cancel-by second still allowed) |
-| Cancel booking (after cancel-by) | customer | none: disabled with adjacent text; if the server refuses (clock skew) banner "Too late to cancel online. Please contact the studio." + phone, booking unchanged (AC-21.3, FR-38) | |
+| Cancel booking (after cancel-by) | customer | none: the button is replaced by the sentence "Too late to cancel online. To cancel, call the studio on (212) 555-0147." with a `tel:` link (a disabled button that looks enabled was an A2 finding); the status chip stays the single "Booked" chip (green, same as any booked row); if the server refuses (clock skew) banner "Too late to cancel online. Please contact the studio." + phone, booking unchanged (AC-21.3, FR-38) | |
 | Leave waitlist | customer | dialog "Leave the waitlist for Pinch pots? You're number 2." | Row moves to past "Left the waitlist" (AC-27.1) |
 ## States
 - **Loading:** 3 skeleton rows.
@@ -32,6 +32,6 @@ Upcoming in start order: Booked / Waitlist position n / promoted ("You have a se
 ## Responsive
 Handset: date numeral 72 px left, actions stack under text, full-width 44 px. 
 ## Accessibility
-List `<ol>` per section with `h2`; each action's accessible name includes class and date; dialogs per G7; outcome announced by `role="status"`; the disabled cancel is `aria-disabled` with the reason in text adjacent and linked via `aria-describedby`; times carry zone abbreviations (ASSUMPTION-15).
+List `<ol>` per section with `h2`; each action's accessible name includes class and date; dialogs per G7; outcome announced by `role="status"`; after the cancel-by time there is no cancel control, only the reason text and the phone link; times carry zone abbreviations (ASSUMPTION-15).
 ## Open issues
 OI-4 DST: show the cancel-by "as stored" (EST/EDT as at that moment, AC-20.5 "Sat 13 Mar 2027, 9:00 AM EST") with no extra explanation here; the explanation lives in the booking rules page.

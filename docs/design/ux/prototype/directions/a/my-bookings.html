@@ -14,9 +14,13 @@
 <div class="demo"><div class="wrap"><strong>Demo studio</strong><span>Classes, teachers and people are sample data.</span></div></div>
 <header class="a-head"><div class="wrap">
   <a class="a-mark" href="schedule.html"><span class="a-ring" aria-hidden="true"></span>Fig Street Pottery</a>
-  <nav class="a-nav" aria-label="Main"><ul>
+  <nav class="a-nav site-nav" aria-label="Main">
+    <button type="button" class="nav-toggle" aria-expanded="false" aria-controls="nav-list">Menu</button>
+    <ul id="nav-list">
     <li><a href="schedule.html">Schedule</a></li><li><a href="#">Booking rules</a></li><li><a href="#">Visit</a></li>
-    <li><a href="my-bookings.html" aria-current="page">My bookings</a></li><li><a href="#">Ana Ruiz</a></li>
+    <li><a href="my-bookings.html" aria-current="page">My bookings</a></li>
+    <li class="acct"><button type="button" class="acct-btn" aria-expanded="false" aria-controls="acct-menu">Ana Ruiz</button>
+      <ul id="acct-menu" class="acct-menu" hidden><li><a href="#">My account</a></li><li><a href="#">Sign out</a></li></ul></li>
   </ul></nav>
 </div></header>
 <main id="main" class="wrap">
@@ -29,8 +33,8 @@
       <div class="a-date"><span class="n">12</span><span class="m">Tue Jan</span></div>
       <div><h3><a href="class.html" style="color:var(--c-ink);text-decoration:none">Wheel throwing basics</a></h3>
         <p class="a-meta">6:30 PM &ndash; 8:30 PM EST &middot; with Mira Chen &middot; $45, paid at the studio</p>
-        <p style="margin:var(--s-2) 0 0"><span class="chip chip--neutral">&bull; Booked</span> <span class="a-meta" style="display:inline"><strong>Too late to cancel online.</strong> Please call the studio on (212) 555-0147.</span></p></div>
-      <div class="acts"><button class="btn" disabled aria-disabled="true">Cancel booking<span class="sr-only">: not available online</span></button></div>
+        <p style="margin:var(--s-2) 0 0"><span class="chip chip--ok">&bull; Booked</span> <span class="a-meta" style="display:inline"><strong>Too late to cancel online.</strong> To cancel, call the studio on <a href="tel:+12125550147">(212) 555-0147</a>.</span></p></div>
+      <div class="acts"></div>
     </li>
     <li class="a-ticket">
       <div class="a-date"><span class="n">16</span><span class="m">Sat Jan</span></div>
@@ -60,5 +64,6 @@
   <p>Fig Street Pottery &middot; 41 Fig Street, Brooklyn, NY 11201 (fictional) &middot; hello@example.com &middot; (212) 555-0147</p>
   <ul><li><a href="#">Privacy notice</a></li><li><a href="#">Terms of booking</a></li><li><a href="#">Accessibility statement</a></li></ul>
 </div></footer>
+<script src="../../nav.js" defer></script>
 </body>
 </html>

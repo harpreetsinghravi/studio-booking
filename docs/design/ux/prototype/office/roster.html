@@ -20,43 +20,67 @@
 </nav>
 <main id="main" class="o-main">
   <nav class="o-crumb" aria-label="Breadcrumb"><a href="class-list.html">Classes</a> / Wheel throwing basics</nav>
+  <!-- State shown: it is Tue 12 Jan 2027, 7:05 PM EST, 35 minutes after the start (SCR-13 "Start to +7 days") -->
   <div class="o-head">
     <div><h1>Wheel throwing basics <span class="o-chip o-chip--warn" style="vertical-align:middle">&#9679; Full</span></h1>
       <p class="sub">Tue 12 Jan 2027, 6:30 PM &ndash; 8:30 PM EST. Started 35 minutes ago: attendance is open until Tue 19 Jan, 6:30 PM EST.</p></div>
-    <div class="o-actions"><a class="o-btn" href="class-form.html">Edit class</a><button class="o-btn o-btn--danger" disabled>Cancel class</button><button class="o-btn o-btn--filled">Book for a customer</button></div>
+    <div class="o-actions">
+      <button type="button" class="o-btn" aria-disabled="true" aria-describedby="why">Edit class</button>
+      <button type="button" class="o-btn" aria-disabled="true" aria-describedby="why">Cancel class</button>
+      <button type="button" class="o-btn" aria-disabled="true" aria-describedby="why">Book for a customer</button>
+      <p class="o-reason" id="why">Closed because the class has started: it can't be edited, cancelled or booked into, and bookings can't be cancelled.</p>
+    </div>
   </div>
   <section class="o-card" aria-label="Class summary"><dl class="o-dl">
     <div><dt>Teacher</dt><dd>Mira Chen</dd></div><div><dt>Booked</dt><dd>8 / 8</dd></div><div><dt>Waiting</dt><dd>2</dd></div><div><dt>Price</dt><dd>$45, paid at the studio</dd></div></dl></section>
 
   <h2 style="font-size:1.125rem">Booked (8)</h2>
-  <div class="o-table-wrap">
+  <div class="o-table-wrap hide-sm">
     <table class="o-table">
       <caption class="sr-only">Confirmed customers with attendance</caption>
-      <thead><tr><th scope="col">Customer</th><th scope="col">Email</th><th scope="col">Phone</th><th scope="col">Booked</th><th scope="col">Attendance</th><th scope="col"><span class="sr-only">Actions</span></th></tr></thead>
+      <thead><tr><th scope="col">Customer</th><th scope="col">Email</th><th scope="col">Phone</th><th scope="col">Booked</th><th scope="col">Attendance</th></tr></thead>
       <tbody>
         <tr><td class="title">Ana Ruiz</td><td>ana@example.com</td><td>555-0142</td><td>Mon 4 Jan, 9:12 AM</td>
-          <td><div class="o-seg" role="radiogroup" aria-label="Attendance for Ana Ruiz"><label><input type="radio" name="a1" checked><span>Attended</span></label><label><input type="radio" name="a1"><span>No-show</span></label></div></td>
-          <td><button class="o-btn o-btn--text" style="color:var(--mat-sys-error)">Cancel booking<span class="sr-only">: Ana Ruiz</span></button></td></tr>
+          <td><div class="o-seg" role="radiogroup" aria-label="Attendance for Ana Ruiz"><label><input type="radio" name="a1" checked><span>Attended</span></label><label><input type="radio" name="a1"><span>No-show</span></label></div></td></tr>
         <tr><td class="title">Ben Okafor</td><td>ben@example.com</td><td>&mdash;</td><td>Mon 4 Jan, 9:30 AM</td>
-          <td><div class="o-seg" role="radiogroup" aria-label="Attendance for Ben Okafor"><label><input type="radio" name="a2"><span>Attended</span></label><label><input type="radio" name="a2" checked><span>No-show</span></label></div></td>
-          <td><button class="o-btn o-btn--text" style="color:var(--mat-sys-error)">Cancel booking<span class="sr-only">: Ben Okafor</span></button></td></tr>
+          <td><div class="o-seg" role="radiogroup" aria-label="Attendance for Ben Okafor"><label><input type="radio" name="a2"><span>Attended</span></label><label><input type="radio" name="a2" checked><span>No-show</span></label></div></td></tr>
         <tr><td class="title">Cara Li</td><td>cara@example.com</td><td>555-0118</td><td>Tue 5 Jan, 4:02 PM</td>
-          <td><div class="o-seg" role="radiogroup" aria-label="Attendance for Cara Li"><label><input type="radio" name="a3"><span>Attended</span></label><label><input type="radio" name="a3"><span>No-show</span></label></div> <span class="o-chip o-chip--neutral" style="margin-left:8px">Not marked</span></td>
-          <td><button class="o-btn o-btn--text" style="color:var(--mat-sys-error)">Cancel booking<span class="sr-only">: Cara Li</span></button></td></tr>
+          <td><div class="o-seg" role="radiogroup" aria-label="Attendance for Cara Li"><label><input type="radio" name="a3"><span>Attended</span></label><label><input type="radio" name="a3"><span>No-show</span></label></div> <span class="o-chip o-chip--neutral" style="margin-left:8px">Not marked</span></td></tr>
         <tr><td class="title">Dan Weiss</td><td>dan@example.com</td><td>555-0127</td><td>Tue 5 Jan, 6:45 PM</td>
-          <td><div class="o-seg" role="radiogroup" aria-label="Attendance for Dan Weiss"><label><input type="radio" name="a4" checked><span>Attended</span></label><label><input type="radio" name="a4"><span>No-show</span></label></div></td>
-          <td><button class="o-btn o-btn--text" style="color:var(--mat-sys-error)">Cancel booking<span class="sr-only">: Dan Weiss</span></button></td></tr>
+          <td><div class="o-seg" role="radiogroup" aria-label="Attendance for Dan Weiss"><label><input type="radio" name="a4" checked><span>Attended</span></label><label><input type="radio" name="a4"><span>No-show</span></label></div></td></tr>
         <tr><td class="title">Farah Haddad</td><td>farah@example.com</td><td>555-0163</td><td>Wed 6 Jan, 8:20 AM</td>
-          <td><div class="o-seg" role="radiogroup" aria-label="Attendance for Farah Haddad"><label><input type="radio" name="a5" checked><span>Attended</span></label><label><input type="radio" name="a5"><span>No-show</span></label></div></td>
-          <td><button class="o-btn o-btn--text" style="color:var(--mat-sys-error)">Cancel booking<span class="sr-only">: Farah Haddad</span></button></td></tr>
+          <td><div class="o-seg" role="radiogroup" aria-label="Attendance for Farah Haddad"><label><input type="radio" name="a5" checked><span>Attended</span></label><label><input type="radio" name="a5"><span>No-show</span></label></div></td></tr>
+        <tr><td class="title">Gus Moreau</td><td>gus@example.com</td><td>555-0190</td><td>Wed 6 Jan, 12:15 PM</td>
+          <td><div class="o-seg" role="radiogroup" aria-label="Attendance for Gus Moreau"><label><input type="radio" name="a6" checked><span>Attended</span></label><label><input type="radio" name="a6"><span>No-show</span></label></div></td></tr>
+        <tr><td class="title">Hana Sato</td><td>hana@example.com</td><td>555-0104</td><td>Thu 7 Jan, 7:48 AM</td>
+          <td><div class="o-seg" role="radiogroup" aria-label="Attendance for Hana Sato"><label><input type="radio" name="a7" checked><span>Attended</span></label><label><input type="radio" name="a7"><span>No-show</span></label></div></td></tr>
+        <tr><td class="title">Ivo Petrov</td><td>ivo@example.com</td><td>&mdash;</td><td>Fri 8 Jan, 5:30 PM</td>
+          <td><div class="o-seg" role="radiogroup" aria-label="Attendance for Ivo Petrov"><label><input type="radio" name="a8"><span>Attended</span></label><label><input type="radio" name="a8"><span>No-show</span></label></div> <span class="o-chip o-chip--neutral" style="margin-left:8px">Not marked</span></td></tr>
       </tbody>
     </table>
   </div>
-  <p class="o-crumb" style="margin-top:8px">Showing 5 of 8. Marks save as you choose them.</p>
-  <div class="o-pager"><span>Rows per page: 5</span><span>1&ndash;5 of 8</span></div>
+  <div class="o-cards" aria-label="Booked customers as cards">
+    <article><h3>Ana Ruiz</h3><p><a href="mailto:ana@example.com">ana@example.com</a> &middot; <a href="tel:5550142">555-0142</a></p><p>Booked Mon 4 Jan, 9:12 AM</p>
+      <div class="o-seg" role="radiogroup" aria-label="Attendance for Ana Ruiz"><label><input type="radio" name="m1" checked><span>Attended</span></label><label><input type="radio" name="m1"><span>No-show</span></label></div></article>
+    <article><h3>Ben Okafor</h3><p><a href="mailto:ben@example.com">ben@example.com</a></p><p>Booked Mon 4 Jan, 9:30 AM</p>
+      <div class="o-seg" role="radiogroup" aria-label="Attendance for Ben Okafor"><label><input type="radio" name="m2"><span>Attended</span></label><label><input type="radio" name="m2" checked><span>No-show</span></label></div></article>
+    <article><h3>Cara Li <span class="o-chip o-chip--neutral">Not marked</span></h3><p><a href="mailto:cara@example.com">cara@example.com</a> &middot; <a href="tel:5550118">555-0118</a></p><p>Booked Tue 5 Jan, 4:02 PM</p>
+      <div class="o-seg" role="radiogroup" aria-label="Attendance for Cara Li"><label><input type="radio" name="m3"><span>Attended</span></label><label><input type="radio" name="m3"><span>No-show</span></label></div></article>
+    <article><h3>Dan Weiss</h3><p><a href="mailto:dan@example.com">dan@example.com</a> &middot; <a href="tel:5550127">555-0127</a></p><p>Booked Tue 5 Jan, 6:45 PM</p>
+      <div class="o-seg" role="radiogroup" aria-label="Attendance for Dan Weiss"><label><input type="radio" name="m4" checked><span>Attended</span></label><label><input type="radio" name="m4"><span>No-show</span></label></div></article>
+    <article><h3>Farah Haddad</h3><p><a href="mailto:farah@example.com">farah@example.com</a> &middot; <a href="tel:5550163">555-0163</a></p><p>Booked Wed 6 Jan, 8:20 AM</p>
+      <div class="o-seg" role="radiogroup" aria-label="Attendance for Farah Haddad"><label><input type="radio" name="m5" checked><span>Attended</span></label><label><input type="radio" name="m5"><span>No-show</span></label></div></article>
+    <article><h3>Gus Moreau</h3><p><a href="mailto:gus@example.com">gus@example.com</a> &middot; <a href="tel:5550190">555-0190</a></p><p>Booked Wed 6 Jan, 12:15 PM</p>
+      <div class="o-seg" role="radiogroup" aria-label="Attendance for Gus Moreau"><label><input type="radio" name="m6" checked><span>Attended</span></label><label><input type="radio" name="m6"><span>No-show</span></label></div></article>
+    <article><h3>Hana Sato</h3><p><a href="mailto:hana@example.com">hana@example.com</a> &middot; <a href="tel:5550104">555-0104</a></p><p>Booked Thu 7 Jan, 7:48 AM</p>
+      <div class="o-seg" role="radiogroup" aria-label="Attendance for Hana Sato"><label><input type="radio" name="m7" checked><span>Attended</span></label><label><input type="radio" name="m7"><span>No-show</span></label></div></article>
+    <article><h3>Ivo Petrov <span class="o-chip o-chip--neutral">Not marked</span></h3><p><a href="mailto:ivo@example.com">ivo@example.com</a></p><p>Booked Fri 8 Jan, 5:30 PM</p>
+      <div class="o-seg" role="radiogroup" aria-label="Attendance for Ivo Petrov"><label><input type="radio" name="m8"><span>Attended</span></label><label><input type="radio" name="m8"><span>No-show</span></label></div></article>
+  </div>
+  <p class="o-crumb" style="margin-top:8px">All 8 booked customers are shown. Marks save as you choose them.</p>
 
   <h2 style="font-size:1.125rem">Waitlist (2)</h2>
-  <div class="o-table-wrap">
+  <div class="o-table-wrap hide-sm">
     <table class="o-table">
       <caption class="sr-only">Waitlist in order</caption>
       <thead><tr><th scope="col" class="num">Position</th><th scope="col">Customer</th><th scope="col">Email</th><th scope="col">Phone</th><th scope="col">Joined</th></tr></thead>
@@ -65,6 +89,10 @@
         <tr><td class="num">2</td><td class="title">Kai Brandt</td><td>kai@example.com</td><td>&mdash;</td><td>Wed 6 Jan, 7:40 PM</td></tr>
       </tbody>
     </table>
+  </div>
+  <div class="o-cards" aria-label="Waitlist as cards">
+    <article><h3>1. Jo Mbeki</h3><p><a href="mailto:jo@example.com">jo@example.com</a> &middot; <a href="tel:5550171">555-0171</a></p><p>Joined Wed 6 Jan, 9:05 AM</p></article>
+    <article><h3>2. Kai Brandt</h3><p><a href="mailto:kai@example.com">kai@example.com</a></p><p>Joined Wed 6 Jan, 7:40 PM</p></article>
   </div>
 </main>
 </div>

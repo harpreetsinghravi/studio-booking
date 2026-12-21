@@ -35,7 +35,7 @@ Routes with `*` are proposals: the owner's screen list has no Visit or Booking-r
 Wordmark (links to `/`) | Schedule | Booking rules | Visit | **Sign in** (quiet button). "Sign up" is offered on Sign in, on the class card ("Sign in to book") and in the footer, never as a second filled button in the header (one primary action per page). Footer: Privacy notice, Terms of booking, Accessibility statement, studio address and phone, demo notice repeated in the bar above the header (FR-07).
 
 ### Customer, public header
-Schedule | Booking rules | Visit | **My bookings** | account menu "Ana Ruiz" with My account, Sign out. The account menu is a real disclosure button (`aria-expanded`), not hover. On handset the whole nav collapses behind a "Menu" button (disclosure, not `role="menu"`), 44 px targets, the sign-in/account item is last.
+Schedule | Booking rules | Visit | **My bookings** | account menu "Ana Ruiz" with My account, Sign out. The account menu is a real disclosure button (`aria-expanded`), not hover. On handset the whole nav collapses behind a "Menu" button (disclosure, not `role="menu"`), 44 px targets, the sign-in/account item is last. Prototype (A2 fix): all nine public pages render the "Menu" button below 860 px and the account button "Ana Ruiz" (caret, `aria-expanded`, Esc closes and returns focus) with My account and Sign out on every customer page; behaviour lives in `prototype/nav.js`.
 Unconfirmed customer: a persistent, non-modal banner under the header: "Confirm your email to book. Send the link again" (links to resend, SCR-05).
 
 ### Teacher

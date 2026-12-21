@@ -181,3 +181,27 @@ decisions:
     answer: "approve-with-notes: Accept the re-estimate of 17.7 sessions (15–20, worst case 26) with the 87% Must scope."
     agree: false
     resolved_at: "2026-12-21T20:00:22Z"
+  - id: A2-approval
+    category: A2-approval
+    question: "Approve A2 (design)?"
+    agent: design-critic
+    prediction: approve-with-notes
+    confidence: 0.7
+    reversibility: easy
+    impact: high
+    predicted_at: "2026-12-21T22:42:06Z"
+    answer: null
+    agree: null
+    resolved_at: null
+  - id: A2-direction
+    category: design-direction
+    question: "Which visual direction (A/B/C)?"
+    agent: design-critic
+    prediction: A
+    confidence: 0.65
+    reversibility: hard
+    impact: high
+    predicted_at: "2026-12-21T22:42:06Z"
+    answer: null
+    agree: null
+    resolved_at: null

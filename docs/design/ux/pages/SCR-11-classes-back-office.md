@@ -4,14 +4,14 @@
 ## Wireframe
 ```
 Classes                                                  [ Create a class ]
-Upcoming and the last 30 days. Today is Thu 7 Jan 2027.
-[ Upcoming (6) ] [ Last 30 days (3) ]
+Upcoming and the last 30 days. It is Tue 12 Jan 2027, 7:05 PM EST (prototype sample time).
+[ Upcoming (5) ] [ Last 30 days (4) ]    a class moves to "Last 30 days" when it starts
 Search [____]  Teacher [All v]  Status [Any v]      (chips for active filters)
 +---------------+---------------------+---------+--------+--------+----------+------+
 | Class         | Starts              | Teacher | Booked | Waiting| Status   |      |
-| Wheel throw.. | Tue 12 Jan 6:30 PM  | Mira    | 8 / 8  | 2      | ● Full   | Open roster |
+| Pinch pots    | Sat 16 Jan 10:00 AM | Mira    | 6 / 6  | 1      | ● Full   | Open roster |
 +---------------+---------------------+---------+--------+--------+----------+------+
-                                             Rows per page 10   1-6 of 6  < >
+                                             Rows per page 10   1-5 of 5  < >
 ```
 ## Components
 `app-page-header`, tabs (`nav` of links, not `mat-tab` content), `app-filter-bar` (search + 2 filters), `app-data-table` (server paging and sort by Starts), `app-status-chip`, row actions menu (`mat-menu`): Open roster, Edit, Copy, Cancel class (not on started classes), Delete (only if never booked). Handset: card list (title, time, teacher, "8 / 8 booked, 2 waiting", chip).

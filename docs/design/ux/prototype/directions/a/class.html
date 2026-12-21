@@ -14,9 +14,13 @@
 <div class="demo"><div class="wrap"><strong>Demo studio</strong><span>Classes, teachers and people are sample data.</span></div></div>
 <header class="a-head"><div class="wrap">
   <a class="a-mark" href="schedule.html"><span class="a-ring" aria-hidden="true"></span>Fig Street Pottery</a>
-  <nav class="a-nav" aria-label="Main"><ul>
+  <nav class="a-nav site-nav" aria-label="Main">
+    <button type="button" class="nav-toggle" aria-expanded="false" aria-controls="nav-list">Menu</button>
+    <ul id="nav-list">
     <li><a href="schedule.html" aria-current="page">Schedule</a></li><li><a href="#">Booking rules</a></li><li><a href="#">Visit</a></li>
     <li><a href="my-bookings.html">My bookings</a></li>
+    <li class="acct"><button type="button" class="acct-btn" aria-expanded="false" aria-controls="acct-menu">Ana Ruiz</button>
+      <ul id="acct-menu" class="acct-menu" hidden><li><a href="#">My account</a></li><li><a href="#">Sign out</a></li></ul></li>
   </ul></nav>
 </div></header>
 <main id="main" class="wrap">
@@ -24,6 +28,7 @@
   <div class="a-class">
     <article>
       <h1>Wheel throwing basics</h1>
+      <a class="jump" href="#book">Book a seat: 3 left, $45</a>
       <p class="lede">Centre a ball of clay, open it, pull up the walls. By the end of the evening you will have thrown two small bowls and know why the first one wobbled.</p>
       <h2>What you will make</h2>
       <p>Two bowls, about the size of your two cupped hands. We trim and fire them for you; collect them about two weeks later, glazed in a studio colour.</p>
@@ -37,8 +42,8 @@
       <h2>Your teacher</h2>
       <p>Mira Chen has taught wheel work for eleven years and still keeps her first wonky mug on the shelf. (Sample teacher.)</p>
     </article>
-    <aside class="a-card" aria-labelledby="book-h">
-      <h2 id="book-h" class="sr-only">Book this class</h2>
+    <aside class="a-card" id="book" aria-labelledby="book-h">
+      <h2 id="book-h" class="book-h">Book Wheel throwing basics, Tue 12 Jan</h2>
       <dl>
         <div><dt>When</dt><dd>Tue 12 Jan 2027<br>6:30 PM &ndash; 8:30 PM EST</dd></div>
         <div><dt>Seats</dt><dd><span class="a-dots" aria-hidden="true"><i class="t"></i><i class="t"></i><i class="t"></i><i class="t"></i><i class="t"></i><i></i><i></i><i></i></span>3 seats left of 8</dd></div>
@@ -54,5 +59,6 @@
   <p>Fig Street Pottery &middot; 41 Fig Street, Brooklyn, NY 11201 (fictional) &middot; hello@example.com &middot; (212) 555-0147</p>
   <ul><li><a href="#">Privacy notice</a></li><li><a href="#">Terms of booking</a></li><li><a href="#">Accessibility statement</a></li></ul>
 </div></footer>
+<script src="../../nav.js" defer></script>
 </body>
 </html>
