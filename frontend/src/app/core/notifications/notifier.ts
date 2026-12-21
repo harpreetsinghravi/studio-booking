@@ -1,0 +1,32 @@
+import { LiveAnnouncer } from '@angular/cdk/a11y';
+import { Injector, Service, inject } from '@angular/core';
+
+/**
+ * Feedback channel for quick, non-blocking messages (snackbar) and screen-reader announcements.
+ * The snackbar (and CDK overlay) is loaded on first use to keep the initial bundle small.
+ */
+@Service()
+export class Notifier {
+  readonly #injector = inject(Injector);
+  readonly #announcer = inject(LiveAnnouncer);
+
+  /** Success of a quick action. Snackbars announce themselves politely. */
+  success(message: string): void {
+    void this.#open(message, 5000, 'polite');
+  }
+
+  /** Non-field failure the user should notice. */
+  error(message: string): void {
+    void this.#open(message, 10000, 'assertive');
+  }
+
+  /** Announce a status change without visible UI (e.g. "24 users found"). */
+  announce(message: string): void {
+    void this.#announcer.announce(message, 'polite');
+  }
+
+  async #open(message: string, duration: number, politeness: 'polite' | 'assertive'): Promise<void> {
+    const { MatSnackBar } = await import('@angular/material/snack-bar');
+    this.#injector.get(MatSnackBar).open(message, 'Dismiss', { duration, politeness });
+  }
+}

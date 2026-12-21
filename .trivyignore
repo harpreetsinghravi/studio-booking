@@ -1,0 +1,8 @@
+# Trivy suppressions for G6. Each entry needs a waiver in .factory/waivers.yaml (id, reason, owner, expires)
+# on the line above it, e.g.:
+#   # W-001 base image glibc fix not yet released; expires 2027-01-31
+#   CVE-2026-12345
+
+# W-001 busybox fix not yet in Alpine v3.24 (see .factory/waivers.yaml); Trivy stops ignoring after the date.
+CVE-2026-124747 exp:2027-01-03
+CVE-2026-38754 exp:2027-01-03

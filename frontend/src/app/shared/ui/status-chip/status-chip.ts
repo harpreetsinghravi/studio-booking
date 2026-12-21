@@ -1,0 +1,62 @@
+import { Component, computed, input } from '@angular/core';
+import { MatIconModule } from '@angular/material/icon';
+
+export type StatusTone = 'neutral' | 'info' | 'success' | 'warning' | 'danger';
+
+const DEFAULT_ICONS: Record<StatusTone, string> = {
+  neutral: 'radio_button_unchecked',
+  info: 'info',
+  success: 'check_circle',
+  warning: 'warning',
+  danger: 'block',
+};
+
+/** Non-interactive status label: text + icon + colour, never colour alone (WCAG 1.4.1). */
+@Component({
+  selector: 'app-status-chip',
+  imports: [MatIconModule],
+  host: { '[class]': '"chip tone-" + tone()' },
+  template: `<mat-icon class="icon" aria-hidden="true" [fontIcon]="resolvedIcon()" /><span>{{ label() }}</span>`,
+  styles: `
+    :host {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--space-1);
+      padding: 2px var(--space-2) 2px 6px;
+      border-radius: 999px;
+      font: var(--mat-sys-label-medium);
+      white-space: nowrap;
+    }
+    .icon {
+      width: 16px;
+      height: 16px;
+      font-size: 16px;
+    }
+    :host(.tone-neutral) {
+      background: var(--status-neutral-bg);
+      color: var(--status-neutral-fg);
+    }
+    :host(.tone-info) {
+      background: var(--status-info-bg);
+      color: var(--status-info-fg);
+    }
+    :host(.tone-success) {
+      background: var(--status-success-bg);
+      color: var(--status-success-fg);
+    }
+    :host(.tone-warning) {
+      background: var(--status-warning-bg);
+      color: var(--status-warning-fg);
+    }
+    :host(.tone-danger) {
+      background: var(--status-danger-bg);
+      color: var(--status-danger-fg);
+    }
+  `,
+})
+export class StatusChip {
+  readonly label = input.required<string>();
+  readonly tone = input<StatusTone>('neutral');
+  readonly icon = input<string>();
+  protected readonly resolvedIcon = computed(() => this.icon() ?? DEFAULT_ICONS[this.tone()]);
+}

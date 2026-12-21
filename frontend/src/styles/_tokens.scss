@@ -1,0 +1,30 @@
+// Factory design tokens that Material's system variables don't cover.
+// Values per app come from docs/design/ux/tokens.md. Components use ONLY these and --mat-sys-* variables.
+:root {
+  // Spacing: 4px base, 8px rhythm
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --space-7: 48px;
+  --space-8: 64px;
+
+  --app-toolbar-height: 64px;
+  --app-content-max-width: 1440px;
+  --app-form-max-width: 720px;
+  --app-radius: 8px;
+
+  // Semantic status colours (always paired with text + icon). Contrast checked in both schemes.
+  --status-neutral-bg: light-dark(#e3e3e6, #3a3b3e);
+  --status-neutral-fg: light-dark(#2e3033, #e3e3e6);
+  --status-info-bg: light-dark(#d6e6f5, #12395a);
+  --status-info-fg: light-dark(#0b3a5c, #cfe5ff);
+  --status-success-bg: light-dark(#d4ecd9, #173f23);
+  --status-success-fg: light-dark(#13492a, #c8ecd2);
+  --status-warning-bg: light-dark(#fbe7c2, #4a3500);
+  --status-warning-fg: light-dark(#5c3d00, #ffdea3);
+  --status-danger-bg: light-dark(#f9dedc, #5c1a16);
+  --status-danger-fg: light-dark(#7a1712, #ffdad6);
+}

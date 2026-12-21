@@ -1,0 +1,17 @@
+# gitleaks config for G6. Extends the default rules; skips build output and dependencies.
+# Every allowlisted finding needs a reason. Do not allowlist real credentials: rotate them.
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Dependencies, build output and test reports"
+paths = [
+  '''(^|/)node_modules/''',
+  '''(^|/)target/''',
+  '''(^|/)dist/''',
+  '''(^|/)\.angular/''',
+  '''(^|/)coverage/''',
+  '''(^|/)(test-results|playwright-report|\.auth)/''',
+  '''(^|/)perf/results/''',
+  '''(^|/)\.factory/(logs|reports)/''',
+]

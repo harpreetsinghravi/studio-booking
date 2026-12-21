@@ -1,0 +1,17 @@
+# TLS edge for the production compose stack. Caddy obtains and renews certificates automatically (Let's Encrypt,
+# ZeroSSL fallback) once the domain's DNS A/AAAA records point at this host and ports 80/443 are reachable;
+# HTTP redirects to HTTPS (caddyserver.com/docs/automatic-https). For rehearsals use ACME_CA=staging (no rate limits).
+{
+	email {$ACME_EMAIL}
+	acme_ca {$ACME_CA_URL:https://acme-v02.api.letsencrypt.org/directory}
+}
+
+{$SITE_DOMAIN} {
+	encode zstd gzip
+	header {
+		# Enable HSTS only after HTTPS is verified in production (it is cached by browsers for max-age).
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		-Server
+	}
+	reverse_proxy web:8080
+}

@@ -1,0 +1,124 @@
+# Stack lock: copied from the factory pack manifest (stacks/angular-spring-postgres/stack.yaml) in slice 0.
+# Agents apply only practices valid for these versions. Upgrades change this file through a reviewed slice.
+# Stack pack manifest (docs/architecture/system-architecture.md §3, stack-selection.md §5).
+id: angular-spring-postgres
+version: 0.1.0
+status: supported
+ci_verified: false # first CI run with the first app repo on this pack
+components:
+  frontend: { framework: angular, version: "22", ui: angular-material, dir: frontend }
+  backend: { framework: spring-boot, version: "4.2", language: java-25, dir: backend }
+  database: { engine: postgresql, version: "18", migrations: flyway }
+  api: { style: rest, contract: docs/design/api/openapi.yaml }
+templates:
+  app: templates/app
+agents:
+  frontend: frontend-dev
+  backend: backend-dev
+  qa: qa-engineer
+skills: [angular-expertise, spring-expertise, angular-standards, spring-standards, api-standards, ux-expertise, qa-expertise]
+fit:
+  archetypes: [internal-business-app, public-web-app]
+  hosting_default: single VPS + Docker Compose (docker-compose.prod.yml), images from GHCR
+gates:
+  command: scripts/gate.sh
+  na: []                          # every gate applies to this pack
+# Applied by core/scripts/apply-pack.mjs in slice 0. Values: {name}, {slug}, {description}, {java_package}.
+substitutions:
+  - file: README.md
+    from: APP_NAME
+    to: "{name}"
+  - file: README.md
+    from: APP_DESCRIPTION
+    to: "{description}"
+  - file: frontend/src/app/core/app-info.ts
+    from: "'Factory template'"
+    to: "'{name}'"
+  - file: frontend/src/index.html
+    from: <title>App</title>
+    to: <title>{name}</title>
+  - file: frontend/src/index.html
+    from: content="Factory template application"
+    to: content="{description}"
+  - file: docker-compose.yml
+    from: "name: factory-app"
+    to: "name: {slug}"
+  - file: docker-compose.prod.yml
+    from: "name: factory-app"
+    to: "name: {slug}"
+java_package:
+  from: com.example.app
+  source_roots: [backend/src/main/java, backend/src/test/java]
+  also_in: [backend/spotbugs-exclude.xml, backend/src/main/resources/application-local.yaml]
+# Left for the ux-designer/frontend-dev in slice 0: brand palette (frontend theme), app.problems.base-uri.
+
+# Runtime/framework releases tracked for end of life (core/scripts/eol-check.mjs, endoflife.date product ids).
+eol:
+  - { product: spring-boot, version: "4.2" }
+  - { product: angular, version: "22" }
+  - { product: nodejs, version: "24" }
+  - { product: postgresql, version: "18" }
+  - { product: eclipse-temurin, version: "25" }
+
+# Installed into the app's own .claude/skills/ so the app can be maintained without the factory.
+app_skills: [angular-expertise, angular-developer, spring-expertise, api-standards, db-standards, testing-standards, qa-expertise, security-checklist, code-review-checklist]
+
+# Appended to the app's CLAUDE.md in slice 0.
+app_instructions: |
+  ## Working on this app (stack pack: angular-spring-postgres)
+  - **Run everything:** `docker compose --profile full up -d --build --wait` → http://localhost:8080 (copy `.env.example` to `.env` first).
+  - **Develop:** `docker compose up -d db`, then `cd backend && ./mvnw spring-boot:run -Dspring-boot.run.profiles=local` and `cd frontend && npm start` (http://localhost:4200).
+  - **Done = gates pass:** `scripts/gate.sh slice` per change, `scripts/gate.sh pr` before merge. Reports in `.factory/reports/`.
+  - **API changes are contract-first:** edit `docs/design/api/openapi.yaml`, then `cd frontend && npm run api:generate`; the backend must match (ContractConformanceIT).
+  - **Database:** Flyway migrations in `backend/src/main/resources/db/migration`, `V<yyyyMMddHHmm>__<description>.sql`, forward-only.
+  - **Standards:** load the skills in `.claude/skills/` (angular-expertise, spring-expertise, api-standards, db-standards, testing-standards, security-checklist).
+  - **Tests link to acceptance criteria:** tag E2E tests `@AC-nn.m`; backend tests use `@DisplayName("AC-nn.m …")`.
+
+# Always run after the pack is applied (and after any module post_steps): the package move and module edits
+# change line lengths and structure, so formatters re-establish the G2 baseline before the first commit.
+post_apply:
+  - cd frontend && npm ci --no-audit --no-fund && npx prettier --write "src/**/*.{ts,html,scss}"
+  - cd backend && ./mvnw -B -q -ntp spotless:apply
+
+# Foundation modules (owner feedback 2026-12-21: apps carry only what they need). The architect lists which
+# optional modules the approved SRS needs in the stack decision; slice 0 removes the others:
+#   apply-pack.mjs <app> --pack angular-spring-postgres --without user-admin
+# Paths use the template's package (com/example/app); removal runs before the package move.
+modules:
+  - id: auth
+    optional: false
+    assumes: people sign in with email + password; session cookie + CSRF; first admin bootstrapped from env
+  - id: user-admin
+    optional: true
+    assumes: administrators manage user accounts and roles inside the app (list, search, create, edit, deactivate)
+    delete:
+      - backend/src/main/java/com/example/app/users/UserController.java
+      - backend/src/main/java/com/example/app/users/UserService.java
+      - backend/src/main/java/com/example/app/users/UserMapper.java
+      - backend/src/main/java/com/example/app/users/UserSpecifications.java
+      - backend/src/main/java/com/example/app/users/dto
+      - backend/src/test/java/com/example/app/users/UserApiIT.java
+      - backend/src/test/java/com/example/app/users/UserControllerTest.java
+      - backend/src/test/java/com/example/app/users/UserServiceTest.java
+      - frontend/src/app/features/users
+      - e2e/tests/users
+    edits:
+      - file: backend/src/main/java/com/example/app/config/SecurityConfig.java
+        from: "                        .requestMatchers(\"/api/v1/users\", \"/api/v1/users/**\")\n                        .hasRole(\"ADMIN\")\n"
+        to: ""
+      - file: frontend/src/app/app.routes.ts
+        from: "      {\n        path: 'admin/users',\n        canMatch: [roleGuard('ADMIN')],\n        loadChildren: () => import('./features/users/users.routes').then((m) => m.USERS_ROUTES),\n      },\n"
+        to: ""
+      - file: frontend/src/app/app.routes.ts
+        from: "import { authGuard, guestGuard, roleGuard } from './core/auth/guards';"
+        to: "import { authGuard, guestGuard } from './core/auth/guards';"
+      - file: frontend/src/app/core/layout/nav-items.ts
+        from: "  { label: 'Users', path: '/admin/users', icon: 'group', role: 'ADMIN' },\n"
+        to: ""
+    openapi:
+      file: docs/design/api/openapi.yaml
+      paths: [/users, "/users/{id}"]
+      schemas: [User, UserSummary, CreateUserRequest, UpdateUserRequest, UserPage]
+    overlay: modules/user-admin/without
+    post_steps:
+      - cd frontend && npm ci --no-audit --no-fund && npm run api:generate

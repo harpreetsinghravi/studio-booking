@@ -1,0 +1,65 @@
+# Local development.
+#   docker compose up -d db               PostgreSQL only (run the API with ./mvnw and the SPA with npm start)
+#   docker compose --profile full up -d   the whole stack at http://localhost:${WEB_PORT:-8080} (E2E, G10)
+#   docker compose --profile perf run --rm k6   performance smoke against the full stack (G8)
+# Values come from .env (copy .env.example).
+name: studio-booking
+
+services:
+  db:
+    image: postgres:18.7-alpine
+    environment:
+      POSTGRES_DB: ${DB_NAME:-app}
+      POSTGRES_USER: ${DB_USERNAME:-app}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD in .env}
+    ports:
+      - "127.0.0.1:${DB_PORT:-5432}:5432"
+    volumes:
+      - db-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  api:
+    profiles: [full]
+    build: ./backend
+    environment:
+      DB_URL: jdbc:postgresql://db:5432/${DB_NAME:-app}?reWriteBatchedInserts=true
+      DB_USERNAME: ${DB_USERNAME:-app}
+      DB_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD in .env}
+      APP_ADMIN_EMAIL: ${APP_ADMIN_EMAIL:-}
+      APP_ADMIN_INITIAL_PASSWORD: ${APP_ADMIN_INITIAL_PASSWORD:-}
+      SESSION_COOKIE_SECURE: ${SESSION_COOKIE_SECURE:-false}
+    depends_on:
+      db:
+        condition: service_healthy
+
+  web:
+    profiles: [full]
+    build: ./frontend
+    environment:
+      # Production defaults; the gate's throwaway stack raises them so repeated E2E sign-ins aren't throttled.
+      LOGIN_RATE_LIMIT: ${LOGIN_RATE_LIMIT:-10r/m}
+      LOGIN_RATE_BURST: ${LOGIN_RATE_BURST:-5}
+    ports:
+      - "127.0.0.1:${WEB_PORT:-8080}:8080"
+    depends_on:
+      api:
+        condition: service_healthy
+
+  k6:
+    profiles: [perf]
+    image: grafana/k6:2.4.0
+    volumes:
+      - ./perf:/scripts:ro
+      - ./perf/results:/scripts/results
+    environment:
+      BASE_URL: http://web:8080
+      K6_ADMIN_EMAIL: ${APP_ADMIN_EMAIL:-}
+      K6_ADMIN_PASSWORD: ${APP_ADMIN_INITIAL_PASSWORD:-}
+    command: run /scripts/smoke.js
+
+volumes:
+  db-data:

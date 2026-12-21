@@ -1,0 +1,115 @@
+<app-page-header [heading]="heading()">
+  <nav pageBreadcrumb aria-label="Breadcrumb" class="breadcrumb">
+    <a routerLink="/admin/users">Users</a>
+    <mat-icon aria-hidden="true" fontIcon="chevron_right" />
+    <span aria-current="page">{{ isNew() ? 'Add user' : 'Edit user' }}</span>
+  </nav>
+</app-page-header>
+
+@if (!isNew() && existing.error()) {
+  <app-error-state heading="This user couldn’t be loaded" [reference]="loadReference()" (retry)="existing.reload()" />
+} @else if (!isNew() && !existing.hasValue()) {
+  <mat-progress-bar mode="indeterminate" aria-label="Loading user" />
+} @else {
+  @if (summaryItems().length > 0) {
+    <app-error-summary [items]="summaryItems()" />
+  }
+
+  <form novalidate class="form" (submit)="save($event)">
+    <section class="section" aria-labelledby="account-heading">
+      <h2 id="account-heading" class="section-title">Account</h2>
+
+      @if (isNew()) {
+        <mat-form-field appearance="outline">
+          <mat-label>Email address</mat-label>
+          <input
+            matInput
+            id="user-email"
+            type="email"
+            autocomplete="off"
+            spellcheck="false"
+            [formField]="userForm.email"
+            [errorStateMatcher]="matchers.email"
+          />
+          <mat-hint>They’ll use this to sign in.</mat-hint>
+          @if (errors.message(userForm.email); as message) {
+            <mat-error>{{ message }}</mat-error>
+          }
+        </mat-form-field>
+      } @else {
+        <div class="readonly-field">
+          <span class="readonly-label">Email address</span>
+          <span>{{ model().email }}</span>
+        </div>
+      }
+
+      <mat-form-field appearance="outline">
+        <mat-label>Display name</mat-label>
+        <input
+          matInput
+          id="user-display-name"
+          autocomplete="off"
+          [formField]="userForm.displayName"
+          [errorStateMatcher]="matchers.displayName"
+        />
+        <mat-hint>Shown to other people in the application.</mat-hint>
+        @if (errors.message(userForm.displayName); as message) {
+          <mat-error>{{ message }}</mat-error>
+        }
+      </mat-form-field>
+
+      @if (isNew()) {
+        <mat-form-field appearance="outline">
+          <mat-label>Initial password</mat-label>
+          <input
+            matInput
+            id="user-initial-password"
+            type="password"
+            autocomplete="new-password"
+            [formField]="userForm.initialPassword"
+            [errorStateMatcher]="matchers.initialPassword"
+          />
+          <mat-hint>At least 12 characters. Share it securely; they should change it after signing in.</mat-hint>
+          @if (errors.message(userForm.initialPassword); as message) {
+            <mat-error>{{ message }}</mat-error>
+          }
+        </mat-form-field>
+      }
+    </section>
+
+    <section class="section" aria-labelledby="access-heading">
+      <h2 id="access-heading" class="section-title">Access</h2>
+
+      <mat-form-field appearance="outline">
+        <mat-label>Roles</mat-label>
+        <mat-select id="user-roles" multiple [formField]="userForm.roles" [errorStateMatcher]="matchers.roles">
+          @for (role of roles; track role) {
+            <mat-option [value]="role">{{ roleLabels[role] }}</mat-option>
+          }
+        </mat-select>
+        <mat-hint>Administrators can manage users.</mat-hint>
+        @if (errors.message(userForm.roles); as message) {
+          <mat-error>{{ message }}</mat-error>
+        }
+      </mat-form-field>
+
+      @if (!isNew()) {
+        <div class="radio-group">
+          <span id="status-label" class="radio-label">Status</span>
+          <mat-radio-group aria-labelledby="status-label" [formField]="userForm.status">
+            @for (status of statuses; track status) {
+              <mat-radio-button [value]="status">{{ statusDisplay[status].label }}</mat-radio-button>
+            }
+          </mat-radio-group>
+        </div>
+      }
+    </section>
+
+    <div class="actions">
+      <a matButton routerLink="/admin/users">Cancel</a>
+      <button matButton="filled" type="submit" [disabled]="userForm().submitting()">
+        {{ userForm().submitting() ? 'Saving…' : isNew() ? 'Add user' : 'Save changes' }}
+      </button>
+    </div>
+  </form>
+}

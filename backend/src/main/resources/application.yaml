@@ -1,0 +1,88 @@
+# Factory backend defaults. Profiles: local (developer machine), test (Testcontainers), prod (container).
+# Secrets come only from environment variables. Never commit values for them.
+spring:
+  application:
+    name: backend
+  threads:
+    virtual:
+      enabled: true
+  lifecycle:
+    timeout-per-shutdown-phase: 20s
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/app?reWriteBatchedInserts=true}
+    username: ${DB_USERNAME:app}
+    password: ${DB_PASSWORD:}
+    hikari:
+      auto-commit: false
+      maximum-pool-size: 10
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate:
+        jdbc:
+          batch_size: 50
+          time_zone: UTC
+        order_inserts: true
+        order_updates: true
+        default_batch_fetch_size: 100
+        query:
+          in_clause_parameter_padding: true
+          fail_on_pagination_over_collection_fetch: true
+        connection:
+          provider_disables_autocommit: true
+  flyway:
+    clean-disabled: true
+  mvc:
+    problemdetails:
+      enabled: true
+  jackson:
+    deserialization:
+      # Reject unknown request properties: catches client typos (the generated client never sends extras).
+      fail-on-unknown-properties: true
+
+server:
+  shutdown: graceful
+  forward-headers-strategy: native
+  error:
+    include-stacktrace: never
+    include-message: never
+  servlet:
+    session:
+      timeout: 30m
+      cookie:
+        name: SESSION
+        http-only: true
+        same-site: lax
+        secure: ${SESSION_COOKIE_SECURE:true}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      show-details: never
+      probes:
+        enabled: true
+
+springdoc:
+  default-produces-media-type: application/json
+  default-consumes-media-type: application/json
+  api-docs:
+    enabled: false
+  swagger-ui:
+    enabled: false
+
+logging:
+  pattern:
+    correlation: "[%X{correlationId:-}] "
+
+app:
+  problems:
+    base-uri: ${APP_PROBLEMS_BASE_URI:https://example.com/problems/}
+  bootstrap:
+    admin-email: ${APP_ADMIN_EMAIL:}
+    admin-password: ${APP_ADMIN_INITIAL_PASSWORD:}

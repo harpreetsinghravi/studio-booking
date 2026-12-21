@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Every exclusion needs a reason. -->
+<FindBugsFilter>
+    <!-- MapStruct-generated code. -->
+    <Match>
+        <Class name="~.*MapperImpl"/>
+    </Match>
+    <!-- Spring beans and JPA entities expose collaborators/collections by design; records copy on construction. -->
+    <Match>
+        <Bug pattern="EI_EXPOSE_REP,EI_EXPOSE_REP2"/>
+    </Match>
+    <!-- Constructor-injected Spring beans throwing in constructors is expected (fail fast at start-up). -->
+    <Match>
+        <Bug pattern="CT_CONSTRUCTOR_THROW"/>
+    </Match>
+    <!-- The correlation id is echoed only after matching [A-Za-z0-9._-]{1,64}; otherwise a UUID is generated. -->
+    <Match>
+        <Class name="com.example.studiobooking.common.web.CorrelationIdFilter"/>
+        <Bug pattern="HRS_REQUEST_PARAMETER_TO_HTTP_HEADER"/>
+    </Match>
+</FindBugsFilter>

@@ -1,0 +1,55 @@
+# Nightly release-level run: every gate including G8 performance and G10 operability, E2E on all browsers,
+# and fresh image builds (base-image security patches). Failures surface as a failed run; the factory's
+# maintenance loop picks them up.
+name: Nightly
+
+on:
+  schedule:
+    - cron: "17 3 * * *" # 03:17 UTC, off the hour to avoid the scheduler's peak
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  release-gates:
+    name: Gates G1–G8, G10
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    env:
+      E2E_PROJECTS: chromium firefox webkit mobile
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version-file: backend/.java-version
+          cache: maven
+          cache-dependency-path: backend/pom.xml
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: |
+            frontend/package-lock.json
+            e2e/package-lock.json
+
+      - name: Run release gates
+        run: scripts/gate.sh release
+
+      - name: Upload reports
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: nightly-reports
+          path: |
+            .factory/reports/
+            .factory/logs/
+            e2e/playwright-report/
+            perf/results/
+          retention-days: 14
+          if-no-files-found: ignore

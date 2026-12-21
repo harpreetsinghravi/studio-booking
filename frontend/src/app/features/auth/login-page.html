@@ -1,0 +1,61 @@
+<main class="layout">
+  <section class="card" aria-labelledby="login-title">
+    <p class="app-name">{{ appName }}</p>
+    <h1 id="login-title" class="title" tabindex="-1">Sign in</h1>
+
+    @if (summaryItems().length > 0) {
+      <app-error-summary [items]="summaryItems()" />
+    }
+
+    <form novalidate (submit)="signIn($event)">
+      <mat-form-field appearance="outline" class="field">
+        <mat-label>Email address</mat-label>
+        <input
+          matInput
+          id="login-email"
+          type="email"
+          autocomplete="username"
+          spellcheck="false"
+          [formField]="loginForm.email"
+          [errorStateMatcher]="emailMatcher"
+        />
+        @if (errors.message(loginForm.email); as message) {
+          <mat-error>{{ message }}</mat-error>
+        }
+      </mat-form-field>
+
+      <mat-form-field appearance="outline" class="field">
+        <mat-label>Password</mat-label>
+        <input
+          matInput
+          id="login-password"
+          [type]="hidePassword() ? 'password' : 'text'"
+          autocomplete="current-password"
+          [formField]="loginForm.password"
+          [errorStateMatcher]="passwordMatcher"
+        />
+        <button
+          matIconSuffix
+          matIconButton
+          type="button"
+          (click)="hidePassword.set(!hidePassword())"
+          [attr.aria-label]="hidePassword() ? 'Show password' : 'Hide password'"
+          [attr.aria-pressed]="!hidePassword()"
+        >
+          <mat-icon aria-hidden="true" [fontIcon]="hidePassword() ? 'visibility' : 'visibility_off'" />
+        </button>
+        @if (errors.message(loginForm.password); as message) {
+          <mat-error>{{ message }}</mat-error>
+        }
+      </mat-form-field>
+
+      <button matButton="filled" type="submit" class="submit" [disabled]="loginForm().submitting()">
+        {{ loginForm().submitting() ? 'Signing in…' : 'Sign in' }}
+      </button>
+      @if (loginForm().submitting()) {
+        <mat-progress-bar mode="indeterminate" aria-label="Signing in" />
+      }
+    </form>
+    <p class="help">Forgotten your password? Ask your administrator to reset it.</p>
+  </section>
+</main>

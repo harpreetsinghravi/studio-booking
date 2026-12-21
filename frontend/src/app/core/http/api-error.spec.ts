@@ -1,0 +1,46 @@
+import { HttpErrorResponse, HttpHeaders, HttpResponse } from '@angular/common/http';
+import { ApiError, toProblem, unwrap } from './api-error';
+
+const problem = {
+  type: 'about:blank',
+  title: 'Bad Request',
+  status: 400,
+  correlationId: 'c-1',
+  errors: [{ field: 'email', message: 'Enter an email address', code: 'NotBlank' }],
+};
+
+describe('unwrap', () => {
+  it('returns data and the ETag of a successful response', async () => {
+    const response = new HttpResponse({ body: { id: '1' }, headers: new HttpHeaders({ ETag: '"3"' }) });
+    const result = await unwrap(Promise.resolve({ data: { id: '1' }, error: undefined, response }));
+    expect(result).toEqual({ data: { id: '1' }, etag: '"3"' });
+  });
+
+  it('throws ApiError with status, problem and field errors on failure', async () => {
+    const response = new HttpErrorResponse({ status: 400, error: problem });
+    const failure = unwrap(Promise.resolve({ data: undefined, error: problem, response }));
+    await expect(failure).rejects.toBeInstanceOf(ApiError);
+    await failure.catch((error: ApiError) => {
+      expect(error.status).toBe(400);
+      expect(error.fieldErrors).toHaveLength(1);
+      expect(error.correlationId).toBe('c-1');
+    });
+  });
+
+  it('reports status 0 for network failures without a response', async () => {
+    await expect(unwrap(Promise.resolve({ data: undefined, error: new Error('offline') }))).rejects.toMatchObject({
+      status: 0,
+      problem: null,
+    });
+  });
+});
+
+describe('toProblem', () => {
+  it('reads a problem from an HttpErrorResponse body', () => {
+    expect(toProblem(new HttpErrorResponse({ status: 400, error: problem }))?.title).toBe('Bad Request');
+  });
+
+  it('returns null for non-problem bodies', () => {
+    expect(toProblem(new HttpErrorResponse({ status: 502, error: '<html>' }))).toBeNull();
+  });
+});
