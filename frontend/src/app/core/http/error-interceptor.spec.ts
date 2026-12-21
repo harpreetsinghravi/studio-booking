@@ -12,7 +12,7 @@ describe('errorInterceptor', () => {
   let backend: HttpTestingController;
   let router: Router;
   const notifier = { error: vi.fn(), success: vi.fn(), announce: vi.fn() };
-  const auth = { clear: vi.fn() };
+  const auth = { clear: vi.fn(), isAuthenticated: vi.fn(() => false), isStaff: vi.fn(() => false) };
 
   beforeEach(() => {
     TestBed.configureTestingModule({
@@ -30,6 +30,8 @@ describe('errorInterceptor', () => {
     vi.spyOn(router, 'navigate').mockResolvedValue(true);
     vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
     vi.clearAllMocks();
+    auth.isAuthenticated.mockReturnValue(false);
+    auth.isStaff.mockReturnValue(false);
   });
 
   afterEach(() => backend.verify());
@@ -40,10 +42,16 @@ describe('errorInterceptor', () => {
     await expect(request).rejects.toMatchObject({ status });
   }
 
-  it('clears the session and redirects to sign-in on 401', async () => {
-    await fail('/api/v1/users', 401);
+  it('clears the session and redirects to sign-in on 401 when nobody was signed in', async () => {
+    await fail('/api/v1/admin/staff-accounts', 401);
     expect(auth.clear).toHaveBeenCalled();
-    expect(router.navigate).toHaveBeenCalledWith(['/login'], { queryParams: { returnUrl: '/' } });
+    expect(router.navigate).toHaveBeenCalledWith(['/sign-in'], { queryParams: { return: '/' } });
+  });
+
+  it('shows the signed-out page on 401 when a session had been open', async () => {
+    auth.isAuthenticated.mockReturnValue(true);
+    await fail('/api/v1/admin/staff-accounts', 401);
+    expect(router.navigate).toHaveBeenCalledWith(['/signed-out'], { queryParams: { return: '/' } });
   });
 
   it('does not redirect when the start-up session check returns 401', async () => {
@@ -52,17 +60,33 @@ describe('errorInterceptor', () => {
   });
 
   it('shows the forbidden page on 403 without changing the URL', async () => {
-    await fail('/api/v1/users', 403);
+    await fail('/api/v1/admin/staff-accounts', 403, { type: 'x/forbidden', title: 'Forbidden', status: 403 });
     expect(router.navigateByUrl).toHaveBeenCalledWith('/forbidden', { skipLocationChange: true });
   });
 
+  it('keeps staff inside the back office shell on 403', async () => {
+    auth.isStaff.mockReturnValue(true);
+    await fail('/api/v1/admin/staff-accounts', 403, { type: 'x/forbidden', title: 'Forbidden', status: 403 });
+    expect(router.navigateByUrl).toHaveBeenCalledWith('/office/forbidden', { skipLocationChange: true });
+  });
+
+  it('leaves a missing CSRF token to the caller', async () => {
+    await fail('/api/v1/auth/logout', 403, { type: 'x/csrf-token', title: 'Forbidden', status: 403 });
+    expect(router.navigateByUrl).not.toHaveBeenCalled();
+  });
+
   it('notifies with the support reference on 5xx', async () => {
-    await fail('/api/v1/users', 500, { type: 'about:blank', title: 'Error', status: 500, correlationId: 'abc-123' });
+    await fail('/api/v1/admin/staff-accounts', 500, {
+      type: 'about:blank',
+      title: 'Error',
+      status: 500,
+      correlationId: 'abc-123',
+    });
     expect(notifier.error).toHaveBeenCalledWith(expect.stringContaining('Reference: abc-123'));
   });
 
   it('leaves validation errors to the caller', async () => {
-    await fail('/api/v1/users', 400);
+    await fail('/api/v1/admin/staff-accounts', 400);
     expect(notifier.error).not.toHaveBeenCalled();
     expect(router.navigate).not.toHaveBeenCalled();
   });

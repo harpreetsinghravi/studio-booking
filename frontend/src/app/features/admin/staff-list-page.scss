@@ -1,0 +1,68 @@
+.results {
+  position: relative;
+}
+
+.progress {
+  position: absolute;
+  inset: 0 0 auto 0;
+}
+
+.table {
+  width: 100%;
+  border: 1px solid var(--mat-sys-outline-variant);
+  border-radius: var(--app-radius);
+  overflow: hidden;
+}
+
+.you {
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.skeleton-row {
+  height: 56px; // final row height: no layout shift
+  margin-bottom: var(--space-1);
+  border-radius: var(--app-radius);
+  background: var(--mat-sys-surface-container);
+}
+
+.only-me {
+  margin-top: var(--space-5);
+  padding: var(--space-4);
+  border-left: 6px solid var(--c-focus);
+  background: var(--mat-sys-surface-container);
+  border-radius: var(--mat-sys-corner-extra-small);
+  p {
+    margin: 0 0 var(--space-3);
+  }
+}
+
+.cards {
+  display: grid;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.card {
+  display: grid;
+  gap: var(--space-1);
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--mat-sys-outline-variant);
+  border-radius: var(--app-radius);
+  background: var(--mat-sys-surface);
+  min-width: 0;
+}
+
+.card-title {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-2);
+  font-weight: 700;
+}
+
+.secondary {
+  color: var(--mat-sys-on-surface-variant);
+  overflow-wrap: anywhere;
+}

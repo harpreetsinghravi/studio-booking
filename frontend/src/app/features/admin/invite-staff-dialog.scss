@@ -1,0 +1,18 @@
+.field {
+  display: block;
+  width: 100%;
+  margin-bottom: var(--space-2);
+}
+
+.role-label {
+  display: block;
+  margin-bottom: var(--space-1);
+  font: var(--mat-sys-label-large);
+  color: var(--mat-sys-on-surface);
+}
+
+.role-help {
+  margin: 0;
+  font: var(--mat-sys-body-small);
+  color: var(--mat-sys-on-surface-variant);
+}

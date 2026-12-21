@@ -1,0 +1,133 @@
+import { signal } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { Router, provideRouter } from '@angular/router';
+import { AuthStore } from '../auth/auth-store';
+import { StudioStore } from '../studio/studio-store';
+import { OfficeShell } from './office-shell';
+import { OFFICE_NAV } from './nav-items';
+import { PublicShell } from './public-shell';
+import { ShellState } from './shell-state';
+
+const studio = {
+  name: 'Fig Street Pottery',
+  addressLines: ['41 Fig Street', 'Brooklyn, NY 11201'],
+  phone: '(212) 555-0147',
+  email: 'hello@example.com',
+  timeZone: 'America/New_York',
+};
+
+function setup(user: { name: string; role: 'ADMIN' | 'TEACHER' } | null) {
+  const auth = {
+    user: signal(user),
+    isAuthenticated: signal(user !== null),
+    hasRole: (role: string) => user?.role === role,
+    signOut: vi.fn().mockResolvedValue(undefined),
+  };
+  TestBed.configureTestingModule({
+    providers: [
+      provideRouter([]),
+      { provide: AuthStore, useValue: auth },
+      { provide: StudioStore, useValue: { name: signal(studio.name), details: signal(studio) } },
+    ],
+  });
+  return auth;
+}
+
+describe('PublicShell (G1)', () => {
+  it('renders skip link, demo notice, header, main and footer in order (FR-07)', async () => {
+    setup(null);
+    const fixture = TestBed.createComponent(PublicShell);
+    await fixture.whenStable();
+    const root = fixture.nativeElement as HTMLElement;
+    const order = [...root.querySelectorAll('a.skip-link, p.demo, header, main, footer')].map(
+      (e) => e.tagName + '.' + e.className,
+    );
+    expect(order).toEqual(['A.skip-link', 'P.demo', 'HEADER.head', 'MAIN.main', 'FOOTER.foot']);
+    expect(root.querySelector('.demo')?.textContent).toContain(
+      'Demo studio. Classes, teachers and people are sample data.',
+    );
+    expect(root.querySelector('a.skip-link')?.getAttribute('href')).toBe('#main');
+    expect(root.querySelector('main')?.id).toBe('main');
+  });
+
+  it('shows Sign in to visitors and the studio contact details in the footer', async () => {
+    setup(null);
+    const fixture = TestBed.createComponent(PublicShell);
+    await fixture.whenStable();
+    const root = fixture.nativeElement as HTMLElement;
+    expect(root.querySelector('nav[aria-label="Main"] a')?.textContent).toContain('Sign in');
+    const phone = root.querySelector('footer a.nowrap');
+    expect(phone?.getAttribute('href')).toBe('tel:2125550147');
+    expect(phone?.textContent).toBe('(212) 555-0147');
+    expect(root.querySelector('footer a[href="mailto:hello@example.com"]')).not.toBeNull();
+    expect(root.querySelector('footer address')?.textContent).toContain('41 Fig Street');
+  });
+
+  it('shows Sign out instead when signed in, and signs out to the sign-in page', async () => {
+    const auth = setup({ name: 'Olu Adeyemi', role: 'ADMIN' });
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+    const fixture = TestBed.createComponent(PublicShell);
+    await fixture.whenStable();
+    const button = (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('nav button');
+    expect(button?.textContent).toContain('Sign out');
+    button?.click();
+    await fixture.whenStable();
+    expect(auth.signOut).toHaveBeenCalled();
+    expect(navigate).toHaveBeenCalledWith('/sign-in');
+  });
+
+  it('hides the navigation for a staff set-password link (plain header, SCR-07)', async () => {
+    setup(null);
+    TestBed.inject(ShellState).setPlainHeader(true);
+    const fixture = TestBed.createComponent(PublicShell);
+    await fixture.whenStable();
+    expect((fixture.nativeElement as HTMLElement).querySelector('header nav')).toBeNull();
+    expect((fixture.nativeElement as HTMLElement).querySelector('header .mark')?.textContent).toContain(
+      'Fig Street Pottery',
+    );
+  });
+});
+
+describe('OfficeShell (G2)', () => {
+  const labels = (root: HTMLElement) =>
+    [...root.querySelectorAll('nav[aria-label="Back office"] [matListItemTitle]')].map((a) => a.textContent?.trim());
+
+  it('shows the Studio group only to admins (AC-03.6: the item is hidden from teachers)', async () => {
+    setup({ name: 'Olu Adeyemi', role: 'ADMIN' });
+    const admin = TestBed.createComponent(OfficeShell);
+    await admin.whenStable();
+    expect(labels(admin.nativeElement)).toEqual(OFFICE_NAV.flatMap((g) => g.items.map((i) => i.label)));
+    expect(labels(admin.nativeElement)).toContain('Staff accounts');
+  });
+
+  it('hides Staff accounts from a teacher', async () => {
+    setup({ name: 'Mira Chen', role: 'TEACHER' });
+    const fixture = TestBed.createComponent(OfficeShell);
+    await fixture.whenStable();
+    expect(labels(fixture.nativeElement)).toEqual(['Overview']);
+  });
+
+  it('shows the signed-in name and role and a Sign out button in the toolbar (DI-04)', async () => {
+    const auth = setup({ name: 'Mira Chen', role: 'TEACHER' });
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+    const fixture = TestBed.createComponent(OfficeShell);
+    await fixture.whenStable();
+    const root = fixture.nativeElement as HTMLElement;
+    expect(root.querySelector('header .identity')?.textContent).toBe('Mira Chen, Teacher');
+    const signOut = root.querySelector<HTMLButtonElement>('header button.toolbar-button');
+    expect(signOut?.textContent).toContain('Sign out');
+    signOut?.click();
+    await fixture.whenStable();
+    expect(auth.signOut).toHaveBeenCalled();
+    expect(navigate).toHaveBeenCalledWith('/sign-in');
+  });
+
+  it('has a skip link and a labelled main landmark', async () => {
+    setup({ name: 'Mira Chen', role: 'TEACHER' });
+    const fixture = TestBed.createComponent(OfficeShell);
+    await fixture.whenStable();
+    const root = fixture.nativeElement as HTMLElement;
+    expect(root.querySelector('a.skip-link')?.getAttribute('href')).toBe('#main-content');
+    expect(root.querySelector('main#main-content')).not.toBeNull();
+  });
+});

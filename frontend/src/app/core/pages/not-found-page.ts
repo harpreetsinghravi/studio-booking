@@ -1,21 +1,24 @@
-import { Component } from '@angular/core';
+import { Component, inject } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { RouterLink } from '@angular/router';
-import { EmptyState } from '../../shared/ui/empty-state/empty-state';
-import { PageHeader } from '../../shared/ui/page-header/page-header';
+import { SystemMessage } from '../../shared/ui/system-message/system-message';
+import { AuthStore } from '../auth/auth-store';
 
+/** SCR-17 "Not found": unknown URLs, and other people's records (FR-35). */
 @Component({
   selector: 'app-not-found-page',
-  imports: [PageHeader, EmptyState, MatButtonModule, RouterLink],
+  imports: [SystemMessage, MatButtonModule, RouterLink],
   template: `
-    <app-page-header heading="Page not found" />
-    <app-empty-state
-      icon="travel_explore"
-      heading="This page doesn’t exist or has moved"
-      message="Check the address, or start again from the home page."
+    <app-system-message
+      heading="We can’t find that page"
+      message="The link may be old or mistyped. Classes that have finished are removed from the schedule."
     >
-      <a matButton="outlined" routerLink="/home">Go to home</a>
-    </app-empty-state>
+      <a matButton="filled" [routerLink]="auth.isStaff() ? '/office' : '/sign-in'">{{
+        auth.isStaff() ? 'Back to the back office' : 'Go to sign in'
+      }}</a>
+    </app-system-message>
   `,
 })
-export class NotFoundPage {}
+export class NotFoundPage {
+  protected readonly auth = inject(AuthStore);
+}

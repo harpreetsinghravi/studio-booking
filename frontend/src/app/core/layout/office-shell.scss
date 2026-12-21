@@ -1,0 +1,110 @@
+:host {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.skip-link {
+  position: absolute;
+  left: var(--space-2);
+  top: -100px;
+  z-index: 1000;
+  padding: var(--space-2) var(--space-4);
+  background: var(--mat-sys-inverse-surface);
+  color: var(--mat-sys-inverse-on-surface);
+  border-radius: var(--app-radius);
+  &:focus {
+    top: var(--space-2);
+  }
+}
+
+// Inverse toolbar (tokens.md §5). Focus rings flip to the light colour so they keep 3:1 on the dark bar.
+.toolbar {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  height: var(--app-toolbar-height);
+  padding: 0 var(--space-4);
+  box-sizing: border-box;
+  background: var(--mat-sys-inverse-surface);
+  color: var(--mat-sys-inverse-on-surface);
+  --mat-icon-button-icon-color: var(--mat-sys-inverse-on-surface);
+  --mat-button-text-label-text-color: var(--mat-sys-inverse-on-surface);
+  --mat-button-text-state-layer-color: var(--mat-sys-inverse-on-surface);
+  :focus-visible {
+    outline-color: var(--mat-sys-inverse-on-surface);
+  }
+}
+
+.brand {
+  color: var(--mat-sys-inverse-on-surface);
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: 1.125rem;
+  text-decoration: none;
+  &:hover {
+    text-decoration: underline;
+  }
+}
+
+.spacer {
+  flex: 1;
+}
+
+.identity {
+  font: var(--mat-sys-body-medium);
+  @media (max-width: 859.98px) {
+    display: none;
+  }
+}
+
+.toolbar-button {
+  min-height: var(--hit);
+}
+
+.container {
+  flex: 1;
+}
+
+.sidenav {
+  width: 256px;
+  background: var(--mat-sys-surface-container-low);
+  border-right: 1px solid var(--mat-sys-outline-variant);
+}
+
+.group-heading {
+  margin: var(--space-4) var(--space-4) var(--space-2);
+  font: 700 0.75rem/1 var(--font-body);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.drawer-footer {
+  margin-top: var(--space-5);
+  padding: var(--space-4);
+  border-top: 1px solid var(--mat-sys-outline-variant);
+}
+
+.drawer-identity {
+  margin: 0 0 var(--space-3);
+  font: var(--mat-sys-body-medium);
+}
+
+.drawer-signout {
+  width: 100%;
+  min-height: var(--hit);
+}
+
+.content {
+  max-width: var(--app-content-max-width);
+  margin: 0 auto;
+  padding: var(--space-5) var(--space-6) var(--space-8);
+  outline: none;
+  @media (max-width: 859.98px) {
+    padding: var(--space-4) var(--space-4) var(--space-8);
+  }
+}

@@ -10,9 +10,16 @@ export class AuthStore {
 
   readonly user = this.#user.asReadonly();
   readonly isAuthenticated = computed(() => this.#user() !== null);
+  /** Teacher or admin: the back-office area. UX only; the API enforces access (FR-81). */
+  readonly isStaff = computed(() => {
+    const role = this.#user()?.role;
+    return role === 'TEACHER' || role === 'ADMIN';
+  });
+  /** Where this person lands after signing in (navigation.md §2). */
+  readonly homeUrl = computed(() => (this.isStaff() ? '/office' : '/'));
 
   hasRole(role: Role): boolean {
-    return this.#user()?.roles.includes(role) ?? false;
+    return this.#user()?.role === role;
   }
 
   /** Called once at start-up: obtains the CSRF cookie and restores an existing session. */
@@ -29,7 +36,7 @@ export class AuthStore {
     }
   }
 
-  /** Throws ApiError (401 wrong credentials, 423 locked, 400 validation). */
+  /** Throws ApiError (401 invalid-credentials, 423 sign-in-locked with retryAt, 429 rate-limited, 400). */
   async signIn(credentials: LoginRequest): Promise<void> {
     const { data } = await unwrap(login({ body: credentials }));
     this.#user.set(data);

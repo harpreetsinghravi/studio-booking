@@ -1,0 +1,66 @@
+<a class="skip-link" href="#main-content">Skip to the main content</a>
+
+<header class="toolbar">
+  @if (isHandset()) {
+    <button
+      matIconButton
+      type="button"
+      class="menu-button"
+      (click)="toggleNav()"
+      [attr.aria-expanded]="navOpen()"
+      aria-controls="office-nav"
+      aria-label="Menu"
+    >
+      <mat-icon aria-hidden="true" fontIcon="menu" />
+    </button>
+  }
+  <a class="brand" routerLink="/office">{{ studio.name() }}</a>
+  <span class="spacer"></span>
+  <span class="identity">{{ identity() }}</span>
+  <button matButton type="button" class="toolbar-button" (click)="signOut()">Sign out</button>
+</header>
+
+<mat-sidenav-container class="container">
+  <mat-sidenav
+    id="office-nav"
+    class="sidenav"
+    [mode]="isHandset() ? 'over' : 'side'"
+    [opened]="navOpen()"
+    [autoFocus]="'first-tabbable'"
+    (closedStart)="navOpen.set(false)"
+  >
+    <nav aria-label="Back office">
+      @for (group of groups(); track group.heading) {
+        <h2 class="group-heading">{{ group.heading }}</h2>
+        <mat-nav-list>
+          @for (item of group.items; track item.path) {
+            <a
+              mat-list-item
+              [routerLink]="item.path"
+              routerLinkActive
+              #link="routerLinkActive"
+              [routerLinkActiveOptions]="{ exact: item.exact ?? false }"
+              [activated]="link.isActive"
+              [attr.aria-current]="link.isActive ? 'page' : null"
+            >
+              <mat-icon matListItemIcon aria-hidden="true" [fontIcon]="item.icon" />
+              <span matListItemTitle>{{ item.label }}</span>
+            </a>
+          }
+        </mat-nav-list>
+      }
+    </nav>
+    @if (isHandset()) {
+      <div class="drawer-footer">
+        <p class="drawer-identity">{{ identity() }}</p>
+        <button matButton="outlined" type="button" class="drawer-signout" (click)="signOut()">Sign out</button>
+      </div>
+    }
+  </mat-sidenav>
+
+  <mat-sidenav-content>
+    <main id="main-content" class="content" tabindex="-1">
+      <router-outlet />
+    </main>
+  </mat-sidenav-content>
+</mat-sidenav-container>

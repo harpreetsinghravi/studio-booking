@@ -26,6 +26,23 @@ module.exports = defineConfig([
       '@angular-eslint/prefer-signals': 'error',
       '@angular-eslint/prefer-standalone': 'error',
       '@angular-eslint/prefer-inject': 'error',
+      // Security and time rules (threat T-5, ADR-003): no raw HTML sinks, and no browser-zone date formatting.
+      'no-restricted-syntax': [
+        'error',
+        {
+          selector: 'MemberExpression[property.name=/^(innerHTML|outerHTML)$/]',
+          message: 'No raw HTML sinks. Bind text, or sanitise through Angular templates (T-5).',
+        },
+        {
+          selector: 'CallExpression[callee.property.name=/^bypassSecurityTrust/]',
+          message: 'bypassSecurityTrust* is banned (T-5).',
+        },
+        {
+          selector:
+            "CallExpression[callee.property.name=/^toLocale(Date|Time)?String$/]:not(:has(Property[key.name='timeZone']))",
+          message: 'Format studio times with formatStudioDate or pass an explicit timeZone (ADR-003).',
+        },
+      ],
       'no-restricted-imports': [
         'error',
         {

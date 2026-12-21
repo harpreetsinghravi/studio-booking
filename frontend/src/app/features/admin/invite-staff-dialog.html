@@ -1,0 +1,62 @@
+<h2 mat-dialog-title>Invite a staff member</h2>
+<form novalidate (submit)="send($event)">
+  <mat-dialog-content>
+    @if (summaryItems().length > 0) {
+      <app-error-summary [items]="summaryItems()" />
+    }
+
+    <mat-form-field appearance="outline" class="field">
+      <mat-label>Name</mat-label>
+      <input
+        matInput
+        id="invite-name"
+        autocomplete="off"
+        [formField]="inviteForm.name"
+        [errorStateMatcher]="nameMatcher"
+      />
+      @if (errors.message(inviteForm.name); as message) {
+        <mat-error>{{ message }}</mat-error>
+      }
+    </mat-form-field>
+
+    <mat-form-field appearance="outline" class="field">
+      <mat-label>Email address</mat-label>
+      <input
+        matInput
+        id="invite-email"
+        type="email"
+        autocomplete="off"
+        spellcheck="false"
+        [formField]="inviteForm.email"
+        [errorStateMatcher]="emailMatcher"
+      />
+      <mat-hint>We email them a link to set their password. It works for 72 hours.</mat-hint>
+      @if (errors.message(inviteForm.email); as message) {
+        <mat-error>{{ message }}</mat-error>
+      }
+    </mat-form-field>
+
+    <div class="role">
+      <span id="invite-role-label" class="role-label">Role</span>
+      <mat-radio-group
+        aria-labelledby="invite-role-label"
+        aria-describedby="invite-role-help"
+        [formField]="inviteForm.role"
+      >
+        <mat-radio-button value="TEACHER">Teacher</mat-radio-button>
+        <mat-radio-button value="ADMIN">Admin</mat-radio-button>
+      </mat-radio-group>
+      <p id="invite-role-help" class="role-help">Admins can also manage staff accounts.</p>
+    </div>
+
+    @if (inviteForm().submitting()) {
+      <mat-progress-bar mode="indeterminate" aria-label="Sending invitation" />
+    }
+  </mat-dialog-content>
+  <mat-dialog-actions align="end">
+    <button matButton type="button" mat-dialog-close>Cancel</button>
+    <button matButton="filled" type="submit" [disabled]="inviteForm().submitting()">
+      {{ inviteForm().submitting() ? 'Sending…' : 'Send invitation' }}
+    </button>
+  </mat-dialog-actions>
+</form>

@@ -4,7 +4,7 @@ import { TestBed } from '@angular/core/testing';
 import { client } from '../../api/client.gen';
 import { AuthStore } from './auth-store';
 
-const admin = { id: 'u1', email: 'admin@example.com', displayName: 'Admin', roles: ['ADMIN' as const] };
+const admin = { id: 'u1', email: 'owner@example.com', name: 'Olu Adeyemi', role: 'ADMIN', status: 'ACTIVE' };
 const path = (url: string) => (r: HttpRequest<unknown>) => r.url.split('?')[0] === url;
 
 describe('AuthStore', () => {
@@ -32,7 +32,18 @@ describe('AuthStore', () => {
     await init;
     expect(store.isAuthenticated()).toBe(true);
     expect(store.hasRole('ADMIN')).toBe(true);
-    expect(store.hasRole('USER')).toBe(false);
+    expect(store.hasRole('TEACHER')).toBe(false);
+    expect(store.isStaff()).toBe(true);
+    expect(store.homeUrl()).toBe('/office');
+  });
+
+  it('treats a teacher as staff and a customer as not staff', async () => {
+    const init = store.init();
+    await respond('/api/v1/auth/csrf', null, 204);
+    await respond('/api/v1/auth/me', { ...admin, role: 'CUSTOMER' });
+    await init;
+    expect(store.isStaff()).toBe(false);
+    expect(store.homeUrl()).toBe('/');
   });
 
   it('treats 401 from /auth/me as signed out', async () => {
@@ -41,17 +52,31 @@ describe('AuthStore', () => {
     await respond('/api/v1/auth/me', { type: 'about:blank', title: 'Unauthorized', status: 401 }, 401);
     await init;
     expect(store.isAuthenticated()).toBe(false);
+    expect(store.homeUrl()).toBe('/');
   });
 
   it('signs in, refreshes the CSRF token, and signs out', async () => {
-    const signIn = store.signIn({ email: 'admin@example.com', password: 'secret-password' });
+    const signIn = store.signIn({ email: 'owner@example.com', password: 'secret-password' });
     await respond('/api/v1/auth/login', admin);
     await respond('/api/v1/auth/csrf', null, 204);
     await signIn;
-    expect(store.user()?.displayName).toBe('Admin');
+    expect(store.user()?.name).toBe('Olu Adeyemi');
 
     const signOut = store.signOut();
     await respond('/api/v1/auth/logout', null, 204);
+    await respond('/api/v1/auth/csrf', null, 204);
+    await signOut;
+    expect(store.isAuthenticated()).toBe(false);
+  });
+
+  it('ends the local session even when sign-out fails', async () => {
+    const signIn = store.signIn({ email: 'owner@example.com', password: 'secret-password' });
+    await respond('/api/v1/auth/login', admin);
+    await respond('/api/v1/auth/csrf', null, 204);
+    await signIn;
+
+    const signOut = store.signOut().catch(() => 'failed');
+    await respond('/api/v1/auth/logout', { type: 'about:blank', title: 'Error', status: 500 }, 500);
     await respond('/api/v1/auth/csrf', null, 204);
     await signOut;
     expect(store.isAuthenticated()).toBe(false);

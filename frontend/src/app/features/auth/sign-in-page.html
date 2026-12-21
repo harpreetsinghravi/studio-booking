@@ -1,0 +1,61 @@
+<section class="card" aria-labelledby="sign-in-title">
+  <h1 id="sign-in-title" class="title" tabindex="-1">Sign in</h1>
+
+  @if (notice(); as text) {
+    <p class="notice">{{ text }}</p>
+  }
+
+  @if (summaryItems().length > 0) {
+    <app-error-summary [items]="summaryItems()" />
+  }
+
+  <form novalidate (submit)="signIn($event)">
+    <mat-form-field appearance="outline" class="field">
+      <mat-label>Email address</mat-label>
+      <input
+        matInput
+        id="sign-in-email"
+        type="email"
+        autocomplete="username"
+        spellcheck="false"
+        [formField]="signInForm.email"
+        [errorStateMatcher]="emailMatcher"
+      />
+      @if (errors.message(signInForm.email); as message) {
+        <mat-error>{{ message }}</mat-error>
+      }
+    </mat-form-field>
+
+    <mat-form-field appearance="outline" class="field">
+      <mat-label>Password</mat-label>
+      <input
+        matInput
+        id="sign-in-password"
+        [type]="hidePassword() ? 'password' : 'text'"
+        autocomplete="current-password"
+        [formField]="signInForm.password"
+        [errorStateMatcher]="passwordMatcher"
+      />
+      <button
+        matIconSuffix
+        matIconButton
+        type="button"
+        (click)="hidePassword.set(!hidePassword())"
+        [attr.aria-label]="hidePassword() ? 'Show password' : 'Hide password'"
+        [attr.aria-pressed]="!hidePassword()"
+      >
+        <mat-icon aria-hidden="true" [fontIcon]="hidePassword() ? 'visibility' : 'visibility_off'" />
+      </button>
+      @if (errors.message(signInForm.password); as message) {
+        <mat-error>{{ message }}</mat-error>
+      }
+    </mat-form-field>
+
+    <button matButton="filled" type="submit" class="submit" [disabled]="signInForm().submitting() || locked()">
+      {{ signInForm().submitting() ? 'Signing in…' : 'Sign in' }}
+    </button>
+    @if (signInForm().submitting()) {
+      <mat-progress-bar mode="indeterminate" aria-label="Signing in" />
+    }
+  </form>
+</section>

@@ -11,7 +11,8 @@ const SELF_HANDLED = ['/api/v1/auth/login', '/api/v1/auth/me', '/api/v1/auth/csr
 
 /**
  * Cross-cutting HTTP error handling:
- * 401 → back to sign-in (keeping the return URL) · 403 → forbidden page ·
+ * 401 → signed-out page when a session had been open, otherwise sign-in (both keep the return path, AC-02.6) ·
+ * 403 → access-refused page (a missing CSRF token is left to the caller) ·
  * network/5xx → global notification with a support reference.
  * 400/404/409/412/422 pass through to the caller (forms and pages handle them).
  */
@@ -24,10 +25,11 @@ export const errorInterceptor: HttpInterceptorFn = (req, next) => {
     catchError((error: unknown) => {
       if (error instanceof HttpErrorResponse && !SELF_HANDLED.some((url) => req.url.startsWith(url))) {
         if (error.status === 401) {
+          const hadSession = auth.isAuthenticated();
           auth.clear();
-          void router.navigate(['/login'], { queryParams: { returnUrl: router.url } });
-        } else if (error.status === 403) {
-          void router.navigateByUrl('/forbidden', { skipLocationChange: true });
+          void router.navigate([hadSession ? '/signed-out' : '/sign-in'], { queryParams: { return: router.url } });
+        } else if (error.status === 403 && !toProblem(error)?.type.endsWith('csrf-token')) {
+          void router.navigateByUrl(auth.isStaff() ? '/office/forbidden' : '/forbidden', { skipLocationChange: true });
         } else if (error.status === 0 || error.status >= 500) {
           const reference = toProblem(error)?.correlationId;
           notifier.error(
