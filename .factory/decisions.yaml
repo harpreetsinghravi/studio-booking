@@ -2,43 +2,50 @@
 decisions:
   - id: Q-01
     category: budget
-    question: What is the monthly budget for hosting and platform fees once the app is online?
+    question: "What is the monthly budget for hosting and platform fees once the app is online?"
     agent: product-owner
     prediction: "$0/month for the pilot: it runs only on the owner's Mac until A3 plus a local deploy-prep rehearsal. If the owner later wants it online, up to about $10/month for one small VPS with Docker Compose, approved then as a separate X-cost decision; no yearly prepay now."
     confidence: 0.85
     reversibility: easy
     impact: high
     predicted_at: "2026-12-21T18:30:00Z"
-    answer: null
-    agree: null
-    resolved_at: null
+    answer: "$0/month now (Mac only through A3); up to ~$10/month for one small VPS later, as a separate cost decision"
+    agree: true
+    resolved_at: "2026-12-21T18:23:50Z"
     rationale: "Owner's own words in pilot-plan.md §1 and §2 (deployment beyond local optional; real hosting about $6-10/month only if wanted, as X-cost); factory-profile prefer_free_tiers and $100/month factory budget. Budget can be raised later without rework (Compose is portable)."
-    sources: [factory docs/roadmap/pilot-plan.md §1 §2, factory factory-profile.yaml cost, factory docs/architecture/stack-selection.md]
+    sources:
+      - "factory docs/roadmap/pilot-plan.md §1 §2"
+      - factory factory-profile.yaml cost
+      - factory docs/architecture/stack-selection.md
   - id: Q-02
     category: operations
-    question: Who runs the app after launch, and how technical are they?
+    question: "Who runs the app after launch, and how technical are they?"
     agent: product-owner
     prediction: "The studio owner (played by the factory owner) is non-technical and uses only the staff screens; the factory owner runs everything else (updates, backups, any hosting). During the pilot that means the local runbook plus the restore and rollback drills on the Mac, written so someone new to backend/devops can follow them."
     confidence: 0.8
     reversibility: easy
     impact: high
     predicted_at: "2026-12-21T18:30:00Z"
-    answer: null
-    agree: null
-    resolved_at: null
+    answer: "Non-technical studio owner uses the staff screens only; the factory owner handles updates, backups and hosting"
+    agree: true
+    resolved_at: "2026-12-21T18:23:50Z"
     rationale: "Pilot-plan §2 (owner plays the studio owner; stop after A3 plus a local rehearsal) and §3 (README/runbook usable by someone new); owner profile: experienced frontend developer, newer to backend/devops, so operations must stay simple. Main miss risk: the owner may prefer a managed platform over a self-run VPS if it goes online."
-    sources: [factory docs/roadmap/pilot-plan.md §2 §3, owner profile (newer to backend/devops)]
+    sources:
+      - "factory docs/roadmap/pilot-plan.md §2 §3"
+      - owner profile (newer to backend/devops)
   - id: Q-03
     category: volumes
-    question: Expected volumes?
+    question: "Expected volumes?"
     agent: product-owner
     prediction: "Accepts the default: about 1,000 visitors/month, 2 staff, up to 300 customer accounts, about 15 classes/week of 6-12 seats (capacity set per class by staff), about 600 bookings/month."
     confidence: 0.75
     reversibility: easy
     impact: low
     predicted_at: "2026-12-21T18:30:00Z"
-    answer: null
-    agree: null
-    resolved_at: null
+    answer: "Accept defaults: ~1,000 visitors/month, 2 staff, up to 300 accounts, ~15 classes/week of 6-12 seats, ~600 bookings/month"
+    agree: true
+    resolved_at: "2026-12-21T18:23:50Z"
     rationale: "No owner evidence beyond 'small pottery studio' and a fictional client, so the owner most likely accepts the default. Published studio class caps are mostly 4-8 for wheel classes and up to about 18 in larger studios, so 6-12 is plausible and capacity is per class anyway. Any figure within 10x is trivial for pack #1, so a miss changes little."
-    sources: ["https://snowfarm.org/studios/ceramics (max 8 per ceramics workshop, accessed 2026-12-21)", "https://sfcc.spokane.edu/For-Our-Students/Around-Campus/Fine-Arts-Studios/Ceramics-Studio (max class size 18, accessed 2026-12-21)"]
+    sources:
+      - "https://snowfarm.org/studios/ceramics (max 8 per ceramics workshop, accessed 2026-12-21)"
+      - "https://sfcc.spokane.edu/For-Our-Students/Around-Campus/Fine-Arts-Studios/Ceramics-Studio (max class size 18, accessed 2026-12-21)"

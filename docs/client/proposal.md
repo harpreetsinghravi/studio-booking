@@ -40,9 +40,9 @@ Detailed business rules, notifications and data retention are settled in discove
 **Assumptions** (what the estimate relies on):
 | ID | Assumption | Status |
 |---|---|---|
-| PA-01 | **Budget (Q-01):** $0/month during the pilot: the app runs only on the owner's Mac until A3. If it is put online later, up to about $10/month for one small VPS running Docker Compose, approved separately as X-cost. | Default, **awaiting the owner** |
-| PA-02 | **Operations (Q-02):** the studio owner (played by the factory owner) is not technical and uses the staff screens only; the factory owner handles updates, backups and any hosting. | Default, **awaiting the owner** |
-| PA-03 | **Volumes (Q-03):** about 1,000 visitors/month, 2 staff, up to 300 customer accounts, about 15 classes/week of 6–12 seats, about 600 bookings/month. | Default, **awaiting the owner** |
+| PA-01 | **Budget (Q-01):** $0/month during the pilot: the app runs only on the owner's Mac until A3. If it is put online later, up to about $10/month for one small VPS running Docker Compose, approved separately as X-cost. | Confirmed by the owner 2026-12-21 (Q-01–Q-03) |
+| PA-02 | **Operations (Q-02):** the studio owner (played by the factory owner) is not technical and uses the staff screens only; the factory owner handles updates, backups and any hosting. | Confirmed by the owner 2026-12-21 (Q-01–Q-03) |
+| PA-03 | **Volumes (Q-03):** about 1,000 visitors/month, 2 staff, up to 300 customer accounts, about 15 classes/week of 6–12 seats, about 600 bookings/month. | Confirmed by the owner 2026-12-21 (Q-01–Q-03) |
 | PA-04 | Factory coverage is `COVERED: public-web-app` with the supported pack `angular-spring-postgres`; no pack-track work is needed. The stack and hosting are confirmed at P3b and approved at A1, including how the public schedule's search visibility is handled. | From the idea brief (coverage checked 2026-12-21) |
 | PA-05 | All content is fictional: the factory writes the studio copy and sample classes, clearly marked as sample data. No photos are supplied; the design must not depend on client photography. | Pilot convention |
 | PA-06 | Only test data is used; no real customer data enters the app or the repository. | Pilot convention |

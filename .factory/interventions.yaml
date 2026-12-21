@@ -1,3 +1,14 @@
-# Every human answer, correction, rejection and manual fix, with a category. Feeds autonomy decisions
-# (factory docs/roadmap/autonomy-roadmap.md). Appended by core/scripts/state.mjs intervention.
-interventions: []
+# Human interventions (answers, corrections, rejections, manual fixes). Feeds autonomy decisions.
+interventions:
+  - at: "2026-12-21T18:23:50Z"
+    phase: awaiting-A0
+    category: budget
+    summary: Intake question answered by the owner (accepted the recommended default)
+  - at: "2026-12-21T18:23:50Z"
+    phase: awaiting-A0
+    category: operations
+    summary: Intake question answered by the owner (accepted the recommended default)
+  - at: "2026-12-21T18:23:50Z"
+    phase: awaiting-A0
+    category: volumes
+    summary: Intake question answered by the owner (accepted the recommended default)
