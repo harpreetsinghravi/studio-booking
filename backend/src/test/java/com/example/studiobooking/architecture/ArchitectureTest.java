@@ -79,7 +79,10 @@ class ArchitectureTest {
             .resideInAPackage("com.example.studiobooking.common..")
             .should()
             .dependOnClassesThat()
-            .resideInAnyPackage("com.example.studiobooking.auth..", "com.example.studiobooking.users..", "com.example.studiobooking.config..");
+            .resideInAnyPackage(
+                    "com.example.studiobooking.auth..",
+                    "com.example.studiobooking.users..",
+                    "com.example.studiobooking.config..");
 
     @ArchTest
     static final ArchRule noFieldInjection =
