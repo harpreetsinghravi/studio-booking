@@ -190,9 +190,9 @@ decisions:
     reversibility: easy
     impact: high
     predicted_at: "2026-12-21T22:42:06Z"
-    answer: null
-    agree: null
-    resolved_at: null
+    answer: approve-with-notes
+    agree: true
+    resolved_at: "2026-12-21T22:59:27Z"
   - id: A2-direction
     category: design-direction
     question: "Which visual direction (A/B/C)?"
@@ -202,6 +202,6 @@ decisions:
     reversibility: hard
     impact: high
     predicted_at: "2026-12-21T22:42:06Z"
-    answer: null
-    agree: null
-    resolved_at: null
+    answer: A
+    agree: true
+    resolved_at: "2026-12-21T22:59:27Z"

@@ -60,3 +60,7 @@ interventions:
     phase: awaiting-A1
     category: approval
     summary: "A1 approve-with-notes: Accept the re-estimate of 17.7 sessions (15–20, worst case 26) with the 87% Must scope."
+  - at: "2026-12-21T22:59:27Z"
+    phase: awaiting-A2
+    category: approval
+    summary: "A2 approve-with-notes: Direction A. Accept the re-estimate of ~19.1 sessions (16–22, worst case 28). Client design choice: written statement by the owner in the client role, 2026-12-21: \"As the studio owner, I choose Direction A\" (pilot convention)."
