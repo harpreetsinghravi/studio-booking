@@ -2,7 +2,7 @@
 
 Started in discovery (P1, 2026-12-21). **Pilot (PA-05):** all content is fictional sample copy written by the factory and clearly marked as sample data; no client photos or copy are supplied, and the design must not depend on photography. The factory drafts; the studio owner (played by the factory owner) approves facts and rules. There is no deadline (PA-08), so "Due" names the milestone or slice that needs the item. Copy follows web-writing practice: concise, scannable, conclusion first, no marketese (content-and-data skill §2).
 
-Rules for every item: fictional names only; email addresses on reserved domains (`example.com`, `example.org`, RFC 2606); phone numbers in the 555-0100 to 555-0199 range set aside for fiction ⚠️ (verify against the NANPA reservation before use); no real customer data (PA-06). Wording about booking, cancellation and waitlist rules must match the approved RULE-nn text exactly.
+Rules for every item: fictional names only; email addresses on reserved domains (`example.com`, `example.org`, RFC 2606); phone numbers in the 555-0100 to 555-0199 range set aside for fiction (verified against the primary source in P3, see `docs/legal/obligations.md`); no real customer data (PA-06). Wording about booking, cancellation and waitlist rules must match the approved RULE-nn text exactly.
 
 | ID | Page / section / type | Content needed | Source (client / factory / existing site) | Owner | Status (missing / draft / approved) | Due | Notes (alt text, licence, legal review) |
 |---|---|---|---|---|---|---|---|

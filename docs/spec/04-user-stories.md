@@ -396,7 +396,7 @@ AC-17.3  Given Ana is signed in
          Then My bookings asks her to sign in
 ```
 
-## US-18 [Must] As ROLE-customer, I want to book a seat in a class, so that my place is secured without phoning the studio. Traces: FR-26, FR-29, FR-30, FR-31, FR-32, FR-47, RULE-02, RULE-03, RULE-04, RULE-19, Q-11
+## US-18 [Must] As ROLE-customer, I want to book a seat in a class, so that my place is secured without phoning the studio. Traces: FR-26, FR-29, FR-30, FR-31, FR-32, FR-47, FR-94, RULE-02, RULE-03, RULE-04, RULE-19, Q-11
 
 **Rules → examples**
 - RULE-02 one seat per customer per class; RULE-03 open until start; RULE-19 confirmed email; FR-32 warning after cancel-by.
@@ -430,6 +430,11 @@ AC-18.7  Given Ana presses Book twice within 2 seconds
 AC-18.8  Given Ana is signed in as a customer
          When she submits a booking for "Pinch pots" naming Ben as the customer
          Then it is refused and Ben holds no booking for "Pinch pots"
+AC-18.9  Given Ana has booked "Pinch pots"
+         When her "Booking confirmed" email arrives
+         Then its sender name is the studio's name and its subject contains "Booking confirmed" and "Pinch pots"
+         And its body holds only the booking details, the cancel-by time and the studio's contact details
+         And its footer shows the studio's name and postal address
 ```
 
 ## US-19 [Must] As ROLE-customer, I want the last seat to go to exactly one person, so that nobody is turned away at the studio door. Traces: FR-27, FR-28, RULE-01, NFR-03
@@ -539,6 +544,32 @@ AC-23.2  Given it is Sat 16 Jan 2027 10:00:00
 AC-23.3  Given Ana is signed in as a customer
          When she sends a staff cancellation for Ben's booking
          Then access is refused and Ben's booking stays Confirmed
+```
+
+## US-40 [Must] As ROLE-visitor, I want the privacy notice, terms of booking and accessibility statement to say exactly how my data, my bookings and accessibility problems are handled, so that I can decide whether to sign up and book. Traces: FR-91, FR-92, FR-93, NFR-23, RULE-04, RULE-08, RULE-10, ASSUMPTION-31, ASSUMPTION-32 (added at P3 from `docs/legal/obligations.md`)
+
+**Rules → examples**
+- The texts restate the approved rules and data map; they never promise more than the app does.
+  - Terms: "Pinch pots", Sat 16 Jan 2027 10:00 AM EST → "you can cancel online until Fri 15 Jan 2027, 10:00 AM EST; after that, call the studio".
+  - Privacy notice: the retention row for bookings says "24 months after the class, then anonymised" (RULE-17).
+- Must pass before sign-up goes live (slice 2), because the privacy notice is linked at sign-up (NFR-23).
+
+**Acceptance criteria**
+```gherkin
+AC-40.1  Given a visitor opens the privacy notice
+         When they read it
+         Then it has a section for each of: who we are and how to contact us; what we collect, why, on what basis and for how long; who receives it; no selling, sharing or tracking; cookies; your rights and how to use them; Do Not Track; changes; adults only
+         And it shows its effective date
+AC-40.2  Given a visitor opens the privacy notice
+         When they read the retention section
+         Then it gives 24 months for booking, waitlist and attendance records, 7 days for unconfirmed accounts, deletion after 24 months without sign-in or booking following a 30-day warning, 30 days for logs, email records and backups
+AC-40.3  Given a visitor opens the terms of booking
+         When they read them
+         Then they state that booking online costs nothing and the price is paid at the studio, one seat per customer per class, cancel online until 24 hours before the start with a worked example, later cancellations by phoning the studio, no fee for late cancellation or no-show, the waitlist closing 2 hours before the start, what happens when the studio cancels a class, and that no separate cooling-off period applies
+         And they contain no "void where prohibited" wording
+AC-40.4  Given a visitor opens the accessibility statement
+         When they read it
+         Then it names WCAG 2.2 AA, the date of the last accessibility test, known limitations, and the studio's email address and phone number for reporting a barrier with "We reply within 5 business days"
 ```
 
 ---

@@ -23,6 +23,7 @@ Draft order by the product analyst (P2, 2026-12-21); the product-owner agent re-
 | 13 | US-13 Copy a class | Should | S | Saves staff time on weekly repeats |
 | 14 | US-14 Delete an unused class | Should | S | Tidies mistakes; cancellation covers the rest |
 | **Slice 2: booking and cancellation** | | | | |
+| 14a | US-40 Legal page content (added P3) | Must | S | Privacy notice content must be complete before sign-up links to it (NFR-23); terms restate the approved rules; from `docs/legal/obligations.md` |
 | 15 | US-15 Sign up | Must | M | Customers must exist before booking |
 | 16 | US-16 Confirm email | Must | S | Booking requires a confirmed address (RULE-19) |
 | 17 | US-17 Customer sign-in with return to class | Must | S | Reuses US-02; adds the return path |
@@ -52,7 +53,7 @@ Draft order by the product analyst (P2, 2026-12-21); the product-owner agent re-
 | 39 | US-35 Change password | Should | S | Convenience; reset already covers recovery |
 
 ## Effort and MoSCoW share
-Units: S = 1, M = 2. Must = 52 units (33 stories), Should = 8 units (6 stories), Could = 0. Must share = **87%**, above the ~60% guideline. Reason for the deviation: the Must scope is the approved A0 scope (proposal §2), and the owner's answers (Q-04..Q-13) made rules more precise rather than adding optional features. The contingency is the estimate range (up to 21 sessions), not Should scope. Dropping all Shoulds saves about 13% of effort.
+Units: S = 1, M = 2. Must = 53 units (34 stories, incl. US-40 added at P3), Should = 8 units (6 stories), Could = 0. Must share = **87%**, above the ~60% guideline. Reason for the deviation: the Must scope is the approved A0 scope (proposal §2), and the owner's answers (Q-04..Q-13) made rules more precise rather than adding optional features. The contingency is the estimate range (up to 21 sessions), not Should scope. Dropping all Shoulds saves about 13% of effort.
 
 ## Note on slice 4 and the estimate
 The proposal plans 3 slices after slice 0. Privacy self-service and retention (US-25, US-36..US-39) were anticipated as risk R4 ("more work in WP1 and the slices") but not costed as a work package. They form a coherent fifth slice (about 1–1.5 sessions). Q-07 (class cancel and capacity), Q-04 (staff cancel) and Q-13 (staff booking) also add work to slices 2–3. Expected total moves from 14.6 to roughly 16–17 sessions: the top of the 12–17 range, inside the 21-session upper bound. The orchestrator should raise this before A1 (proposal §2: material changes are raised before A1). The alternative is to fold slice 4 into slices 2 and 3, which keeps the slice count and makes those slices larger.

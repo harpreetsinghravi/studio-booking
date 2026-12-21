@@ -166,6 +166,8 @@ Preliminary legal applicability (the register itself is `docs/legal/obligations.
 - **Cookies:** only strictly necessary ones (ASSUMPTION-13), so no consent banner is needed; stated in the privacy notice.
 
 ## Domain glossary (draft)
+Superseded by the glossary in `SRS.md` §1.3 (P3, 2026-12-21); kept here as the discovery record.
+
 | Term | Meaning | Not to be confused with |
 |---|---|---|
 | Studio | The single pottery studio running the classes (Q-10) | Room or wheel |

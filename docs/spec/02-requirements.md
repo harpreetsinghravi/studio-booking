@@ -2,6 +2,8 @@
 
 IDs never reused. Functional requirements use EARS patterns (requirements-expertise writing-requirements.md). P2, 2026-12-21. Every open question Q-01..Q-13 is answered by the owner (all defaults accepted, 2026-12-21); `Q-nn` references below are for traceability only. Assumptions: `assumptions.md`. Terms: glossary in `01-discovery.md` (statuses in `05-workflows.md`).
 
+P3 (SRS, 2026-12-21) added FR-91..FR-94 and NFR-26..NFR-28 for obligations in `docs/legal/obligations.md` that had no requirement yet; nothing else changed.
+
 "Staff" means ROLE-admin and ROLE-teacher. "Studio time" is America/New_York (Q-10). "Now" is the server's clock; the browser's clock never decides a deadline.
 
 ## Business requirements
@@ -152,6 +154,14 @@ Priority is MoSCoW. "Stories" lists the stories that implement and test each FR.
 | FR-89 | The system shall delete each Unconfirmed customer account 7 days after its sign-up. | Must | BR-08, RULE-19, ASSUMPTION-20 | US-39 |
 | FR-90 | The system shall show staff customers' personal data only on class rosters, waitlists and the customer search of FR-71, and shall provide no customer list or export. | Must | BR-08, Q-08 | US-22 |
 
+### Legal page content and email identification (added at P3 from `docs/legal/obligations.md`)
+| ID | Requirement (EARS) | Priority | Traces to | Stories |
+|---|---|---|---|---|
+| FR-91 | The system shall provide a privacy notice that states: the studio's identity and contact details; for each category of personal data (account, bookings and waitlist entries, attendance marks, email records, technical logs) its purpose, lawful basis and retention period; the recipients and processors; that no personal data is sold or shared and no tracking or advertising technology is used; which cookies are set and why; how a customer corrects, downloads and deletes their data in the app and how to make any other request; how the site responds to browser Do Not Track signals; how customers are told about material changes; that accounts are for adults 18 or older; and its effective date. | Must | BR-08, NFR-23, obligations L-01, L-08, L-13, L-28, L-33, L-39 | US-40 |
+| FR-92 | The system shall provide terms of booking that state: the studio's identity, address and contact details; that booking online costs nothing and the class price is paid at the studio; one seat per customer per class; the cancel-by rule with a worked example and that later cancellations go through the studio by phone; that no fee is charged for a late cancellation or a no-show; the waitlist and automatic-seat rules including the 2-hour cut-off; what happens when the studio cancels a class; and that no separate cooling-off period applies to a booking for a dated class; and that contain no blanket liability exclusion, sweeping indemnity or "void where prohibited" clause. | Must | BR-02, RULE-04..RULE-10, ASSUMPTION-32, obligations L-01, L-08, L-20, L-26, L-41 | US-40 |
+| FR-93 | The system shall provide an accessibility statement that states the target standard (WCAG 2.2 AA), the date and method of the last accessibility test, known limitations with workarounds, and the studio's email address and phone number for reporting a barrier with the reply time. | Must | BR-09, ASSUMPTION-31, obligations L-04, L-10, L-16 | US-40 |
+| FR-94 | The system shall send every email with a sender name that identifies the studio, a subject line that names the event and the class or account it concerns, a body limited to that event (no promotional content), and a footer with the studio's name and postal address. | Must | BR-11, ASSUMPTION-17, obligation L-03 | US-18 |
+
 ## Field rules
 | Field | Rule |
 |---|---|
@@ -225,3 +235,6 @@ Reference data set ("10× volumes"): 3,000 customer accounts, 8,000 classes, 72,
 | NFR-23 | Compliance | The privacy notice is shown (linked) on the sign-up form before an account is created and covers the GDPR Art. 13 items; privacy notice, terms and accessibility statement carry a "draft, needs legal review" note until a lawyer reviews them | Legal compliance checklist (P13) |
 | NFR-24 | Security (transport) | When served on any host other than localhost, all traffic uses HTTPS with HSTS (max-age ≥ 1 year) | Deploy-prep header test |
 | NFR-25 | Safety | Not applicable: the app controls no physical equipment and gives no health or safety instructions beyond class descriptions | n/a (stated) |
+| NFR-26 | Security (incident response; added P3) | The runbook contains (a) an information-security programme summary sized for a small business (NY GBL §899-bb): named security coordinator, risk review at every release (G9 security review), staff offboarding through FR-77, a check of every service provider before it receives personal data, and secure disposal per RULE-17, NFR-17 and NFR-28; and (b) a breach-response procedure: who decides, how affected accounts are identified, notice to affected people no later than 30 days after discovery (NY GBL §899-aa; sooner where another applicable law requires), regulator notices for New York (Attorney General, Department of State, State Police; consumer reporting agencies above 5,000 residents), New Jersey (State Police before customers) and California (Attorney General sample notice above 500 residents), the voluntary 72-hour GDPR standard (Q-10), and a customer message that asks people to change their password. Every item in (a) and (b) present; one tabletop run recorded with its date and findings | Release-audit document check (G10) + tabletop at deploy-prep |
+| NFR-27 | Privacy (sample data; added P3) | Every seed, fixture, demo, screenshot and documentation example uses fictional names, email addresses only on RFC 2606 reserved domains (example.com, example.net, example.org) and phone numbers only in 555-0100 to 555-0199; an automated scan of seed and fixture files and docs reports 0 exceptions | Automated scan in CI (G5) |
+| NFR-28 | Privacy (retention; added P3) | Email outbox entries, which hold recipient addresses, are deleted 30 days after they are sent or finally fail (ASSUMPTION-33) | Integration test |
