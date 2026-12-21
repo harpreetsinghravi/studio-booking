@@ -99,7 +99,7 @@ Nothing goes live in the committed pilot scope (proposal §2), so none of these 
 | Q-L3 | Does storing only salted adaptive password hashes change the NY (§899-aa), NJ or CA notice duty after a breach? | Assume notice is required |
 | Q-L4 | Re-check Michigan SB 359 and any new NY comprehensive privacy law at launch time | Neither in force on 2026-12-21 |
 | Q-L5 | Do NY Child Data Protection Act device age signals (§899-ii) require handling in an adults-only service? | No handling planned; watch AG rule-making |
-| Q-L6 | Review the privacy notice, terms of booking and accessibility statement drafts (incl. TCCWNA and GBL §349 wording) | Drafted from the legal pack templates at P13 |
+| Q-L6 | Review the privacy notice, terms of booking and accessibility statement drafts (incl. TCCWNA and GBL §349 wording) | Drafted from the legal pack templates in slice 2 with US-40 (FR-91..FR-93), before sign-up is built, because sign-up links to the privacy notice (NFR-23). P13 (documenting) only re-checks the drafts against the built app and the compliance checklist |
 
 ## Processors / service providers
 | Vendor | Purpose | Data | Location / transfer mechanism | Agreement in place |

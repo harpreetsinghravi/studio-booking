@@ -169,3 +169,15 @@ decisions:
     answer: "Yes: Admin and Teacher can book a seat or waitlist place for an existing customer account"
     agree: true
     resolved_at: "2026-12-21T18:36:25Z"
+  - id: A1-approval
+    category: A1-approval
+    question: "Approve A1 (requirements + stack/hosting)?"
+    agent: spec-critic
+    prediction: approve
+    confidence: 0.8
+    reversibility: easy
+    impact: high
+    predicted_at: "2026-12-21T19:12:47Z"
+    answer: null
+    agree: null
+    resolved_at: null

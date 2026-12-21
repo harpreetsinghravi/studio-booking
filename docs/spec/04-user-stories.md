@@ -187,7 +187,7 @@ AC-07.2  Given the legal texts are drafts
          Then the page shows a note that the text is a draft awaiting legal review
 ```
 
-## US-08 [Must] As ROLE-teacher or ROLE-admin, I want to create a class, so that customers can see and book it. Traces: FR-54, FR-55, FR-56, RULE-13, Q-12
+## US-08 [Must] As ROLE-teacher or ROLE-admin, I want to create a class, so that customers can see and book it. Traces: FR-54, FR-55, FR-56, FR-95, RULE-13, Q-12
 
 **Rules → examples**
 - RULE-13 single session, future start, field rules; teacher from Active staff.
@@ -215,9 +215,15 @@ AC-08.5  Given Mira is creating a class and a deactivated staff member exists
 AC-08.6  Given Ana is signed in as a customer
          When she submits a new class to the system
          Then it is refused and no class is created
+AC-08.7  Given Mira is creating a class
+         When she enters the start Sun 14 Mar 2027 at 2:30 AM, a time skipped when clocks go forward
+         Then nothing is saved and the start shows "This time doesn't exist on Sun 14 Mar 2027 because clocks go forward at 2:00 AM. Choose another time."
+AC-08.8  Given Mira is creating a class
+         When she enters the start Sun 7 Nov 2027 at 1:30 AM, a time that happens twice when clocks go back
+         Then nothing is saved and the start shows "This time happens twice on Sun 7 Nov 2027 because clocks go back at 2:00 AM. Choose another time."
 ```
 
-## US-09 [Must] As ROLE-visitor, I want to see the upcoming class schedule with seats left, so that I can decide what to book without contacting the studio. Traces: FR-01, FR-02, FR-03, FR-06, FR-07, RULE-01, RULE-15, Q-10
+## US-09 [Must] As ROLE-visitor, I want to see the upcoming class schedule with seats left, so that I can decide what to book without contacting the studio. Traces: FR-01, FR-02, FR-03, FR-06, FR-07, NFR-29, RULE-01, RULE-15, Q-10
 
 **Rules → examples**
 - RULE-15 classes from now on, start order; leave at start. RULE-01 seats left.
@@ -245,6 +251,10 @@ AC-09.5  Given no class starts later than now
 AC-09.6  Given any public page is shown
          When a visitor looks at it
          Then a notice says the studio, classes and people are sample data
+AC-09.7  Given go-live has not been approved (A4) and the indexing setting is at its default
+         When the schedule, a class details page, a legal page, an API endpoint, a static file and a page that does not exist are requested
+         Then every response carries the header "X-Robots-Tag: noindex"
+         And robots.txt, if present, does not disallow any of those addresses
 ```
 
 ## US-10 [Must] As ROLE-visitor, I want to see a class's details, so that I know what it is, when it ends, what it costs at the studio and until when I could cancel. Traces: FR-05, FR-06, ASSUMPTION-05
@@ -282,7 +292,7 @@ AC-11.4  Given Ana is signed in as a customer
          Then access is refused
 ```
 
-## US-12 [Must] As ROLE-teacher or ROLE-admin, I want to edit a class, so that I can fix details or reschedule it before anyone books. Traces: FR-58, FR-59, FR-60, RULE-10, Q-07
+## US-12 [Must] As ROLE-teacher or ROLE-admin, I want to edit a class, so that I can fix details or reschedule it before anyone books. Traces: FR-58, FR-59, FR-60, FR-95, RULE-10, Q-07
 
 **Rules → examples**
 - Title, description, teacher, price any time before start, no emails. Start and duration only with no Confirmed booking and no Waiting entry.
@@ -318,6 +328,9 @@ AC-13.1  Given "Wheel throwing basics" exists
 AC-13.2  Given Mira copied a class
          When she saves without a start
          Then nothing is saved and the start shows it is required
+AC-13.3  Given Ana is signed in as a customer
+         When she requests the copy of "Wheel throwing basics" (the prefilled new-class data)
+         Then access is refused and no class data is returned
 ```
 
 ## US-14 [Should] As ROLE-teacher or ROLE-admin, I want to delete a class nobody has ever booked, so that mistakes don't clutter the schedule. Traces: FR-65, FR-66, Q-07
@@ -330,6 +343,9 @@ AC-14.1  Given "Pinch pots" has never had a booking or waitlist entry
 AC-14.2  Given "Pinch pots" had one booking that was later cancelled
          When Mira tries to delete it
          Then it is refused and she is offered to cancel the class instead
+AC-14.3  Given "Pinch pots" has never had a booking or waitlist entry and Ana is signed in as a customer
+         When she submits a deletion of "Pinch pots"
+         Then it is refused and "Pinch pots" is still on the schedule
 ```
 
 ---
@@ -636,6 +652,9 @@ AC-26.7  Given Eve is signed in with an Unconfirmed account and "Pinch pots" is 
 AC-26.8  Given Ana is signed in as a customer and "Pinch pots" is full
          When she submits a waitlist join naming Ben as the customer
          Then it is refused and Ben holds no Waiting entry for "Pinch pots"
+AC-26.9  Given a full class starts Sun 14 Mar 2027 at 4:00 AM EDT, so its promotion cut-off is 1:00 AM EST (2 elapsed hours before)
+         When Ben asks to join its waitlist at Sun 14 Mar 2027 1:00:00 AM EST
+         Then it is refused with "The waitlist for this class has closed."
 ```
 
 ## US-27 [Must] As ROLE-customer, I want to leave a waitlist, so that I'm not given a seat I no longer want. Traces: FR-43, RULE-06
@@ -653,7 +672,7 @@ AC-27.3  Given Ben holds a Waiting entry
          Then she gets "Not found" and Ben's entry stays Waiting
 ```
 
-## US-28 [Must] As ROLE-customer on a waitlist, I want to get a freed seat automatically, so that I don't have to watch the schedule. Traces: FR-36, FR-44, FR-48, FR-53, RULE-07, RULE-09, NFR-04, Q-05, Q-06
+## US-28 [Must] As ROLE-customer on a waitlist, I want to get a freed seat automatically, so that I don't have to watch the schedule. Traces: FR-36, FR-44, FR-48, FR-53, RULE-07, RULE-08, RULE-09, NFR-04, Q-05, Q-06
 
 **Rules → examples**
 - RULE-07 freed seat → earliest Waiting entry in the same operation; RULE-09 promoted after the 24-hour mark → cancel by the cut-off.
@@ -685,9 +704,16 @@ AC-28.6  Given "Wheel throwing basics" is full, Ana is #1, and it is Tue 12 Jan 
 AC-28.7  Given the email service is failing when Ana is promoted
          When the promotion happens
          Then Ana still holds the Confirmed booking and the email is retried
+AC-28.8  Given "Wheel throwing basics" is full and Ana is #1
+         When Mira's cancellation of Cara's booking is stored at Tue 12 Jan 2027 16:29:59
+         Then Ana holds a Confirmed booking and her entry is Promoted
+AC-28.9  Given "Wheel throwing basics" is full and Ana is #1
+         When Mira's cancellation of Cara's booking is stored at Tue 12 Jan 2027 16:30:00
+         Then nobody is promoted, the class shows "1 seat left"
+         And by 16:35 Ana's entry is Not promoted and was never Promoted
 ```
 
-## US-29 [Must] As ROLE-customer on a waitlist, I want to know when the waitlist closes without a seat for me, so that I can make other plans. Traces: FR-45, FR-46, FR-50, RULE-08, Q-05, Q-06
+## US-29 [Must] As ROLE-customer on a waitlist, I want to know when the waitlist closes without a seat for me, so that I can make other plans. Traces: FR-26, FR-29, FR-45, FR-46, FR-50, RULE-08, Q-05, Q-06
 
 **Acceptance criteria**
 ```gherkin
@@ -701,6 +727,10 @@ AC-29.2  Given the "Wheel throwing basics" waitlist closed and Cara's booking wa
 AC-29.3  Given Ana's entry became Not promoted
          When she opens My bookings
          Then the entry appears under past items as "Waitlist closed, no seat"
+AC-29.4  Given Ana is #1 on the "Wheel throwing basics" waitlist, a seat came free at Tue 12 Jan 2027 16:31, and the waitlist-closure job has not yet run
+         When Ana books the free seat at 16:31
+         Then she holds a Confirmed booking and her entry is Not promoted
+         And she receives a "Booking confirmed" email and no "No seat came free" email
 ```
 
 ## US-30 [Must] As ROLE-teacher, I want to change a class's capacity, so that I can add wheels or reduce places without overbooking. Traces: FR-61, FR-62, RULE-10, RULE-13, Q-07
@@ -785,6 +815,9 @@ AC-33.6  Given Ana is signed in as a customer
 AC-33.7  Given a started class has no Confirmed bookings
          When Mira opens its attendance
          Then she sees "Nobody was booked on this class"
+AC-33.8  Given a class started Tue 9 Mar 2027 at 6:30 PM EST and Ana held a Confirmed booking
+         When Mira marks Ana Attended at Tue 16 Mar 2027 6:30:00 PM EDT and then tries to change the mark at 6:30:01 PM EDT
+         Then the first mark is saved and the change is refused because the 7-day window has ended
 ```
 
 ---
@@ -819,6 +852,9 @@ AC-34.2  Given Ana opens that confirmation link within 24 hours
 AC-34.3  Given Ben has ben@example.com
          When Ana changes her email to ben@example.com
          Then it is refused with "This email address is already in use"
+AC-34.4  Given Ben is signed in
+         When he submits an email change for Ana's account
+         Then he gets "Not found", Ana's email is unchanged and no confirmation link is sent
 ```
 
 ## US-35 [Should] As ROLE-customer or staff member, I want to change my password, so that I can replace a weak or shared one. Traces: FR-25, FR-22
@@ -831,6 +867,9 @@ AC-35.1  Given Ana is signed in on two devices
 AC-35.2  Given Ana is signed in
          When she enters a wrong current password
          Then the change is refused and her password is unchanged
+AC-35.3  Given Ben is signed in
+         When he submits a password change for Ana's account
+         Then he gets "Not found" and Ana's password is unchanged
 ```
 
 ## US-36 [Must] As ROLE-customer, I want to download my data, so that I can see everything the studio holds about me. Traces: FR-82, FR-35, Q-09
@@ -848,7 +887,7 @@ AC-36.3  Given Ben is signed in
          Then he gets "Not found"
 ```
 
-## US-37 [Must] As ROLE-customer, I want to close my account, so that the studio no longer holds my personal data. Traces: FR-83, FR-84, FR-85, RULE-18, Q-09, Q-06
+## US-37 [Must] As ROLE-customer, I want to close my account, so that the studio no longer holds my personal data. Traces: FR-49, FR-83, FR-84, FR-85, RULE-18, Q-09, Q-06
 
 **Rules → examples**
 - RULE-18 future bookings cancelled regardless of cancel-by; entries Left; identity erased at once.
@@ -859,7 +898,7 @@ AC-36.3  Given Ben is signed in
 AC-37.1  Given Ana holds a Confirmed "Pinch pots" booking, Ben is #1 on its waitlist, and it is Fri 15 Jan 2027 18:00
          When Ana closes her account and re-enters her password
          Then her booking is Cancelled by customer and Ben holds a Confirmed booking
-         And Ana receives an "Account closed" email
+         And Ana receives an "Account closed" email and no separate "Booking cancelled" email
          And she is signed out and can't sign in again
 AC-37.2  Given Ana closed her account
          When staff open the roster of a past class she attended
@@ -885,16 +924,25 @@ AC-38.1  Given Ana attended a class that started on Tue 12 Jan 2027 18:30
 AC-38.2  Given Ana attended a class that started on Tue 12 Jan 2027 18:30
          When the daily retention run happens on Thu 11 Jan 2029
          Then that booking still shows Ana
+AC-38.3  Given Ana attended a class that started on Tue 12 Jan 2027 18:30
+         When the daily retention run happens on Fri 12 Jan 2029 at 03:00, before the 24 months have passed
+         Then that booking still shows Ana
+         And the next daily run, on Sat 13 Jan 2029, removes the link to Ana
 ```
 
-## US-39 [Must] As ROLE-customer, I want unused accounts deleted after a warning, so that my data doesn't stay forever if I stop coming. Traces: FR-87, FR-88, FR-89, RULE-17, RULE-19, Q-09, ASSUMPTION-20
+## US-39 [Must] As ROLE-customer, I want unused accounts deleted after a warning, so that my data doesn't stay forever if I stop coming. Traces: FR-87, FR-88, FR-89, FR-96, RULE-17, RULE-19, Q-09, ASSUMPTION-20
+
+**Rules → examples**
+- RULE-17 activity = email confirmation, a sign-in, or a booking created for the account by anyone (customer, staff, promotion), dated when the booking is made.
+  - Last activity Mon 1 Feb 2027 → warning Mon 1 Jan 2029 → closed Wed 31 Jan 2029 unless there is activity first.
+  - Warned Ana is booked by Mira on Mon 15 Jan 2029 → warning cleared, account and booking kept.
 
 **Acceptance criteria**
 ```gherkin
 AC-39.1  Given Ana last signed in and last booked on Mon 1 Feb 2027
          When the daily run happens on Mon 1 Jan 2029
-         Then Ana receives "Your account will be deleted on Wed 31 Jan 2029 unless you sign in"
-AC-39.2  Given Ana was warned on Mon 1 Jan 2029 and has not signed in
+         Then Ana receives "Your account will be deleted on Wed 31 Jan 2029 unless you sign in or book a class"
+AC-39.2  Given Ana was warned on Mon 1 Jan 2029 and has had no activity since
          When the daily run happens on Wed 31 Jan 2029
          Then her account is closed as in US-37 and she receives an "Account closed" email
 AC-39.3  Given Ana was warned on Mon 1 Jan 2029 and signed in on Fri 5 Jan 2029
@@ -903,4 +951,11 @@ AC-39.3  Given Ana was warned on Mon 1 Jan 2029 and signed in on Fri 5 Jan 2029
 AC-39.4  Given Eve signed up on Mon 4 Jan 2027 and never confirmed her email
          When the daily run happens on Mon 11 Jan 2027
          Then Eve's account no longer exists
+AC-39.5  Given Ana was warned on Mon 1 Jan 2029 and has not signed in since
+         And Mira booked Ana into a class on Sat 3 Feb 2029 on Mon 15 Jan 2029
+         When the daily run happens on Wed 31 Jan 2029
+         Then Ana's account stays Active with no deletion date and her booking stays Confirmed
+AC-39.6  Given Ana's last sign-in was on Mon 1 Feb 2027 and that day she booked a class taking place on Sat 1 May 2027
+         When the daily run happens on Mon 1 Jan 2029
+         Then Ana receives the deletion warning, because a booking counts from when it was made, not from its class date
 ```

@@ -37,10 +37,10 @@ Patterns from the factory UX catalogue (ux-patterns: list, detail, form, setting
 | Set your password (staff) | Staff invited; first admin | US-01, US-03 |
 | Booking confirmed | Customer or staff booking | US-18, US-24 |
 | You have a seat | Promotion from the waitlist | US-28, US-30 |
-| Booking cancelled | Customer or staff cancellation | US-21, US-23 |
-| No seat came free | Waitlist closed at the cut-off | US-29 |
+| Booking cancelled | Customer or staff cancellation; not sent for cancellations caused by account closure (FR-49) | US-21, US-23 |
+| No seat came free | Waitlist closed at the cut-off; not sent to a customer who booked the class after the cut-off (FR-50) | US-29 |
 | Class cancelled | Studio cancels a class | US-31 |
-| Account will be deleted | 23 months inactive | US-39 |
+| Account will be deleted | 23 months since the last activity (RULE-17); says "unless you sign in or book a class" | US-39 |
 | Account closed | Customer closure or inactivity closure | US-37, US-39 |
 
 Staff accounts receive only the set-password and password-reset emails (ASSUMPTION-24); no booking notifications (FR-52).

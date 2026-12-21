@@ -4,7 +4,7 @@ IEEE 29148-inspired. No TBDs in Must scope; NFRs quantified.
 
 | | |
 |---|---|
-| Version | 1.0 for A1 · 2026-12-21 · product analyst (P3) |
+| Version | 1.1 for A1 · 2026-12-21 · product analyst (P3; A1 fix round 1 after the spec-critic, `.factory/reports/product-analyst-a1-fixes.md`) |
 | Status | Draft for the spec-critic and approval A1 |
 | Approved scope | Proposal (A0 approved 2026-12-21), `docs/client/proposal.md` |
 | How to read it | This document consolidates and points. The requirement text lives in one place only: business, functional and non-functional requirements and business rules in `02-requirements.md`, roles in `03-roles-permissions.md`, stories and acceptance criteria in `04-user-stories.md`, state models in `05-workflows.md`, screens in `06-screens.md`. Where this document and those files disagree, those files win and this document is corrected. |
@@ -40,7 +40,8 @@ This is the project's single glossary (ubiquitous language). It supersedes the d
 |---|---|---|
 | Studio | The single pottery studio running the classes, in New York City (Q-10) | Room, wheel |
 | Studio time | America/New_York local time, used for every displayed and computed time, always shown with its zone abbreviation (EST/EDT) (FR-06, ASSUMPTION-15) | The viewer's local time |
-| Now | The server's clock; the browser's clock never decides a deadline (NFR-06) | Device time |
+| Now | The server's clock; the browser's clock never decides a deadline (NFR-06). For a change, the time read once by the transaction that stores it (time rule 1, `02-requirements.md`) | Device time |
+| Elapsed / calendar time | Offsets in hours and minutes count real elapsed time (24 h, 2 h, durations, link lifetimes); offsets in days and months end at the same local studio time on the target date (7 days, 30 days, 23 and 24 months). Time rules 2–3, ASSUMPTION-35 | Each other across a DST change |
 | Visitor | Anyone using the site without signing in (ROLE-visitor) | Customer |
 | Customer | An adult (18+) with a customer account (ROLE-customer) | Staff |
 | Staff | Studio people using the back office: admin and teachers | Operator |
@@ -49,7 +50,7 @@ This is the project's single glossary (ubiquitous language). It supersedes the d
 | Operator | The factory owner, who installs, updates, backs up and hosts the app outside it; no in-app role (PA-02) | Admin |
 | System | Scheduled jobs and automatic actions (promotion, waitlist closure, retention runs); recorded as actor "system" (NFR-14) | A role |
 | Class | One scheduled session with title, description, start, duration, teacher, capacity and optional price (RULE-13); status Scheduled or Cancelled; "Started" is derived (start ≤ now) | Course (several sessions; out of scope, Q-12) |
-| Class start (T) | The date and time the class begins, in studio time | Time a booking was made |
+| Class start (T) | The date and time the class begins, in studio time; must exist exactly once in studio time, so the DST-skipped and DST-repeated local hours are refused (FR-95) | Time a booking was made |
 | Capacity | Maximum number of Confirmed bookings for a class, 1–30 | Seats left |
 | Seat | One place in a class for one customer | Booking |
 | Seats left | Capacity minus Confirmed bookings, never below 0 (RULE-01) | Waitlist length |
@@ -64,12 +65,13 @@ This is the project's single glossary (ubiquitous language). It supersedes the d
 | Waitlist entry | One customer's place on a waitlist; status Waiting, Promoted, Left, Not promoted (UI "Waitlist closed, no seat"), Cancelled by studio | Booking |
 | Waitlist position | 1-based rank of a Waiting entry by join time | |
 | Promotion | Automatic conversion of the earliest Waiting entry into a Confirmed booking when a seat frees before the cut-off, in the same operation (RULE-07) | Staff booking for a customer |
-| Promotion cut-off | T − 2 hours: promotion stops and the waitlist closes (RULE-08) | Cancel-by time |
+| Promotion cut-off | T − 2 elapsed hours: promotion stops and the waitlist closes; from then a Waiting entry no longer blocks its customer from booking a free seat (RULE-08) | Cancel-by time |
 | Roster | Staff view of a class's Confirmed customers (name, email, phone, booking time) and its waitlist (RULE-11) | Schedule |
 | Attendance mark | Staff record of Attended or No-show for one Confirmed booking, settable from T until T + 7 days (RULE-12) | Booking status |
-| Attendance window | T to T + 7 days, both ends included | |
+| Attendance window | T to the same local studio time 7 calendar days later, both ends included (RULE-12) | |
 | No-show | A Confirmed customer marked as not attending; no automatic consequence and no fee (ASSUMPTION-12, ASSUMPTION-32) | Late cancellation |
-| Customer account status | Unconfirmed (signed up, email not confirmed; can sign in, can't book) · Active · Warned (Active with a pending deletion date after 23 months of inactivity) · Closed (identity erased) · Deleted (Unconfirmed account removed after 7 days) | Staff account status |
+| Customer account status | Unconfirmed (signed up, email not confirmed; can sign in, can't book) · Active · Warned (Active with a pending deletion date after 23 months without activity; any activity clears it, FR-96) · Closed (identity erased) · Deleted (Unconfirmed account removed after 7 days) | Staff account status |
+| Activity (customer account) | The email confirmation, a sign-in by the customer, or a booking created for the account by anyone (customer, staff, promotion), dated when the booking is made (RULE-17, ASSUMPTION-36) | A class taking place |
 | Staff account status | Invited (set-password link sent) · Active · Deactivated (permanent; email and password erased, name kept) | |
 | Confirmation link / reset link / set-password link | Single-use emailed links valid 24 hours / 60 minutes / 72 hours; a new link supersedes older ones (ASSUMPTION-21) | |
 | Account closure | Customer-initiated (password re-entered) or inactivity-triggered end of an account: future bookings cancelled, entries Left, identity erased (RULE-18) | Deactivation (staff) |
@@ -108,7 +110,7 @@ Full matrix (37 capabilities × 4 roles, every cell decided): `03-roles-permissi
 - **Pilot (committed scope):** runs only on the owner's Mac (Apple silicon) with one `docker compose up`, configured by environment variables, with no paid or external service (NFR-21, PA-01). Emails go to a local test mailbox (ASSUMPTION-14).
 - **Later (not committed):** one small VPS at about $6–10 a month, as a separate cost decision with approval A4 (PA-01, proposal §5). HTTPS with HSTS is then required (NFR-24).
 - **Clients:** latest two major versions of Chrome, Edge, Firefox and Safari on desktop, Safari on iOS, Chrome on Android; 320–1440 px wide (NFR-19).
-- **Stack:** chosen at P3b by the architect and approved at A1. The idea brief's coverage check names the supported pack `angular-spring-postgres` (PA-04). `stack.lock.yaml` is written in slice 0; NFR-22's coverage figures are copied in from the pack's gate contract then.
+- **Stack:** chosen at P3b by the architect and approved at A1. The idea brief's coverage check names the supported pack `angular-spring-postgres` (PA-04). `stack.lock.yaml` is written in slice 0. NFR-22's coverage figures are already copied from the pack's gate contract (A1 fix round 1); slice 0 confirms they are unchanged.
 
 ### 2.4 Constraints
 | Constraint | Source |
@@ -190,11 +192,13 @@ Every assumption, with its impact (high: data model or core workflow; medium: a 
 | ASSUMPTION-32 | No fee for late cancellation or no-show; terms say so (P3) | low |
 | ASSUMPTION-33 | Email outbox entries deleted 30 days after sent or final failure (P3) | low |
 | ASSUMPTION-34 | Small business: < 10 staff, revenue far below $1 million, no data revenue, no EU/UK marketing; the legal thresholds rest on it (P3) | medium |
+| ASSUMPTION-35 | Hours are elapsed time, days and months calendar time; DST-skipped or repeated class starts refused (A1 fix round 1) | low |
+| ASSUMPTION-36 | Inactivity "activity" = email confirmation, sign-in, or a booking made for the account by anyone, dated when made (A1 fix round 1) | low |
 
 **Dependencies:** stack and hosting decision (P3b, A1); visual direction and studio identity (A2, ASSUMPTION-16); content drafts C-01..C-21 (`content-inventory.md`); pack #1's first GitHub CI run (proposal R2).
 
 ## 3. Functional requirements
-94 FRs (85 Must, 9 Should) in `02-requirements.md`, grouped by feature below. Each FR lists its stories; each story lists its ACs. Business rules RULE-01..RULE-20 (with boundary examples) and field rules are in `02-requirements.md`; time windows per class are in `05-workflows.md` ("Time cut-offs per class").
+96 FRs (87 Must, 9 Should) in `02-requirements.md`, grouped by feature below. The time rules at the top of `02-requirements.md` (one server time per write; elapsed hours; calendar days and months; class starts that exist once) apply to every FR. Each FR lists its stories; each story lists its ACs. Business rules RULE-01..RULE-20 (with boundary examples) and field rules are in `02-requirements.md`; time windows per class are in `05-workflows.md` ("Time cut-offs per class").
 
 | # | Feature | FRs | Stories | Key rules | Screens | Slice |
 |---|---|---|---|---|---|---|
@@ -205,37 +209,37 @@ Every assumption, with its impact (high: data model or core workflow; medium: a 
 | 3.5 | Cancellation | FR-36..FR-39 | US-20, US-21, US-23, US-28 | RULE-04, RULE-05, RULE-09 | SCR-02, SCR-08, SCR-13 | 2 |
 | 3.6 | Waitlist and promotion | FR-40..FR-46 | US-26..US-29 | RULE-06..RULE-09 | SCR-01, SCR-02, SCR-08 | 3 |
 | 3.7 | Notifications (email) | FR-47..FR-53, FR-94 | US-18, US-21, US-23, US-24, US-28, US-29, US-31, US-37 | Q-06 | (emails, `06-screens.md`) | 2–4 |
-| 3.8 | Staff: classes | FR-54..FR-66 | US-08, US-11..US-14, US-30, US-31 | RULE-10, RULE-13 | SCR-11, SCR-12 | 1, 3 |
+| 3.8 | Staff: classes | FR-54..FR-66, FR-95 | US-08, US-11..US-14, US-30, US-31 | RULE-10, RULE-13 | SCR-11, SCR-12 | 1, 3 |
 | 3.9 | Staff: rosters, attendance, booking for customers | FR-67..FR-72 | US-22, US-24, US-32, US-33 | RULE-11, RULE-12, RULE-16 | SCR-13, SCR-14 | 2, 3 |
 | 3.10 | Staff accounts | FR-73..FR-81 | US-01..US-05 | RULE-20 | SCR-07, SCR-15, SCR-16 | 0 |
-| 3.11 | Privacy and retention | FR-82..FR-90 | US-22, US-36..US-39 | RULE-17, RULE-18 | SCR-09 (jobs have no UI) | 4 |
+| 3.11 | Privacy and retention | FR-82..FR-90, FR-96 | US-22, US-36..US-39 | RULE-17, RULE-18 | SCR-09 (jobs have no UI) | 4 |
 
 Stateful entities and their transitions (who may trigger each, side effects): class, booking, waitlist entry, attendance mark, customer account, staff account, in `05-workflows.md`. Concurrency: the seat check, the write and any promotion are atomic per class (FR-27, FR-44, NFR-03, NFR-04).
 
 ## 4. Non-functional requirements
-28 NFRs in `02-requirements.md`, each with a number and a verification method.
+29 NFRs in `02-requirements.md`, each with a number and a verification method.
 
 | Characteristic | NFRs | Key figures | Verified by |
 |---|---|---|---|
 | Performance | NFR-01, NFR-02 | API reads p95 < 500 ms, writes p95 < 800 ms at 50 virtual users on 2 vCPU/4 GB with 10× data; LCP ≤ 2.5 s, INP ≤ 200 ms, CLS ≤ 0.1 | G8 load test, Lighthouse |
-| Functional correctness (concurrency, time) | NFR-03, NFR-04, NFR-06 | 20 simultaneous last-seat requests → 1 Confirmed, 50 runs; 200 mixed operations × 20 runs keep all invariants; −1 s/0 s/+1 s at every boundary incl. DST 14 Mar and 7 Nov 2027 | Concurrency tests, unit tests |
+| Functional correctness (concurrency, time) | NFR-03, NFR-04, NFR-06 | 20 simultaneous last-seat requests → 1 Confirmed, 50 runs; 200 mixed operations (incl. staff cancel, account closure, class cancellation and the cut-off job racing promotion) × 20 runs keep all invariants (incl. nothing Confirmed or Waiting on a Cancelled class, one terminal status per entry); cut-off judged on the committing transaction's server time; −1 s/0 s/+1 s at every boundary incl. DST 14 Mar and 7 Nov 2027 | Concurrency tests, unit tests |
 | Reliability | NFR-05, NFR-07, NFR-08, NFR-09 | Double submit within 2 s = one change; RPO ≤ 24 h, RTO ≤ 2 h; ≥ 5 email retries over 24 h; waitlist closure ≤ 5 min after cut-off; missed jobs run ≤ 5 min after start-up | API/E2E tests, restore drill, integration tests |
 | Security | NFR-10..NFR-14, NFR-24, NFR-26 | NIST SP 800-63B-4 passwords (15–64, blocklist ≥ 10,000, adaptive hash); secure cookies, CSRF, 60 min idle/12 h sessions; 5 failures/15 min per email and 30/15 min per IP; authz-negative test per restricted cell; audit actor and time; HTTPS + HSTS ≥ 1 year off localhost; security programme and breach procedure in the runbook | Unit, API and security tests (G4/G9), release audit (G10), tabletop |
-| Privacy | NFR-15..NFR-17, NFR-27, NFR-28 | No third-party origins, CSP self only, strictly necessary cookies; logs without PII, 30 days; erased data gone from backups ≤ 30 days; sample data on reserved ranges (0 exceptions); outbox 30 days | E2E network check, log test, restore drill, CI scan, integration test |
+| Privacy | NFR-15..NFR-17, NFR-27..NFR-29 | No third-party origins, CSP self only, strictly necessary cookies; logs without PII, 30 days; erased data gone from backups ≤ 30 days; sample data on reserved ranges (0 exceptions); outbox 30 days; 100% of responses carry `X-Robots-Tag: noindex` until A4, robots.txt blocks nothing | E2E network check, log test, restore drill, CI scan, integration test, header test (AC-09.7) |
 | Interaction capability (accessibility, learnability) | NFR-18, NFR-20 | WCAG 2.2 AA: 0 axe violations in every state, keyboard-only key journeys, SC 4.1.3, 2.5.8, reflow at 320 px; UAT tasks without help, schedule → confirmed booking ≤ 5 min | G7 + manual VoiceOver, UAT script |
 | Compatibility | NFR-19 | Browsers and widths in §2.3 | Playwright browser projects |
 | Flexibility | NFR-21 | One `docker compose up`, env vars only, no paid or external service | Deploy-prep rehearsal |
-| Maintainability | NFR-22 | 0 module-boundary violations; coverage thresholds from the pack's gate contract (copied here in slice 0 from `stack.lock.yaml`) | G3 |
-| Compliance | NFR-23 | Privacy notice linked on sign-up before an account exists; legal pages marked draft until a lawyer reviews them | Legal compliance checklist (P13) |
+| Maintainability | NFR-22 | 0 module-boundary violations; backend line coverage ≥ 70% overall and ≥ 80% per service class; frontend statements and lines ≥ 70%, branches and functions ≥ 60%, ≥ 80% lines per store/service file (pack #1 gate contract) | G2, G3, G4 |
+| Compliance | NFR-23 | Privacy notice linked on sign-up before an account exists; legal pages marked draft until a lawyer reviews them; drafts written in slice 2 (US-40), re-checked at P13 | E2E in slice 2; legal compliance checklist re-check (P13) |
 | Safety | NFR-25 | Not applicable: no physical equipment, no health or safety instructions beyond class descriptions | Stated |
 
 ### 4.1 Data retention
 | Data | Kept | Then | Source |
 |---|---|---|---|
-| Active customer account | While used; a warning email after 23 months with no sign-in and no booking | Closed 30 days after the warning unless the customer signs in (identity erased) | FR-87, FR-88, RULE-17 |
+| Active customer account | While used; a warning email 23 months after the last activity (email confirmation, sign-in, or a booking made for the account by anyone) | Closed 30 days after the warning unless there is activity first (identity erased) | FR-87, FR-88, FR-96, RULE-17 |
 | Unconfirmed customer account | 7 days after sign-up | Deleted | FR-89, ASSUMPTION-20 |
 | Closed customer account | — | Name, email, phone and password erased at closure; past records kept without identity | FR-83, FR-84, RULE-18 |
-| Bookings, waitlist entries, attendance marks (incl. their audit actor) | 24 months after the class start, with identity | Anonymised by the daily run; counts kept | FR-86, NFR-14 |
+| Bookings, waitlist entries, attendance marks (incl. their audit actor) | 24 calendar months after the class start, with identity | Anonymised by the first daily run after that moment; counts kept | FR-86, NFR-14 |
 | Staff account after deactivation | Name only, kept on that staff member's classes (Q-09) | Email and password erased at deactivation | FR-77, ASSUMPTION-28 |
 | Classes | No limit; they hold no customer data (Q-09) | — | Q-09 |
 | Confirmation, reset and set-password links | Until used, superseded or expired (≤ 72 h) | Unusable; removed with the account | FR-12..14, FR-20, FR-74 |
@@ -251,7 +255,7 @@ Candidate entities for the architect's data model (P4); the architect decides na
 
 | Entity | Key attributes | PII | Volume (Q-03 yearly → 10× reference set, NFR-01) |
 |---|---|---|---|
-| Customer account | id; name; email (unique ignoring case); phone (optional); password hash; status; 18+ confirmed at; created at; last sign-in at; last booking at; inactivity warning sent at; deletion due date | contact, credential | ≤ 300 → 3,000 |
+| Customer account | id; name; email (unique ignoring case); phone (optional); password hash; status; 18+ confirmed at; created at; email confirmed at; last sign-in at; last booking created at; inactivity warning sent at; deletion due date | contact, credential | ≤ 300 → 3,000 |
 | Staff account | id; name; email (erased at deactivation); password hash; role (Admin, Teacher); status | contact, credential | 2 → 20 |
 | Link token | account; purpose (confirm email, reset, set password, change email); token hash; created; expires; used or superseded at | credential (linked to an account) | transient |
 | Session | id; account; created; last activity | linked to an account | transient |
@@ -299,15 +303,15 @@ From the approved proposal (A0) and the owner's decisions; any of these needs a 
 Non-blocking items for A1:
 | # | Item | Owner | When |
 |---|---|---|---|
-| 1 | Estimate: slice 4 (privacy self-service and retention, ~1–1.5 sessions) plus Q-04/Q-07/Q-13 additions move the expected total from 14.6 to ~16–17 sessions (`backlog.md` note). P3 adds US-40 (size S) and a runbook section (NFR-26, WP8): no material change | Orchestrator raises before A1 | A1 |
+| 1 | Estimate: the three-point re-estimate per work package (`backlog.md`, "Re-estimate for A1") gives an expected **17.7 sessions** (E ± 2σ ≈ 15–20; summed-σ upper bound ≈ 26), against 14.6 (12–17, upper bound 21) at A0. Drivers: slice 4 (privacy self-service and retention) as its own package, and the Q-04/Q-07/Q-13 additions to slices 0–3. The Must share (87%) is the owner's decision together with this figure | Orchestrator raises in the A1 question | A1 |
 | 2 | Every ASSUMPTION-nn is `open` until the owner confirms it at A1 | Owner | A1 |
-| 3 | Stack and hosting (P3b); NFR-22 coverage figures once `stack.lock.yaml` exists | Architect | P3b / slice 0 |
+| 3 | Stack and hosting (P3b, `docs/design/stack-decision.md`); slice 0 confirms NFR-22's figures (already copied from the pack's gate contract) against `stack.lock.yaml` | Architect | Slice 0 |
 | 4 | Lawyer questions Q-L1..Q-L6 (`docs/legal/obligations.md`): block go-live (A4), not A1, because nothing goes live in the committed scope | Studio owner's lawyer | Before A4 |
-| 5 | Copy the legal pack's compliance checklist to `docs/legal/compliance-checklist.md` | Factory (legal) | Design/documenting |
+| 5 | Legal pages: the privacy notice, terms of booking and accessibility statement are drafted in **slice 2** with US-40 (FR-91..FR-93), before sign-up is built (NFR-23). The legal pack's compliance checklist is copied to `docs/legal/compliance-checklist.md` at design (P4). P13 (documenting) only re-checks the drafts and the checklist against the built app | Factory (legal) | Slice 2; P4; P13 |
 | 6 | PA-09 (local UAT environment) and PA-10 (owner time) remain ⚠️ | Orchestrator | UAT plan |
 
 ## 9. Traceability summary
-QA owns the full matrix (`traceability.md`, from slice 0). Counts: 11 BR · 94 FR (85 Must, 9 Should) · 28 NFR · 20 RULE · 4 ROLE · 40 US (34 Must, 6 Should) · 173 AC · 17 SCR · 34 ASSUMPTION + 10 PA · 48 legal register rows.
+QA owns the full matrix (`traceability.md`, from slice 0). Counts (after A1 fix round 1): 11 BR · 96 FR (87 Must, 9 Should) · 29 NFR · 20 RULE · 4 ROLE · 40 US (34 Must, 6 Should) · 188 AC · 17 SCR · 36 ASSUMPTION + 10 PA · 48 legal register rows.
 
 **BR → FR** (every BR has at least one FR):
 | BR | FRs |
@@ -316,10 +320,10 @@ QA owns the full matrix (`traceability.md`, from slice 0). Counts: 11 BR · 94 F
 | BR-02 Book and cancel self-service | FR-09..FR-11, FR-15, FR-19, FR-26, FR-33, FR-34, FR-37, FR-92 |
 | BR-03 Never above capacity | FR-27, FR-28, FR-62 |
 | BR-04 Fair automatic waitlist | FR-03, FR-40, FR-44, FR-61 |
-| BR-05 Staff manage classes | FR-54, FR-55, FR-57..FR-59, FR-63, FR-64 |
+| BR-05 Staff manage classes | FR-54, FR-55, FR-57..FR-59, FR-63, FR-64, FR-95 |
 | BR-06 Rosters and attendance | FR-57, FR-67..FR-69 |
 | BR-07 Staff help phone and late customers | FR-39, FR-71, FR-72 |
-| BR-08 Privacy for US, EU, UK customers | FR-08, FR-16..FR-18, FR-20..FR-25, FR-35, FR-82..FR-84, FR-86..FR-91 (+ NFR-10..NFR-17, NFR-23, NFR-24, NFR-26..NFR-28) |
+| BR-08 Privacy for US, EU, UK customers | FR-08, FR-16..FR-18, FR-20..FR-25, FR-35, FR-82..FR-84, FR-86..FR-91, FR-96 (+ NFR-10..NFR-17, NFR-23, NFR-24, NFR-26..NFR-29) |
 | BR-09 WCAG 2.2 AA | FR-08, FR-93 (+ NFR-18) |
 | BR-10 Staff-only back office, owner manages staff | FR-15, FR-73..FR-78, FR-81 |
 | BR-11 Customers emailed about every change | FR-47..FR-51, FR-53, FR-85, FR-94 |
@@ -330,10 +334,10 @@ QA owns the full matrix (`traceability.md`, from slice 0). Counts: 11 BR · 94 F
 - [x] No `blocking` question unanswered or unwaived
 - [x] Every BR → ≥ 1 FR; every FR → ≥ 1 US; every US → ≥ 1 AC
 - [x] Every role in the permission matrix; every cell decided
-- [x] Every Must US with role- or owner-restricted data has an authorisation-negative AC (US-40 is public content: none needed)
+- [x] Every Must US with role- or owner-restricted data has an authorisation-negative AC (US-40 is public content: none needed); since A1 fix round 1 the Should stories US-13, US-14, US-34 and US-35 have one too
 - [x] Every stateful entity has a workflow diagram
 - [x] Every screen maps to ≥ 1 US; every US with UI maps to a screen (US-40 → SCR-10)
-- [x] Every NFR has a number and a verification method (NFR-22 takes its figures from the pack gate contract in slice 0; NFR-25 is stated N/A)
-- [x] Every assumption has an ID and impact and is listed in the SRS (§2.6: PA-01..10, ASSUMPTION-01..34). This closes the item P2 left open
+- [x] Every NFR has a number and a verification method (NFR-22's figures copied from the pack #1 gate contract; NFR-25 is stated N/A)
+- [x] Every assumption has an ID and impact and is listed in the SRS (§2.6: PA-01..10, ASSUMPTION-01..36). This closes the item P2 left open
 - [x] Every story passes INVEST; all are size S or M (≤ one agent session)
 - [x] Product Goal has measurable outcomes (O1–O4); every Must story traces to an impact (US-40 → "Customer as data subject")
