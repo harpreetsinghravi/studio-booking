@@ -33,11 +33,15 @@ class PasswordLinks {
         this.clock = clock;
     }
 
+    /** A link that can no longer do anything for its account answers INVALID, whatever became of the token. */
     @Transactional(readOnly = true)
     LinkCheckResponse check(String token) {
+        var now = clock.instant();
         return tokens.find(token)
-                .map(found ->
-                        new LinkCheckResponse(found.stateAt(clock.instant()), found.getPurpose(), found.getExpiresAt()))
+                .flatMap(found -> accounts.findById(found.getAccountId())
+                        .filter(account -> !isDead(account, found.getPurpose(), found.stateAt(now)))
+                        .map(account ->
+                                new LinkCheckResponse(found.stateAt(now), found.getPurpose(), found.getExpiresAt())))
                 .orElseGet(LinkCheckResponse::invalid);
     }
 
@@ -56,17 +60,14 @@ class PasswordLinks {
         var link = tokens.findForUpdate(token).orElseThrow(() -> linkProblem(LinkState.INVALID));
         var now = clock.instant();
         var state = link.stateAt(now);
+        // Before the token's own state: "a newer link was sent" would be untrue for a deactivated account.
+        if (isDead(account, link.getPurpose(), state)) {
+            throw linkProblem(LinkState.INVALID);
+        }
         if (state != LinkState.VALID) {
             throw linkProblem(state);
         }
-        // The status each purpose needs. Anything else means the account moved on: an old invitation can never
-        // activate a deactivated account. Confirmation links have their own endpoint (later increment).
-        var required = switch (link.getPurpose()) {
-            case SET_PASSWORD -> AccountStatus.INVITED;
-            case RESET_PASSWORD -> AccountStatus.ACTIVE;
-            case CONFIRM_EMAIL, CHANGE_EMAIL -> throw linkProblem(LinkState.INVALID);
-        };
-        if (account.getStatus() != required) {
+        if (link.getPurpose() != LinkPurpose.SET_PASSWORD && link.getPurpose() != LinkPurpose.RESET_PASSWORD) {
             throw linkProblem(LinkState.INVALID);
         }
         passwordPolicy.check("newPassword", newPassword);
@@ -77,6 +78,23 @@ class PasswordLinks {
             account.resetPassword(hash);
         }
         link.consume(now);
+    }
+
+    /**
+     * True if no newer link could help: the account is deactivated, or the link is still unused but the account's
+     * status no longer fits its purpose (an invitation never activates an account that moved on). Confirmation
+     * links have their own endpoint (later increment).
+     */
+    private static boolean isDead(Account account, LinkPurpose purpose, LinkState state) {
+        if (account.getStatus() == AccountStatus.DEACTIVATED) {
+            return true;
+        }
+        return state == LinkState.VALID
+                && switch (purpose) {
+                    case SET_PASSWORD -> account.getStatus() != AccountStatus.INVITED;
+                    case RESET_PASSWORD -> account.getStatus() != AccountStatus.ACTIVE;
+                    case CONFIRM_EMAIL, CHANGE_EMAIL -> false;
+                };
     }
 
     static BusinessRuleException linkProblem(LinkState state) {

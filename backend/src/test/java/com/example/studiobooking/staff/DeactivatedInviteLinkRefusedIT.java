@@ -19,7 +19,10 @@ import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.web.servlet.client.RestTestClient;
 import org.springframework.transaction.support.TransactionTemplate;
 
-/** OI-4: an invitation link never activates an account that was deactivated. */
+/**
+ * OI-4: an invitation link never activates an account that was deactivated, and the answer doesn't send its holder
+ * looking for a newer email (R-7).
+ */
 @HttpIntegrationTest
 @TestPropertySource(properties = "app.login.ip-limit=100000")
 class DeactivatedInviteLinkRefusedIT {
@@ -89,9 +92,9 @@ class DeactivatedInviteLinkRefusedIT {
         var answer =
                 visitor.post("/api/v1/auth/password-sets", Map.of("token", token, "newPassword", "kiln-glaze-22xq"));
 
-        assertThat(check.json().get("state").asString()).isEqualTo("SUPERSEDED");
+        assertThat(check.json().get("state").asString()).isEqualTo("INVALID");
         assertThat(answer.status()).isEqualTo(422);
-        assertThat(answer.json().get("type").asString()).endsWith("/link-superseded");
+        assertThat(answer.json().get("type").asString()).endsWith("/link-invalid");
         assertThat(accounts.statusOf(id)).isEqualTo("DEACTIVATED");
     }
 }

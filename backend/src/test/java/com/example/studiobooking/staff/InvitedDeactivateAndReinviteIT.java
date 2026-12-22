@@ -91,6 +91,12 @@ class InvitedDeactivateAndReinviteIT {
         var visitor = new ApiSession(client).fetchCsrf();
         var newToken = tx.execute(status -> outbox.latestToken(email));
         assertThat(newToken).isNotEqualTo(oldToken);
+        var old = visitor.post("/api/v1/auth/link-checks", Map.of("token", oldToken));
+        assertThat(old.json().get("state").asString()).isEqualTo("INVALID");
+        var refused =
+                visitor.post("/api/v1/auth/password-sets", Map.of("token", oldToken, "newPassword", "kiln-glaze-22xq"));
+        assertThat(refused.status()).isEqualTo(422);
+        assertThat(refused.json().get("type").asString()).endsWith("/link-invalid");
         assertThat(visitor.post(
                                 "/api/v1/auth/password-sets",
                                 Map.of("token", newToken, "newPassword", "kiln-glaze-22xq"))
