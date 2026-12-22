@@ -3,6 +3,7 @@ package com.example.studiobooking.config;
 import com.example.studiobooking.auth.AccountSessionFilter;
 import com.example.studiobooking.auth.SessionAccounts;
 import com.example.studiobooking.common.error.ProblemSecurityHandlers;
+import com.example.studiobooking.common.security.LongPasswordEncoder;
 import java.time.Clock;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnBooleanProperty;
 import org.springframework.context.annotation.Bean;
@@ -12,7 +13,6 @@ import org.springframework.http.HttpMethod;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
-import org.springframework.security.crypto.factory.PasswordEncoderFactories;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.context.DelegatingSecurityContextRepository;
@@ -114,9 +114,12 @@ class SecurityConfig {
                 new RequestAttributeSecurityContextRepository(), new HttpSessionSecurityContextRepository());
     }
 
-    /** bcrypt by default; the {id} prefix lets us upgrade the algorithm later (rehash on login). */
+    /**
+     * bcrypt, pre-hashed above its 72-byte input (ADR-008); the {id} prefix lets us upgrade the algorithm later
+     * (rehash on login).
+     */
     @Bean
     PasswordEncoder passwordEncoder() {
-        return PasswordEncoderFactories.createDelegatingPasswordEncoder();
+        return new LongPasswordEncoder();
     }
 }
