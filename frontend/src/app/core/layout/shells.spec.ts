@@ -33,7 +33,21 @@ function setup(user: { name: string; role: 'ADMIN' | 'TEACHER' } | null) {
   return auth;
 }
 
+/** Follows the skip link; returns whether the browser would still have navigated (it must not: `<base href="/">`). */
+function followSkipLink(root: HTMLElement): boolean {
+  document.body.append(root);
+  return root.querySelector('a.skip-link')!.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+}
+
 describe('PublicShell (G1)', () => {
+  it('skips to the main content without leaving the page', async () => {
+    setup(null);
+    const fixture = TestBed.createComponent(PublicShell);
+    await fixture.whenStable();
+    expect(followSkipLink(fixture.nativeElement)).toBe(false);
+    expect(document.activeElement?.id).toBe('main');
+  });
+
   it('renders skip link, demo notice, header, main and footer in order (FR-07)', async () => {
     setup(null);
     const fixture = TestBed.createComponent(PublicShell);
@@ -129,5 +143,7 @@ describe('OfficeShell (G2)', () => {
     const root = fixture.nativeElement as HTMLElement;
     expect(root.querySelector('a.skip-link')?.getAttribute('href')).toBe('#main-content');
     expect(root.querySelector('main#main-content')).not.toBeNull();
+    expect(followSkipLink(root)).toBe(false);
+    expect(document.activeElement?.id).toBe('main-content');
   });
 });

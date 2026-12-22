@@ -14,6 +14,9 @@ const LINK_PROBLEMS: Readonly<Record<string, LinkState>> = {
   'link-invalid': 'INVALID',
 };
 
+/** Shape of an emailed token in the API contract (LinkCheckRequest.token). */
+const TOKEN = /^[A-Za-z0-9_-]{43,64}$/;
+
 export interface PasswordRefusal {
   /** Set when the server refused the link itself (it changed state since the page loaded). */
   readonly link?: LinkState;
@@ -32,9 +35,9 @@ export class SetPasswordStore {
   readonly purpose = this.#purpose.asReadonly();
   readonly isStaffLink = computed(() => this.#purpose() === 'SET_PASSWORD');
 
-  /** Posts the token to `/auth/link-checks`; a missing token is answered INVALID without a request. */
+  /** Posts the token to `/auth/link-checks`; a missing or malformed (e.g. truncated) token is answered INVALID without a request. */
   async check(token: string | null): Promise<void> {
-    if (!token) {
+    if (!token || !TOKEN.test(token)) {
       this.#purpose.set(null);
       this.#status.set('INVALID');
       return;

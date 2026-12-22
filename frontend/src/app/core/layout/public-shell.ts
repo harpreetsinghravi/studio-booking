@@ -4,6 +4,7 @@ import { AuthStore } from '../auth/auth-store';
 import { StudioStore } from '../studio/studio-store';
 import { focusHeadingOnNavigation } from './focus-heading-on-navigation';
 import { ShellState } from './shell-state';
+import { skipToMain } from './skip-to-main';
 
 /** G1: public shell. Skip link, demo notice, header, main, footer with the studio's contact details. */
 @Component({
@@ -16,6 +17,7 @@ export class PublicShell {
   protected readonly auth = inject(AuthStore);
   protected readonly studio = inject(StudioStore);
   protected readonly state = inject(ShellState);
+  protected readonly skipToMain = skipToMain;
   readonly #router = inject(Router);
 
   constructor() {

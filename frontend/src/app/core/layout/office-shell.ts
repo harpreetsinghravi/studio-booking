@@ -11,6 +11,7 @@ import { AuthStore } from '../auth/auth-store';
 import { StudioStore } from '../studio/studio-store';
 import { focusHeadingOnNavigation } from './focus-heading-on-navigation';
 import { OFFICE_NAV } from './nav-items';
+import { skipToMain } from './skip-to-main';
 
 /** Handset (navigation.md §2): below 860px the side navigation becomes a drawer. */
 const HANDSET = '(max-width: 859.98px)';
@@ -35,6 +36,7 @@ const ROLE_LABEL = { ADMIN: 'Admin', TEACHER: 'Teacher', CUSTOMER: 'Customer' } 
 export class OfficeShell {
   protected readonly auth = inject(AuthStore);
   protected readonly studio = inject(StudioStore);
+  protected readonly skipToMain = skipToMain;
   readonly #router = inject(Router);
 
   protected readonly isHandset = toSignal(

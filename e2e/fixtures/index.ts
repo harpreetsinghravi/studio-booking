@@ -32,6 +32,9 @@ export const test = base.extend<Fixtures & Options>({
         await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
         await Promise.all(document.getAnimations().map((animation) => animation.finished));
       });
+      // A Material snackbar holds its content in an aria-hidden wrapper for its first 150 ms, then moves it into the
+      // live region. Scan after the move; a wrapper that stays hidden fails here.
+      await expect(target.locator('.mat-mdc-snack-bar-label > [aria-hidden="true"]')).toHaveCount(0);
       const results = await new AxeBuilder({ page: target }).withTags(WCAG_TAGS).analyze();
       const summary = results.violations.map(
         (v) => `${v.id} (${v.impact}): ${v.help} → ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`,
