@@ -45,6 +45,12 @@ class AccountLookupFailureIT {
         assertThat(answer.json().get("type").asString()).endsWith("/internal-error");
         assertThat(answer.json().get("correlationId").asString())
                 .isEqualTo(answer.headers().getFirst("X-Correlation-Id"));
+        // Written from inside the security chain, so it carries the same headers as every other API answer.
+        assertThat(answer.headers().getCacheControl()).contains("no-store");
+        assertThat(answer.headers().getFirst("X-Content-Type-Options")).isEqualTo("nosniff");
+        assertThat(answer.headers().getFirst("X-Frame-Options")).isEqualTo("DENY");
+        assertThat(answer.headers().getFirst("Content-Security-Policy"))
+                .isEqualTo("default-src 'none'; frame-ancestors 'none'");
 
         org.mockito.Mockito.reset(sessionAccounts);
         assertThat(browser.get("/api/v1/auth/me").status()).isEqualTo(200);

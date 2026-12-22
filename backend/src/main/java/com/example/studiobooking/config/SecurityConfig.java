@@ -19,10 +19,10 @@ import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.context.DelegatingSecurityContextRepository;
 import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
 import org.springframework.security.web.context.RequestAttributeSecurityContextRepository;
-import org.springframework.security.web.context.SecurityContextHolderFilter;
 import org.springframework.security.web.context.SecurityContextRepository;
 import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
 import org.springframework.security.web.csrf.CsrfTokenRepository;
+import org.springframework.security.web.header.HeaderWriterFilter;
 import org.springframework.web.servlet.HandlerExceptionResolver;
 
 /**
@@ -74,9 +74,10 @@ class SecurityConfig {
                         .denyAll()
                         .anyRequest()
                         .denyAll())
-                // Account re-read per request: epoch, 12 h limit, role reload (ADR-004 §5).
-                .addFilterAfter(
-                        new AccountSessionFilter(sessionAccounts, clock, errors), SecurityContextHolderFilter.class)
+                // Account re-read per request: epoch, 12 h limit, role reload (ADR-004 §5). After the header writer, so
+                // the error it answers itself when the lookup fails carries the security headers; before CSRF and
+                // authorization, which must see the current account.
+                .addFilterAfter(new AccountSessionFilter(sessionAccounts, clock, errors), HeaderWriterFilter.class)
                 // Security 7 SPA preset (CookieCsrfTokenRepository.withHttpOnlyFalse + SpaCsrfTokenRequestHandler),
                 // with our repository bean so the login controller rotates the same cookie.
                 .csrf(csrf -> csrf.spa().csrfTokenRepository(csrfTokenRepository))
