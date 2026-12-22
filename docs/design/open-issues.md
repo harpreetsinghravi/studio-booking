@@ -36,3 +36,7 @@ The contract is frozen at A2; settle these when it is next changed.
 |---|---|---|---|---|
 | OI-B1 | SpotBugs | `backend/spotbugs-exclude.xml` excludes `UWF_UNWRITTEN_FIELD` for `Account.deactivatedAt` because nothing in Java writes it yet | Remove the exclusion when deactivation writes the field, and check SpotBugs passes | 0b |
 | OI-B2 | QA F-05, code review | A session changed in another tab is noticed only when a call is refused | Re-read the session when the tab regains focus | 2a/2b |
+| OI-B3 | QA Q3-N05 (F-38) | Long set-password heading words overflow at 320 px with 200% text | Let headings wrap inside words when they must (`overflow-wrap`) | 0b |
+| OI-B4 | Product owner, NFR-18 | No person has checked the app with a screen reader | VoiceOver pass by a named person (owner to name) | before M3 |
+| OI-B5 | Product owner | Reviews ran in Chromium only | Nightly run covers Firefox, WebKit and the mobile project; run it by hand once per slice until then | slice 0 |
+| OI-B6 | Product owner | AC-01.2 and AC-01.4 restarts are simulated in integration tests | Restart the real stack once with an Active admin | 0b |

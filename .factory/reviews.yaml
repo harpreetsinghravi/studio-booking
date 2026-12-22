@@ -2,9 +2,9 @@
 slices:
   - slice: 0a
     author: "a0e3788530b8f54da,a6402dd943a909362,orchestrator"
-    round: 1
+    round: 2
     started: "2026-12-22T16:28:19Z"
-    closed: null
+    closed: "2026-12-22T17:30:16Z"
     skipped_kinds: []
     findings:
       - id: F-1
@@ -265,22 +265,24 @@ slices:
         severity: major
         summary: "QA A-01 Focus barely visible on Material buttons, nav links and the password toggle (at most 1.42:1)"
         where: .factory/reports/manual-a11y-slice-0a.md A-01
-        status: fixed
+        status: closed
         fixer: a208fb07d5296d26a
-        verified_by: null
+        verified_by: a912a7e8677a6668c
         at: "2026-12-22T16:45:07Z"
         fixed_at: "2026-12-22T16:55:09Z"
+        verified_at: "2026-12-22T17:13:06Z"
       - id: F-23
         round: 1
         reviewer: a11y
         severity: major
         summary: QA A-02 Invite dialog actions cut off and unreachable at 320x256
         where: .factory/reports/manual-a11y-slice-0a.md A-02
-        status: fixed
+        status: closed
         fixer: a208fb07d5296d26a
-        verified_by: null
+        verified_by: a912a7e8677a6668c
         at: "2026-12-22T16:45:07Z"
         fixed_at: "2026-12-22T16:55:09Z"
+        verified_at: "2026-12-22T17:13:06Z"
       - id: F-24
         round: 1
         reviewer: code
@@ -311,11 +313,12 @@ slices:
         severity: minor
         summary: "QA F-09, A-03 to A-08 Accessibility minors"
         where: .factory/reports/manual-a11y-slice-0a.md
-        status: fixed
+        status: closed
         fixer: a208fb07d5296d26a
-        verified_by: null
+        verified_by: a912a7e8677a6668c
         at: "2026-12-22T16:45:07Z"
         fixed_at: "2026-12-22T16:55:09Z"
+        verified_at: "2026-12-22T17:13:06Z"
       - id: F-27
         round: 1
         reviewer: security
@@ -346,41 +349,121 @@ slices:
         severity: major
         summary: D2-N1 Screen-reader progress text is visible on the page and stays (cdk-visually-hidden has no styles)
         where: "sign-in-wrong, sign-in-locked, set-password-done (0a-r2)"
-        status: fixed
+        status: closed
         fixer: a208fb07d5296d26a
-        verified_by: null
+        verified_by: a8b25059b17ef2932
         at: "2026-12-22T16:59:04Z"
         fixed_at: "2026-12-22T17:03:48Z"
+        verified_at: "2026-12-22T17:07:04Z"
       - id: F-30
         round: 1
         reviewer: design
         severity: minor
         summary: "D2-N2..N6 Double error report, skeleton sizes, hint indent and size, office button height 40px, merged expired-link copy"
         where: .factory/reports/review-0a-design.md round 1
-        status: fixed
+        status: closed
         fixer: a208fb07d5296d26a
-        verified_by: null
+        verified_by: a8b25059b17ef2932
         at: "2026-12-22T16:59:05Z"
         fixed_at: "2026-12-22T17:03:48Z"
+        verified_at: "2026-12-22T17:07:05Z"
       - id: F-31
         round: 1
         reviewer: code
         severity: minor
         summary: "N-3 Invite dialog closes silently on a csrf-token 403: the invitation looks sent but isn't"
         where: features/admin/invite-staff-dialog.ts
-        status: fixed
+        status: closed
         fixer: a208fb07d5296d26a
-        verified_by: null
+        verified_by: a554b27f658fa7c97
         at: "2026-12-22T16:59:52Z"
         fixed_at: "2026-12-22T17:03:48Z"
+        verified_at: "2026-12-22T17:06:50Z"
       - id: F-32
         round: 1
         reviewer: code
         severity: minor
         summary: N-4 Sign-in reported as failed when only the CSRF refresh after it failed
         where: "core/auth/auth-store.ts:55"
-        status: fixed
+        status: closed
         fixer: a208fb07d5296d26a
-        verified_by: null
+        verified_by: a554b27f658fa7c97
         at: "2026-12-22T16:59:52Z"
         fixed_at: "2026-12-22T17:03:48Z"
+        verified_at: "2026-12-22T17:06:50Z"
+      - id: F-33
+        round: 1
+        reviewer: design
+        severity: minor
+        summary: "D3-1 Role help text still ~12px; use the 14/20 field hint style"
+        where: features/admin/invite-staff-dialog.scss .role-help
+        status: closed
+        fixer: a208fb07d5296d26a
+        verified_by: a8b25059b17ef2932
+        at: "2026-12-22T17:07:05Z"
+        fixed_at: "2026-12-22T17:21:44Z"
+        verified_at: "2026-12-22T17:23:30Z"
+      - id: F-34
+        round: 2
+        reviewer: a11y
+        severity: major
+        summary: "Q2-N01 Invite dialog buttons unreachable at 320x640 with 200% text"
+        where: .factory/reports/manual-a11y-slice-0a.md
+        status: closed
+        fixer: a208fb07d5296d26a
+        verified_by: a912a7e8677a6668c
+        at: "2026-12-22T17:13:06Z"
+        fixed_at: "2026-12-22T17:21:44Z"
+        verified_at: "2026-12-22T17:30:15Z"
+      - id: F-35
+        round: 2
+        reviewer: a11y
+        severity: minor
+        summary: "Q2-N02 Office header Sign out off screen at 320 px with 200% text"
+        where: .factory/reports/manual-a11y-slice-0a.md
+        status: closed
+        fixer: a208fb07d5296d26a
+        verified_by: a912a7e8677a6668c
+        at: "2026-12-22T17:13:06Z"
+        fixed_at: "2026-12-22T17:21:44Z"
+        verified_at: "2026-12-22T17:30:15Z"
+      - id: F-36
+        round: 2
+        reviewer: a11y
+        severity: minor
+        summary: Q2-N03 Page title does not match the page after set-password success and on the offline page
+        where: .factory/reports/manual-a11y-slice-0a.md
+        status: closed
+        fixer: a208fb07d5296d26a
+        verified_by: a912a7e8677a6668c
+        at: "2026-12-22T17:13:06Z"
+        fixed_at: "2026-12-22T17:21:44Z"
+        verified_at: "2026-12-22T17:30:15Z"
+      - id: F-37
+        round: 2
+        reviewer: a11y
+        severity: minor
+        summary: "Q2-N04 Password toggle moves focus to the field, so a second Enter submits"
+        where: .factory/reports/manual-a11y-slice-0a.md
+        status: closed
+        fixer: a208fb07d5296d26a
+        verified_by: a912a7e8677a6668c
+        at: "2026-12-22T17:13:07Z"
+        fixed_at: "2026-12-22T17:21:44Z"
+        verified_at: "2026-12-22T17:30:15Z"
+      - id: F-38
+        round: 2
+        reviewer: a11y
+        severity: minor
+        summary: "Q3-N05 Long heading words overflow; carried to 0b"
+        where: "set-password headings, 320 px at 200% text"
+        status: open
+        fixer: null
+        verified_by: null
+        at: "2026-12-22T17:30:15Z"
+    reviewed_by:
+      - gates
+      - code
+      - security
+      - design
+      - a11y

@@ -1,10 +1,14 @@
 import { defineConfig, devices } from '@playwright/test';
 
+// A run clears its output folder: the visual run has its own, so traceability still finds the E2E results.
+const RESULTS = process.env['VISUAL'] ? 'test-results/visual' : 'test-results';
+
 /**
  * G7: browser flows from acceptance criteria + accessibility. The stack is started by `scripts/gate.sh e2e`
  * (docker compose --profile full), not by Playwright. PRs run Chromium; nightly adds Firefox, WebKit and mobile.
  */
 export default defineConfig({
+  outputDir: RESULTS,
   testDir: '.',
   testMatch: ['tests/**/*.spec.ts', 'setup/*.setup.ts'],
   fullyParallel: true,
@@ -15,9 +19,9 @@ export default defineConfig({
   workers: process.env['CI'] ? 2 : undefined,
   reporter: [
     ['list'],
-    ['html', { open: 'never' }],
-    ['junit', { outputFile: 'test-results/junit.xml' }],
-    ['json', { outputFile: 'test-results/results.json' }], // read by scripts/lib/traceability.mjs
+    ['html', { open: 'never', outputFolder: process.env['VISUAL'] ? 'playwright-report/visual' : 'playwright-report' }],
+    ['junit', { outputFile: `${RESULTS}/junit.xml` }],
+    ['json', { outputFile: `${RESULTS}/results.json` }], // read by scripts/lib/traceability.mjs
   ],
   use: {
     baseURL: process.env['E2E_BASE_URL'] ?? 'http://localhost:8080',

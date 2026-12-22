@@ -38,6 +38,11 @@ const add = (id, test, status) => {
   evidence.get(id).push({ test, status });
 };
 
+// Without this, lost E2E results would only show as a matrix with backend tests, and the gate could still pass.
+if (existsSync('e2e/playwright.config.ts') && !existsSync(PLAYWRIGHT)) {
+  console.log(`${PLAYWRIGHT} not found: run the E2E gate first (or a later run cleared its results).`);
+  process.exit(1);
+}
 if (existsSync(PLAYWRIGHT)) {
   const walk = (suite, file) => {
     for (const spec of suite.specs ?? []) {
