@@ -107,13 +107,19 @@ a.mat-mdc-list-item.mat-mdc-list-item:focus-visible,
 }
 
 // One 16px gap between a dialog's title and whatever follows it, whether or not a <form> wraps the content (Material's
-// own rule only matches an adjacent sibling).
-.mat-mdc-dialog-title.mat-mdc-dialog-title {
+// own rule only matches an adjacent sibling). The surface class outranks Material's styles, which load later.
+.mat-mdc-dialog-surface .mat-mdc-dialog-title.mat-mdc-dialog-title {
   padding-bottom: var(--space-4);
 }
 
-.mat-mdc-dialog-content.mat-mdc-dialog-content {
+.mat-mdc-dialog-surface .mat-mdc-dialog-content.mat-mdc-dialog-content {
   padding-top: 0;
+}
+
+// A busy dialog shows its bar along the top edge: out of the flow, so nothing moves and it underlines no text.
+.mat-mdc-dialog-surface .mat-mdc-progress-bar.dialog-progress {
+  position: absolute;
+  inset: 0 0 auto;
 }
 
 // Handsets: dialog actions stack in DOM order (safe choice first) at full width, 44px, 12px apart; the secondary

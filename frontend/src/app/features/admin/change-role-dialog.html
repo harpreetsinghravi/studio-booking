@@ -13,6 +13,8 @@
       />
     } @else if (deactivated()) {
       <p role="status">{{ name }} has been deactivated, so their role can’t be changed.</p>
+    } @else if (blocked()) {
+      <!-- The reason above is all there is to say. -->
     } @else if (current()) {
       <span id="change-role-label" class="role-label">Role</span>
       <mat-radio-group
@@ -29,12 +31,18 @@
     }
 
     @if (account.isLoading() || roleForm().submitting()) {
-      <mat-progress-bar mode="indeterminate" [attr.aria-label]="account.isLoading() ? 'Loading' : 'Saving'" />
+      <mat-progress-bar
+        class="dialog-progress"
+        mode="indeterminate"
+        [attr.aria-label]="account.isLoading() ? 'Loading' : 'Saving'"
+      />
     }
   </mat-dialog-content>
   <mat-dialog-actions align="end">
     @if (deactivated()) {
       <button matButton="filled" type="button" (click)="closeDeactivated()">Close</button>
+    } @else if (blocked()) {
+      <button matButton type="button" mat-dialog-close>Close</button>
     } @else {
       <button #dismiss matButton type="button" mat-dialog-close>
         {{ roleForm().submitting() ? 'Close' : 'Cancel' }}

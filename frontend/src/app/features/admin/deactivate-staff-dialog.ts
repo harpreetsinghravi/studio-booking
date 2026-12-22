@@ -45,7 +45,7 @@ export interface DeactivateStaffData {
         </div>
       }
       @if (busy()) {
-        <mat-progress-bar mode="indeterminate" aria-label="Deactivating" />
+        <mat-progress-bar class="dialog-progress" mode="indeterminate" aria-label="Deactivating" />
       }
     </mat-dialog-content>
     <mat-dialog-actions align="end">

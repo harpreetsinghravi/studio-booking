@@ -106,16 +106,17 @@ describe('ChangeRoleDialog', () => {
     expect(ref.close).toHaveBeenCalled();
   });
 
-  it('refuses the only admin’s own change and allows another try (AC-05.2)', async () => {
+  it('leaves only the reason and "Close" after the only admin’s own change is refused (AC-05.2)', async () => {
     await open('a2', { ...account, role: 'ADMIN' });
     store.changeRole.mockRejectedValue(refused(422, 'last-admin'));
     await choose('Teacher');
     await save();
     expect(summary()).toContain('You’re the only admin. Make someone else an admin first.');
-    // Nothing under the refusal says that saving this choice would work.
-    expect(element.querySelector('#change-role-consequence')?.textContent?.trim()).toBe('');
-    await save();
-    expect(store.changeRole).toHaveBeenCalledTimes(2);
+    expect(element.querySelector('mat-radio-group')).toBeNull();
+    expect([...element.querySelectorAll('mat-dialog-actions button')].map((b) => b.textContent?.trim())).toEqual([
+      'Close',
+    ]);
+    expect(store.apply).not.toHaveBeenCalled();
   });
 
   it('leaves the page after removing your own admin role, without re-reading the list', async () => {

@@ -75,13 +75,11 @@ export class ChangeRoleDialog {
   /** Follows the account: a newer version replaces the choice, so that it is made against what is shown. */
   protected readonly model = linkedSignal(() => ({ role: this.current()?.role ?? this.data.account.role }));
   protected readonly roleForm = form(this.model);
-  /** The role whose saving was refused because it would leave no admin. */
-  readonly #refusedAsLastAdmin = signal<StaffRole | null>(null);
+  /** Refused because it would leave no admin: trying again cannot help, so only the reason and "Close" remain. */
+  protected readonly blocked = signal(false);
   protected readonly consequence = computed(() => {
     const role = this.model().role;
     const current = this.current()?.role;
-    // Under that refusal, what the choice "will" do would contradict it.
-    if (role === this.#refusedAsLastAdmin()) return '';
     if (current && role === current) {
       return `Current role: ${ROLE_LABELS[current]}. Admins can also manage staff accounts.`;
     }
@@ -134,7 +132,6 @@ export class ChangeRoleDialog {
       return;
     }
     this.refusal.set(null);
-    this.#refusedAsLastAdmin.set(null);
     await this.#submit(this.model, this.roleForm, 'Saving…', async () => {
       try {
         await this.#done(await this.#store.changeRole(current, role, etag, this.isSelf));
@@ -187,7 +184,7 @@ export class ChangeRoleDialog {
       this.#store.accounts.reload();
       return 'This account no longer exists. Nothing was saved.';
     } else if (error.problem?.type.endsWith('last-admin')) {
-      this.#refusedAsLastAdmin.set(role);
+      this.blocked.set(true);
       return this.isSelf
         ? 'You’re the only admin. Make someone else an admin first.'
         : `${this.name} is the only admin. Make someone else an admin first.`;

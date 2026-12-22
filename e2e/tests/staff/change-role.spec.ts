@@ -62,22 +62,28 @@ test.describe('US-05 change a staff role', () => {
       });
       await signInAsAdmin(page);
       await openStaff(page);
-      await page
-        .getByRole('row')
-        .filter({ hasText: '(you)' })
-        .getByRole('button', { name: /^Change role/ })
-        .click();
+      const mine = page.getByRole('row').filter({ hasText: '(you)' });
+      const trigger = mine.getByRole('button', { name: /^Change role/ });
       const dialog = page.getByRole('dialog', { name: /^Change role for / });
-      await dialog.getByRole('radio', { name: 'Teacher' }).check();
 
+      // Refused: the reason and "Close" only. Reopening allows a new attempt, refused in the same words.
       for (const expected of [1, 2]) {
+        await trigger.click();
+        await expect(dialog.getByRole('radio', { name: 'Admin' })).toBeChecked();
+        await dialog.getByRole('radio', { name: 'Teacher' }).check();
         await dialog.getByRole('button', { name: 'Save role' }).click();
         await expect.poll(() => attempts).toBe(expected);
         await expect(dialog.getByRole('alert')).toContainText(
           'You’re the only admin. Make someone else an admin first.',
         );
+        await expect(dialog.getByRole('button', { name: 'Save role' })).toHaveCount(0);
+        await expect(dialog.getByRole('radio')).toHaveCount(0);
+        await expectAccessible();
+        await dialog.getByRole('button', { name: 'Close' }).click();
+        await expect(dialog).toBeHidden();
+        await expect(mine).toContainText('Admin');
+        await expect(trigger).toBeFocused();
       }
-      await expectAccessible();
     },
   );
 
