@@ -64,8 +64,8 @@ describe('SignInPage', () => {
   it('shows required errors and an error summary after an empty submit', async () => {
     await submit();
     const [emailField, passwordField] = await loader.getAllHarnesses(MatFormFieldHarness);
-    expect(await emailField.getTextErrors()).toEqual(['Enter your email address']);
-    expect(await passwordField.getTextErrors()).toEqual(['Enter your password']);
+    expect(await emailField.getTextErrors()).toEqual(['Error: Enter your email address']);
+    expect(await passwordField.getTextErrors()).toEqual(['Error: Enter your password']);
     expect(summaryText()).toContain('There is a problem');
     expect(auth.signIn).not.toHaveBeenCalled();
   });
@@ -76,7 +76,7 @@ describe('SignInPage', () => {
     await emailInput.blur();
     const [emailField] = await loader.getAllHarnesses(MatFormFieldHarness);
     expect(await emailField.getTextErrors()).toEqual([
-      'Enter an email address in the correct format, like name@example.com',
+      'Error: Enter an email address in the correct format, like name@example.com',
     ]);
   });
 

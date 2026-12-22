@@ -37,6 +37,12 @@ export class FieldErrors {
     return null;
   }
 
+  /** {@link message} as shown under the field: prefixed "Error: " (_shared.md G6). The summary has no prefix. */
+  inline(field: FieldTree<unknown>): string | null {
+    const message = this.message(field);
+    return message === null ? null : `Error: ${message}`;
+  }
+
   /** Keeps Angular Material's error colouring in step with {@link message}. */
   matcher(field: FieldTree<unknown>): ErrorStateMatcher {
     return { isErrorState: () => this.message(field) !== null };

@@ -39,7 +39,10 @@ describe('SetPasswordPage', () => {
         provideRouter([]),
         { provide: SetPasswordStore, useValue: store },
         { provide: ShellState, useValue: shell },
-        { provide: StudioStore, useValue: { name: signal('Fig Street Pottery') } },
+        {
+          provide: StudioStore,
+          useValue: { name: signal('Fig Street Pottery'), details: signal({ phone: '(212) 555-0147' }) },
+        },
         { provide: ActivatedRoute, useValue: { fragment: fragment$ } },
       ],
     });
@@ -83,7 +86,7 @@ describe('SetPasswordPage', () => {
     await fill('too short', 'too short');
     await submit();
     const [field] = await loader.getAllHarnesses(MatFormFieldHarness);
-    expect(await field.getTextErrors()).toEqual(['Use at least 15 characters']);
+    expect(await field.getTextErrors()).toEqual(['Error: Use at least 15 characters']);
     expect(store.setPassword).not.toHaveBeenCalled();
   });
 
@@ -122,7 +125,7 @@ describe('SetPasswordPage', () => {
     await fill('password1234567', 'password1234567');
     await submit();
     const [field] = await loader.getAllHarnesses(MatFormFieldHarness);
-    expect(await field.getTextErrors()).toEqual(['That password is too common. Try a few unrelated words.']);
+    expect(await field.getTextErrors()).toEqual(['Error: That password is too common. Try a few unrelated words.']);
     expect(summary()).toContain('That password is too common. Try a few unrelated words.');
   });
 
@@ -165,5 +168,13 @@ describe('SetPasswordPage', () => {
     await fixture.whenStable();
     expect(element.textContent).toContain('Your password is changed');
     expect(element.textContent).toContain('Your other sessions were signed out.');
+  });
+
+  it('offers the studio phone number on an invalid link (SCR-07)', async () => {
+    status.set('INVALID');
+    await fixture.whenStable();
+    const phone = (fixture.nativeElement as HTMLElement).querySelector('a.phone');
+    expect(phone?.getAttribute('href')).toBe('tel:2125550147');
+    expect(phone?.textContent?.trim()).toBe('(212) 555-0147');
   });
 });

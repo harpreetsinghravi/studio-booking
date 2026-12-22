@@ -61,8 +61,8 @@ describe('InviteStaffDialog', () => {
     await fill('', 'mira@');
     await send();
     const [nameField, emailField] = await loader.getAllHarnesses(MatFormFieldHarness);
-    expect(await nameField.getTextErrors()).toEqual(['Enter a name']);
-    expect(await emailField.getTextErrors()).toEqual(['Enter an email address like name@example.com']);
+    expect(await nameField.getTextErrors()).toEqual(['Error: Enter a name']);
+    expect(await emailField.getTextErrors()).toEqual(['Error: Enter an email address like name@example.com']);
     expect(summary()).toContain('Enter a name');
     expect(store.invite).not.toHaveBeenCalled();
   });
@@ -83,7 +83,7 @@ describe('InviteStaffDialog', () => {
     await fill('Ana Ruiz', 'ANA@example.com');
     await send();
     const [, emailField] = await loader.getAllHarnesses(MatFormFieldHarness);
-    expect(await emailField.getTextErrors()).toEqual(['This email address is already in use']);
+    expect(await emailField.getTextErrors()).toEqual(['Error: This email address is already in use']);
     expect(ref.close).not.toHaveBeenCalled();
     const [name] = await loader.getAllHarnesses(MatInputHarness);
     expect(await name.getValue()).toBe('Ana Ruiz');
@@ -96,7 +96,7 @@ describe('InviteStaffDialog', () => {
     await fill('Mira Chen', 'mira@example.com');
     await send();
     const [, emailField] = await loader.getAllHarnesses(MatFormFieldHarness);
-    expect(await emailField.getTextErrors()).toEqual(['Not an email']);
+    expect(await emailField.getTextErrors()).toEqual(['Error: Not an email']);
   });
 
   it('reports a failure at form level without losing what was typed', async () => {

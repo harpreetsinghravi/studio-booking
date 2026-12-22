@@ -23,6 +23,22 @@ html {
     )
   );
   @include brand.brand-overrides;
+
+  // m7: an invalid field stays in the error colour while hovered (M3 default is near-black).
+  @include mat.form-field-overrides(
+    (
+      outlined-error-hover-outline-color: var(--mat-sys-error),
+      outlined-error-hover-label-text-color: var(--mat-sys-error),
+    )
+  );
+  // m3: dialog titles in the body face, 600. m5: 12px corners.
+  @include mat.dialog-overrides(
+    (
+      container-shape: 12px,
+      subhead-font: var(--font-body),
+      subhead-weight: 600,
+    )
+  );
 }
 
 body {
@@ -76,6 +92,27 @@ a {
   display: inline-flex;
   align-items: center;
   justify-content: center;
+}
+
+// The control inside app-field fills the field.
+app-field mat-form-field {
+  width: 100%;
+}
+
+// m6: inline errors, 14px/600 in the error colour (the "Error:" prefix is in the text, _shared.md G6).
+mat-error {
+  font-weight: 600;
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+  color: var(--mat-sys-error);
+}
+
+// M4 follow-up (tokens.md §6): a disabled button keeps a 3:1 border (--c-border-input is 4.2:1 on paper).
+.mat-mdc-unelevated-button.mat-mdc-button-base:disabled,
+.mat-mdc-outlined-button.mat-mdc-button-base:disabled {
+  border: 1px solid var(--c-border-input);
+  background: transparent;
+  color: var(--c-ink-muted);
 }
 
 @media (prefers-reduced-motion: reduce) {

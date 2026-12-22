@@ -5,36 +5,38 @@
       <app-error-summary [items]="summaryItems()" />
     }
 
-    <mat-form-field appearance="outline" class="field">
-      <mat-label>Name</mat-label>
-      <input
-        matInput
-        id="invite-name"
-        autocomplete="off"
-        [formField]="inviteForm.name"
-        [errorStateMatcher]="nameMatcher"
-      />
-      @if (errors.message(inviteForm.name); as message) {
-        <mat-error>{{ message }}</mat-error>
-      }
-    </mat-form-field>
+    <app-field label="Name" controlId="invite-name">
+      <mat-form-field>
+        <input
+          matInput
+          id="invite-name"
+          autocomplete="off"
+          [formField]="inviteForm.name"
+          [errorStateMatcher]="nameMatcher"
+        />
+        @if (errors.inline(inviteForm.name); as message) {
+          <mat-error>{{ message }}</mat-error>
+        }
+      </mat-form-field>
+    </app-field>
 
-    <mat-form-field appearance="outline" class="field">
-      <mat-label>Email address</mat-label>
-      <input
-        matInput
-        id="invite-email"
-        type="email"
-        autocomplete="off"
-        spellcheck="false"
-        [formField]="inviteForm.email"
-        [errorStateMatcher]="emailMatcher"
-      />
-      <mat-hint>We email them a link to set their password. It works for 72 hours.</mat-hint>
-      @if (errors.message(inviteForm.email); as message) {
-        <mat-error>{{ message }}</mat-error>
-      }
-    </mat-form-field>
+    <app-field label="Email address" controlId="invite-email">
+      <mat-form-field>
+        <input
+          matInput
+          id="invite-email"
+          type="email"
+          autocomplete="off"
+          spellcheck="false"
+          [formField]="inviteForm.email"
+          [errorStateMatcher]="emailMatcher"
+        />
+        <mat-hint>We email them a link to set their password. It works for 72 hours.</mat-hint>
+        @if (errors.inline(inviteForm.email); as message) {
+          <mat-error>{{ message }}</mat-error>
+        }
+      </mat-form-field>
+    </app-field>
 
     <div class="role">
       <span id="invite-role-label" class="role-label">Role</span>

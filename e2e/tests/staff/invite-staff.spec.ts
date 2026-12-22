@@ -78,7 +78,7 @@ test.describe('US-03 invite staff', () => {
       await expect(summary).toContainText('Enter a name');
       await expect(summary).toContainText('Enter an email address like name@example.com');
       // Material leaves aria-invalid off an empty required field; the error text is its accessible description.
-      await expect(dialog.getByLabel('Name')).toHaveAccessibleDescription('Enter a name');
+      await expect(dialog.getByLabel('Name')).toHaveAccessibleDescription('Error: Enter a name');
       await expect(dialog.getByLabel('Email address')).toHaveAttribute('aria-invalid', 'true');
       await expectAccessible();
 

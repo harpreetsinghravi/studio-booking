@@ -9,6 +9,7 @@ import { MatRadioModule } from '@angular/material/radio';
 import type { StaffAccount, StaffRole } from '../../api/types.gen';
 import { ApiError } from '../../core/http/api-error';
 import { ErrorSummary } from '../../shared/ui/error-summary/error-summary';
+import { Field } from '../../shared/ui/field/field';
 import { FieldErrors } from '../../shared/util/field-errors';
 import { StaffStore } from './staff-store';
 
@@ -27,6 +28,7 @@ const EMAIL_IN_USE = 'This email address is already in use';
     MatButtonModule,
     MatProgressBarModule,
     ErrorSummary,
+    Field,
   ],
   templateUrl: './invite-staff-dialog.html',
   styleUrl: './invite-staff-dialog.scss',

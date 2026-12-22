@@ -20,7 +20,9 @@ import { ActivatedRoute, RouterLink } from '@angular/router';
 import { ShellState } from '../../core/layout/shell-state';
 import { StudioStore } from '../../core/studio/studio-store';
 import { ErrorSummary } from '../../shared/ui/error-summary/error-summary';
+import { Field } from '../../shared/ui/field/field';
 import { FieldErrors } from '../../shared/util/field-errors';
+import { telHref } from '../../shared/util/tel-href';
 import { SetPasswordStore } from './set-password-store';
 
 const MIN = 15;
@@ -45,6 +47,7 @@ const length = (value: string): number => Array.from(value).length;
     MatIconModule,
     MatProgressBarModule,
     ErrorSummary,
+    Field,
   ],
   templateUrl: './set-password-page.html',
   styleUrl: './set-password-page.scss',
@@ -59,6 +62,8 @@ export class SetPasswordPage {
   readonly #token = computed(() => new URLSearchParams(this.#fragment() ?? '').get('token'));
 
   protected readonly status = this.#store.status;
+  protected readonly studioPhone = computed(() => this.#studio.details()?.phone);
+  protected readonly telHref = telHref;
   protected readonly isStaffLink = this.#store.isStaffLink;
   protected readonly min = MIN;
   protected readonly max = MAX;

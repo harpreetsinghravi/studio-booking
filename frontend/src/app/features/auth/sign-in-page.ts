@@ -21,6 +21,7 @@ import { safeReturnUrl } from '../../core/auth/guards';
 import { ApiError } from '../../core/http/api-error';
 import { StudioStore } from '../../core/studio/studio-store';
 import { ErrorSummary } from '../../shared/ui/error-summary/error-summary';
+import { Field } from '../../shared/ui/field/field';
 import { FieldErrors } from '../../shared/util/field-errors';
 import { formatStudioDate } from '../../shared/util/studio-date';
 
@@ -42,6 +43,7 @@ export const SIGN_IN_MESSAGES = {
     MatIconModule,
     MatProgressBarModule,
     ErrorSummary,
+    Field,
   ],
   templateUrl: './sign-in-page.html',
   styleUrl: './sign-in-page.scss',

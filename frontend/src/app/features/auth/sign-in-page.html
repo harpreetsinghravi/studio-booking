@@ -10,46 +10,48 @@
   }
 
   <form novalidate (submit)="signIn($event)">
-    <mat-form-field appearance="outline" class="field">
-      <mat-label>Email address</mat-label>
-      <input
-        matInput
-        id="sign-in-email"
-        type="email"
-        autocomplete="username"
-        spellcheck="false"
-        [formField]="signInForm.email"
-        [errorStateMatcher]="emailMatcher"
-      />
-      @if (errors.message(signInForm.email); as message) {
-        <mat-error>{{ message }}</mat-error>
-      }
-    </mat-form-field>
+    <app-field label="Email address" controlId="sign-in-email">
+      <mat-form-field>
+        <input
+          matInput
+          id="sign-in-email"
+          type="email"
+          autocomplete="username"
+          spellcheck="false"
+          [formField]="signInForm.email"
+          [errorStateMatcher]="emailMatcher"
+        />
+        @if (errors.inline(signInForm.email); as message) {
+          <mat-error>{{ message }}</mat-error>
+        }
+      </mat-form-field>
+    </app-field>
 
-    <mat-form-field appearance="outline" class="field">
-      <mat-label>Password</mat-label>
-      <input
-        matInput
-        id="sign-in-password"
-        [type]="hidePassword() ? 'password' : 'text'"
-        autocomplete="current-password"
-        [formField]="signInForm.password"
-        [errorStateMatcher]="passwordMatcher"
-      />
-      <button
-        matIconSuffix
-        matIconButton
-        type="button"
-        (click)="hidePassword.set(!hidePassword())"
-        [attr.aria-label]="hidePassword() ? 'Show password' : 'Hide password'"
-        [attr.aria-pressed]="!hidePassword()"
-      >
-        <mat-icon aria-hidden="true" [fontIcon]="hidePassword() ? 'visibility' : 'visibility_off'" />
-      </button>
-      @if (errors.message(signInForm.password); as message) {
-        <mat-error>{{ message }}</mat-error>
-      }
-    </mat-form-field>
+    <app-field label="Password" controlId="sign-in-password">
+      <mat-form-field>
+        <input
+          matInput
+          id="sign-in-password"
+          [type]="hidePassword() ? 'password' : 'text'"
+          autocomplete="current-password"
+          [formField]="signInForm.password"
+          [errorStateMatcher]="passwordMatcher"
+        />
+        <button
+          matIconSuffix
+          matIconButton
+          type="button"
+          (click)="hidePassword.set(!hidePassword())"
+          [attr.aria-label]="hidePassword() ? 'Show password' : 'Hide password'"
+          [attr.aria-pressed]="!hidePassword()"
+        >
+          <mat-icon aria-hidden="true" [fontIcon]="hidePassword() ? 'visibility' : 'visibility_off'" />
+        </button>
+        @if (errors.inline(signInForm.password); as message) {
+          <mat-error>{{ message }}</mat-error>
+        }
+      </mat-form-field>
+    </app-field>
 
     <button matButton="filled" type="submit" class="submit" [disabled]="signInForm().submitting() || locked()">
       {{ signInForm().submitting() ? 'Signing in…' : 'Sign in' }}
