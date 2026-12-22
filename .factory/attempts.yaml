@@ -36,3 +36,15 @@ attempts:
     gate: slice
     result: pass
     agent: orchestrator
+  - at: "2026-12-22T21:38:21Z"
+    phase: foundation
+    slice: 0b
+    gate: slice
+    result: fail
+    agent: orchestrator
+  - at: "2026-12-22T21:40:33Z"
+    phase: foundation
+    slice: 0b
+    gate: slice
+    result: pass
+    agent: orchestrator

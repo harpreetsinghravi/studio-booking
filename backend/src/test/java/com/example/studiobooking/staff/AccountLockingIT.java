@@ -170,7 +170,7 @@ class AccountLockingIT {
 
         var request = pool.submit(() -> change(olu, action, id));
 
-        // 500 until the contract lists 503 for these operations (open-issues OI-C7).
+        // 500 until the contract lists 503 for these operations (open-issues OI-C13).
         assertThat(request.get(8, TimeUnit.SECONDS).status()).isEqualTo(500);
         release.countDown();
         holder.get();

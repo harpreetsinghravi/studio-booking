@@ -286,10 +286,11 @@ test.describe('failed requests', () => {
       const busy = page.getByRole('button', { name: form.busy });
       await expect(busy).toBeFocused();
       await expect(busy).toBeDisabled(); // to assistive technology, through aria-disabled
+      await expect.poll(() => sent).toBe(1); // the button is busy before the request reaches the network
       await page.keyboard.press('Enter');
-      expect(sent).toBe(1);
       release();
       await expect(page.getByRole('alert').first()).toBeVisible();
+      expect(sent).toBe(1);
     });
   }
 
