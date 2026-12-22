@@ -132,3 +132,37 @@ test.describe('failed requests', () => {
     await expectAccessible();
   });
 });
+
+// Q2-N01: every action of a dialog can be reached by scrolling, whatever the window height or text size.
+for (const { width, height, text } of [
+  { width: 320, height: 256, text: '100%' },
+  { width: 320, height: 640, text: '200%' },
+  { width: 1280, height: 400, text: '100%' },
+]) {
+  test(`invite dialog actions are reachable at ${width}x${height}, ${text} text`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await stubApi(page, 'none', admin);
+    await page.goto('/office/staff');
+    await page.evaluate((size) => (document.documentElement.style.fontSize = size), text);
+    await page.getByRole('button', { name: 'Invite a staff member' }).first().click();
+    const dialog = page.getByRole('dialog', { name: 'Invite a staff member' });
+    await expect(dialog).toBeVisible();
+
+    // Scroll as a person does (the wheel does not move content that is merely clipped).
+    await page.mouse.move(width / 2, height / 2);
+    await page.mouse.wheel(0, 5000);
+
+    for (const name of ['Cancel', 'Send invitation']) {
+      const button = dialog.getByRole('button', { name });
+      await expect(button).toBeInViewport({ ratio: 1 });
+      // The label stays inside the button's fill, also when it wraps.
+      // (Boxes, not scrollHeight: Material's invisible 48px touch target overflows the button by design.)
+      const spill = await button.evaluate((element) => {
+        const fill = element.getBoundingClientRect();
+        const label = element.querySelector('.mdc-button__label')!.getBoundingClientRect();
+        return Math.max(fill.top - label.top, label.bottom - fill.bottom);
+      });
+      expect(spill).toBeLessThanOrEqual(0);
+    }
+  });
+}

@@ -87,16 +87,16 @@ a.mat-mdc-list-item.mat-mdc-list-item:focus-visible,
   --app-focus-color: var(--mat-sys-inverse-on-surface);
 }
 
-// A-02: on very short viewports (400% zoom) the whole dialog scrolls, so its actions stay reachable (1.4.10).
-@media (max-height: 480px) {
-  .mat-mdc-dialog-surface.mat-mdc-dialog-surface {
-    max-height: calc(100dvh - 16px);
-    overflow-y: auto;
-  }
-  .mat-mdc-dialog-content.mat-mdc-dialog-content {
-    max-height: none;
-    overflow: visible;
-  }
+// A-02, Q2-N01: a dialog is never taller than the window, and all of it scrolls, whatever the window height or text
+// size (400% zoom, 200% text). Applies to every dialog, so no dialog needs its own rule (WCAG 1.4.4, 1.4.10).
+.mat-mdc-dialog-surface.mat-mdc-dialog-surface {
+  max-height: calc(100dvh - 16px);
+  overflow-y: auto;
+}
+
+.mat-mdc-dialog-content.mat-mdc-dialog-content {
+  max-height: none;
+  overflow: visible;
 }
 
 // Sticky toolbar must not obscure focused elements (WCAG 2.4.11).
@@ -138,6 +138,21 @@ a {
   display: inline-flex;
   align-items: center;
   justify-content: center;
+}
+
+// Buttons grow with their label: at large text sizes it wraps, and a fixed height would let it spill out of the fill
+// (WCAG 1.4.4). The token height stays the minimum (`:where` keeps component min-heights such as --hit in charge).
+// The keys are Material's host classes: a text button is `mat-mdc-button`.
+@each $class,
+  $appearance in (mat-mdc-unelevated-button: filled, mat-mdc-outlined-button: outlined, mat-mdc-button: text)
+{
+  .#{$class}.mat-mdc-button-base {
+    height: auto;
+    padding-block: var(--space-1);
+  }
+  .#{$class}:where(.mat-mdc-button-base) {
+    min-height: var(--mat-button-#{$appearance}-container-height);
+  }
 }
 
 // The control inside app-field fills the field.

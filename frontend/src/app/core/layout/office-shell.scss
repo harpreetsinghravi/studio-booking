@@ -11,14 +11,15 @@
 .skip-link {
   position: absolute;
   left: var(--space-2);
-  top: -100px;
+  top: var(--space-2);
+  transform: translateY(-200%); // out of view at any text size
   z-index: 1000;
   padding: var(--space-2) var(--space-4);
   background: var(--mat-sys-inverse-surface);
   color: var(--mat-sys-inverse-on-surface);
   border-radius: var(--app-radius);
   &:focus {
-    top: var(--space-2);
+    transform: none;
   }
 }
 
@@ -28,8 +29,9 @@
   top: 0;
   z-index: 2;
   display: flex;
+  flex-wrap: wrap; // Q2-N02: at large text sizes the items take a second row instead of leaving the screen
   align-items: center;
-  gap: var(--space-3);
+  gap: var(--space-1) var(--space-3);
   min-height: var(--app-toolbar-height);
   padding: 0 var(--space-4);
   box-sizing: border-box;
@@ -46,8 +48,8 @@
   font-family: var(--font-display);
   font-weight: 600;
   font-size: 1.125rem;
-  flex: none;
-  white-space: nowrap;
+  min-width: 0;
+  overflow-wrap: anywhere;
   text-decoration: none;
   &:hover {
     text-decoration: underline;
@@ -69,11 +71,12 @@
 
 .toolbar-button {
   flex: none;
+  margin-inline-start: auto; // stays at the end, also on a row of its own
   min-height: var(--hit);
   white-space: nowrap;
 }
 
-// One toolbar row down to 320px: neither the studio name nor "Sign out" breaks (WCAG 1.4.10 reflow).
+// One toolbar row down to 320px at normal text size (WCAG 1.4.10 reflow).
 @media (max-width: 360px) {
   .toolbar {
     gap: var(--space-1);

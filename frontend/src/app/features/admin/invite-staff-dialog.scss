@@ -7,7 +7,9 @@
 
 .role-help {
   margin: 0;
-  font: var(--mat-sys-body-small);
+  // D3-1: the same 14/20 as field hints.
+  font: 400 0.875rem/1.25rem var(--mat-sys-body-small-font);
+  letter-spacing: normal;
   color: var(--mat-sys-on-surface-variant);
 }
 
