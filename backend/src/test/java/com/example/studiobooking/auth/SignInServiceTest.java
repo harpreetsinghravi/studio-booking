@@ -135,13 +135,15 @@ class SignInServiceTest {
             throw new BadCredentialsException("no");
         });
 
-        try (var pool = java.util.concurrent.Executors.newFixedThreadPool(40)) {
+        try (var pool = java.util.concurrent.Executors.newFixedThreadPool(41)) {
             var results = new java.util.ArrayList<java.util.concurrent.Future<?>>();
             for (int i = 0; i < 40; i++) {
                 var ip = "198.51.100." + i;
                 results.add(pool.submit(() -> service.signIn("mira@example.com", "wrong", ip)));
             }
             assertThat(fiveIn.await(5, java.util.concurrent.TimeUnit.SECONDS)).isTrue();
+            // F-01: the right password, sent while the five guesses are still being checked, doesn't get in.
+            var rightOne = pool.submit(() -> service.signIn("mira@example.com", "right", "198.51.100.200"));
             finish.countDown();
             var locked = 0;
             for (var result : results) {
@@ -152,6 +154,7 @@ class SignInServiceTest {
                 }
             }
             assertThat(locked).isEqualTo(35);
+            assertThatThrownBy(rightOne::get).hasCauseInstanceOf(SignInLockedException.class);
         }
         assertThat(checks).hasValue(5);
     }
