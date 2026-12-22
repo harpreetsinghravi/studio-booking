@@ -3,6 +3,7 @@ package com.example.studiobooking.staff;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.example.studiobooking.accounts.Role;
+import com.example.studiobooking.accounts.StaffAccountStore;
 import com.example.studiobooking.support.IntegrationTest;
 import com.example.studiobooking.support.MutableClock;
 import com.example.studiobooking.support.Outbox;
@@ -31,6 +32,9 @@ class FirstAdminInvitationIT {
 
     @Autowired
     Outbox outbox;
+
+    @Autowired
+    StaffAccountStore store;
 
     @Autowired
     MutableClock clock;
@@ -126,5 +130,38 @@ class FirstAdminInvitationIT {
         assertThat(jdbc.sql("select role from accounts").query(String.class).single())
                 .isEqualTo("TEACHER");
         assertThat(outbox.count()).isZero();
+    }
+
+    private boolean hasOpenLink(String email) {
+        return jdbc.sql("""
+                        select count(*) from account_tokens t join accounts a on a.id = t.account_id
+                        where a.email = :email and t.consumed_at is null and t.superseded_at is null""").param("email", email).query(Long.class).single() > 0;
+    }
+
+    @Test
+    @DisplayName("S-4 after APP_ADMIN_EMAIL is corrected, the link sent to the mistyped address stops working")
+    void should_withdrawTheLinkOfAMistypedAddress() {
+        store.inviteFirstAdmin("Studio owner", "ownre@example.com");
+        var colleague = TestAccounts.uniqueEmail("teacher");
+        store.invite("Mira Chen", colleague, com.example.studiobooking.accounts.dto.StaffRole.TEACHER);
+
+        invitation.run();
+
+        assertThat(hasOpenLink("ownre@example.com")).isFalse();
+        assertThat(hasOpenLink(EMAIL)).isTrue();
+        assertThat(hasOpenLink(colleague))
+                .as("only first-admin links are withdrawn")
+                .isTrue();
+    }
+
+    @Test
+    @DisplayName("S-4 a refused address withdraws nothing")
+    void should_withdrawNothingWhenRefused() {
+        store.inviteFirstAdmin("Studio owner", "first@example.com");
+        accounts.customer(EMAIL, "Ana Ruiz", true);
+
+        invitation.run();
+
+        assertThat(hasOpenLink("first@example.com")).isTrue();
     }
 }

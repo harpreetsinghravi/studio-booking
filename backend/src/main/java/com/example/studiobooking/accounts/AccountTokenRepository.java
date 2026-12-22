@@ -22,9 +22,12 @@ interface AccountTokenRepository extends JpaRepository<AccountToken, UUID> {
     /** Issuing a new link ends the open ones of the same purpose for that account (FR-14, ASSUMPTION-21). */
     @Modifying(flushAutomatically = true, clearAutomatically = true)
     @Query("""
-            update versioned AccountToken t set t.supersededAt = :now
+            update versioned AccountToken t set t.supersededAt = :now, t.updatedAt = :now, t.updatedBy = :actor
             where t.accountId = :accountId and t.purpose = :purpose
               and t.consumedAt is null and t.supersededAt is null""")
     int supersedeOpen(
-            @Param("accountId") UUID accountId, @Param("purpose") LinkPurpose purpose, @Param("now") Instant now);
+            @Param("accountId") UUID accountId,
+            @Param("purpose") LinkPurpose purpose,
+            @Param("now") Instant now,
+            @Param("actor") UUID actor);
 }

@@ -6,10 +6,13 @@ import com.example.studiobooking.accounts.dto.StaffSort;
 import com.example.studiobooking.accounts.dto.StaffStatus;
 import com.example.studiobooking.common.error.ConflictException;
 import com.example.studiobooking.common.error.NotFoundException;
+import com.example.studiobooking.common.security.CurrentActor;
 import com.example.studiobooking.common.web.PageResponse;
 import java.util.UUID;
 import org.hibernate.exception.ConstraintViolationException;
 import org.jspecify.annotations.Nullable;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
@@ -25,6 +28,8 @@ import org.springframework.transaction.annotation.Transactional;
 public class StaffAccountStore {
 
     private static final String EMAIL_IN_USE = "This email address is already in use";
+
+    private static final Logger log = LoggerFactory.getLogger(StaffAccountStore.class);
 
     private final AccountRepository accounts;
     private final StaffAccountMapper mapper;
@@ -67,22 +72,37 @@ public class StaffAccountStore {
      * Start-up invitation of the configured first admin (FR-73, ADR-004 §4): create an Invited admin, or reuse the
      * Invited admin that already has this address, and send a fresh 72 h link. An address that belongs to a
      * customer or to other staff is refused and nothing changes, so a configuration mistake can't escalate anyone.
+     * Links sent at earlier starts to another address (APP_ADMIN_EMAIL since corrected) stop working (S-4).
      */
     @Transactional
     public FirstAdminResult inviteFirstAdmin(String name, String email) {
         var normalized = Account.normalizeEmail(email);
         var existing = accounts.findByEmail(normalized);
         if (existing.isEmpty()) {
+            withdrawOtherFirstAdminLinks(normalized);
             var created = save(Account.invitedStaff(name, normalized, Role.ADMIN));
             invitations.sendSetPasswordLink(created);
             return FirstAdminResult.INVITED;
         }
         var account = existing.get();
         if (account.getRole() == Role.ADMIN && account.getStatus() == AccountStatus.INVITED) {
+            withdrawOtherFirstAdminLinks(normalized);
             invitations.sendSetPasswordLink(account);
             return FirstAdminResult.LINK_REISSUED;
         }
         return FirstAdminResult.REFUSED;
+    }
+
+    /** Only admins the system itself invited: an invitation sent by an admin is left alone. */
+    private void withdrawOtherFirstAdminLinks(String email) {
+        for (var other :
+                accounts.findByRoleAndStatusAndCreatedBy(Role.ADMIN, AccountStatus.INVITED, CurrentActor.SYSTEM)) {
+            if (!email.equals(other.getEmail()) && invitations.withdrawSetPasswordLink(other)) {
+                log.warn(
+                        "first-admin: withdrew the set-password link of an earlier invited admin accountId={}",
+                        other.getId());
+            }
+        }
     }
 
     /** Flushes at once so a duplicate address (two invitations racing) surfaces here as a 409, not at commit. */

@@ -2,6 +2,7 @@ package com.example.studiobooking.accounts;
 
 import java.time.Instant;
 import java.util.Collection;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -21,6 +22,8 @@ interface AccountRepository extends JpaRepository<Account, UUID>, JpaSpecificati
     Optional<Account> findByIdAndRoleIn(UUID id, Collection<Role> roles);
 
     boolean existsByRoleAndStatus(Role role, AccountStatus status);
+
+    List<Account> findByRoleAndStatusAndCreatedBy(Role role, AccountStatus status, UUID createdBy);
 
     /**
      * Activity data (RULE-17), written without touching the row's version: two sign-ins of one account at the same

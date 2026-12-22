@@ -1,5 +1,6 @@
 package com.example.studiobooking.accounts;
 
+import com.example.studiobooking.common.security.CurrentActor;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
@@ -35,11 +36,16 @@ class AccountTokens {
     @Transactional(propagation = Propagation.MANDATORY)
     String issue(UUID accountId, LinkPurpose purpose, Duration lifetime) {
         var now = clock.instant();
-        tokens.supersedeOpen(accountId, purpose, now);
+        supersedeOpen(accountId, purpose);
         var raw = new byte[TOKEN_BYTES];
         random.nextBytes(raw);
         tokens.saveAndFlush(new AccountToken(accountId, purpose, sha256(raw), now.plus(lifetime)));
         return Base64.getUrlEncoder().withoutPadding().encodeToString(raw);
+    }
+
+    @Transactional(propagation = Propagation.MANDATORY)
+    int supersedeOpen(UUID accountId, LinkPurpose purpose) {
+        return tokens.supersedeOpen(accountId, purpose, clock.instant(), CurrentActor.id());
     }
 
     Optional<AccountToken> find(String token) {

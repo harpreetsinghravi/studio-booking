@@ -26,6 +26,12 @@ class StaffInvitations {
         this.links = links;
     }
 
+    /** The account's unused set-password link stops working. Returns false if it had none. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    boolean withdrawSetPasswordLink(Account account) {
+        return tokens.supersedeOpen(Objects.requireNonNull(account.getId()), LinkPurpose.SET_PASSWORD) > 0;
+    }
+
     @Transactional(propagation = Propagation.MANDATORY)
     void sendSetPasswordLink(Account account) {
         var token =
