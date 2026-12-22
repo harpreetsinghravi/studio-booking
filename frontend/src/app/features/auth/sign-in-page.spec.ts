@@ -1,7 +1,7 @@
 import { LiveAnnouncer } from '@angular/cdk/a11y';
 import { HarnessLoader } from '@angular/cdk/testing';
 import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
-import { signal } from '@angular/core';
+import { provideAppInitializer, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { MatFormFieldHarness } from '@angular/material/form-field/testing';
 import { MatInputHarness } from '@angular/material/input/testing';
@@ -9,6 +9,7 @@ import { Router, provideRouter } from '@angular/router';
 import type { ProblemDetail } from '../../api/types.gen';
 import { AuthStore } from '../../core/auth/auth-store';
 import { ApiError } from '../../core/http/api-error';
+import { focusClickedControls } from '../../core/layout/focus-clicked-control';
 import { StudioStore } from '../../core/studio/studio-store';
 import { SIGN_IN_MESSAGES, SignInPage } from './sign-in-page';
 
@@ -31,6 +32,7 @@ describe('SignInPage', () => {
       imports: [SignInPage],
       providers: [
         provideRouter([]),
+        provideAppInitializer(focusClickedControls),
         { provide: AuthStore, useValue: auth },
         { provide: StudioStore, useValue: { name: signal('Fig Street Pottery') } },
       ],
@@ -186,5 +188,41 @@ describe('SignInPage', () => {
     await fill('owner@example.com', 'a password');
     await submit();
     expect(summaryText()).toContain(message);
+  });
+
+  // Enter in a field: the browser clicks the submit button (`detail` 0), also while it is only aria-disabled.
+  describe('Enter in a field keeps focus there', () => {
+    async function pressEnterInPassword(): Promise<HTMLElement> {
+      document.body.appendChild(element);
+      const password = element.querySelector('#sign-in-password') as HTMLElement;
+      password.focus();
+      submitButton()?.click();
+      return password;
+    }
+
+    it('while the sign-in is being sent', async () => {
+      auth.signIn.mockReturnValue(new Promise(() => undefined));
+      await fill('owner@example.com', 'a long enough passphrase');
+      await submit();
+      expect(submitButton()?.getAttribute('aria-disabled')).toBe('true');
+
+      const password = await pressEnterInPassword();
+
+      expect(document.activeElement).toBe(password);
+      expect(auth.signIn).toHaveBeenCalledTimes(1);
+    });
+
+    it('while the address is locked', async () => {
+      const retryAt = new Date(Date.now() + 60_000).toISOString();
+      auth.signIn.mockRejectedValue(new ApiError(423, problem(423, { retryAt })));
+      await fill('owner@example.com', 'a long enough passphrase');
+      await submit();
+      expect(submitButton()?.getAttribute('aria-disabled')).toBe('true');
+
+      const password = await pressEnterInPassword();
+
+      expect(document.activeElement).toBe(password);
+      expect(auth.signIn).toHaveBeenCalledTimes(1);
+    });
   });
 });

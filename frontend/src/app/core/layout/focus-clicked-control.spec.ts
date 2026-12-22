@@ -26,6 +26,18 @@ class Host {
   }
 }
 
+@Component({
+  template: `
+    <form (submit)="$event.preventDefault()">
+      <input />
+      <button type="submit" class="submit">Save</button>
+      <button type="button" class="other">Other</button>
+    </form>
+    <button type="submit" class="outside">Outside</button>
+  `,
+})
+class FormHost {}
+
 // jsdom behaves like Safari here: click() does not move focus.
 describe('focusClickedControls', () => {
   let fixture: ComponentFixture<Host>;
@@ -59,5 +71,41 @@ describe('focusClickedControls', () => {
     await close();
     await vi.waitFor(() => expect(document.querySelector('mat-dialog-container')).toBeNull());
     expect(document.activeElement).toBe(document.body);
+  });
+});
+
+describe('focusClickedControls and Enter in a form', () => {
+  let root: HTMLElement;
+  const query = (selector: string) => root.querySelector(selector) as HTMLElement;
+  const click = (selector: string, detail: number) =>
+    query(selector).dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail }));
+
+  beforeEach(async () => {
+    TestBed.configureTestingModule({ providers: [provideAppInitializer(focusClickedControls)] });
+    const fixture = TestBed.createComponent(FormHost);
+    root = fixture.nativeElement;
+    document.body.appendChild(root);
+    await fixture.whenStable();
+    query('input').focus();
+  });
+
+  it('leaves focus in the field on the click the browser fires for Enter', () => {
+    click('.submit', 0);
+    expect(document.activeElement).toBe(query('input'));
+  });
+
+  it.each([
+    ['a pointer press of the submit button', '.submit', 1],
+    ['a scripted click on another button of the form', '.other', 0],
+    ['a scripted click on a submit button outside a form', '.outside', 0],
+  ])('focuses the control after %s', (_case, selector, detail) => {
+    click(selector, detail);
+    expect(document.activeElement).toBe(query(selector));
+  });
+
+  it('focuses the submit button on a scripted click made from outside its form', () => {
+    query('.outside').focus();
+    click('.submit', 0);
+    expect(document.activeElement).toBe(query('.submit'));
   });
 });
