@@ -66,3 +66,16 @@ The page specs are frozen at A2; the build shows the wording below until they ar
 | OI-C10 | Design D-9 | SCR-15 gives no text under the role choice | Adopt "Current role: {role}. Admins can also manage staff accounts." and "{name} will be able to manage staff accounts the next time they open a page." |
 | OI-C11 | Design D-8 | `listStaffAccounts` cannot sort by status, so deactivated people are listed last and counted apart only while the whole list fits on one page (50) | Offer a status-aware sort and a count per status at the next contract change |
 | OI-C12 | QA E-01, E-03, review R-6 | No spec covers a change whose answer is lost. The build reads back, then says what happened or that it could not be confirmed ("Your password may already be changed", "We couldn't confirm whether …") | Add the unknown-outcome state to SCR-07 and SCR-15 |
+
+## Recorded in increment 1a (frontend)
+
+| ID | Source | Issue | Proposed change |
+|---|---|---|---|
+| OI-D0 | SCR-01, contract | `ClassSummary` has no `priceUsd` or `promotionCutoff`, so schedule rows show neither the price nor "Waitlist open until …" | Add both at the next contract change (waitlist text from 3a) |
+| OI-B12 (copy) | SCR-15, DI-12 | Built without a ux-designer text: under an Invited status, "Link expired? Deactivate this account and invite them again." | Add to SCR-15, or replace with the designer's wording |
+| OI-C9 (still open) | AC-04.3 | 1a has no class page for staff, so the refusal still has no link | Add with the class list (1b) |
+| OI-D1 | SCR-01, SCR-02, US-18 | No booking before 2a: the row action reads "See class" (outline), the class card has facts and the cancel-by line only, no "Book" button | Restore "Book a seat" / "Sign in to book" in 2a and 2b |
+| OI-D2 | SCR-12, field rules | Built to the field rules and the API: start times in 5-minute steps (SCR-12 says 15), description at least 10 characters. Native date, time and select controls; the length list cannot offer 20 minutes, so AC-08.3's range stands as help text there | Update SCR-12 |
+| OI-D3 | SCR-12 | "Create class" opens the new class's public page, as the roster (SCR-13) does not exist | Go to the roster when it exists (2c) |
+| OI-D4 | SCR-01 | Staff see "Back office" in the public header, not "Back to classes" (no class list yet); Booking rules and Visit are not linked until they exist (1b) | Rename and add in 1b |
+| OI-D5 | SCR-02, OI-2 | "Your teacher" shows the name only (the API has no biography). "Good to know" keeps the studio-wide sentences of the prototype that hold for every class | Owner to approve the sentences (C-07/C-08) |
