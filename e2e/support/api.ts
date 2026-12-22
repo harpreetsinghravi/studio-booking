@@ -38,11 +38,12 @@ export interface Staff {
 }
 
 /** Letters only, unique per call: for names that must identify one row in the shared staff list. */
-export function uniqueName(first: string): string {
+export function uniqueName(first: string, sortsBy = 'Aaron'): string {
   const letters = 'abcdefghijklmnopqrstuvwxyz';
   const suffix = Array.from({ length: 6 }, () => letters[Math.floor(Math.random() * letters.length)]).join('');
-  // "Aaron" first, so the row is on page 1 of the name-sorted list however many accounts exist.
-  return `Aaron ${first}${suffix}`;
+  // "Aaron" first, so the row is on page 1 of the name-sorted list. Accounts no test looks for in that list pass
+  // another first name, so that they don't push those rows off the page.
+  return `${sortsBy} ${first}${suffix}`;
 }
 
 /** Changes a role through the admin API, as another admin session would (a newer version of the account). */
@@ -99,4 +100,56 @@ export async function activeStaff(
     await anonymous.dispose();
   }
   return staff;
+}
+
+/** A studio wall-clock date `days` from now ("2027-03-14"): tests use classes far enough ahead to stay upcoming. */
+export function studioDateIn(days: number): string {
+  return new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10);
+}
+
+/** A date well ahead and different for nearly every test, so tests rarely share a start time. */
+export function farDate(): string {
+  return studioDateIn(40 + Math.floor(Math.random() * 500));
+}
+
+export interface ClassDetails {
+  title: string;
+  date: string;
+  time?: string;
+  durationMinutes?: number;
+  teacherId?: string;
+  capacity?: number;
+  priceUsd?: string | null;
+  description?: string;
+}
+
+/** Creates a class through the staff API as the first admin, who teaches it unless a teacher is named. */
+export async function createClass(baseURL: string, details: ClassDetails): Promise<{ id: string; title: string }> {
+  const api = await adminApi(baseURL);
+  try {
+    const me = (await (await api.get('/api/v1/auth/me')).json()) as { id: string };
+    const response = await post(
+      api,
+      '/staff/classes',
+      {
+        title: details.title,
+        description: details.description ?? 'A small bowl from a ball of clay.',
+        startLocal: `${details.date}T${details.time ?? '10:00'}`,
+        durationMinutes: details.durationMinutes ?? 120,
+        teacherId: details.teacherId ?? me.id,
+        capacity: details.capacity ?? 6,
+        priceUsd: details.priceUsd === undefined ? '35.00' : details.priceUsd,
+      },
+      201,
+    );
+    const { id } = (await response.json()) as { id: string };
+    return { id, title: details.title };
+  } finally {
+    await api.dispose();
+  }
+}
+
+/** Unique per call, readable: class titles are how tests find their own classes on the shared schedule. */
+export function uniqueTitle(name: string): string {
+  return `${name} ${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`;
 }

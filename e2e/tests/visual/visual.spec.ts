@@ -16,6 +16,66 @@ test.describe('visual', { tag: ['@visual'] }, () => {
     await expect(page).toHaveScreenshot('forgot-password.png', { fullPage: true });
   });
 
+  // The public pages from fixed data and a fixed clock: the shared database's classes would differ every run.
+  test.describe('public pages', () => {
+    const item = (id: string, title: string, startAt: string, endAt: string, seatsLeft: number, status: string) => ({
+      id,
+      title,
+      startAt,
+      startLocal: startAt.slice(0, 16),
+      endAt,
+      durationMinutes: 120,
+      teacherName: 'Mira Chen',
+      capacity: 8,
+      seatsLeft,
+      status,
+      availability: status === 'CANCELLED' ? 'CANCELLED' : seatsLeft === 0 ? 'FULL' : 'AVAILABLE',
+      waitlistOpen: false,
+    });
+    const wheel = item('c1', 'Wheel throwing basics', '2027-01-12T23:30:00Z', '2027-01-13T01:30:00Z', 3, 'SCHEDULED');
+    const content = [
+      wheel,
+      item('c2', 'Pinch pots', '2027-01-16T15:00:00Z', '2027-01-16T17:00:00Z', 0, 'SCHEDULED'),
+      item('c3', 'Glazing workshop', '2027-01-22T00:00:00Z', '2027-01-22T02:00:00Z', 1, 'SCHEDULED'),
+      item('c4', 'Tile making and glaze tests', '2027-01-24T15:00:00Z', '2027-01-24T17:00:00Z', 8, 'CANCELLED'),
+    ];
+
+    test.beforeEach(async ({ page }) => {
+      await page.clock.setFixedTime(new Date('2027-01-04T15:00:00Z'));
+    });
+
+    test('schedule', async ({ page }) => {
+      await page.route(/\/api\/v1\/classes(\?|$)/, (route) =>
+        route.fulfill({ json: { content, page: { number: 0, size: 20, totalElements: 4, totalPages: 1 } } }),
+      );
+      await page.goto('/');
+      await expect(page.getByRole('heading', { level: 3, name: 'Pinch pots' })).toBeVisible();
+      await expect(page.getByRole('contentinfo')).toContainText('Fig Street Pottery');
+      await expect(page).toHaveScreenshot('schedule.png', { fullPage: true });
+    });
+
+    test('class details', async ({ page }) => {
+      await page.route('**/api/v1/classes/c1', (route) =>
+        route.fulfill({
+          json: {
+            ...wheel,
+            description:
+              'Centre a ball of clay, open it, pull up the walls. By the end of the evening you will have thrown two small bowls.',
+            priceUsd: '45.00',
+            started: false,
+            promotionCutoff: '2027-01-12T21:30:00Z',
+            cancelByIfBookedNow: '2027-01-11T23:30:00Z',
+            cancellableOnlineIfBookedNow: true,
+          },
+        }),
+      );
+      await page.goto('/classes/c1');
+      await expect(page.getByRole('complementary')).toContainText('3 seats left of 8');
+      await expect(page.getByRole('contentinfo')).toContainText('Fig Street Pottery');
+      await expect(page).toHaveScreenshot('class-details.png', { fullPage: true });
+    });
+  });
+
   test.describe('signed in', () => {
     test.use({ storageState: ADMIN_STATE });
 
