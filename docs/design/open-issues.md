@@ -40,3 +40,5 @@ The contract is frozen at A2; settle these when it is next changed.
 | OI-B4 | Product owner, NFR-18 | No person has checked the app with a screen reader | VoiceOver pass by a named person (owner to name) | before M3 |
 | OI-B5 | Product owner | Reviews ran in Chromium only | Nightly run covers Firefox, WebKit and the mobile project; run it by hand once per slice until then | slice 0 |
 | OI-B6 | Product owner | AC-01.2 and AC-01.4 restarts are simulated in integration tests | Restart the real stack once with an Active admin | 0b |
+| OI-B7 | Backend 0b | A password reset does not lift a 15-minute sign-in lock (FR-17 as written) | Owner to decide whether a completed reset should lift it; no change until then | after slice 0 |
+| OI-B8 | Backend 0b | Creating or editing a class must lock the teacher's account row, or it can race a deactivation (FR-78) | Take the lock in the class write transaction, with a concurrency test | 1a |
