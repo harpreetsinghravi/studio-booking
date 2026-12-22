@@ -82,6 +82,8 @@
               @if (row.item.availability === 'CANCELLED') {
                 <span class="meta">Not taking place</span>
               }
+              <!-- SCR-01's price and waitlist lines go here, under the seats: the date column already gives the row the
+                   height. ClassSummary carries neither yet (contract gap). -->
             </div>
             @if (row.item.availability !== 'CANCELLED') {
               <div class="action">

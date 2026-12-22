@@ -35,11 +35,8 @@ export class ClassDetailsPage {
 
   protected readonly resource = inject(ClassDetailsStore).read(this.id);
   protected readonly details = computed(() => (this.resource.hasValue() ? this.resource.value() : null));
-  /** AC-10.3. An address that isn't a class id at all answers 400: to the visitor it is the same thing. */
-  protected readonly notFound = computed(() => {
-    const status = this.resource.error() ? this.resource.statusCode() : undefined;
-    return status === 404 || status === 400;
-  });
+  /** AC-10.3: the API answers 404 for an unknown id and for an address that is no id at all. */
+  protected readonly notFound = computed(() => !!this.resource.error() && this.resource.statusCode() === 404);
   protected readonly failed = computed(() => !this.details() && !!this.resource.error() && !this.notFound());
   protected readonly errorReference = computed(() => toProblem(this.resource.error())?.correlationId);
 

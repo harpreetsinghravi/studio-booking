@@ -93,8 +93,8 @@ describe('ClassDetailsPage (SCR-02)', () => {
     expect(text()).not.toContain('If you book now');
   });
 
-  it.each([404, 400])('says "Class not found" with a way to the schedule for %i (AC-10.3)', async (status) => {
-    const { element } = await render(undefined, status);
+  it('says "Class not found" with a way to the schedule (AC-10.3)', async () => {
+    const { element } = await render(undefined, 404);
     expect(element.querySelector('h1')?.textContent).toBe('Class not found');
     expect(element.querySelector('a[href="/"]')?.textContent).toBe('See the schedule');
     expect(TestBed.inject(Title).getTitle()).toBe('Class not found | Fig Street Pottery');
