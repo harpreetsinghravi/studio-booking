@@ -49,8 +49,8 @@ export function setup() {
     tags: { name: 'setup' },
   });
   if (login.status !== 200) fail(`sign-in failed: ${login.status} ${login.body}`);
-  // Sign-in rotates the CSRF token: the old cookie is cleared and a new one comes with the next response.
-  http.get(`${BASE_URL}/api/v1/auth/me`, { tags: { name: 'setup' } });
+  // Sign-in clears the CSRF cookie; only this endpoint issues the next one.
+  http.get(`${BASE_URL}/api/v1/auth/csrf`, { tags: { name: 'setup' } });
   const jar = http.cookieJar().cookiesForURL(BASE_URL);
   if (!jar['SESSION'] || !jar['XSRF-TOKEN']) fail(`missing session cookies after sign-in: ${Object.keys(jar)}`);
   return { session: jar['SESSION'][0], xsrf: jar['XSRF-TOKEN'][0] };
@@ -82,16 +82,41 @@ export default function (auth) {
       });
       check(res, { 'detail 200': (r) => r.status === 200, 'detail has ETag': (r) => !!r.headers['Etag'] });
     }
+  } else if (roll < 0.97) {
+    staffLifecycle(json);
   } else {
-    const unique = `${__VU}-${__ITER}-${Date.now().toString(36)}`;
+    // A reset request for an address nobody has: the answer is the same for every address (FR-20).
     const res = http.post(
-      STAFF,
-      JSON.stringify({ name: `Load Test ${unique}`, email: `k6-${unique}@example.com`, role: 'TEACHER' }),
-      { headers: json, tags: { type: 'write', name: 'POST /admin/staff-accounts' } },
+      `${BASE_URL}/api/v1/auth/password-resets`,
+      JSON.stringify({ email: `k6-nobody-${__VU}-${__ITER}@example.com` }),
+      { headers: json, tags: { type: 'write', name: 'POST /auth/password-resets' } },
     );
-    check(res, { 'invite 201': (r) => r.status === 201 });
+    check(res, { 'reset 202': (r) => r.status === 202 });
   }
   sleep(1 + Math.random() * 2);
+}
+
+// Invite, set role, deactivate: the requests that lock the admin rows (RULE-20), so they are load-tested together.
+// The role stays the same: only an Active account's role can change, and nobody accepts a load-test invitation.
+function staffLifecycle(json) {
+  const unique = `${__VU}-${__ITER}-${Date.now().toString(36)}`;
+  const invited = http.post(
+    STAFF,
+    JSON.stringify({ name: `Load Test ${unique}`, email: `k6-${unique}@example.com`, role: 'TEACHER' }),
+    { headers: json, tags: { type: 'write', name: 'POST /admin/staff-accounts' } },
+  );
+  if (!check(invited, { 'invite 201': (r) => r.status === 201 })) return;
+  const account = `${STAFF}/${invited.json('id')}`;
+  const changed = http.put(`${account}/role`, JSON.stringify({ role: 'TEACHER' }), {
+    headers: { ...json, 'If-Match': invited.headers['Etag'] },
+    tags: { type: 'write', name: 'PUT /admin/staff-accounts/{id}/role' },
+  });
+  check(changed, { 'role change 200': (r) => r.status === 200 });
+  const gone = http.post(`${account}/deactivate`, null, {
+    headers: json,
+    tags: { type: 'write', name: 'POST /admin/staff-accounts/{id}/deactivate' },
+  });
+  check(gone, { 'deactivate 200': (r) => r.status === 200 });
 }
 
 export function handleSummary(data) {

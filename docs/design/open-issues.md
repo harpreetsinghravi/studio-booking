@@ -29,14 +29,40 @@ The contract is frozen at A2; settle these when it is next changed.
 | OI-C4 | Design m10 | SCR-07 shows "Welcome, Mira." but the link check returns no name before sign-in | Return the name with a valid staff link, or drop the name from SCR-07 |
 | OI-C5 | Design D2-N6 | SCR-07 words expired staff and first-admin links differently; the API cannot tell them apart, so the build shows one merged sentence | Add the distinction to the link check, or adopt the merged wording in SCR-07 |
 | OI-C6 | Design m13 | SCR-15 shows "link expires {date, time}" for invited staff; `StaffAccount` has no expiry field | Add the expiry to `StaffAccount`, or remove it from SCR-15 |
+| OI-C13 | Review 0b R-1 | A role change or deactivation that waits more than 3 s for an account row answers 500: ADR-001 §3 says 503 `busy`, but the contract lists no 503 for `changeStaffRole` or `deactivateStaff` (the same applies to `inviteStaff`, `login` and `setPasswordWithLink`, which also lock or update an account row) | Add the 503 `Busy` response (with a wording that isn't about classes) to these operations and map the lock failure to it, with `TransactionRetry` (slice 2b) |
+| OI-C14 | QA 0b | `changeStaffRole` on an Invited or Deactivated account answers 422 `role-change-not-allowed` (SCR-15 offers no such action); the contract names only `last-admin` | Describe the refusal on the operation |
+| OI-C15 | Cross-browser run 0b (XB-1) | architecture.md describes CSRF as Spring's `csrf.spa()` preset; since c409631 only `GET /auth/csrf` issues the cookie, because the preset set one on every response and parallel first requests got different tokens | Update the sentence when architecture.md is next changed |
 
 ## Follow-ups in the build
 
 | ID | Source | Issue | Fix in the build | Slice |
 |---|---|---|---|---|
-| OI-B1 | SpotBugs | `backend/spotbugs-exclude.xml` excludes `UWF_UNWRITTEN_FIELD` for `Account.deactivatedAt` because nothing in Java writes it yet | Remove the exclusion when deactivation writes the field, and check SpotBugs passes | 0b |
+| OI-B1 | SpotBugs | `backend/spotbugs-exclude.xml` excludes `UWF_UNWRITTEN_FIELD` for `Account.deactivatedAt` because nothing in Java writes it yet | Remove the exclusion when deactivation writes the field, and check SpotBugs passes | 0b (done in 0b) |
 | OI-B2 | QA F-05, code review | A session changed in another tab is noticed only when a call is refused | Re-read the session when the tab regains focus | 2a/2b |
-| OI-B3 | QA Q3-N05 (F-38) | Long set-password heading words overflow at 320 px with 200% text | Let headings wrap inside words when they must (`overflow-wrap`) | 0b |
+| OI-B3 | QA Q3-N05 (F-38) | Long set-password heading words overflow at 320 px with 200% text | Let headings wrap inside words when they must (`overflow-wrap`) | 0b (done in 0b) |
 | OI-B4 | Product owner, NFR-18 | No person has checked the app with a screen reader | VoiceOver pass by a named person (owner to name) | before M3 |
 | OI-B5 | Product owner | Reviews ran in Chromium only | Nightly run covers Firefox, WebKit and the mobile project; run it by hand once per slice until then | slice 0 |
-| OI-B6 | Product owner | AC-01.2 and AC-01.4 restarts are simulated in integration tests | Restart the real stack once with an Active admin | 0b |
+| OI-B6 | Product owner | AC-01.2 and AC-01.4 restarts are simulated in integration tests | Restart the real stack once with an Active admin | 0b (done in 0b) |
+| OI-B7 | Backend 0b | A password reset does not lift a 15-minute sign-in lock (FR-17 as written) | Owner to decide whether a completed reset should lift it; no change until then | after slice 0 |
+| OI-B8 | Backend 0b | Creating or editing a class must lock the teacher's account row, or it can race a deactivation (FR-78) | Take the lock in the class write transaction, with a concurrency test | 1a |
+| OI-B9 | Review 0b R-5 | The NFR-28 purge (outbox rows deleted 30 days after they finish) is not built yet. Deactivation removes the address's PENDING rows; SENT and FAILED rows still hold it until the purge | `daily-run` job, slice 4b (dev-plan §"4b: retention daily run") | 4b |
+| OI-B10 | Gate 0b | Intermittent axe failure: `link-name` on the office navigation's Overview link (3 full gate runs on 2026-12-22, Chromium and WebKit). Cause: the reduced-motion rule gave every element a 0.01 ms transition, so when the drawer became visible the change spread one nested level per frame, and a scan in between saw the link without its label | Transitions are 0s under reduced motion; E2E test in `system-pages.spec.ts` (done in 0b) | 0b |
+| OI-B11 | QA 0b | Not seen on screen: a stale staff page, or an open invite dialog, after another admin removes the person's access (the server refusals are integration-tested) | E2E: two browser contexts, one admin removed while the other's page and dialog are open | 1a |
+| OI-B12 | Product owner 0b | The staff list has no help text for an expired invitation ("deactivate this account and invite again", DI-12) | Add it to Invited rows, copy from the ux-designer | 1a |
+| OI-B13 | Product owner 0b | Password reset is proven with staff accounts only; customers don't exist yet | Repeat AC-06.1 to AC-06.6 with a customer account | 2a |
+| OI-B14 | Product owner 0b | The matrix shows AC-04.1 and AC-02.5 as passed, but they are only partly tested (past classes; carried criteria) | Add the missing tests with the carried criteria | 1a, 1b |
+| OI-B15 | Review 0b, cross-browser | A CSRF cookie could be planted by a sibling subdomain (unsigned double-submit cookie; sign-in clears it) | Consider a `__Host-` cookie name when the production host is known | A4 |
+| OI-B16 | Review 0b, cross-browser | Tapping "Show passwords" may close the iOS keyboard, as focus leaves the field | Check on a real iPhone together with the VoiceOver pass (OI-B4) | before M3 |
+
+## Copy and spec changes worth making (recorded 2026-12-22, increment 0b fix round, frontend)
+
+The page specs are frozen at A2; the build shows the wording below until they are next changed.
+
+| ID | Source | Issue | Proposed change |
+|---|---|---|---|
+| OI-C7 | 0b build | SCR-15's deactivate confirmation says "She will be signed out"; the build cannot know a person's pronoun and says "{name} will be signed out … Their email address…", with its own sentence for Invited people | Adopt "their" and add the invitee wording to SCR-15 |
+| OI-C8 | Design D-13 | SCR-06 offers only the spam folder when no email arrives | Add to the confirmation: "Still nothing? Check the address and try again, or call the studio on (212) 555-0147." ("try again" returns to the form) |
+| OI-C9 | SCR-15, AC-04.3 | The refusal for a teacher with upcoming classes should link to those classes; there are no class pages yet. The dialog shows the reason and "Close" | Add the link with the class list (1a, or 1b with reassignment), and say in SCR-15 that the refusal offers no second attempt |
+| OI-C10 | Design D-9 | SCR-15 gives no text under the role choice | Adopt "Current role: {role}. Admins can also manage staff accounts." and "{name} will be able to manage staff accounts the next time they open a page." |
+| OI-C11 | Design D-8 | `listStaffAccounts` cannot sort by status, so deactivated people are listed last and counted apart only while the whole list fits on one page (50) | Offer a status-aware sort and a count per status at the next contract change |
+| OI-C12 | QA E-01, E-03, review R-6 | No spec covers a change whose answer is lost. The build reads back, then says what happened or that it could not be confirmed ("Your password may already be changed", "We couldn't confirm whether …") | Add the unknown-outcome state to SCR-07 and SCR-15 |

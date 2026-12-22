@@ -1,10 +1,11 @@
 import { LiveAnnouncer } from '@angular/cdk/a11y';
 import { TestBed } from '@angular/core/testing';
 import { MatSnackBar } from '@angular/material/snack-bar';
+import { of } from 'rxjs';
 import { Notifier } from './notifier';
 
 describe('Notifier', () => {
-  const snackBar = { open: vi.fn() };
+  const snackBar = { open: vi.fn(() => ({ afterOpened: () => of(undefined) })) };
   const announcer = { announce: vi.fn().mockResolvedValue(undefined) };
   let notifier: Notifier;
 
@@ -26,6 +27,16 @@ describe('Notifier', () => {
     );
   });
 
+  it('keeps a message to act on up for 10 seconds, politely', async () => {
+    notifier.info('Grace already has an invitation');
+    await vi.waitFor(() =>
+      expect(snackBar.open).toHaveBeenCalledWith('Grace already has an invitation', 'Dismiss', {
+        duration: 10000,
+        politeness: 'polite',
+      }),
+    );
+  });
+
   it('shows errors assertively for longer', async () => {
     notifier.error('Can’t reach the server');
     await vi.waitFor(() =>
@@ -34,6 +45,15 @@ describe('Notifier', () => {
         politeness: 'assertive',
       }),
     );
+  });
+
+  it('scrolls the focused control clear of the message', async () => {
+    const button = document.body.appendChild(document.createElement('button'));
+    button.scrollIntoView = vi.fn();
+    button.focus();
+    notifier.success('Saved');
+    await vi.waitFor(() => expect(button.scrollIntoView).toHaveBeenCalledWith({ block: 'nearest' }));
+    button.remove();
   });
 
   it('announces status changes to screen readers', () => {

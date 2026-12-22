@@ -37,6 +37,32 @@ export interface Staff {
   email: string;
 }
 
+/** Letters only, unique per call: for names that must identify one row in the shared staff list. */
+export function uniqueName(first: string): string {
+  const letters = 'abcdefghijklmnopqrstuvwxyz';
+  const suffix = Array.from({ length: 6 }, () => letters[Math.floor(Math.random() * letters.length)]).join('');
+  // "Aaron" first, so the row is on page 1 of the name-sorted list however many accounts exist.
+  return `Aaron ${first}${suffix}`;
+}
+
+/** Changes a role through the admin API, as another admin session would (a newer version of the account). */
+export async function changeRole(baseURL: string, id: string, role: 'TEACHER' | 'ADMIN'): Promise<void> {
+  const api = await adminApi(baseURL);
+  try {
+    const current = await api.get(`/api/v1/admin/staff-accounts/${id}`);
+    expect(current.status()).toBe(200);
+    await api.get('/api/v1/auth/csrf');
+    const xsrf = (await api.storageState()).cookies.find((c) => c.name === 'XSRF-TOKEN')?.value ?? '';
+    const response = await api.put(`/api/v1/admin/staff-accounts/${id}/role`, {
+      headers: { 'X-XSRF-TOKEN': xsrf, 'If-Match': current.headers()['etag'] ?? '' },
+      data: { role },
+    });
+    expect(response.status(), await response.text()).toBe(200);
+  } finally {
+    await api.dispose();
+  }
+}
+
 /** Invites a staff member through the admin API; the invitation email is sent by the outbox. */
 export async function inviteStaff(
   baseURL: string,

@@ -48,6 +48,15 @@ class AccountTokens {
         return tokens.supersedeOpen(accountId, purpose, clock.instant(), CurrentActor.id());
     }
 
+    @Transactional(propagation = Propagation.MANDATORY)
+    int supersedeAllOpen(UUID accountId) {
+        return tokens.supersedeAllOpen(accountId, clock.instant(), CurrentActor.id());
+    }
+
+    Optional<UUID> accountIdOf(String token) {
+        return hashOf(token).flatMap(tokens::findAccountIdByTokenHash);
+    }
+
     Optional<AccountToken> find(String token) {
         return hashOf(token).flatMap(tokens::findByTokenHash);
     }

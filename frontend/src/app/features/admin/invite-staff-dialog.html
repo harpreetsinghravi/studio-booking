@@ -52,12 +52,12 @@
     </div>
 
     @if (inviteForm().submitting()) {
-      <mat-progress-bar mode="indeterminate" aria-label="Sending invitation" />
+      <mat-progress-bar class="dialog-progress" mode="indeterminate" aria-label="Sending invitation" />
     }
   </mat-dialog-content>
   <mat-dialog-actions align="end">
     <button matButton type="button" mat-dialog-close>Cancel</button>
-    <button matButton="filled" type="submit" [disabled]="inviteForm().submitting()">
+    <button matButton="filled" type="submit" [disabled]="inviteForm().submitting()" disabledInteractive>
       {{ inviteForm().submitting() ? 'Sending…' : 'Send invitation' }}
     </button>
   </mat-dialog-actions>

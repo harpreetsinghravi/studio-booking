@@ -16,6 +16,7 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
+import { Title } from '@angular/platform-browser';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { AuthStore } from '../../core/auth/auth-store';
 import { injectSignOut } from '../../core/layout/sign-out';
@@ -27,11 +28,20 @@ import { FieldErrors } from '../../shared/util/field-errors';
 import { injectFormSubmit } from '../../shared/util/form-submit';
 import { telHref } from '../../shared/util/tel-href';
 import { textLength } from '../../shared/util/text-length';
-import { SetPasswordStore } from './set-password-store';
+import { LinkStatus, SetPasswordStore } from './set-password-store';
 
 const MIN = 15;
 const MAX = 64;
 const COMMON = 'That password is too common. Try a few unrelated words.';
+
+const HEADINGS: Readonly<Partial<Record<LinkStatus, string>>> = {
+  EXPIRED: 'This link has expired',
+  USED: 'This link no longer works',
+  SUPERSEDED: 'This link has been replaced',
+  INVALID: 'This link isn’t valid',
+  unavailable: 'We couldn’t check your link',
+  'maybe-saved': 'Your password may already be changed',
+};
 
 /**
  * SCR-07 set password. The token arrives in the URL fragment (`#token=…`, C-1) so it never reaches a server log;
@@ -51,7 +61,7 @@ const COMMON = 'That password is too common. Try a few unrelated words.';
     Field,
   ],
   templateUrl: './set-password-page.html',
-  styleUrl: './set-password-page.scss',
+  styleUrls: ['./auth-card.scss', './set-password-page.scss'],
 })
 export class SetPasswordPage {
   readonly #store = inject(SetPasswordStore);
@@ -59,6 +69,8 @@ export class SetPasswordPage {
   readonly #injector = inject(Injector);
   readonly #studio = inject(StudioStore);
   readonly #submit = injectFormSubmit();
+  #left = false;
+  readonly #title = inject(Title);
   protected readonly auth = inject(AuthStore);
   /** Signed in as someone else: "Sign in" must end that session first, or it returns to it. */
   protected readonly signOut = injectSignOut();
@@ -72,6 +84,12 @@ export class SetPasswordPage {
   protected readonly isStaffLink = this.#store.isStaffLink;
   protected readonly min = MIN;
   protected readonly max = MAX;
+
+  protected readonly heading = computed(() => {
+    const status = this.status();
+    if (status === 'done') return this.isStaffLink() ? 'Your account is ready' : 'Your password is changed';
+    return HEADINGS[status] ?? 'Set your password';
+  });
 
   protected readonly model = signal({ password: '', confirm: '' });
   protected readonly passwordForm = form(this.model, (path) => {
@@ -115,11 +133,29 @@ export class SetPasswordPage {
     });
     // Staff links get a plain header (studio name only); customer links keep the site header.
     effect(() => this.#shell.setPlainHeader(this.#store.purpose() !== 'RESET_PASSWORD'));
-    inject(DestroyRef).onDestroy(() => this.#shell.setPlainHeader(false));
+    inject(DestroyRef).onDestroy(() => {
+      this.#left = true;
+      this.#shell.setPlainHeader(false);
+    });
+    // The title is the h1, whatever the link turned out to be (WCAG 2.4.2). A failed save adds "Error: " below.
+    effect(() => this.#title.setTitle(`${this.heading()} | ${this.#studio.name()}`));
+  }
+
+  /** The pressed button goes: focus the heading while checking, and again for what the check found (WCAG 2.4.3). */
+  protected async checkAgain(): Promise<void> {
+    const checked = this.#store.check(this.#token());
+    this.#focusHeading();
+    await checked;
+    if (!this.#left) this.#focusHeading();
+  }
+
+  #focusHeading(): void {
+    afterNextRender(() => document.querySelector<HTMLElement>('main h1')?.focus(), { injector: this.#injector });
   }
 
   protected async save(event: Event): Promise<void> {
     event.preventDefault();
+    if (this.passwordForm().submitting()) return;
     this.submitAttempted.set(true);
     const token = this.#token();
     if (!token) return;
@@ -137,18 +173,17 @@ export class SetPasswordPage {
       return { kind: 'server', message: refusal.message ?? '' };
     });
     if (this.status() !== 'VALID') {
+      // A reset ends every session of that account, possibly this browser's: the header must say so (AC-06.3).
+      if (
+        (this.status() === 'done' || this.status() === 'maybe-saved') &&
+        !this.isStaffLink() &&
+        this.auth.isAuthenticated()
+      )
+        void this.auth.refresh();
       // Saved, or the link stopped working meanwhile: the page content changed, so focus its heading.
-      // The title follows the new heading too, replacing an earlier "Error: …" one (WCAG 2.4.2).
-      afterNextRender(
-        () => {
-          const heading = document.querySelector<HTMLElement>('main h1');
-          if (heading) document.title = `${heading.textContent?.trim()} | ${this.#studio.name()}`;
-          heading?.focus();
-        },
-        { injector: this.#injector },
-      );
+      this.#focusHeading();
     } else if (!saved) {
-      document.title = `Error: Set your password | ${this.#studio.name()}`;
+      this.#title.setTitle(`Error: Set your password | ${this.#studio.name()}`);
       afterNextRender(() => this.summary()?.focus(), { injector: this.#injector });
     }
   }

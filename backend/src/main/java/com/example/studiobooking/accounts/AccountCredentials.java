@@ -45,7 +45,7 @@ public class AccountCredentials {
         }
         var id = Objects.requireNonNull(account.getId());
         if (passwordEncoder.upgradeEncoding(hash)) {
-            accounts.replacePasswordHash(id, passwordEncoder.encode(rawPassword));
+            accounts.replacePasswordHash(id, hash, passwordEncoder.encode(rawPassword));
         }
         accounts.recordSignIn(id, clock.instant());
         return new LoginOutcome.Authenticated(toSession(account));

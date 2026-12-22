@@ -15,6 +15,11 @@ export class Notifier {
     void this.#open(message, 5000, 'polite');
   }
 
+  /** Something to read and act on: polite, and up as long as a failure. */
+  info(message: string): void {
+    void this.#open(message, 10000, 'polite');
+  }
+
   /** Non-field failure the user should notice. */
   error(message: string): void {
     void this.#open(message, 10000, 'assertive');
@@ -27,6 +32,14 @@ export class Notifier {
 
   async #open(message: string, duration: number, politeness: 'polite' | 'assertive'): Promise<void> {
     const { MatSnackBar } = await import('@angular/material/snack-bar');
-    this.#injector.get(MatSnackBar).open(message, 'Dismiss', { duration, politeness });
+    const ref = this.#injector.get(MatSnackBar).open(message, 'Dismiss', { duration, politeness });
+    // The message must not cover the control that has focus, such as the button of the row just changed (WCAG 2.4.11).
+    ref.afterOpened().subscribe(() => {
+      const focused = document.activeElement;
+      if (!focused || focused === document.body) return;
+      // A tall region such as the focused list is left where it is: "nearest" would jump to its other end.
+      if (focused.getBoundingClientRect().height < window.innerHeight / 2)
+        focused.scrollIntoView?.({ block: 'nearest' });
+    });
   }
 }

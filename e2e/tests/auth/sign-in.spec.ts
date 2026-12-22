@@ -1,5 +1,5 @@
 import { activeStaff, post, TEST_PASSWORD } from '../../support/api';
-import { expect, signInAs, signInAsAdmin, test } from '../../fixtures';
+import { expect, isHandset, signInAs, signInAsAdmin, test } from '../../fixtures';
 import { request as playwrightRequest } from '@playwright/test';
 
 test.describe('US-02 sign in and out', () => {
@@ -119,9 +119,16 @@ test.describe('US-02 sign in and out', () => {
     async ({ page, baseURL }) => {
       const mira = await activeStaff(baseURL!, 'Mira Chen');
       await signInAs(page, mira.email);
-      await expect(page.getByRole('banner').getByText('Mira Chen, Teacher')).toBeVisible();
-
-      await page.getByRole('banner').getByRole('button', { name: 'Sign out' }).click();
+      if (isHandset(page)) {
+        // On a handset the name and a second Sign out are in the drawer (DI-04).
+        await page.getByRole('button', { name: 'Menu' }).click();
+        const drawer = page.locator('#office-nav');
+        await expect(drawer.getByText('Mira Chen, Teacher')).toBeVisible();
+        await drawer.getByRole('button', { name: 'Sign out' }).click();
+      } else {
+        await expect(page.getByRole('banner').getByText('Mira Chen, Teacher')).toBeVisible();
+        await page.getByRole('banner').getByRole('button', { name: 'Sign out' }).click();
+      }
       await expect(page.getByRole('heading', { level: 1, name: 'Sign in' })).toBeVisible();
 
       await page.goto('/office');

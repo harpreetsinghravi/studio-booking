@@ -15,7 +15,7 @@
       heading="We couldn’t load staff accounts"
       message="Try again. Nothing has changed."
       [reference]="errorReference()"
-      (retry)="accounts.reload()"
+      (retry)="retry()"
     />
   } @else if (isFirstLoad()) {
     <div class="skeleton" [class.skeleton-cards]="isCompact()" aria-hidden="true">
@@ -29,8 +29,8 @@
   } @else if (accounts.hasValue()) {
     @let result = accounts.value();
     @if (isCompact()) {
-      <ul class="cards" aria-label="Staff accounts">
-        @for (account of result.content; track account.id) {
+      <ul #list class="cards" aria-label="Staff accounts" tabindex="-1">
+        @for (account of rows(); track account.id) {
           <li class="card">
             <span class="card-title">
               <span class="name"
@@ -45,15 +45,20 @@
                 [icon]="statusOf(account).icon"
               />
             </span>
-            <span class="secondary">{{ account.email ?? '—' }}</span>
+            @if (account.email) {
+              <span class="secondary">{{ account.email }}</span>
+            }
             <span class="secondary">{{ roleLabel(account) }}</span>
+            <ng-container *ngTemplateOutlet="actions; context: { $implicit: account }" />
           </li>
         }
       </ul>
     } @else {
-      <table mat-table [dataSource]="result.content" class="table">
+      <table #list mat-table [dataSource]="rows()" [trackBy]="trackById" class="table" tabindex="-1">
         <caption class="visually-hidden">
-          Staff accounts, by name
+          {{
+            caption()
+          }}
         </caption>
         <ng-container matColumnDef="name">
           <th mat-header-cell *matHeaderCellDef>Name</th>
@@ -75,11 +80,19 @@
         <ng-container matColumnDef="status">
           <th mat-header-cell *matHeaderCellDef>Status</th>
           <td mat-cell *matCellDef="let account">
-            <app-status-chip
-              [label]="statusOf(account).label"
-              [tone]="statusOf(account).tone"
-              [icon]="statusOf(account).icon"
-            />
+            <span class="status-slot">
+              <app-status-chip
+                [label]="statusOf(account).label"
+                [tone]="statusOf(account).tone"
+                [icon]="statusOf(account).icon"
+              />
+            </span>
+          </td>
+        </ng-container>
+        <ng-container matColumnDef="actions">
+          <th mat-header-cell *matHeaderCellDef>Actions</th>
+          <td mat-cell *matCellDef="let account">
+            <ng-container *ngTemplateOutlet="actions; context: { $implicit: account }" />
           </td>
         </ng-container>
         <tr mat-header-row *matHeaderRowDef="columns; sticky: true"></tr>
@@ -106,3 +119,36 @@
     }
   }
 </div>
+
+<ng-template #actions let-account>
+  @if (canChangeRole(account) || canDeactivate(account)) {
+    <span class="actions">
+      <!-- One slot per action, so that in the table "Deactivate" never takes the place of "Change role". -->
+      <span class="slot">
+        @if (canChangeRole(account)) {
+          <button
+            matButton
+            type="button"
+            [attr.aria-label]="'Change role for ' + account.name"
+            (click)="changeRole(account)"
+          >
+            Change role
+          </button>
+        }
+      </span>
+      <span class="slot">
+        @if (canDeactivate(account)) {
+          <button
+            matButton
+            type="button"
+            class="danger"
+            [attr.aria-label]="'Deactivate ' + account.name"
+            (click)="deactivate(account)"
+          >
+            Deactivate
+          </button>
+        }
+      </span>
+    </span>
+  }
+</ng-template>

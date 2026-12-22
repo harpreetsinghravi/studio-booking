@@ -467,3 +467,220 @@ slices:
       - security
       - design
       - a11y
+  - slice: 0b
+    author: "a51f568629d4f10ef,a0d1aee0545d71e77"
+    round: 1
+    started: "2026-12-22T21:05:24Z"
+    closed: "2026-12-22T22:00:36Z"
+    skipped_kinds: []
+    findings:
+      - id: F-1
+        round: 1
+        reviewer: design
+        severity: major
+        summary: "D-1 Only-admin refusal shown on the wrong person (capture stubbed on another row); needs a true capture of the own-row state"
+        where: "role-last-admin--*.png"
+        status: closed
+        fixer: a5b6b1deea7a8e985
+        verified_by: a6e770ee062436712
+        at: "2026-12-22T21:08:00Z"
+        fixed_at: "2026-12-22T21:29:13Z"
+        verified_at: "2026-12-22T21:42:02Z"
+      - id: F-2
+        round: 1
+        reviewer: design
+        severity: minor
+        summary: "D-2..D-6 Deactivate dialog and action safety: focus, refused state, stacked buttons, consequence text, destructive colour and fixed slot"
+        where: .factory/reports/review-0b-design.md
+        status: closed
+        fixer: a5b6b1deea7a8e985
+        verified_by: a6e770ee062436712
+        at: "2026-12-22T21:08:00Z"
+        fixed_at: "2026-12-22T21:29:13Z"
+        verified_at: "2026-12-22T21:42:02Z"
+      - id: F-3
+        round: 1
+        reviewer: design
+        severity: minor
+        summary: "D-7..D-13 Column shift, count and order of deactivated staff, role hints, dialog gap, snackbar cover, public link style, reset help text"
+        where: .factory/reports/review-0b-design.md
+        status: closed
+        fixer: a5b6b1deea7a8e985
+        verified_by: a6e770ee062436712
+        at: "2026-12-22T21:08:00Z"
+        fixed_at: "2026-12-22T21:47:16Z"
+        verified_at: "2026-12-22T21:57:01Z"
+      - id: F-4
+        round: 1
+        reviewer: code
+        severity: major
+        summary: "R-1 lock_timeout and statement_timeout are not in force on pooled connections; one stuck row stops every reset"
+        where: "application.yaml:16-19"
+        status: closed
+        fixer: a277d6e23298c3c9f
+        verified_by: ae5910f0b521ea96b
+        at: "2026-12-22T21:17:04Z"
+        fixed_at: "2026-12-22T21:34:28Z"
+        verified_at: "2026-12-22T21:44:46Z"
+      - id: F-5
+        round: 1
+        reviewer: code
+        severity: minor
+        summary: R-2 Admin changes can deadlock (target locked out of order)
+        where: "accounts/StaffAccountStore.java:73"
+        status: closed
+        fixer: a277d6e23298c3c9f
+        verified_by: ae5910f0b521ea96b
+        at: "2026-12-22T21:17:04Z"
+        fixed_at: "2026-12-22T21:34:28Z"
+        verified_at: "2026-12-22T21:44:46Z"
+      - id: F-6
+        round: 1
+        reviewer: code
+        severity: minor
+        summary: "R-3 A dropped or failed reset request uses up one of the address's five per hour"
+        where: "auth/PasswordResetRequests.java:56"
+        status: closed
+        fixer: a277d6e23298c3c9f
+        verified_by: ae5910f0b521ea96b
+        at: "2026-12-22T21:17:05Z"
+        fixed_at: "2026-12-22T21:34:28Z"
+        verified_at: "2026-12-22T21:44:46Z"
+      - id: F-7
+        round: 1
+        reviewer: security
+        severity: minor
+        summary: "R-4 Invite in progress survives the admin's deactivation"
+        where: "staff/StaffAccountService.java:46"
+        status: closed
+        fixer: a277d6e23298c3c9f
+        verified_by: ae5910f0b521ea96b
+        at: "2026-12-22T21:17:05Z"
+        fixed_at: "2026-12-22T21:34:28Z"
+        verified_at: "2026-12-22T21:44:46Z"
+      - id: F-8
+        round: 1
+        reviewer: security
+        severity: minor
+        summary: R-5 Deactivation leaves unsent emails with the address in the outbox
+        where: "accounts/StaffAccountStore.java:97"
+        status: closed
+        fixer: a277d6e23298c3c9f
+        verified_by: ae5910f0b521ea96b
+        at: "2026-12-22T21:17:05Z"
+        fixed_at: "2026-12-22T21:34:28Z"
+        verified_at: "2026-12-22T21:44:47Z"
+      - id: F-9
+        round: 1
+        reviewer: code
+        severity: minor
+        summary: R-6 Two lost-answer cases mislead the user
+        where: "auth/set-password-store.ts:72, admin/staff-store.ts:77"
+        status: closed
+        fixer: a5b6b1deea7a8e985
+        verified_by: ae5910f0b521ea96b
+        at: "2026-12-22T21:17:05Z"
+        fixed_at: "2026-12-22T21:29:13Z"
+        verified_at: "2026-12-22T21:44:47Z"
+      - id: F-10
+        round: 1
+        reviewer: code
+        severity: minor
+        summary: R-7 A deactivated person is told to look for a newer link
+        where: "accounts/PasswordLinks.java, auth/set-password-page.html:105"
+        status: closed
+        fixer: a277d6e23298c3c9f
+        verified_by: ae5910f0b521ea96b
+        at: "2026-12-22T21:17:05Z"
+        fixed_at: "2026-12-22T21:34:28Z"
+        verified_at: "2026-12-22T21:44:47Z"
+      - id: F-11
+        round: 1
+        reviewer: code
+        severity: minor
+        summary: R-8 Two protections can be removed without a test failing
+        where: "LastAdminConcurrencyIT, AuthApiIT, StaffLifecycleIT"
+        status: closed
+        fixer: a277d6e23298c3c9f
+        verified_by: ae5910f0b521ea96b
+        at: "2026-12-22T21:17:05Z"
+        fixed_at: "2026-12-22T21:34:28Z"
+        verified_at: "2026-12-22T21:44:47Z"
+      - id: F-12
+        round: 1
+        reviewer: code
+        severity: major
+        summary: "QA E-01 Reset saved but the answer lost: page says nothing was changed (same as R-6a, rated major by QA)"
+        where: .factory/reports/qa-exploratory-0b.md E-01
+        status: closed
+        fixer: a5b6b1deea7a8e985
+        verified_by: ae5910f0b521ea96b
+        at: "2026-12-22T21:21:26Z"
+        fixed_at: "2026-12-22T21:29:13Z"
+        verified_at: "2026-12-22T21:44:47Z"
+      - id: F-13
+        round: 1
+        reviewer: code
+        severity: minor
+        summary: "QA E-03 Invite saved but the answer lost: dialog says nothing was saved"
+        where: .factory/reports/qa-exploratory-0b.md E-03
+        status: closed
+        fixer: a5b6b1deea7a8e985
+        verified_by: ae5910f0b521ea96b
+        at: "2026-12-22T21:21:26Z"
+        fixed_at: "2026-12-22T21:29:13Z"
+        verified_at: "2026-12-22T21:44:47Z"
+      - id: F-14
+        round: 1
+        reviewer: a11y
+        severity: minor
+        summary: "QA A-01 toast hides focused Try again; A-02 focus lost after Try again; A-03 focus on body while a request runs"
+        where: .factory/reports/manual-a11y-slice-0b.md A-01..A-03
+        status: closed
+        fixer: a5b6b1deea7a8e985
+        verified_by: a3f27bcd5973cffb1
+        at: "2026-12-22T21:21:26Z"
+        fixed_at: "2026-12-22T21:29:13Z"
+        verified_at: "2026-12-22T21:47:45Z"
+      - id: F-15
+        round: 1
+        reviewer: code
+        severity: minor
+        summary: QA A caller who lost admin in a race can get the last-admin refusal instead of 403
+        where: .factory/reports/qa-exploratory-0b.md (code reading)
+        status: closed
+        fixer: a277d6e23298c3c9f
+        verified_by: ae5910f0b521ea96b
+        at: "2026-12-22T21:21:26Z"
+        fixed_at: "2026-12-22T21:34:28Z"
+        verified_at: "2026-12-22T21:44:47Z"
+      - id: F-16
+        round: 1
+        reviewer: design
+        severity: minor
+        summary: "D2-1 progress bar reads as an underline and moves the dialog; D2-2 Save role still offered after the last-admin refusal"
+        where: "deactivate-busy--*, role-last-admin--*"
+        status: closed
+        fixer: a5b6b1deea7a8e985
+        verified_by: a6e770ee062436712
+        at: "2026-12-22T21:42:02Z"
+        fixed_at: "2026-12-22T21:47:16Z"
+        verified_at: "2026-12-22T21:57:01Z"
+      - id: F-17
+        round: 1
+        reviewer: code
+        severity: minor
+        summary: N-1 Invitation read-back can report an old invitation as newly sent
+        where: "admin/staff-store.ts:59, invite-staff-dialog.ts:102"
+        status: closed
+        fixer: a5b6b1deea7a8e985
+        verified_by: ae5910f0b521ea96b
+        at: "2026-12-22T21:44:47Z"
+        fixed_at: "2026-12-22T21:47:16Z"
+        verified_at: "2026-12-22T22:00:36Z"
+    reviewed_by:
+      - gates
+      - code
+      - security
+      - design
+      - a11y

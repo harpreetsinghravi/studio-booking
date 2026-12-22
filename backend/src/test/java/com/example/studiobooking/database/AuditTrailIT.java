@@ -121,4 +121,37 @@ class AuditTrailIT {
         assertThat(stamps("account_tokens"))
                 .containsExactly(new Stamp(SYSTEM, T0, SYSTEM, T1), new Stamp(SYSTEM, T1, SYSTEM, T1));
     }
+
+    @Test
+    @DisplayName("NFR-14 a role change and a deactivation record the admin and the time, the ended link too")
+    void should_recordStaffChanges() {
+        var adminEmail = TestAccounts.uniqueEmail("olu");
+        var adminId = accounts.active(adminEmail, "Olu Adeyemi", Role.ADMIN);
+        var admin = new ApiSession(client);
+        admin.login(adminEmail, TestAccounts.PASSWORD);
+        var created = admin.post(
+                "/api/v1/admin/staff-accounts",
+                Map.of("name", "Mira Chen", "email", TestAccounts.uniqueEmail("mira"), "role", "TEACHER"));
+        var id = created.json().get("id").asString();
+        var account = "accounts where id = '" + id + "'";
+        // Joined (only an Active account's role can change), without touching the audit columns or the open link.
+        tx.executeWithoutResult(status -> jdbc.sql(
+                        "update accounts set status = 'ACTIVE', password_hash = '{noop}x' where id = cast(:id as uuid)")
+                .param("id", id)
+                .update());
+
+        clock.set(T1);
+        admin.exchange(
+                "PUT",
+                "/api/v1/admin/staff-accounts/" + id + "/role",
+                Map.of("role", "ADMIN"),
+                Map.of("If-Match", "\"0\""));
+        assertThat(stamps(account)).containsExactly(new Stamp(adminId, T0, adminId, T1));
+
+        var later = T1.plus(Duration.ofMinutes(1));
+        clock.set(later);
+        admin.exchange("POST", "/api/v1/admin/staff-accounts/" + id + "/deactivate", null);
+        assertThat(stamps(account)).containsExactly(new Stamp(adminId, T0, adminId, later));
+        assertThat(stamps("account_tokens")).containsExactly(new Stamp(adminId, T0, adminId, later));
+    }
 }

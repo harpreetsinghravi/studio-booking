@@ -25,11 +25,12 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
 /**
- * In-memory sliding-window limits for sign-in (ADR-007, NFR-12, FR-17):
+ * In-memory sliding-window limits for sign-in and reset requests (ADR-007, NFR-12, FR-17):
  * <ul>
  *   <li>per email: the 5th consecutive failure within 15 minutes blocks that address for 15 minutes, even for the
  *       right password; a success resets the count. Known and unknown addresses behave identically (FR-16);
- *   <li>per IP address: at most {@code ipLimit} (30) sign-in attempts per 15 minutes, successful ones included.
+ *   <li>per IP address: at most {@code ipLimit} (30) sign-in attempts per 15 minutes, successful ones included;
+ *   <li>per email: at most 5 password-reset requests per hour lead to an email, known address or not.
  * </ul>
  * The per-email count holds for attempts made at the same moment too: {@link #reserve} takes one of the five places
  * before the password is checked, so recorded failures plus checks in progress never exceed five. A further attempt
@@ -47,6 +48,8 @@ class AbuseLimiter {
     static final Duration WINDOW = Duration.ofMinutes(15);
     static final Duration BLOCK = Duration.ofMinutes(15);
     static final int MAX_KEYS = 50_000;
+    static final int MAX_RESET_REQUESTS = 5;
+    static final Duration RESET_WINDOW = Duration.ofHours(1);
     static final Duration MAX_WAIT = Duration.ofSeconds(10);
 
     /** What {@link #reserve} answers. */
@@ -148,6 +151,7 @@ class AbuseLimiter {
     private final Condition settledSignal = lock.newCondition();
     private final Map<String, EmailState> emails = new HashMap<>();
     private final Map<String, ArrayDeque<Instant>> ips = new HashMap<>();
+    private final Map<String, ArrayDeque<Instant>> resetRequests = new HashMap<>();
 
     @Autowired
     AbuseLimiter(Clock clock, AbuseLimitProperties properties) {
@@ -242,6 +246,54 @@ class AbuseLimiter {
         }
     }
 
+    /**
+     * Takes one of the address's five reset requests for this hour, in one step, so requests at the same moment can't
+     * outrun the count. Returns the place taken, for {@link #releaseResetRequest} if the request comes to nothing.
+     * Empty: over the limit, send nothing (the caller still answers as usual).
+     */
+    Optional<Instant> acquireResetRequest(String email) {
+        var key = resetKey(email);
+        lock.lock();
+        try {
+            var now = clock.instant();
+            var window = resetRequests.get(key);
+            if (window == null) {
+                makeRoom(
+                        resetRequests,
+                        w -> false,
+                        w -> countSince(w, now.minus(RESET_WINDOW)) >= MAX_RESET_REQUESTS,
+                        ArrayDeque::getLast);
+                window = new ArrayDeque<>();
+                resetRequests.put(key, window);
+            }
+            window.removeIf(at -> !at.isAfter(now.minus(RESET_WINDOW)));
+            if (window.size() >= MAX_RESET_REQUESTS) {
+                return Optional.empty();
+            }
+            window.add(now);
+            return Optional.of(now);
+        } finally {
+            lock.unlock();
+        }
+    }
+
+    /** Gives a place back: the request was dropped or failed, so it must not count towards the five. */
+    void releaseResetRequest(String email, Instant place) {
+        var key = resetKey(email);
+        lock.lock();
+        try {
+            var window = resetRequests.get(key);
+            if (window != null) {
+                window.removeLastOccurrence(place);
+                if (window.isEmpty()) {
+                    resetRequests.remove(key);
+                }
+            }
+        } finally {
+            lock.unlock();
+        }
+    }
+
     /** Drops state whose window has passed, once a minute (and on demand when a map is full). */
     @Scheduled(fixedRateString = "PT1M")
     void evictExpired() {
@@ -249,7 +301,8 @@ class AbuseLimiter {
         try {
             var now = clock.instant();
             emails.values().removeIf(state -> state.isIdle(now));
-            ips.values().removeIf(window -> window.stream().noneMatch(at -> at.isAfter(now.minus(WINDOW))));
+            ips.values().removeIf(window -> countSince(window, now.minus(WINDOW)) == 0);
+            resetRequests.values().removeIf(window -> countSince(window, now.minus(RESET_WINDOW)) == 0);
         } finally {
             lock.unlock();
         }
@@ -258,14 +311,18 @@ class AbuseLimiter {
     int trackedKeys() {
         lock.lock();
         try {
-            return emails.size() + ips.size();
+            return emails.size() + ips.size() + resetRequests.size();
         } finally {
             lock.unlock();
         }
     }
 
     private boolean isOverLimit(ArrayDeque<Instant> window, Instant now) {
-        return window.stream().filter(at -> at.isAfter(now.minus(WINDOW))).count() >= ipLimit;
+        return countSince(window, now.minus(WINDOW)) >= ipLimit;
+    }
+
+    private static long countSince(ArrayDeque<Instant> window, Instant since) {
+        return window.stream().filter(at -> at.isAfter(since)).count();
     }
 
     /**
@@ -296,6 +353,10 @@ class AbuseLimiter {
 
     private static String emailKey(String email) {
         return hash("email|" + email.strip().toLowerCase(Locale.ROOT));
+    }
+
+    private static String resetKey(String email) {
+        return hash("reset|" + email.strip().toLowerCase(Locale.ROOT));
     }
 
     private static String ipKey(String ip) {

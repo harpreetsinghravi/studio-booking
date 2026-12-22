@@ -9,6 +9,7 @@ import { MatRadioGroupHarness } from '@angular/material/radio/testing';
 import type { ProblemDetail } from '../../api/types.gen';
 import { AuthStore } from '../../core/auth/auth-store';
 import { ApiError } from '../../core/http/api-error';
+import { UnconfirmedChange } from '../../core/http/outcome';
 import { Notifier } from '../../core/notifications/notifier';
 import { InviteStaffDialog } from './invite-staff-dialog';
 import { StaffStore } from './staff-store';
@@ -21,9 +22,9 @@ const problem = (status: number, extra: Partial<ProblemDetail> = {}): ProblemDet
 });
 
 describe('InviteStaffDialog', () => {
-  const store = { invite: vi.fn() };
+  const store = { invite: vi.fn(), accounts: { reload: vi.fn() } };
   const ref = { close: vi.fn() };
-  const notifier = { success: vi.fn(), error: vi.fn() };
+  const notifier = { success: vi.fn(), info: vi.fn(), error: vi.fn() };
   const auth = { refreshCsrfToken: vi.fn().mockResolvedValue(undefined) };
   let element: HTMLElement;
   let loader: HarnessLoader;
@@ -76,7 +77,7 @@ describe('InviteStaffDialog', () => {
 
   it('sends the invitation with trimmed values and closes with the account (AC-03.1)', async () => {
     const created = { id: 'a2', email: 'mira@example.com' };
-    store.invite.mockResolvedValue(created);
+    store.invite.mockResolvedValue({ account: created, readBack: false });
     await fill('  Mira Chen ', ' mira@example.com ');
     const group = await loader.getHarness(MatRadioGroupHarness);
     await group.checkRadioButton({ label: 'Admin' });
@@ -115,6 +116,43 @@ describe('InviteStaffDialog', () => {
     expect(ref.close).not.toHaveBeenCalled();
   });
 
+  it('does not claim to have sent an invitation that was only found by reading back (N-1)', async () => {
+    const older = { id: 'a2', email: 'mira@example.com', createdAt: '2026-01-05T00:00:00Z' };
+    store.invite.mockResolvedValue({ account: older, readBack: true });
+    await fill('Mira Chen', 'mira@example.com');
+    await send();
+    expect(notifier.info).toHaveBeenCalledWith(
+      'mira@example.com already has an invitation. If the email doesn’t arrive, deactivate the account and invite them again.',
+    );
+    expect(notifier.success).not.toHaveBeenCalled();
+    expect(ref.close).toHaveBeenCalledWith(older);
+  });
+
+  it('does not claim that nothing was saved when it cannot tell (E-03)', async () => {
+    store.invite.mockRejectedValue(new UnconfirmedChange());
+    await fill('Mira Chen', 'mira@example.com');
+    await send();
+    expect(summary()).toContain(
+      'We couldn’t confirm whether the invitation to mira@example.com was sent. Check the list before you try again.',
+    );
+    expect(summary()).not.toContain('Nothing was saved');
+    expect(store.accounts.reload).toHaveBeenCalled();
+    expect(ref.close).not.toHaveBeenCalled();
+  });
+
+  it('keeps the busy button focusable and ignores a second press (A-03)', async () => {
+    store.invite.mockReturnValue(new Promise(() => undefined));
+    await fill('Mira Chen', 'mira@example.com');
+    const button = element.querySelector<HTMLButtonElement>('button[type=submit]') as HTMLButtonElement;
+    button.click();
+    await new Promise((resolve) => setTimeout(resolve));
+    fixture.detectChanges();
+    expect(button.disabled).toBe(false);
+    expect(button.getAttribute('aria-disabled')).toBe('true');
+    button.click();
+    expect(store.invite).toHaveBeenCalledTimes(1);
+  });
+
   it('sends the invitation again after a failed request, without any edit (F-02)', async () => {
     store.invite.mockRejectedValue(new ApiError(503, problem(503)));
     const announce = vi.spyOn(TestBed.inject(LiveAnnouncer), 'announce');
@@ -126,7 +164,7 @@ describe('InviteStaffDialog', () => {
   });
 
   it.each([
-    ['success', () => Promise.resolve({ email: 'mira@example.com' }), 'success'],
+    ['success', () => Promise.resolve({ account: { email: 'mira@example.com' }, readBack: false }), 'success'],
     ['failure', () => Promise.reject(new ApiError(500, problem(500))), 'error'],
   ] as const)('still reports the %s when closed while sending (F-04)', async (_case, answer, channel) => {
     let release = (): void => undefined;
@@ -161,7 +199,7 @@ describe('InviteStaffDialog', () => {
   });
 
   it('counts characters, not UTF-16 units, for the name limit (F-08)', async () => {
-    store.invite.mockResolvedValue({ email: 'mira@example.com' });
+    store.invite.mockResolvedValue({ account: { email: 'mira@example.com' }, readBack: false });
     await fill('🏺'.repeat(100), 'mira@example.com');
     await send();
     expect(store.invite).toHaveBeenCalledTimes(1);

@@ -9,6 +9,7 @@ import { MatRadioModule } from '@angular/material/radio';
 import type { StaffAccount, StaffRole } from '../../api/types.gen';
 import { AuthStore } from '../../core/auth/auth-store';
 import { ApiError } from '../../core/http/api-error';
+import { UnconfirmedChange } from '../../core/http/outcome';
 import { Notifier } from '../../core/notifications/notifier';
 import { ErrorSummary } from '../../shared/ui/error-summary/error-summary';
 import { Field } from '../../shared/ui/field/field';
@@ -38,7 +39,7 @@ const EMAIL_IN_USE = 'This email address is already in use';
     Field,
   ],
   templateUrl: './invite-staff-dialog.html',
-  styleUrl: './invite-staff-dialog.scss',
+  styleUrl: './role-field.scss',
 })
 export class InviteStaffDialog {
   readonly #store = inject(StaffStore);
@@ -88,19 +89,34 @@ export class InviteStaffDialog {
 
   protected async send(event: Event): Promise<void> {
     event.preventDefault();
+    if (this.inviteForm().submitting()) return;
     this.submitAttempted.set(true);
     const sent = await this.#submit(this.model, this.inviteForm, 'Sending…', async (fields) => {
       const value = fields().value();
       try {
-        const account = await this.#store.invite({
+        const { account, readBack } = await this.#store.invite({
           name: value.name.trim(),
           email: value.email.trim(),
           role: value.role,
         });
-        this.#notifier.success(`Invitation sent to ${account.email}. The link works for 72 hours.`);
+        // What was read back cannot be dated, so nothing is claimed about when its email left.
+        if (readBack) {
+          this.#notifier.info(
+            `${account.email} already has an invitation. If the email doesn’t arrive, deactivate the account and invite them again.`,
+          );
+        } else {
+          this.#notifier.success(`Invitation sent to ${account.email}. The link works for 72 hours.`);
+        }
         this.#ref.close(account);
         return undefined;
       } catch (error) {
+        if (error instanceof UnconfirmedChange) {
+          const message = `We couldn’t confirm whether the invitation to ${value.email.trim()} was sent. Check the list before you try again.`;
+          this.#store.accounts.reload();
+          if (!this.#closed) return { kind: 'server', message };
+          this.#notifier.error(message);
+          return undefined;
+        }
         if (!(error instanceof ApiError)) throw error;
         // The session ended or the role changed (another tab): the 401/403 page takes over (error interceptor).
         // A CSRF refusal is neither: nothing was sent, so say so below and let a retry use a new token.

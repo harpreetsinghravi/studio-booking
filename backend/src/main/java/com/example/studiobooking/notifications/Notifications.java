@@ -49,4 +49,16 @@ public class Notifications {
                 .query(UUID.class)
                 .single();
     }
+
+    /**
+     * Removes the emails still waiting to be sent to this address, in the caller's transaction: used when the
+     * address is erased, so neither it nor the queued name and link stay, or are sent later (FR-77). An email the
+     * sender is delivering at this moment may still arrive. Returns how many rows were removed.
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public int cancelPending(String recipient) {
+        return jdbc.sql("delete from email_outbox where status = 'PENDING' and recipient_email = :recipient")
+                .param("recipient", recipient)
+                .update();
+    }
 }

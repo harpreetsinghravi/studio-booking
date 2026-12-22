@@ -1,5 +1,6 @@
 package com.example.studiobooking.accounts;
 
+import com.example.studiobooking.accounts.dto.LockedStaffAccount;
 import com.example.studiobooking.accounts.dto.StaffAccountView;
 import com.example.studiobooking.accounts.dto.StaffRole;
 import com.example.studiobooking.accounts.dto.StaffSort;
@@ -8,6 +9,10 @@ import com.example.studiobooking.common.error.ConflictException;
 import com.example.studiobooking.common.error.NotFoundException;
 import com.example.studiobooking.common.security.CurrentActor;
 import com.example.studiobooking.common.web.PageResponse;
+import com.example.studiobooking.notifications.Notifications;
+import java.time.Clock;
+import java.util.List;
+import java.util.Objects;
 import java.util.UUID;
 import org.hibernate.exception.ConstraintViolationException;
 import org.jspecify.annotations.Nullable;
@@ -16,6 +21,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
@@ -34,11 +40,23 @@ public class StaffAccountStore {
     private final AccountRepository accounts;
     private final StaffAccountMapper mapper;
     private final StaffInvitations invitations;
+    private final Notifications notifications;
+    private final AccountTokens tokens;
+    private final Clock clock;
 
-    StaffAccountStore(AccountRepository accounts, StaffAccountMapper mapper, StaffInvitations invitations) {
+    StaffAccountStore(
+            AccountRepository accounts,
+            StaffAccountMapper mapper,
+            StaffInvitations invitations,
+            Notifications notifications,
+            AccountTokens tokens,
+            Clock clock) {
         this.accounts = accounts;
         this.mapper = mapper;
         this.invitations = invitations;
+        this.notifications = notifications;
+        this.tokens = tokens;
+        this.clock = clock;
     }
 
     public PageResponse<StaffAccountView> list(int page, int size, StaffSort sort, @Nullable StaffStatus status) {
@@ -50,6 +68,61 @@ public class StaffAccountStore {
 
     public StaffAccountView get(UUID id) {
         return mapper.toView(find(id));
+    }
+
+    /**
+     * Locks every Active admin and the staff account itself (a customer id is "not found"), in the one lock order
+     * (see {@link AccountRepository}). Two admins demoting or deactivating each other are serialised here, and the
+     * second one sees what the first one left (RULE-20).
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public LockedStaffAccount lockForChange(UUID id, UUID actorId) {
+        var locked = accounts.lockAdminsAndStaff(id);
+        var account = locked.stream()
+                .filter(found -> id.equals(found.getId()))
+                .findFirst()
+                .orElseThrow(StaffAccountStore::notFound);
+        var admins = locked.stream()
+                .filter(StaffAccountStore::isActiveAdmin)
+                .map(Account::getId)
+                .toList();
+        return new LockedStaffAccount(
+                mapper.toView(account), admins.size() == 1 && admins.contains(id), admins.contains(actorId));
+    }
+
+    /**
+     * Locks this one account until the transaction ends and says whether it is an Active admin now, so it can't be
+     * demoted or deactivated while the caller's work is under way. Must be the transaction's first account lock.
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public boolean lockActiveAdmin(UUID id) {
+        return accounts.findForUpdate(id)
+                .filter(StaffAccountStore::isActiveAdmin)
+                .isPresent();
+    }
+
+    /** The caller has locked the account and checked the rules. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public StaffAccountView changeRole(UUID id, StaffRole role) {
+        var account = find(id);
+        account.changeStaffRole(role.toRole());
+        return mapper.toView(accounts.saveAndFlush(account));
+    }
+
+    /**
+     * Erases the address and password, ends the sessions and every open link, and drops the emails still waiting
+     * to be sent to the address (FR-77), so an old invitation or reset link does nothing and the address is free to
+     * invite again. The caller has locked the account and checked the rules.
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public StaffAccountView deactivate(UUID id) {
+        var account = find(id);
+        var email = Objects.requireNonNull(account.getEmail());
+        account.deactivate(clock.instant());
+        var view = mapper.toView(accounts.saveAndFlush(account));
+        tokens.supersedeAllOpen(id);
+        notifications.cancelPending(email);
+        return view;
     }
 
     /** Creates an Invited staff account and queues its 72 h set-password email (FR-74, FR-76). */
@@ -77,16 +150,22 @@ public class StaffAccountStore {
     @Transactional
     public FirstAdminResult inviteFirstAdmin(String name, String email) {
         var normalized = Account.normalizeEmail(email);
-        var existing = accounts.findByEmail(normalized);
+        var locked = accounts.lockForFirstAdmin(normalized, CurrentActor.SYSTEM);
+        var existing = locked.stream()
+                .filter(account -> normalized.equals(account.getEmail()))
+                .findFirst();
+        var earlierInvitations = locked.stream()
+                .filter(account -> !normalized.equals(account.getEmail()))
+                .toList();
         if (existing.isEmpty()) {
-            withdrawOtherFirstAdminLinks(normalized);
+            withdrawFirstAdminLinks(earlierInvitations);
             var created = save(Account.invitedStaff(name, normalized, Role.ADMIN));
             invitations.sendSetPasswordLink(created);
             return FirstAdminResult.INVITED;
         }
         var account = existing.get();
         if (account.getRole() == Role.ADMIN && account.getStatus() == AccountStatus.INVITED) {
-            withdrawOtherFirstAdminLinks(normalized);
+            withdrawFirstAdminLinks(earlierInvitations);
             invitations.sendSetPasswordLink(account);
             return FirstAdminResult.LINK_REISSUED;
         }
@@ -94,10 +173,9 @@ public class StaffAccountStore {
     }
 
     /** Only admins the system itself invited: an invitation sent by an admin is left alone. */
-    private void withdrawOtherFirstAdminLinks(String email) {
-        for (var other :
-                accounts.findByRoleAndStatusAndCreatedBy(Role.ADMIN, AccountStatus.INVITED, CurrentActor.SYSTEM)) {
-            if (!email.equals(other.getEmail()) && invitations.withdrawSetPasswordLink(other)) {
+    private void withdrawFirstAdminLinks(List<Account> earlier) {
+        for (var other : earlier) {
+            if (invitations.withdrawSetPasswordLink(other)) {
                 log.warn(
                         "first-admin: withdrew the set-password link of an earlier invited admin accountId={}",
                         other.getId());
@@ -117,9 +195,16 @@ public class StaffAccountStore {
         }
     }
 
+    private static boolean isActiveAdmin(Account account) {
+        return account.getRole() == Role.ADMIN && account.getStatus() == AccountStatus.ACTIVE;
+    }
+
     private Account find(UUID id) {
-        return accounts.findByIdAndRoleIn(id, StaffSpecifications.STAFF_ROLES)
-                .orElseThrow(() -> new NotFoundException("This staff account doesn't exist."));
+        return accounts.findByIdAndRoleIn(id, StaffSpecifications.STAFF_ROLES).orElseThrow(StaffAccountStore::notFound);
+    }
+
+    private static NotFoundException notFound() {
+        return new NotFoundException("This staff account doesn't exist.");
     }
 
     static ConflictException emailInUse() {

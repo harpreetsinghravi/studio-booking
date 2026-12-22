@@ -220,4 +220,75 @@ describe('SetPasswordPage', () => {
     await fixture.whenStable();
     expect(auth.signOut).toHaveBeenCalled();
   });
+
+  it('offers a new link when a reset link has expired (AC-06.4)', async () => {
+    purpose.set('RESET_PASSWORD');
+    status.set('EXPIRED');
+    await fixture.whenStable();
+    expect(element.textContent).toContain('Reset links work for 60 minutes.');
+    expect(element.querySelector('a[href="/forgot-password"]')?.textContent?.trim()).toBe('Ask for a new link');
+    expect(document.title).toBe('This link has expired | Fig Street Pottery');
+  });
+
+  it('offers no new link for an expired invitation (DI-12)', async () => {
+    status.set('EXPIRED');
+    await fixture.whenStable();
+    expect(element.querySelector('a[href="/forgot-password"]')).toBeNull();
+  });
+
+  it('sends someone whose save may have happened to sign in (R-6)', async () => {
+    purpose.set('RESET_PASSWORD');
+    status.set('maybe-saved');
+    await fixture.whenStable();
+    expect(element.querySelector('h1')?.textContent).toBe('Your password may already be changed');
+    expect(element.textContent).toContain('Try signing in.');
+    expect(element.textContent).not.toContain('Nothing was changed');
+    expect(element.querySelector('a[href="/sign-in"]')).not.toBeNull();
+    expect(element.querySelector('a[href="/forgot-password"]')).not.toBeNull();
+  });
+
+  it('offers a new link for a used one (AC-06.5)', async () => {
+    status.set('USED');
+    await fixture.whenStable();
+    expect(element.querySelector('a[href="/forgot-password"]')).not.toBeNull();
+  });
+
+  it('keeps the busy button focusable and sends once (A-03)', async () => {
+    store.setPassword.mockReturnValue(new Promise(() => undefined));
+    await fill('a long enough passphrase', 'a long enough passphrase');
+    const button = element.querySelector<HTMLButtonElement>('button[type=submit]') as HTMLButtonElement;
+    button.click();
+    fixture.detectChanges();
+    expect(button.disabled).toBe(false);
+    expect(button.getAttribute('aria-disabled')).toBe('true');
+    button.click();
+    expect(store.setPassword).toHaveBeenCalledTimes(1);
+  });
+
+  it('focuses the heading of what a new check found (A-02)', async () => {
+    const main = document.createElement('main');
+    main.append(element);
+    document.body.append(main);
+    status.set('unavailable');
+    await fixture.whenStable();
+    store.check.mockImplementation(async () => {
+      status.set('checking');
+      await new Promise((resolve) => setTimeout(resolve));
+      status.set('unavailable');
+    });
+    element.querySelector<HTMLButtonElement>('section button')?.click();
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    await fixture.whenStable();
+    expect(document.activeElement?.tagName).toBe('H1');
+    expect(document.activeElement?.textContent).toBe('We couldn’t check your link');
+    main.remove();
+  });
+
+  it('checks the link again when asked', async () => {
+    status.set('unavailable');
+    await fixture.whenStable();
+    store.check.mockClear();
+    element.querySelector<HTMLButtonElement>('section button')?.click();
+    expect(store.check).toHaveBeenCalledWith('tok-123');
+  });
 });

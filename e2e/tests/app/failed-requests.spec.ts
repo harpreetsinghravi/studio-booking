@@ -13,6 +13,16 @@ const failure = (route: Route) => route.fulfill(json({ type: 'about:blank', titl
 
 const admin = { id: 'u1', email: 'owner@example.com', name: 'Olu Adeyemi', role: 'ADMIN', status: 'ACTIVE' };
 
+const teacher = {
+  id: 'u2',
+  email: 'mira@example.com',
+  name: 'Mira Chen',
+  role: 'TEACHER',
+  status: 'ACTIVE',
+  createdAt: '2026-12-01T10:00:00Z',
+  version: 0,
+};
+
 /** Stubs the shell's calls; returns how often `failing` (which always answers 503) was requested. */
 async function stubApi(page: Page, failing: string, user: typeof admin | null = null): Promise<() => number> {
   let attempts = 0;
@@ -41,10 +51,12 @@ async function stubApi(page: Page, failing: string, user: typeof admin | null = 
       case 'GET /admin/staff-accounts':
         return route.fulfill(
           json({
-            content: [{ ...admin, createdAt: '2026-12-01T10:00:00Z', version: 0 }],
-            page: { size: 50, number: 0, totalElements: 1, totalPages: 1 },
+            content: [{ ...admin, createdAt: '2026-12-01T10:00:00Z', version: 0 }, teacher],
+            page: { size: 50, number: 0, totalElements: 2, totalPages: 1 },
           }),
         );
+      case 'GET /admin/staff-accounts/u2':
+        return route.fulfill({ ...json(teacher), headers: { ETag: '"0"' } });
       case 'POST /auth/link-checks':
         return route.fulfill(json({ state: 'VALID', purpose: 'SET_PASSWORD' }));
       default:
@@ -115,6 +127,174 @@ test.describe('failed requests', () => {
     }
   });
 
+  test('forgot password: pressing the button again sends the request again', async ({ page, expectAccessible }) => {
+    const attempts = await stubApi(page, 'POST /auth/password-resets');
+    await page.goto('/forgot-password');
+    await page.getByLabel('Email address').fill('mira@example.com');
+
+    for (const expected of [1, 2]) {
+      await page.getByRole('button', { name: 'Send the link' }).click();
+      await expect.poll(attempts).toBe(expected);
+      await expect(page.getByRole('alert')).toContainText('We couldn’t send the link. Try again in a moment.');
+    }
+    await expectAccessible();
+  });
+
+  test('deactivate: a failure says that nothing changed, once, and can be retried', async ({ page }) => {
+    const attempts = await stubApi(page, 'POST /admin/staff-accounts/u2/deactivate', admin);
+    await page.goto('/office/staff');
+    await page.getByRole('button', { name: 'Deactivate Mira Chen' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Deactivate Mira Chen?' });
+
+    for (const expected of [1, 2]) {
+      await dialog.getByRole('button', { name: 'Deactivate Mira Chen' }).click();
+      await expect.poll(attempts).toBe(expected);
+      await expect(dialog.getByRole('alert')).toContainText('Mira Chen was not deactivated. Nothing changed.');
+    }
+    await expect(page.locator('mat-snack-bar-container')).toHaveCount(0);
+  });
+
+  test('change role: a failed read of the account has its own retry', async ({ page, expectAccessible }) => {
+    const attempts = await stubApi(page, 'GET /admin/staff-accounts/u2', admin);
+    await page.goto('/office/staff');
+    await page.getByRole('button', { name: 'Change role for Mira Chen' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Change role for Mira Chen' });
+    await expect(dialog.getByRole('alert')).toContainText('We couldn’t load this account');
+    await expect(dialog.getByRole('button', { name: 'Save role' })).toBeDisabled();
+    await expectAccessible();
+
+    await dialog.getByRole('button', { name: 'Try again' }).click();
+    await expect.poll(attempts).toBe(2);
+  });
+
+  async function choosePassword(page: Page): Promise<void> {
+    await page.getByLabel('New password').fill('a long enough passphrase');
+    await page.getByLabel('Confirm password').fill('a long enough passphrase');
+    await page.getByRole('button', { name: 'Set password' }).click();
+  }
+
+  test('set password: a lost answer after the save is not reported as "nothing changed" (E-01)', async ({
+    page,
+    expectAccessible,
+  }) => {
+    const attempts = await stubApi(page, 'POST /auth/password-sets');
+    await page.route('**/api/v1/auth/link-checks', (route) =>
+      route.fulfill(json({ state: attempts() ? 'USED' : 'VALID', purpose: 'RESET_PASSWORD' })),
+    );
+    await page.goto(`/set-password#token=${'a'.repeat(43)}`);
+    await choosePassword(page);
+
+    const heading = page.getByRole('heading', { level: 1, name: 'Your password may already be changed' });
+    await expect(heading).toBeFocused();
+    await expect(page.getByRole('main')).not.toContainText('Nothing was changed');
+    await expect(page.getByRole('main').getByRole('link', { name: 'Sign in' })).toBeVisible();
+    await expect(page.locator('mat-snack-bar-container')).toHaveCount(0);
+    await expectAccessible();
+  });
+
+  test.describe('set password: a retry after a lost answer', () => {
+    test.use({ expectedHttpErrors: [422, 503] });
+
+    test('says the password may be changed, not that the link is dead (E-01)', async ({ page }) => {
+      let saves = 0;
+      await stubApi(page, 'none');
+      await page.route('**/api/v1/auth/password-sets', (route) =>
+        ++saves === 1
+          ? failure(route)
+          : route.fulfill(json({ type: 'https://example.test/problems/link-used', title: 'x', status: 422 }, 422)),
+      );
+      // The page cannot check the link either, the first time round.
+      await page.route('**/api/v1/auth/link-checks', (route) =>
+        saves ? failure(route) : route.fulfill(json({ state: 'VALID', purpose: 'RESET_PASSWORD' })),
+      );
+      await page.goto(`/set-password#token=${'a'.repeat(43)}`);
+      await choosePassword(page);
+      await expect(page.getByRole('alert')).toContainText('We couldn’t confirm whether your password was saved.');
+
+      await page.getByRole('button', { name: 'Set password' }).click();
+      await expect(page.getByRole('heading', { level: 1, name: 'Your password may already be changed' })).toBeFocused();
+    });
+  });
+
+  test('invite: a lost answer after the save closes with the confirmation (E-03)', async ({ page }) => {
+    const attempts = await stubApi(page, 'POST /admin/staff-accounts', admin);
+    await page.route('**/api/v1/admin/staff-accounts?*', (route) => {
+      const invited = { ...teacher, id: 'u3', name: 'Jo Park', email: 'jo@example.com', status: 'INVITED' };
+      return route.fulfill(
+        json({
+          content: attempts() ? [invited] : [],
+          page: { size: 50, number: 0, totalElements: attempts(), totalPages: 1 },
+        }),
+      );
+    });
+    await page.goto('/office/staff');
+    await page.getByRole('button', { name: 'Invite a staff member' }).first().click();
+    const dialog = page.getByRole('dialog', { name: 'Invite a staff member' });
+    await dialog.getByLabel('Name').fill('Jo Park');
+    await dialog.getByLabel('Email address').fill('jo@example.com');
+    await dialog.getByRole('button', { name: 'Send invitation' }).click();
+
+    await expect(dialog).toBeHidden();
+    await expect(page.getByText('jo@example.com already has an invitation.')).toBeVisible();
+    await expect(page.getByText('Invitation sent')).toHaveCount(0);
+    expect(attempts()).toBe(1);
+  });
+
+  test('a link that cannot be checked: one message, and focus stays on the page (A-01, A-02)', async ({
+    page,
+    expectAccessible,
+  }) => {
+    const attempts = await stubApi(page, 'POST /auth/link-checks');
+    await page.setViewportSize({ width: 320, height: 640 });
+    await page.goto(`/set-password#token=${'a'.repeat(43)}`);
+    await page.evaluate(() => (document.documentElement.style.fontSize = '200%'));
+    const heading = page.getByRole('heading', { level: 1, name: 'We couldn’t check your link' });
+    await expect(heading).toBeVisible();
+
+    await page.getByRole('button', { name: 'Try again' }).press('Enter');
+    await expect.poll(attempts).toBe(2);
+    await expect(heading).toBeFocused();
+    await expect(page.locator('mat-snack-bar-container')).toHaveCount(0);
+    await expectAccessible();
+  });
+
+  // A-03: a busy button is aria-disabled, not disabled, so it keeps focus; a second press sends nothing.
+  for (const form of [
+    { path: '/forgot-password', call: 'password-resets', button: 'Send the link', busy: 'Sending…' },
+    { path: `/set-password#token=${'a'.repeat(43)}`, call: 'password-sets', button: 'Set password', busy: 'Saving…' },
+    { path: '/sign-in', call: 'login', button: 'Sign in', busy: 'Signing in…' },
+  ]) {
+    test(`focus stays on "${form.button}" while it is sending (A-03)`, async ({ page }) => {
+      await stubApi(page, 'none');
+      let sent = 0;
+      let release = (): void => undefined;
+      const held = new Promise<void>((resolve) => (release = resolve));
+      await page.route(`**/api/v1/auth/${form.call}`, async (route) => {
+        sent++;
+        await held;
+        await failure(route);
+      });
+      await page.goto(form.path);
+      await expect(page.getByRole('button', { name: form.button, exact: true })).toBeVisible();
+      for (const label of ['Email address', 'New password', 'Confirm password', 'Password']) {
+        const field = page.getByLabel(label, { exact: true });
+        if (await field.count()) {
+          await field.fill(label === 'Email address' ? 'mira@example.com' : 'a long enough passphrase');
+        }
+      }
+      await page.getByRole('button', { name: form.button, exact: true }).press('Enter');
+
+      const busy = page.getByRole('button', { name: form.busy });
+      await expect(busy).toBeFocused();
+      await expect(busy).toBeDisabled(); // to assistive technology, through aria-disabled
+      await expect.poll(() => sent).toBe(1); // the button is busy before the request reaches the network
+      await page.keyboard.press('Enter');
+      release();
+      await expect(page.getByRole('alert').first()).toBeVisible();
+      expect(sent).toBe(1);
+    });
+  }
+
   test('failed sign-out says so and leaves the person signed in (F-03)', async ({ page, expectAccessible }) => {
     const attempts = await stubApi(page, 'POST /auth/logout', admin);
     await page.goto('/office/staff');
@@ -131,6 +311,21 @@ test.describe('failed requests', () => {
     ).toBeVisible();
     await expectAccessible();
   });
+});
+
+// The deactivate dialog too: both actions reachable in a short window.
+test('deactivate dialog actions are reachable at 320x256', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 256 });
+  await stubApi(page, 'none', admin);
+  await page.goto('/office/staff');
+  await page.getByRole('button', { name: 'Deactivate Mira Chen' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Deactivate Mira Chen?' });
+  await expect(dialog).toBeVisible();
+  await page.mouse.move(160, 128);
+  await page.mouse.wheel(0, 5000);
+  for (const name of ['Keep account', 'Deactivate Mira Chen']) {
+    await expect(dialog.getByRole('button', { name })).toBeInViewport({ ratio: 1 });
+  }
 });
 
 // Q2-N01: every action of a dialog can be reached by scrolling, whatever the window height or text size.

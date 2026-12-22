@@ -1,5 +1,6 @@
 package com.example.studiobooking.accounts;
 
+import jakarta.persistence.LockModeType;
 import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
@@ -7,11 +8,26 @@ import java.util.Optional;
 import java.util.UUID;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
-/** Package-private: other modules go through {@link AccountCredentials} and {@link StaffAccountStore}. */
+/**
+ * Package-private: other modules go through {@link AccountCredentials} and {@link StaffAccountStore}.
+ *
+ * <p><b>Lock order</b>, for every transaction that locks an account row (classes come before accounts, ADR-001 §2):
+ *
+ * <ol>
+ *   <li>account rows first, and all the ones it needs in <b>one statement that locks them in ascending id order</b>
+ *       ({@link #lockAdminsAndStaff}, {@link #lockForFirstAdmin}); a transaction never takes a second account lock
+ *       afterwards;
+ *   <li>then that account's link tokens ({@code account_tokens});
+ *   <li>then outbox rows.
+ * </ol>
+ *
+ * Role change and deactivation, invitation, set password, password reset and the start-up invitation all follow it.
+ */
 interface AccountRepository extends JpaRepository<Account, UUID>, JpaSpecificationExecutor<Account> {
 
     Optional<Account> findByEmail(String email);
@@ -23,7 +39,42 @@ interface AccountRepository extends JpaRepository<Account, UUID>, JpaSpecificati
 
     boolean existsByRoleAndStatus(Role role, AccountStatus status);
 
-    List<Account> findByRoleAndStatusAndCreatedBy(Role role, AccountStatus status, UUID createdBy);
+    /** Row lock. Every change to an account takes it before touching the account's links (the lock order above). */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select a from Account a where a.id = :id")
+    Optional<Account> findForUpdate(@Param("id") UUID id);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select a from Account a where a.email = :email")
+    Optional<Account> findByEmailForUpdate(@Param("email") String email);
+
+    /**
+     * Locks every Active admin and the staff account with this id, in one statement and in id order, so two callers
+     * can't deadlock (RULE-20). A customer id locks nothing. A caller that had to wait sees each row as the other
+     * transaction left it, and only the rows that still match.
+     */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("""
+            select a from Account a
+            where (a.role = com.example.studiobooking.accounts.Role.ADMIN
+                    and a.status = com.example.studiobooking.accounts.AccountStatus.ACTIVE)
+               or (a.id = :id and a.role <> com.example.studiobooking.accounts.Role.CUSTOMER)
+            order by a.id""")
+    List<Account> lockAdminsAndStaff(@Param("id") UUID id);
+
+    /**
+     * Locks, in id order, the account that has this address and every Invited admin that {@code createdBy} created:
+     * the rows the start-up invitation may change (FR-73).
+     */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("""
+            select a from Account a
+            where a.email = :email
+               or (a.role = com.example.studiobooking.accounts.Role.ADMIN
+                    and a.status = com.example.studiobooking.accounts.AccountStatus.INVITED
+                    and a.createdBy = :createdBy)
+            order by a.id""")
+    List<Account> lockForFirstAdmin(@Param("email") String email, @Param("createdBy") UUID createdBy);
 
     /**
      * Activity data (RULE-17), written without touching the row's version: two sign-ins of one account at the same
@@ -35,6 +86,6 @@ interface AccountRepository extends JpaRepository<Account, UUID>, JpaSpecificati
 
     /** Same reasoning: an encoder upgrade at sign-in is not a user edit. */
     @Modifying(clearAutomatically = true)
-    @Query("update Account a set a.passwordHash = :hash where a.id = :id")
-    int replacePasswordHash(@Param("id") UUID id, @Param("hash") String hash);
+    @Query("update Account a set a.passwordHash = :hash where a.id = :id and a.passwordHash = :previous")
+    int replacePasswordHash(@Param("id") UUID id, @Param("previous") String previous, @Param("hash") String hash);
 }

@@ -9,7 +9,7 @@ build: pass
 tests: pass
 deployment: none
 blocked_reason: null
-last_gate: .factory/reports/gate-security-fast+e2e-20261222T162710Z.md
+last_gate: .factory/reports/gate-security-fast+e2e-20261222T225207Z.md
 history:
   - phase: intake
     at: "2026-12-21T17:55:46Z"
@@ -35,7 +35,7 @@ history:
     at: "2026-12-21T22:23:07Z"
   - phase: foundation
     at: "2026-12-21T22:59:39Z"
-increment: 0a
+increment: 0b
 modules_removed: []
 post_steps:
   - "cd frontend && npm ci --no-audit --no-fund && npx prettier --write \"src/**/*.{ts,html,scss}\""

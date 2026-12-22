@@ -3,6 +3,7 @@
 <header class="toolbar">
   @if (isHandset()) {
     <button
+      #menuButton
       matIconButton
       type="button"
       class="menu-button"
@@ -22,12 +23,14 @@
 
 <mat-sidenav-container class="container">
   <mat-sidenav
+    #drawer
     id="office-nav"
     class="sidenav"
     [mode]="isHandset() ? 'over' : 'side'"
     [opened]="navOpen()"
     [autoFocus]="isHandset() ? 'first-tabbable' : false"
     (closedStart)="navOpen.set(false)"
+    (closed)="returnFocusToMenu()"
   >
     <nav aria-label="Back office">
       @for (group of groups(); track group.heading) {

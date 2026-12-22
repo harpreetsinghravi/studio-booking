@@ -53,7 +53,15 @@
       </mat-form-field>
     </app-field>
 
-    <button matButton="filled" type="submit" class="submit" [disabled]="signInForm().submitting() || locked()">
+    <p class="forgot"><a class="quiet-link" routerLink="/forgot-password">Forgot your password?</a></p>
+
+    <button
+      matButton="filled"
+      type="submit"
+      class="submit"
+      [disabled]="signInForm().submitting() || locked()"
+      disabledInteractive
+    >
       {{ signInForm().submitting() ? 'Signing in…' : 'Sign in' }}
     </button>
     @if (signInForm().submitting()) {

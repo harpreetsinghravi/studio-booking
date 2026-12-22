@@ -208,4 +208,42 @@ class LogPiiIT {
             assertThat(logged).as("log text must not contain %s", secret).doesNotContain(secret);
         }
     }
+
+    @Test
+    @DisplayName(
+            "NFR-16 reset requests, a reset, a role change and a deactivation log no email, name, password or token")
+    void should_logNoPersonalDataInResetAndStaffChanges() {
+        var adminEmail = TestAccounts.uniqueEmail("olu.adeyemi");
+        accounts.active(adminEmail, "Olu Adeyemi", Role.ADMIN);
+        var admin = new ApiSession(client);
+        admin.login(adminEmail, TestAccounts.PASSWORD);
+        var staffEmail = TestAccounts.uniqueEmail("mira.chen");
+        var id = accounts.active(staffEmail, "Mira Chen", Role.TEACHER);
+        var visitor = new ApiSession(client).fetchCsrf();
+
+        // Together: the racing requests for one account are the ones that could trip a constraint or a lock.
+        try (var pool = Executors.newFixedThreadPool(4)) {
+            for (int i = 0; i < 4; i++) {
+                var session = new ApiSession(client).fetchCsrf();
+                pool.submit(() -> session.post("/api/v1/auth/password-resets", Map.of("email", staffEmail)));
+            }
+        }
+        visitor.post("/api/v1/auth/password-resets", Map.of("email", "ghost.visitor@example.com"));
+        visitor.post("/api/v1/auth/password-resets", Map.of("email", "ghost.visitor@"));
+        await().atMost(Duration.ofSeconds(5))
+                .until(() -> outbox.rowsTo(staffEmail).size() == 4);
+        var token = outbox.latestToken(staffEmail);
+        visitor.post("/api/v1/auth/password-sets", Map.of("token", token, "newPassword", PASSWORD));
+        var base = "/api/v1/admin/staff-accounts/" + id;
+        var etag = admin.get(base).headers().getFirst("ETag");
+        admin.exchange("PUT", base + "/role", Map.of("role", "ADMIN"), Map.of("If-Match", etag));
+        admin.exchange("POST", base + "/deactivate", null);
+
+        var logged = everythingLogged();
+
+        for (var secret :
+                new String[] {adminEmail, staffEmail, "Mira Chen", "Olu Adeyemi", PASSWORD, "ghost.visitor", token}) {
+            assertThat(logged).as("log text must not contain %s", secret).doesNotContain(secret);
+        }
+    }
 }

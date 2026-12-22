@@ -22,6 +22,7 @@ class EmailRenderer {
     RenderedEmail render(EmailTemplate template, Map<String, String> payload) {
         return switch (template) {
             case SET_PASSWORD -> setPassword(payload);
+            case RESET_PASSWORD -> resetPassword(payload);
         };
     }
 
@@ -57,6 +58,34 @@ class EmailRenderer {
                         escape(link),
                         escape(hours),
                         footerHtml());
+        return new RenderedEmail(subject, text, html);
+    }
+
+    private RenderedEmail resetPassword(Map<String, String> payload) {
+        var name = payload.getOrDefault("name", "");
+        var link = payload.getOrDefault("link", "");
+        var minutes = payload.getOrDefault("validMinutes", "60");
+        var subject = headerValue("Reset your password for " + studio.name());
+        var text = """
+                Hello %s,
+
+                Someone asked to reset the password of your account at %s. Choose a new password:
+
+                %s
+
+                This link works for %s minutes and can be used once. If you did not ask for it,
+                you can ignore this email: your password stays as it is.
+
+                %s
+                """.formatted(plain(name), plain(studio.name()), link, minutes, footerText());
+        var html = """
+                <p>Hello %s,</p>
+                <p>Someone asked to reset the password of your account at %s. Choose a new password:</p>
+                <p><a href="%s">Reset your password</a></p>
+                <p>This link works for %s minutes and can be used once. If you did not ask for it,
+                you can ignore this email: your password stays as it is.</p>
+                <p>%s</p>
+                """.formatted(escape(name), escape(studio.name()), escape(link), escape(minutes), footerHtml());
         return new RenderedEmail(subject, text, html);
     }
 

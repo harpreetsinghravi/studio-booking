@@ -68,6 +68,13 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
+// OI-B3: a heading word wider than its column breaks instead of overflowing (320px at 200% text, WCAG 1.4.10).
+h1,
+h2,
+h3 {
+  overflow-wrap: anywhere;
+}
+
 // Visible focus everywhere (WCAG 2.4.7); 3px, offset 3px public (tokens.md §1).
 :focus-visible {
   outline: var(--focus-width) solid var(--app-focus-color, var(--c-focus));
@@ -97,6 +104,49 @@ a.mat-mdc-list-item.mat-mdc-list-item:focus-visible,
 .mat-mdc-dialog-content.mat-mdc-dialog-content {
   max-height: none;
   overflow: visible;
+}
+
+// One 16px gap between a dialog's title and whatever follows it, whether or not a <form> wraps the content (Material's
+// own rule only matches an adjacent sibling). The surface class outranks Material's styles, which load later.
+.mat-mdc-dialog-surface .mat-mdc-dialog-title.mat-mdc-dialog-title {
+  padding-bottom: var(--space-4);
+}
+
+.mat-mdc-dialog-surface .mat-mdc-dialog-content.mat-mdc-dialog-content {
+  padding-top: 0;
+}
+
+// A busy dialog shows its bar along the top edge: out of the flow, so nothing moves and it underlines no text.
+.mat-mdc-dialog-surface .mat-mdc-progress-bar.dialog-progress {
+  position: absolute;
+  inset: 0 0 auto;
+}
+
+// Handsets: dialog actions stack in DOM order (safe choice first) at full width, 44px, 12px apart; the secondary
+// action is outlined so that it reads as a button of its own.
+@media (max-width: 599.98px) {
+  .mat-mdc-dialog-actions.mat-mdc-dialog-actions {
+    flex-direction: column;
+    align-items: stretch;
+    gap: var(--space-3);
+  }
+
+  // Doubled classes outrank Material's 8px margin between neighbouring buttons.
+  .mat-mdc-dialog-actions.mat-mdc-dialog-actions .mat-mdc-button-base.mat-mdc-button-base {
+    min-height: var(--hit);
+    margin: 0;
+  }
+
+  .mat-mdc-dialog-actions .mat-mdc-button.mat-mdc-button-base {
+    border: 1px solid var(--mat-sys-outline);
+  }
+}
+
+// A snackbar covers the bottom of the window: what takes focus is scrolled clear of it (see Notifier). The back office
+// scrolls inside the sidenav content, public pages scroll the document.
+html,
+.mat-drawer-content {
+  scroll-padding-bottom: 4.5rem;
 }
 
 // Sticky toolbar must not obscure focused elements (WCAG 2.4.11).
@@ -174,9 +224,10 @@ mat-error {
   color: var(--mat-sys-error);
 }
 
-// M4 follow-up (tokens.md §6): a disabled button keeps a 3:1 border (--c-border-input is 4.2:1 on paper).
-.mat-mdc-unelevated-button.mat-mdc-button-base:disabled,
-.mat-mdc-outlined-button.mat-mdc-button-base:disabled {
+// M4 follow-up (tokens.md §6): a disabled button keeps a 3:1 border (--c-border-input is 4.2:1 on paper). By class, as
+// a busy button stays focusable (aria-disabled, not disabled).
+.mat-mdc-unelevated-button.mat-mdc-button-base.mat-mdc-button-disabled,
+.mat-mdc-outlined-button.mat-mdc-button-base.mat-mdc-button-disabled {
   border: 1px solid var(--c-border-input);
   background: transparent;
   color: var(--c-ink-muted);
@@ -187,6 +238,15 @@ mat-error {
   *::before,
   *::after {
     animation-duration: 0.01ms !important;
+    // Exactly 0s: with any other value an inherited change (visibility) restarts a transition on every nested element,
+    // so it spreads one level per frame and a link shows before its label.
+    transition-duration: 0s !important;
+    transition-delay: 0s !important;
+  }
+
+  // Material's drawer waits for `transitionend` when the setting is turned on after the app has started. It transitions
+  // only `transform`, which isn't inherited, so this doesn't bring the spreading back.
+  .mat-drawer-transition .mat-drawer {
     transition-duration: 0.01ms !important;
   }
 }

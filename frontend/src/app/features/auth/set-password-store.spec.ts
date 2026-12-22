@@ -109,9 +109,62 @@ describe('SetPasswordStore', () => {
     expect(store.status()).toBe('USED');
   });
 
-  it('gives a plain failure message otherwise', async () => {
+  const lost = async (status: number) => {
     const save = store.setPassword(TOKEN, 'terracotta glaze kiln 22');
-    await respond('/api/v1/auth/password-sets', { type: 'x', title: 'x', status: 500 }, 500);
+    await new Promise((resolve) => setTimeout(resolve));
+    const request = backend.expectOne('/api/v1/auth/password-sets');
+    if (status === 0) request.error(new ProgressEvent('error'));
+    else request.flush({ type: 'x', title: 'x', status }, { status, statusText: 'x' });
+    return { save };
+  };
+
+  it.each([0, 500, 503])('says the password may be saved when the link is now used (%i, R-6)', async (status) => {
+    const { save } = await lost(status);
+    await respond('/api/v1/auth/link-checks', { state: 'USED', purpose: 'RESET_PASSWORD' });
+    expect(await save).toMatchObject({ link: 'maybe-saved' });
+    expect(store.status()).toBe('maybe-saved');
+  });
+
+  it('says nothing was changed when the link is still unused', async () => {
+    const { save } = await lost(500);
+    await respond('/api/v1/auth/link-checks', { state: 'VALID', purpose: 'RESET_PASSWORD' });
+    expect((await save)?.message).toContain('Nothing was changed');
+  });
+
+  it('says it could not confirm when the link cannot be checked either (R-6)', async () => {
+    const { save } = await lost(0);
+    await respond('/api/v1/auth/link-checks', { type: 'x', title: 'x', status: 503 }, 503);
+    const message = (await save)?.message;
+    expect(message).toContain('We couldn’t confirm whether your password was saved.');
+    expect(message).not.toContain('Nothing was changed');
+  });
+
+  it.each([
+    ['could not be checked', { type: 'x', title: 'x', status: 503 }, 503],
+    ['still looked unused', { state: 'VALID', purpose: 'RESET_PASSWORD' }, 200],
+  ])('reads "used" on a retry as the lost save when the link %s (E-01)', async (_case, body, status) => {
+    const { save } = await lost(0);
+    await respond('/api/v1/auth/link-checks', body, status);
+    await save;
+    const again = store.setPassword(TOKEN, 'terracotta glaze kiln 22');
+    await respond(
+      '/api/v1/auth/password-sets',
+      { type: 'https://example.test/problems/link-used', title: 'x', status: 422 },
+      422,
+    );
+    expect(await again).toMatchObject({ link: 'maybe-saved' });
+    expect(store.status()).toBe('maybe-saved');
+  });
+
+  it('shows the link state when the link expired meanwhile', async () => {
+    const { save } = await lost(500);
+    await respond('/api/v1/auth/link-checks', { state: 'EXPIRED', purpose: 'RESET_PASSWORD' });
+    expect(await save).toMatchObject({ link: 'EXPIRED' });
+    expect(store.status()).toBe('EXPIRED');
+  });
+
+  it('does not re-check the link after a refusal that says nothing was done', async () => {
+    const { save } = await lost(429);
     expect((await save)?.message).toContain('Nothing was changed');
   });
 });

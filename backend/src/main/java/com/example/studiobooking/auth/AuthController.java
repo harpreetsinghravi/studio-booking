@@ -58,7 +58,10 @@ class AuthController {
         this.csrfLogout = new CsrfLogoutHandler(csrfTokenRepository);
     }
 
-    /** Loading the deferred token makes the repository write the XSRF-TOKEN cookie. */
+    /**
+     * The only request that issues the XSRF-TOKEN cookie: loading the deferred token writes one if the request
+     * carries none, and keeps the one it carries otherwise.
+     */
     @GetMapping("/csrf")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     void getCsrfToken(@Parameter(hidden = true) CsrfToken token) {

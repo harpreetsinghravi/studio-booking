@@ -5,11 +5,13 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
+import java.time.temporal.ChronoUnit;
 import java.util.concurrent.atomic.AtomicReference;
 
 /**
  * The application Clock in integration tests (ADR-003 "MutableClock"). Tests set or advance it to land exactly on
- * a time boundary, one second either side. It starts at the real time; every test that cares sets it first.
+ * a time boundary, one second either side. It starts at the real time; every test that cares sets it first. Like the
+ * application clock it has microseconds only (ClockConfig).
  */
 public final class MutableClock extends Clock {
 
@@ -39,6 +41,6 @@ public final class MutableClock extends Clock {
 
     @Override
     public Instant instant() {
-        return now.get();
+        return now.get().truncatedTo(ChronoUnit.MICROS);
     }
 }

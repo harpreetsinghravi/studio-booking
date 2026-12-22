@@ -148,7 +148,9 @@ class AuthorizationNegativeIT {
                 "checkLink", this::anUnheldTokenTellsNothing,
                 "setPasswordWithLink", this::anUnheldTokenSetsNothing,
                 "listStaffAccounts", this::customersAreNeverListed,
-                "getStaffAccount", this::aCustomerIdIsNotFound);
+                "getStaffAccount", this::aCustomerIdIsNotFound,
+                "changeStaffRole", this::aCustomersRoleCantBeChanged,
+                "deactivateStaff", this::deactivationReachesNoCustomerAndNeverTheCaller);
         var implemented = implemented();
         var tests = new ArrayList<DynamicTest>();
         for (var op : contract()) {
@@ -216,5 +218,32 @@ class AuthorizationNegativeIT {
 
         assertThat(signedIn("ADMIN").get("/api/v1/admin/staff-accounts/" + id).status())
                 .isEqualTo(404);
+    }
+
+    private void aCustomersRoleCantBeChanged() {
+        var id = accounts.customer(TestAccounts.uniqueEmail("ana"), "Ana Ruiz", true);
+
+        var answer = signedIn("ADMIN")
+                .exchange(
+                        "PUT",
+                        "/api/v1/admin/staff-accounts/" + id + "/role",
+                        Map.of("role", "ADMIN"),
+                        Map.of("If-Match", "\"0\""));
+
+        assertThat(answer.status()).isEqualTo(404);
+    }
+
+    private void deactivationReachesNoCustomerAndNeverTheCaller() {
+        var customer = accounts.customer(TestAccounts.uniqueEmail("ana"), "Ana Ruiz", true);
+        var admin = signedIn("ADMIN");
+        var own = admin.get("/api/v1/auth/me").json().get("id").asString();
+
+        assertThat(admin.exchange("POST", "/api/v1/admin/staff-accounts/" + customer + "/deactivate", null)
+                        .status())
+                .isEqualTo(404);
+        var self = admin.exchange("POST", "/api/v1/admin/staff-accounts/" + own + "/deactivate", null);
+        assertThat(self.status()).isEqualTo(422);
+        assertThat(self.json().get("type").asString()).endsWith("/self-deactivation");
+        assertThat(accounts.statusOf(customer)).isEqualTo("ACTIVE");
     }
 }

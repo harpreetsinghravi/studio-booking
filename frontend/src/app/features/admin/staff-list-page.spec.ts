@@ -66,8 +66,8 @@ describe('StaffListPage', () => {
       [...row.querySelectorAll('td')].map((cell) => cell.textContent?.replace(/\s+/g, ' ').trim()),
     );
     expect(rows).toEqual([
-      ['Olu Adeyemi (you)', 'owner@example.com', 'Admin', 'Active'],
-      ['Mira Chen', 'mira@example.com', 'Teacher', 'Invited'],
+      ['Olu Adeyemi (you)', 'owner@example.com', 'Admin', 'Active', 'Change role'],
+      ['Mira Chen', 'mira@example.com', 'Teacher', 'Invited', 'Deactivate'],
     ]);
     expect(element.querySelector('h1')?.textContent).toBe('Staff accounts');
     expect(element.querySelector('.only-me')).toBeNull();
@@ -80,6 +80,31 @@ describe('StaffListPage', () => {
       'You’re the only staff member. Invite a teacher so they can run their own classes.',
     );
     expect(element.querySelector('.only-me button')?.textContent).toContain('Invite a staff member');
+  });
+
+  const staffWithOneGone = () =>
+    page([
+      account({ id: 'a3', name: 'Ana Gone', email: null, status: 'DEACTIVATED', role: 'TEACHER' }),
+      account({ id: 'a2', name: 'Mira Chen', role: 'TEACHER' }),
+      account({}),
+    ]);
+  const shownNames = (element: HTMLElement) =>
+    [...element.querySelectorAll('tr[mat-row] .name')].map((name) => name.textContent?.trim());
+
+  it('lists deactivated people last and counts them apart', async () => {
+    const { element } = await render(fakeResource(staffWithOneGone()));
+    expect(shownNames(element)).toEqual(['Mira Chen', 'Olu Adeyemi', 'Ana Gone']);
+    expect(element.textContent).toContain('2 people, 1 deactivated');
+  });
+
+  it('keeps the server’s order and total when the page is not the whole list', async () => {
+    const result = staffWithOneGone();
+    const { element } = await render(
+      fakeResource({ ...result, page: { ...result.page, totalElements: 60, totalPages: 2 } }),
+    );
+    expect(shownNames(element)).toEqual(['Ana Gone', 'Mira Chen', 'Olu Adeyemi']);
+    expect(element.textContent).toContain('60 people');
+    expect(element.textContent).not.toContain('60 people,');
   });
 
   it('shows "—" for a missing email (deactivated accounts erase it)', async () => {
@@ -116,5 +141,34 @@ describe('StaffListPage', () => {
     element.querySelector<HTMLButtonElement>('app-page-header button')?.click();
     expect(open).toHaveBeenCalled();
     expect(notifier.success).not.toHaveBeenCalled();
+  });
+
+  const names = (element: HTMLElement) =>
+    [...element.querySelectorAll('tbody button')].map((button) => button.getAttribute('aria-label'));
+
+  it('offers actions by status, never deactivating yourself (AC-04.4)', async () => {
+    const { element } = await render(
+      fakeResource(
+        page([
+          account({}),
+          account({ id: 'a2', name: 'Mira Chen', role: 'TEACHER' }),
+          account({ id: 'a3', name: 'Sam Cole', email: null, status: 'DEACTIVATED' }),
+        ]),
+      ),
+    );
+    expect(names(element)).toEqual([
+      'Change role for Olu Adeyemi',
+      'Change role for Mira Chen',
+      'Deactivate Mira Chen',
+    ]);
+  });
+
+  it('opens a dialog for the chosen person', async () => {
+    const { element, open } = await render(
+      fakeResource(page([account({}), account({ id: 'a2', name: 'Mira Chen', role: 'TEACHER' })])),
+    );
+    element.querySelector<HTMLButtonElement>('[aria-label="Deactivate Mira Chen"]')?.click();
+    element.querySelector<HTMLButtonElement>('[aria-label="Change role for Mira Chen"]')?.click();
+    expect(open.mock.calls.map(([, config]) => config.data.account.id)).toEqual(['a2', 'a2']);
   });
 });

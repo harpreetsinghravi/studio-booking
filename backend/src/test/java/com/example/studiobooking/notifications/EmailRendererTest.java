@@ -88,4 +88,25 @@ class EmailRendererTest {
 
         assertThat(email.text()).contains("Hello Mira Click here: http://evil.example,");
     }
+
+    @Test
+    @DisplayName("AC-06.1 the reset email carries the link, the 60-minute lifetime and the studio footer, escaped")
+    void should_renderResetPassword() {
+        var email = renderer.render(
+                EmailTemplate.RESET_PASSWORD,
+                Map.of(
+                        "name", "Ana <b>Ruiz</b>",
+                        "link", "http://localhost:8080/set-password#token=abc_DEF-123",
+                        "validMinutes", "60"));
+
+        assertThat(email.subject()).isEqualTo("Reset your password for Fig Street Pottery");
+        assertThat(email.text())
+                .contains("http://localhost:8080/set-password#token=abc_DEF-123")
+                .contains("60 minutes")
+                .contains("41 Fig Street");
+        assertThat(email.html())
+                .contains("<a href=\"http://localhost:8080/set-password#token=abc_DEF-123\">")
+                .contains("Ana &lt;b&gt;Ruiz&lt;/b&gt;")
+                .doesNotContain("<b>");
+    }
 }

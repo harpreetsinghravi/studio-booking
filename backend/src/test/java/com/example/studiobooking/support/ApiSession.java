@@ -75,6 +75,11 @@ public final class ApiSession {
         return cookies.get(name);
     }
 
+    /** With extra request headers, such as If-Match. */
+    public Answer exchange(String method, String uri, Object body, Map<String, String> headers) {
+        return send(method, uri, body, headers);
+    }
+
     public void forgetSession() {
         cookies.remove("SESSION");
     }
@@ -84,6 +89,10 @@ public final class ApiSession {
     }
 
     private Answer send(String method, String uri, Object body) {
+        return send(method, uri, body, Map.of());
+    }
+
+    private Answer send(String method, String uri, Object body, Map<String, String> headers) {
         var spec = client.method(HttpMethod.valueOf(method)).uri(uri);
         RestTestClient.RequestHeadersSpec<?> request = spec;
         if (body != null) {
@@ -97,6 +106,9 @@ public final class ApiSession {
         }
         if (forwardedFor != null) {
             request = request.header("X-Forwarded-For", forwardedFor);
+        }
+        for (var header : headers.entrySet()) {
+            request = request.header(header.getKey(), header.getValue());
         }
         var result = request.exchange().returnResult();
         result.getResponseCookies().forEach((name, list) -> {
