@@ -64,6 +64,8 @@ spring:
     deserialization:
       # Reject unknown request properties: catches client typos (the generated client never sends extras).
       fail-on-unknown-properties: true
+      # A whole number is a whole number: without this, a capacity of 8.5 is silently stored as 8.
+      accept-float-as-int: false
 
 server:
   shutdown: graceful

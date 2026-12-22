@@ -26,7 +26,8 @@ import org.springframework.data.repository.query.Param;
  *   <li>then outbox rows.
  * </ol>
  *
- * Role change and deactivation, invitation, set password, password reset and the start-up invitation all follow it.
+ * Role change and deactivation, invitation, set password, password reset, the start-up invitation and class
+ * creation (which takes no class lock: the class does not exist yet) all follow it.
  */
 interface AccountRepository extends JpaRepository<Account, UUID>, JpaSpecificationExecutor<Account> {
 
@@ -38,6 +39,19 @@ interface AccountRepository extends JpaRepository<Account, UUID>, JpaSpecificati
     Optional<Account> findByIdAndRoleIn(UUID id, Collection<Role> roles);
 
     boolean existsByRoleAndStatus(Role role, AccountStatus status);
+
+    /** The teacher picker: served by ix_accounts_role_status_name. */
+    List<Account> findTop100ByRoleInAndStatusOrderByNameAscIdAsc(Collection<Role> roles, AccountStatus status);
+
+    List<Account> findByIdInAndRoleIn(Collection<UUID> ids, Collection<Role> roles);
+
+    /** Locks these staff rows in one statement, in id order. A customer id locks nothing. */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("""
+            select a from Account a
+            where a.id in :ids and a.role <> com.example.studiobooking.accounts.Role.CUSTOMER
+            order by a.id""")
+    List<Account> lockStaff(@Param("ids") Collection<UUID> ids);
 
     /** Row lock. Every change to an account takes it before touching the account's links (the lock order above). */
     @Lock(LockModeType.PESSIMISTIC_WRITE)

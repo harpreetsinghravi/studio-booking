@@ -8,6 +8,8 @@ import jakarta.persistence.Enumerated;
 import jakarta.persistence.Table;
 import java.time.Instant;
 import java.util.Locale;
+import java.util.Objects;
+import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -110,6 +112,11 @@ class Account extends BaseEntity {
     boolean maySignIn() {
         return passwordHash != null
                 && (status == AccountStatus.ACTIVE || (role == Role.CUSTOMER && status == AccountStatus.UNCONFIRMED));
+    }
+
+    /** For accounts read from the database, which always have one. */
+    UUID requireId() {
+        return Objects.requireNonNull(getId());
     }
 
     public Role getRole() {

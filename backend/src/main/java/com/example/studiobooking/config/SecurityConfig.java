@@ -51,6 +51,8 @@ class SecurityConfig {
                         // Public (architecture §4.2). Later increments add their own public paths here.
                         .requestMatchers(HttpMethod.GET, "/api/v1/auth/csrf", "/api/v1/studio")
                         .permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/v1/classes", "/api/v1/classes/*")
+                        .permitAll()
                         .requestMatchers(
                                 HttpMethod.POST,
                                 "/api/v1/auth/login",

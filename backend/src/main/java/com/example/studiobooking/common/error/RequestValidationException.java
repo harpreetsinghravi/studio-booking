@@ -13,6 +13,11 @@ public class RequestValidationException extends ProblemException {
         this.errors = List.of(new FieldErrorItem(field, message, code));
     }
 
+    public RequestValidationException(List<FieldErrorItem> errors) {
+        super(HttpStatus.BAD_REQUEST, "validation", "Check the highlighted fields.");
+        this.errors = List.copyOf(errors);
+    }
+
     public List<FieldErrorItem> errors() {
         return errors;
     }

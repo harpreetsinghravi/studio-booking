@@ -1,0 +1,53 @@
+package com.example.studiobooking.classes;
+
+import com.example.studiobooking.accounts.TeachingStaff;
+import com.example.studiobooking.common.error.NotFoundException;
+import com.example.studiobooking.common.web.PageResponse;
+import java.time.Clock;
+import java.util.Set;
+import java.util.UUID;
+import java.util.stream.Collectors;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+/**
+ * The public read side of classes (FR-01..06): anyone may call it, so it returns only what the contract lists. A
+ * page costs three statements (rows, count, teacher names) whatever its size; one class costs two.
+ */
+@Service
+@Transactional(readOnly = true)
+public class ClassCatalogue {
+
+    private final ClassRepository classes;
+    private final TeachingStaff staff;
+    private final ClassViews views;
+    private final Clock clock;
+
+    ClassCatalogue(ClassRepository classes, TeachingStaff staff, ClassViews views, Clock clock) {
+        this.classes = classes;
+        this.staff = staff;
+        this.views = views;
+        this.clock = clock;
+    }
+
+    public PageResponse<ClassSummary> schedule(int page, int size) {
+        var now = clock.instant();
+        var rows = classes.upcoming(now, PageRequest.of(page, size));
+        Set<UUID> teachers =
+                rows.getContent().stream().map(ScheduleRow::teacherId).collect(Collectors.toSet());
+        var names = staff.names(teachers);
+        return PageResponse.of(rows, row -> views.summary(row, names.getOrDefault(row.teacherId(), ""), now));
+    }
+
+    /** Also answers for a class that has started: My bookings links to it. */
+    public ClassDetails details(UUID id) {
+        var found = classes.findById(id).orElseThrow(ClassCatalogue::notFound);
+        var names = staff.names(Set.of(found.getTeacherId()));
+        return views.details(found, names.getOrDefault(found.getTeacherId(), ""), clock.instant());
+    }
+
+    static NotFoundException notFound() {
+        return new NotFoundException("This class doesn't exist. It may have been removed.");
+    }
+}
