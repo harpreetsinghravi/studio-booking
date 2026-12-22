@@ -16,3 +16,19 @@ Carried into the build from the A2 design review (`.factory/reports/design-criti
 | DI-10 | critic r1 #18 | A and C share a serif + italic-accent hero; C reuses A's row layout | Only if C or a hybrid is chosen: give the hero the signature motif | 1a |
 | DI-11 | architect P7 | Emailed-link tokens in the URL fragment (`#token=`), routes under `/office/*`, `?return=` | Already in navigation.md and architecture.md; check in review | 0a |
 | DI-12 | architect P7 | Expired staff invite: no "Send a new link"; deactivate and re-invite | No new story; user guide explains it | 0b |
+
+## For the next contract change (recorded 2026-12-22, increment 0a fix round)
+
+The contract is frozen at A2; settle these when it is next changed.
+
+| ID | Source | Issue | Proposed change |
+|---|---|---|---|
+| OI-C1 | ADR-007 reservation | `login` 429 is described as per-IP limits only; it is also answered (`Retry-After: 1`) when a sign-in waits 10 s for one of the address's five places | Extend the description of the 429 response |
+| OI-C2 | QA F-10 | `x@b` and `x@localhost` are accepted: `format: email` and the SRS "valid email syntax" allow a domain without a dot | Decide whether a dotted domain is required; if so, say so in the `Email` schema and the SRS |
+| OI-C3 | Backend m-8 | `login` lists `x-roles: [VISITOR]`, but a signed-in caller can sign in again (200). `AuthorizationNegativeIT` excludes `login` for this reason | Add the signed-in roles to `x-roles`, or decide that signed-in callers are refused |
+
+## Follow-ups in the build
+
+| ID | Source | Issue | Fix in the build | Slice |
+|---|---|---|---|---|
+| OI-B1 | SpotBugs | `backend/spotbugs-exclude.xml` excludes `UWF_UNWRITTEN_FIELD` for `Account.deactivatedAt` because nothing in Java writes it yet | Remove the exclusion when deactivation writes the field, and check SpotBugs passes | 0b |
