@@ -42,3 +42,16 @@ The contract is frozen at A2; settle these when it is next changed.
 | OI-B6 | Product owner | AC-01.2 and AC-01.4 restarts are simulated in integration tests | Restart the real stack once with an Active admin | 0b |
 | OI-B7 | Backend 0b | A password reset does not lift a 15-minute sign-in lock (FR-17 as written) | Owner to decide whether a completed reset should lift it; no change until then | after slice 0 |
 | OI-B8 | Backend 0b | Creating or editing a class must lock the teacher's account row, or it can race a deactivation (FR-78) | Take the lock in the class write transaction, with a concurrency test | 1a |
+
+## Copy and spec changes worth making (recorded 2026-12-22, increment 0b fix round, frontend)
+
+The page specs are frozen at A2; the build shows the wording below until they are next changed.
+
+| ID | Source | Issue | Proposed change |
+|---|---|---|---|
+| OI-C7 | 0b build | SCR-15's deactivate confirmation says "She will be signed out"; the build cannot know a person's pronoun and says "{name} will be signed out … Their email address…", with its own sentence for Invited people | Adopt "their" and add the invitee wording to SCR-15 |
+| OI-C8 | Design D-13 | SCR-06 offers only the spam folder when no email arrives | Add to the confirmation: "Still nothing? Check the address and try again, or call the studio on (212) 555-0147." ("try again" returns to the form) |
+| OI-C9 | SCR-15, AC-04.3 | The refusal for a teacher with upcoming classes should link to those classes; there are no class pages yet. The dialog shows the reason and "Close" | Add the link with the class list (1a, or 1b with reassignment), and say in SCR-15 that the refusal offers no second attempt |
+| OI-C10 | Design D-9 | SCR-15 gives no text under the role choice | Adopt "Current role: {role}. Admins can also manage staff accounts." and "{name} will be able to manage staff accounts the next time they open a page." |
+| OI-C11 | Design D-8 | `listStaffAccounts` cannot sort by status, so deactivated people are listed last and counted apart only while the whole list fits on one page (50) | Offer a status-aware sort and a count per status at the next contract change |
+| OI-C12 | QA E-01, E-03, review R-6 | No spec covers a change whose answer is lost. The build reads back, then says what happened or that it could not be confirmed ("Your password may already be changed", "We couldn't confirm whether …") | Add the unknown-outcome state to SCR-07 and SCR-15 |
