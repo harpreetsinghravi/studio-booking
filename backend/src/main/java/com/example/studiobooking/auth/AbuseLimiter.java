@@ -248,10 +248,11 @@ class AbuseLimiter {
 
     /**
      * Takes one of the address's five reset requests for this hour, in one step, so requests at the same moment can't
-     * outrun the count. False: over the limit, send nothing (the caller still answers as usual).
+     * outrun the count. Returns the place taken, for {@link #releaseResetRequest} if the request comes to nothing.
+     * Empty: over the limit, send nothing (the caller still answers as usual).
      */
-    boolean acquireResetRequest(String email) {
-        var key = hash("reset|" + email.strip().toLowerCase(Locale.ROOT));
+    Optional<Instant> acquireResetRequest(String email) {
+        var key = resetKey(email);
         lock.lock();
         try {
             var now = clock.instant();
@@ -267,10 +268,27 @@ class AbuseLimiter {
             }
             window.removeIf(at -> !at.isAfter(now.minus(RESET_WINDOW)));
             if (window.size() >= MAX_RESET_REQUESTS) {
-                return false;
+                return Optional.empty();
             }
             window.add(now);
-            return true;
+            return Optional.of(now);
+        } finally {
+            lock.unlock();
+        }
+    }
+
+    /** Gives a place back: the request was dropped or failed, so it must not count towards the five. */
+    void releaseResetRequest(String email, Instant place) {
+        var key = resetKey(email);
+        lock.lock();
+        try {
+            var window = resetRequests.get(key);
+            if (window != null) {
+                window.removeLastOccurrence(place);
+                if (window.isEmpty()) {
+                    resetRequests.remove(key);
+                }
+            }
         } finally {
             lock.unlock();
         }
@@ -335,6 +353,10 @@ class AbuseLimiter {
 
     private static String emailKey(String email) {
         return hash("email|" + email.strip().toLowerCase(Locale.ROOT));
+    }
+
+    private static String resetKey(String email) {
+        return hash("reset|" + email.strip().toLowerCase(Locale.ROOT));
     }
 
     private static String ipKey(String ip) {
