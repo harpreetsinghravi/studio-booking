@@ -4,8 +4,8 @@ import { TestBed } from '@angular/core/testing';
 import { client } from '../../api/client.gen';
 import { SetPasswordStore } from './set-password-store';
 
-/** 32 random bytes, base64url: 43 characters. */
-const TOKEN = 'k3J9_xQ7vB2mN8pL-4rT6wY1zA5cD0eF3gH7iK9oU2s';
+/** Shape of a real token: 43 base64url characters. */
+const TOKEN = 'a'.repeat(43);
 
 describe('SetPasswordStore', () => {
   let store: SetPasswordStore;

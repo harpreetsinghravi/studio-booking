@@ -15,3 +15,8 @@ paths = [
   '''(^|/)perf/results/''',
   '''(^|/)\.factory/(logs|reports)/''',
 ]
+
+[[allowlists]]
+description = "Sample passphrase of the backend tests (invented, used by no account outside a test database)"
+regexTarget = "secret"
+regexes = ['''^kiln-glaze-22xq$''']

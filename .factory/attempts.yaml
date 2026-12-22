@@ -1,0 +1,8 @@
+# Gate attempts per slice (fix loops, recovery ladder, factory metrics). Written by state.mjs attempt.
+attempts:
+  - at: "2026-12-22T16:26:19Z"
+    phase: foundation
+    slice: 0a
+    gate: slice
+    result: fail
+    agent: orchestrator
