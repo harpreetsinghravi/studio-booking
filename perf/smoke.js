@@ -23,7 +23,7 @@ const shapes = {
 };
 
 export const options = {
-  scenarios: { users: shapes[PROFILE] },
+  scenarios: { staff: shapes[PROFILE] },
   thresholds: {
     'http_req_duration{type:read}': ['p(95)<500'],
     'http_req_duration{type:write}': ['p(95)<800'],
@@ -33,8 +33,8 @@ export const options = {
   summaryTrendStats: ['avg', 'med', 'p(95)', 'p(99)', 'max'],
 };
 
-const SEARCH_TERMS = ['ada', 'hopper', 'turing', 'liskov', 'knuth', 'perf-user-12', 'grace lee'];
-const SORTS = ['displayName,asc', 'createdAt,desc', 'email,asc'];
+const STAFF = `${BASE_URL}/api/v1/admin/staff-accounts`;
+const SORTS = ['name,asc', 'name,desc', 'createdAt,desc'];
 
 // One sign-in for the whole run: per-VU sign-ins from one IP would (correctly) hit the login rate limit.
 export function setup() {
@@ -67,48 +67,29 @@ export default function (auth) {
   const json = { 'Content-Type': 'application/json', 'X-XSRF-TOKEN': auth.xsrf };
 
   const roll = Math.random();
-  if (roll < 0.7) {
-    const query = Math.random() < 0.5 ? `&q=${encodeURIComponent(pick(SEARCH_TERMS))}` : '';
-    const res = http.get(
-      `${BASE_URL}/api/v1/users?page=${Math.floor(Math.random() * 5)}&size=20&sort=${pick(SORTS)}${query}`,
-      {
-        tags: { type: 'read', name: 'GET /users' },
-      },
-    );
-    check(res, { 'list 200': (r) => r.status === 200, 'list has page': (r) => r.json('page.size') === 20 });
+  if (roll < 0.3) {
+    const res = http.get(`${BASE_URL}/api/v1/studio`, { tags: { type: 'read', name: 'GET /studio' } });
+    check(res, { 'studio 200': (r) => r.status === 200 });
   } else if (roll < 0.9) {
-    const list = http.get(`${BASE_URL}/api/v1/users?size=20&q=${encodeURIComponent(pick(SEARCH_TERMS))}`, {
-      tags: { type: 'read', name: 'GET /users' },
+    const list = http.get(`${STAFF}?page=${Math.floor(Math.random() * 5)}&size=20&sort=${pick(SORTS)}`, {
+      tags: { type: 'read', name: 'GET /admin/staff-accounts' },
     });
-    check(list, { 'list 200': (r) => r.status === 200 });
+    check(list, { 'list 200': (r) => r.status === 200, 'list has page': (r) => r.json('page.size') === 20 });
     const ids = list.status === 200 ? list.json('content.#.id') : [];
     if (ids.length > 0) {
-      const res = http.get(`${BASE_URL}/api/v1/users/${pick(ids)}`, {
-        tags: { type: 'read', name: 'GET /users/{id}' },
+      const res = http.get(`${STAFF}/${pick(ids)}`, {
+        tags: { type: 'read', name: 'GET /admin/staff-accounts/{id}' },
       });
       check(res, { 'detail 200': (r) => r.status === 200, 'detail has ETag': (r) => !!r.headers['Etag'] });
     }
   } else {
     const unique = `${__VU}-${__ITER}-${Date.now().toString(36)}`;
     const res = http.post(
-      `${BASE_URL}/api/v1/users`,
-      JSON.stringify({
-        email: `k6-${unique}@example.com`,
-        displayName: `Load Test ${unique}`,
-        roles: ['USER'],
-        initialPassword: `k6 passphrase ${unique}`,
-      }),
-      { headers: json, tags: { type: 'write', name: 'POST /users' } },
+      STAFF,
+      JSON.stringify({ name: `Load Test ${unique}`, email: `k6-${unique}@example.com`, role: 'TEACHER' }),
+      { headers: json, tags: { type: 'write', name: 'POST /admin/staff-accounts' } },
     );
-    check(res, { 'create 201': (r) => r.status === 201 });
-    if (res.status === 201) {
-      const updated = http.put(
-        `${BASE_URL}/api/v1/users/${res.json('id')}`,
-        JSON.stringify({ displayName: `Load Test ${unique} (edited)`, roles: ['USER'], status: 'ACTIVE' }),
-        { headers: { ...json, 'If-Match': res.headers['Etag'] }, tags: { type: 'write', name: 'PUT /users/{id}' } },
-      );
-      check(updated, { 'update 200': (r) => r.status === 200 });
-    }
+    check(res, { 'invite 201': (r) => r.status === 201 });
   }
   sleep(1 + Math.random() * 2);
 }
