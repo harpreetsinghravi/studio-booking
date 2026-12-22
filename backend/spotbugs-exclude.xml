@@ -18,4 +18,28 @@
         <Class name="com.example.studiobooking.common.web.CorrelationIdFilter"/>
         <Bug pattern="HRS_REQUEST_PARAMETER_TO_HTTP_HEADER"/>
     </Match>
+    <!-- Written by a JPQL update (AccountRepository.recordSignIn); mapped so Hibernate validates the column. -->
+    <Match>
+        <Class name="com.example.studiobooking.accounts.Account"/>
+        <Field name="lastSignInAt"/>
+        <Bug pattern="UUF_UNUSED_FIELD"/>
+    </Match>
+    <!-- Hibernate fills it by reflection; nothing in Java writes it until deactivation (0b): re-check then. -->
+    <Match>
+        <Class name="com.example.studiobooking.accounts.Account"/>
+        <Field name="deactivatedAt"/>
+        <Bug pattern="UWF_UNWRITTEN_FIELD"/>
+    </Match>
+    <!-- Written by a JPQL update (AccountTokenRepository.supersedeOpen), read back by Hibernate. -->
+    <Match>
+        <Class name="com.example.studiobooking.accounts.AccountToken"/>
+        <Field name="supersededAt"/>
+        <Bug pattern="UWF_UNWRITTEN_FIELD"/>
+    </Match>
+    <!-- Email bodies use LF on every platform on purpose; %n would make them depend on the server's OS. -->
+    <Match>
+        <Class name="com.example.studiobooking.notifications.EmailRenderer"/>
+        <Method name="setPassword"/>
+        <Bug pattern="VA_FORMAT_STRING_USES_NEWLINE"/>
+    </Match>
 </FindBugsFilter>
