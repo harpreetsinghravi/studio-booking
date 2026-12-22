@@ -13,66 +13,72 @@ slices:
         severity: major
         summary: M1 Two-line field hints overflow their one-line slot and collide with the next field
         where: "set-password--mobile.png, invite--mobile.png"
-        status: fixed
+        status: closed
         fixer: a208fb07d5296d26a
-        verified_by: null
+        verified_by: a8b25059b17ef2932
         at: "2026-12-22T16:30:27Z"
         fixed_at: "2026-12-22T16:55:09Z"
+        verified_at: "2026-12-22T16:59:04Z"
       - id: F-2
         round: 1
         reviewer: design
         severity: major
         summary: "M2 Public primary buttons are stock Material pills; Direction A uses 4px corners, 600/16px labels, 44px height"
         where: "public shell, sign-in--*.png"
-        status: fixed
+        status: closed
         fixer: a208fb07d5296d26a
-        verified_by: null
+        verified_by: a8b25059b17ef2932
         at: "2026-12-22T16:30:27Z"
         fixed_at: "2026-12-22T16:55:09Z"
+        verified_at: "2026-12-22T16:59:04Z"
       - id: F-3
         round: 1
         reviewer: design
         severity: major
         summary: "M3 Field labels sit inside the fields; _shared.md G6 requires visible labels above"
         where: "sign-in, set-password, invite"
-        status: fixed
+        status: closed
         fixer: a208fb07d5296d26a
-        verified_by: null
+        verified_by: a8b25059b17ef2932
         at: "2026-12-22T16:30:27Z"
         fixed_at: "2026-12-22T16:55:09Z"
+        verified_at: "2026-12-22T16:59:04Z"
       - id: F-4
         round: 1
         reviewer: design
         severity: major
         summary: M4 Lock-out state not shown in the screenshots
         where: "sign-in-locked--*.png"
-        status: fixed
+        status: closed
         fixer: a208fb07d5296d26a
-        verified_by: null
+        verified_by: a8b25059b17ef2932
         at: "2026-12-22T16:30:28Z"
         fixed_at: "2026-12-22T16:55:09Z"
+        verified_at: "2026-12-22T16:59:04Z"
       - id: F-5
         round: 1
         reviewer: design
         severity: major
         summary: M5 Header Sign in button wraps to its own row on mobile
         where: sign-in--mobile.png and other public mobile pages
-        status: fixed
+        status: closed
         fixer: a208fb07d5296d26a
-        verified_by: null
+        verified_by: a8b25059b17ef2932
         at: "2026-12-22T16:30:28Z"
         fixed_at: "2026-12-22T16:55:09Z"
+        verified_at: "2026-12-22T16:59:04Z"
       - id: F-6
         round: 1
         reviewer: design
         severity: minor
         summary: "m1-m13 Design minors: table, chips, office headings, side nav, dialog, error prefix/colour/summary, demo bar, link-page copy, system pages, overview copy, missing captures"
         where: .factory/reports/review-0a-design.md
-        status: fixed
+        status: closed
         fixer: a208fb07d5296d26a
-        verified_by: null
+        verified_by: a8b25059b17ef2932
         at: "2026-12-22T16:30:28Z"
         fixed_at: "2026-12-22T16:55:09Z"
+        verified_at: "2026-12-22T16:59:04Z"
       - id: F-7
         round: 1
         reviewer: security
@@ -328,3 +334,23 @@ slices:
         verified_by: null
         at: "2026-12-22T16:51:35Z"
         fixed_at: "2026-12-22T16:55:09Z"
+      - id: F-29
+        round: 1
+        reviewer: design
+        severity: major
+        summary: D2-N1 Screen-reader progress text is visible on the page and stays (cdk-visually-hidden has no styles)
+        where: "sign-in-wrong, sign-in-locked, set-password-done (0a-r2)"
+        status: open
+        fixer: null
+        verified_by: null
+        at: "2026-12-22T16:59:04Z"
+      - id: F-30
+        round: 1
+        reviewer: design
+        severity: minor
+        summary: "D2-N2..N6 Double error report, skeleton sizes, hint indent and size, office button height 40px, merged expired-link copy"
+        where: .factory/reports/review-0a-design.md round 1
+        status: open
+        fixer: null
+        verified_by: null
+        at: "2026-12-22T16:59:05Z"
