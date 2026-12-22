@@ -14,12 +14,15 @@ import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
@@ -79,5 +82,20 @@ class StaffAccountController {
     ResponseEntity<StaffAccountView> getStaffAccount(@PathVariable UUID staffId) {
         var account = staff.get(staffId);
         return ResponseEntity.ok().eTag(ETags.of(account.version())).body(account);
+    }
+
+    @PutMapping("/{staffId}/role")
+    ResponseEntity<StaffAccountView> changeStaffRole(
+            @PathVariable UUID staffId,
+            @Parameter(required = true) @RequestHeader(name = HttpHeaders.IF_MATCH, required = false) @Nullable
+                    String ifMatch,
+            @Valid @RequestBody ChangeStaffRoleRequest request) {
+        var changed = staff.changeRole(staffId, ETags.requireVersion(ifMatch), request.role());
+        return ResponseEntity.ok().eTag(ETags.of(changed.version())).body(changed);
+    }
+
+    @PostMapping("/{staffId}/deactivate")
+    StaffAccountView deactivateStaff(@PathVariable UUID staffId) {
+        return staff.deactivate(staffId);
     }
 }

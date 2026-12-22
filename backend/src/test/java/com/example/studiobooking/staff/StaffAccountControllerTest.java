@@ -8,6 +8,7 @@ import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -33,6 +34,7 @@ import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.request.RequestPostProcessor;
 
 /** Web slice: status codes, validation problem shape and access per role, with the service mocked (NFR-13). */
 @WebMvcTest(StaffAccountController.class)
@@ -224,5 +226,95 @@ class StaffAccountControllerTest {
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.type").value("https://example.com/problems/not-found"));
         mvc.perform(get(BASE + "/not-a-uuid").with(TestPrincipals.admin())).andExpect(status().isBadRequest());
+    }
+
+    private static final String ONE = BASE + "/0192f0a0-0000-7000-8000-000000000001";
+    private static final UUID MIRA = UUID.fromString("0192f0a0-0000-7000-8000-000000000001");
+
+    @Test
+    @DisplayName("AC-05.1 changing a role answers 200 with the new ETag")
+    void should_changeARole() throws Exception {
+        when(staff.changeRole(MIRA, 0, StaffRole.ADMIN)).thenReturn(mira());
+
+        mvc.perform(put(ONE + "/role")
+                        .with(TestPrincipals.admin())
+                        .with(csrf())
+                        .header("If-Match", "\"0\"")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"role\":\"ADMIN\"}"))
+                .andExpect(status().isOk())
+                .andExpect(header().string("ETag", "\"0\""))
+                .andExpect(jsonPath("$.id").value(MIRA.toString()));
+    }
+
+    @Test
+    @DisplayName("AC-05.1 no If-Match is 428, a garbled one 412, a wrong or missing role 400")
+    void should_validateRoleChanges() throws Exception {
+        mvc.perform(put(ONE + "/role")
+                        .with(TestPrincipals.admin())
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"role\":\"ADMIN\"}"))
+                .andExpect(status().isPreconditionRequired())
+                .andExpect(jsonPath("$.type").value("https://example.com/problems/if-match-required"));
+        mvc.perform(put(ONE + "/role")
+                        .with(TestPrincipals.admin())
+                        .with(csrf())
+                        .header("If-Match", "zero")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"role\":\"ADMIN\"}"))
+                .andExpect(status().isPreconditionFailed());
+        for (var body : new String[] {"{}", "{\"role\":\"CUSTOMER\"}", "{\"role\":\"ADMIN\",\"status\":\"ACTIVE\"}"}) {
+            mvc.perform(put(ONE + "/role")
+                            .with(TestPrincipals.admin())
+                            .with(csrf())
+                            .header("If-Match", "\"0\"")
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(body))
+                    .andExpect(status().isBadRequest());
+        }
+        verifyNoInteractions(staff);
+    }
+
+    @Test
+    @DisplayName("AC-05.3 a teacher, a customer and a visitor can change no role")
+    void should_refuseRoleChangesByOthers() throws Exception {
+        for (var actor : new RequestPostProcessor[] {TestPrincipals.teacher(), TestPrincipals.customer()}) {
+            mvc.perform(put(ONE + "/role")
+                            .with(actor)
+                            .with(csrf())
+                            .header("If-Match", "\"0\"")
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"role\":\"ADMIN\"}"))
+                    .andExpect(status().isForbidden());
+        }
+        mvc.perform(put(ONE + "/role")
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"role\":\"ADMIN\"}"))
+                .andExpect(status().isUnauthorized());
+        verifyNoInteractions(staff);
+    }
+
+    @Test
+    @DisplayName("AC-04.5 a teacher, a customer and a visitor can deactivate nobody")
+    void should_refuseDeactivationByOthers() throws Exception {
+        for (var actor : new RequestPostProcessor[] {TestPrincipals.teacher(), TestPrincipals.customer()}) {
+            mvc.perform(post(ONE + "/deactivate").with(actor).with(csrf())).andExpect(status().isForbidden());
+        }
+        mvc.perform(post(ONE + "/deactivate").with(csrf())).andExpect(status().isUnauthorized());
+        verifyNoInteractions(staff);
+    }
+
+    @Test
+    @DisplayName("AC-04.2 deactivating answers 200; an unknown account is 404; CSRF is required")
+    void should_deactivate() throws Exception {
+        when(staff.deactivate(MIRA)).thenReturn(mira()).thenThrow(new NotFoundException("No such account."));
+
+        mvc.perform(post(ONE + "/deactivate").with(TestPrincipals.admin()).with(csrf()))
+                .andExpect(status().isOk());
+        mvc.perform(post(ONE + "/deactivate").with(TestPrincipals.admin()).with(csrf()))
+                .andExpect(status().isNotFound());
+        mvc.perform(post(ONE + "/deactivate").with(TestPrincipals.admin())).andExpect(status().isForbidden());
     }
 }
