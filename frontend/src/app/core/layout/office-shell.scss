@@ -30,7 +30,7 @@
   display: flex;
   align-items: center;
   gap: var(--space-3);
-  height: var(--app-toolbar-height);
+  min-height: var(--app-toolbar-height);
   padding: 0 var(--space-4);
   box-sizing: border-box;
   background: var(--mat-sys-inverse-surface);
@@ -38,9 +38,7 @@
   --mat-icon-button-icon-color: var(--mat-sys-inverse-on-surface);
   --mat-button-text-label-text-color: var(--mat-sys-inverse-on-surface);
   --mat-button-text-state-layer-color: var(--mat-sys-inverse-on-surface);
-  :focus-visible {
-    outline-color: var(--mat-sys-inverse-on-surface);
-  }
+  --app-focus-color: var(--mat-sys-inverse-on-surface); // 3:1 on the dark bar
 }
 
 .brand {
@@ -48,6 +46,8 @@
   font-family: var(--font-display);
   font-weight: 600;
   font-size: 1.125rem;
+  flex: none;
+  white-space: nowrap;
   text-decoration: none;
   &:hover {
     text-decoration: underline;
@@ -60,12 +60,15 @@
 
 .identity {
   font: var(--mat-sys-body-medium);
+  min-width: 0;
+  overflow-wrap: anywhere;
   @media (max-width: 859.98px) {
     display: none;
   }
 }
 
 .toolbar-button {
+  flex: none;
   min-height: var(--hit);
   white-space: nowrap;
 }
@@ -95,6 +98,18 @@
   padding-inline: var(--space-3);
 }
 
+// Labels wrap instead of truncating at 200% text (WCAG 1.4.4).
+.sidenav a.mat-mdc-list-item {
+  height: auto;
+  min-height: 48px;
+  padding-block: var(--space-2);
+}
+
+.sidenav [matListItemTitle] {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
 .sidenav {
   width: 256px;
   background: var(--mat-sys-surface-container-low);
@@ -118,6 +133,7 @@
 .drawer-identity {
   margin: 0 0 var(--space-3);
   font: var(--mat-sys-body-medium);
+  overflow-wrap: anywhere;
 }
 
 .drawer-signout {
@@ -128,6 +144,7 @@
 .content {
   max-width: var(--app-content-max-width);
   margin: 0 auto;
+  overflow-wrap: break-word;
   padding: var(--space-5) var(--space-6) var(--space-8);
   outline: none;
   @media (max-width: 859.98px) {

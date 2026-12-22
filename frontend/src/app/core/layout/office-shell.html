@@ -31,8 +31,9 @@
   >
     <nav aria-label="Back office">
       @for (group of groups(); track group.heading) {
-        <h2 class="group-heading">{{ group.heading }}</h2>
-        <mat-nav-list>
+        <h2 class="group-heading" [id]="'nav-group-' + $index">{{ group.heading }}</h2>
+        <!-- role="group" replaces mat-nav-list's own "navigation", which would nest unnamed landmarks. -->
+        <mat-nav-list role="group" [attr.aria-labelledby]="'nav-group-' + $index">
           @for (item of group.items; track item.path) {
             <a
               mat-list-item
@@ -42,6 +43,7 @@
               [routerLinkActiveOptions]="{ exact: item.exact ?? false }"
               [activated]="link.isActive"
               [attr.aria-current]="link.isActive ? 'page' : null"
+              (click)="closeDrawer()"
             >
               <mat-icon matListItemIcon aria-hidden="true" [fontIcon]="item.icon" />
               <span matListItemTitle>{{ item.label }}</span>

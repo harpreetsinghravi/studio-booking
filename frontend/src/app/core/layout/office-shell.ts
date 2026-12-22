@@ -1,12 +1,12 @@
 import { BreakpointObserver } from '@angular/cdk/layout';
 import { Component, computed, inject, linkedSignal } from '@angular/core';
-import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatListModule } from '@angular/material/list';
 import { MatSidenavModule } from '@angular/material/sidenav';
-import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
-import { filter, map } from 'rxjs';
+import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { map } from 'rxjs';
 import { AuthStore } from '../auth/auth-store';
 import { StudioStore } from '../studio/studio-store';
 import { focusHeadingOnNavigation } from './focus-heading-on-navigation';
@@ -38,7 +38,6 @@ export class OfficeShell {
   protected readonly auth = inject(AuthStore);
   protected readonly studio = inject(StudioStore);
   protected readonly skipToMain = skipToMain;
-  readonly #router = inject(Router);
 
   protected readonly isHandset = toSignal(
     inject(BreakpointObserver)
@@ -60,13 +59,11 @@ export class OfficeShell {
 
   constructor() {
     focusHeadingOnNavigation();
-    // The drawer closes after choosing a destination.
-    this.#router.events
-      .pipe(
-        filter((event) => event instanceof NavigationEnd),
-        takeUntilDestroyed(),
-      )
-      .subscribe(() => this.isHandset() && this.navOpen.set(false));
+  }
+
+  /** The drawer closes after any choice, including the current page (which starts no navigation). */
+  protected closeDrawer(): void {
+    if (this.isHandset()) this.navOpen.set(false);
   }
 
   protected toggleNav(): void {

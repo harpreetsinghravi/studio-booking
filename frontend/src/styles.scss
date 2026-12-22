@@ -53,8 +53,33 @@ body {
 
 // Visible focus everywhere (WCAG 2.4.7); 3px, offset 3px public (tokens.md §1).
 :focus-visible {
-  outline: var(--focus-width) solid var(--c-focus);
+  outline: var(--focus-width) solid var(--app-focus-color, var(--c-focus));
   outline-offset: 3px;
+}
+
+// A-01: Material removes the outline and leaves a faint tint (about 1.3:1). Same 3:1 ring as everywhere else
+// (WCAG 2.4.7, 1.4.11). Dark surfaces set --app-focus-color.
+.mat-mdc-button-base.mat-mdc-button-base:focus-visible,
+a.mat-mdc-list-item.mat-mdc-list-item:focus-visible,
+.mat-mdc-radio-button:has(input:focus-visible) {
+  outline: var(--focus-width) solid var(--app-focus-color, var(--c-focus));
+  outline-offset: 2px;
+}
+
+.mat-mdc-snack-bar-container {
+  --app-focus-color: var(--mat-sys-inverse-on-surface);
+}
+
+// A-02: on very short viewports (400% zoom) the whole dialog scrolls, so its actions stay reachable (1.4.10).
+@media (max-height: 480px) {
+  .mat-mdc-dialog-surface.mat-mdc-dialog-surface {
+    max-height: calc(100dvh - 16px);
+    overflow-y: auto;
+  }
+  .mat-mdc-dialog-content.mat-mdc-dialog-content {
+    max-height: none;
+    overflow: visible;
+  }
 }
 
 // Sticky toolbar must not obscure focused elements (WCAG 2.4.11).

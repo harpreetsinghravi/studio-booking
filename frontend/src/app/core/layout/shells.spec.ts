@@ -138,6 +138,18 @@ describe('OfficeShell (G2)', () => {
     expect(navigate).toHaveBeenCalledWith('/sign-in');
   });
 
+  it('names each nav group and adds no nested navigation landmark (A-08)', async () => {
+    setup({ name: 'Olu Adeyemi', role: 'ADMIN' });
+    const fixture = TestBed.createComponent(OfficeShell);
+    await fixture.whenStable();
+    const root = fixture.nativeElement as HTMLElement;
+    expect(root.querySelectorAll('nav, [role="navigation"]')).toHaveLength(1);
+    const names = [...root.querySelectorAll('nav [role="group"]')].map(
+      (group) => root.querySelector(`#${group.getAttribute('aria-labelledby')}`)?.textContent,
+    );
+    expect(names).toEqual(['Back office', 'Studio']);
+  });
+
   it('has a skip link and a labelled main landmark', async () => {
     setup({ name: 'Mira Chen', role: 'TEACHER' });
     const fixture = TestBed.createComponent(OfficeShell);

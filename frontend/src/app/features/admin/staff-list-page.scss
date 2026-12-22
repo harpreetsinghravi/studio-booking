@@ -35,6 +35,19 @@ tr:last-child td.mat-mdc-cell {
 
 .name {
   font-weight: 600;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+// A name or address without spaces wraps instead of pushing the other columns off screen (WCAG 1.4.10).
+td.breakable {
+  overflow-wrap: anywhere;
+}
+
+// Fixed shares, so that one very long name cannot squeeze ordinary addresses into pieces.
+.mat-column-name,
+.mat-column-email {
+  width: 35%;
 }
 
 .you {

@@ -54,7 +54,7 @@
         </caption>
         <ng-container matColumnDef="name">
           <th mat-header-cell *matHeaderCellDef>Name</th>
-          <td mat-cell *matCellDef="let account">
+          <td mat-cell *matCellDef="let account" class="breakable">
             <span class="name">{{ account.name }}</span>
             @if (isMe(account)) {
               <span class="you"> (you)</span>
@@ -63,7 +63,7 @@
         </ng-container>
         <ng-container matColumnDef="email">
           <th mat-header-cell *matHeaderCellDef>Email</th>
-          <td mat-cell *matCellDef="let account">{{ account.email ?? '—' }}</td>
+          <td mat-cell *matCellDef="let account" class="breakable">{{ account.email ?? '—' }}</td>
         </ng-container>
         <ng-container matColumnDef="role">
           <th mat-header-cell *matHeaderCellDef>Role</th>
