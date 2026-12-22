@@ -19,7 +19,7 @@ import org.jspecify.annotations.Nullable;
 class Account extends BaseEntity {
 
     @Enumerated(EnumType.STRING)
-    @Column(nullable = false, updatable = false)
+    @Column(nullable = false)
     private Role role;
 
     @Enumerated(EnumType.STRING)
@@ -75,6 +75,35 @@ class Account extends BaseEntity {
         }
         this.passwordHash = passwordHash;
         this.status = AccountStatus.ACTIVE;
+    }
+
+    /** A new password through a reset link (FR-21): every session signed in under the old epoch ends. */
+    void resetPassword(String passwordHash) {
+        if (status != AccountStatus.ACTIVE) {
+            throw new IllegalStateException("Only an Active account can reset its password");
+        }
+        this.passwordHash = passwordHash;
+        this.sessionEpoch++;
+    }
+
+    /** Staff only, between the two staff roles. The session filter applies it from the next request (FR-79). */
+    void changeStaffRole(Role newRole) {
+        if (!role.isStaff() || !newRole.isStaff()) {
+            throw new IllegalStateException("Only staff can change between staff roles");
+        }
+        this.role = newRole;
+    }
+
+    /** Permanent (FR-77): the address and password are erased, the name stays, every session ends. */
+    void deactivate(Instant now) {
+        if (!role.isStaff() || status == AccountStatus.DEACTIVATED) {
+            throw new IllegalStateException("Only a staff account that isn't deactivated yet can be deactivated");
+        }
+        this.status = AccountStatus.DEACTIVATED;
+        this.email = null;
+        this.passwordHash = null;
+        this.deactivatedAt = now;
+        this.sessionEpoch++;
     }
 
     /** Whether the account may sign in at all (FR-15): Active accounts, and Unconfirmed customers. */

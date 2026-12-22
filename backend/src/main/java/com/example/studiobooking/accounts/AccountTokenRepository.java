@@ -19,6 +19,17 @@ interface AccountTokenRepository extends JpaRepository<AccountToken, UUID> {
     @Query("select t from AccountToken t where t.tokenHash = :tokenHash")
     Optional<AccountToken> findByTokenHashForUpdate(@Param("tokenHash") byte[] tokenHash);
 
+    /** The id only, so nothing is loaded before the account and then the token are locked. */
+    @Query("select t.accountId from AccountToken t where t.tokenHash = :tokenHash")
+    Optional<UUID> findAccountIdByTokenHash(@Param("tokenHash") byte[] tokenHash);
+
+    /** Deactivation ends every open link of the account, whatever its purpose. */
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("""
+            update versioned AccountToken t set t.supersededAt = :now, t.updatedAt = :now, t.updatedBy = :actor
+            where t.accountId = :accountId and t.consumedAt is null and t.supersededAt is null""")
+    int supersedeAllOpen(@Param("accountId") UUID accountId, @Param("now") Instant now, @Param("actor") UUID actor);
+
     /** Issuing a new link ends the open ones of the same purpose for that account (FR-14, ASSUMPTION-21). */
     @Modifying(flushAutomatically = true, clearAutomatically = true)
     @Query("""

@@ -1,5 +1,6 @@
 package com.example.studiobooking.accounts;
 
+import com.example.studiobooking.accounts.dto.LockedStaffAccount;
 import com.example.studiobooking.accounts.dto.StaffAccountView;
 import com.example.studiobooking.accounts.dto.StaffRole;
 import com.example.studiobooking.accounts.dto.StaffSort;
@@ -8,6 +9,7 @@ import com.example.studiobooking.common.error.ConflictException;
 import com.example.studiobooking.common.error.NotFoundException;
 import com.example.studiobooking.common.security.CurrentActor;
 import com.example.studiobooking.common.web.PageResponse;
+import java.time.Clock;
 import java.util.UUID;
 import org.hibernate.exception.ConstraintViolationException;
 import org.jspecify.annotations.Nullable;
@@ -16,6 +18,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
@@ -35,10 +38,20 @@ public class StaffAccountStore {
     private final StaffAccountMapper mapper;
     private final StaffInvitations invitations;
 
-    StaffAccountStore(AccountRepository accounts, StaffAccountMapper mapper, StaffInvitations invitations) {
+    private final AccountTokens tokens;
+    private final Clock clock;
+
+    StaffAccountStore(
+            AccountRepository accounts,
+            StaffAccountMapper mapper,
+            StaffInvitations invitations,
+            AccountTokens tokens,
+            Clock clock) {
         this.accounts = accounts;
         this.mapper = mapper;
         this.invitations = invitations;
+        this.tokens = tokens;
+        this.clock = clock;
     }
 
     public PageResponse<StaffAccountView> list(int page, int size, StaffSort sort, @Nullable StaffStatus status) {
@@ -50,6 +63,44 @@ public class StaffAccountStore {
 
     public StaffAccountView get(UUID id) {
         return mapper.toView(find(id));
+    }
+
+    /**
+     * Locks every Active admin, then the staff account itself (a customer id is "not found"). Two admins demoting or
+     * deactivating each other are serialised here, and the second one sees what the first one left (RULE-20).
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public LockedStaffAccount lockForChange(UUID id, UUID actorId) {
+        var admins = accounts.lockAllByRoleAndStatus(Role.ADMIN, AccountStatus.ACTIVE).stream()
+                .map(Account::getId)
+                .toList();
+        var account = accounts.findForUpdate(id)
+                .filter(found -> found.getRole().isStaff())
+                .orElseThrow(StaffAccountStore::notFound);
+        return new LockedStaffAccount(
+                mapper.toView(account), admins.size() == 1 && admins.contains(id), admins.contains(actorId));
+    }
+
+    /** The caller has locked the account and checked the rules. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public StaffAccountView changeRole(UUID id, StaffRole role) {
+        var account = find(id);
+        account.changeStaffRole(role.toRole());
+        return mapper.toView(accounts.saveAndFlush(account));
+    }
+
+    /**
+     * Erases the address and password, ends the sessions and every open link (FR-77), so an old invitation or reset
+     * link does nothing and the address is free to invite again. The caller has locked the account and checked the
+     * rules.
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public StaffAccountView deactivate(UUID id) {
+        var account = find(id);
+        account.deactivate(clock.instant());
+        var view = mapper.toView(accounts.saveAndFlush(account));
+        tokens.supersedeAllOpen(id);
+        return view;
     }
 
     /** Creates an Invited staff account and queues its 72 h set-password email (FR-74, FR-76). */
@@ -118,8 +169,11 @@ public class StaffAccountStore {
     }
 
     private Account find(UUID id) {
-        return accounts.findByIdAndRoleIn(id, StaffSpecifications.STAFF_ROLES)
-                .orElseThrow(() -> new NotFoundException("This staff account doesn't exist."));
+        return accounts.findByIdAndRoleIn(id, StaffSpecifications.STAFF_ROLES).orElseThrow(StaffAccountStore::notFound);
+    }
+
+    private static NotFoundException notFound() {
+        return new NotFoundException("This staff account doesn't exist.");
     }
 
     static ConflictException emailInUse() {

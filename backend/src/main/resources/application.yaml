@@ -102,6 +102,8 @@ logging:
     # Hibernate logs a failed statement with its bound values: names and addresses (NFR-16). ApiExceptionHandler
     # logs the SQLState and constraint name instead.
     org.hibernate.orm.jdbc.error: "OFF"
+    # At DEBUG it prints a validation failure with the rejected value, such as a mistyped email address (NFR-16).
+    org.springframework.web.servlet.mvc.method.annotation.ExceptionHandlerExceptionResolver: INFO
 
 app:
   problems:

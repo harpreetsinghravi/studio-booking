@@ -7,7 +7,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Emailed-link checks and the set-password flow (FR-75; reset joins in 0b). Public endpoints: the token is the
+ * Emailed-link checks and the set-password flow (FR-75, FR-21). Public endpoints: the token is the
  * credential. Unknown tokens are INVALID, never "not found" (ADR-004 §3).
  */
 @Service
@@ -42,28 +42,40 @@ class PasswordLinks {
     }
 
     /**
-     * Sets the password through a SET_PASSWORD link: the Invited account becomes Active and the link is used up. The
-     * token row is locked first, so two requests with one link can't both win: the second sees it used (422
-     * {@code link-used}). A password that breaks the policy is refused without using up the link.
+     * Sets the password through an emailed link and uses the link up. SET_PASSWORD activates an Invited staff
+     * account (FR-75); RESET_PASSWORD replaces an Active account's password and ends all its sessions (FR-21).
+     *
+     * <p>The account row is locked first and the token row second, the order deactivation uses too, so the two can't
+     * deadlock. Two requests with one link are serialised: the second sees it used (422 {@code link-used}). A
+     * password that breaks the policy is refused without using up the link.
      */
     void setPassword(String token, String newPassword) {
+        var account = tokens.accountIdOf(token)
+                .flatMap(accounts::findForUpdate)
+                .orElseThrow(() -> linkProblem(LinkState.INVALID));
         var link = tokens.findForUpdate(token).orElseThrow(() -> linkProblem(LinkState.INVALID));
         var now = clock.instant();
         var state = link.stateAt(now);
         if (state != LinkState.VALID) {
             throw linkProblem(state);
         }
-        if (link.getPurpose() != LinkPurpose.SET_PASSWORD) {
-            // Reset and confirmation links have their own endpoints and rules (later increments).
-            throw linkProblem(LinkState.INVALID);
-        }
-        var account = accounts.findById(link.getAccountId()).orElseThrow(() -> linkProblem(LinkState.INVALID));
-        if (account.getStatus() != AccountStatus.INVITED) {
-            // Deactivated or already set up: an old invitation can never activate it.
+        // The status each purpose needs. Anything else means the account moved on: an old invitation can never
+        // activate a deactivated account. Confirmation links have their own endpoint (later increment).
+        var required = switch (link.getPurpose()) {
+            case SET_PASSWORD -> AccountStatus.INVITED;
+            case RESET_PASSWORD -> AccountStatus.ACTIVE;
+            case CONFIRM_EMAIL, CHANGE_EMAIL -> throw linkProblem(LinkState.INVALID);
+        };
+        if (account.getStatus() != required) {
             throw linkProblem(LinkState.INVALID);
         }
         passwordPolicy.check("newPassword", newPassword);
-        account.activateWithPassword(passwordEncoder.encode(newPassword));
+        var hash = passwordEncoder.encode(newPassword);
+        if (link.getPurpose() == LinkPurpose.SET_PASSWORD) {
+            account.activateWithPassword(hash);
+        } else {
+            account.resetPassword(hash);
+        }
         link.consume(now);
     }
 

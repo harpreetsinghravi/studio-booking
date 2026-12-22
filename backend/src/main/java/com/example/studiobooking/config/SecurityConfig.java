@@ -53,6 +53,7 @@ class SecurityConfig {
                                 HttpMethod.POST,
                                 "/api/v1/auth/login",
                                 "/api/v1/auth/link-checks",
+                                "/api/v1/auth/password-resets",
                                 "/api/v1/auth/password-sets")
                         .permitAll()
                         .requestMatchers("/actuator/health", "/actuator/health/**", "/actuator/info")

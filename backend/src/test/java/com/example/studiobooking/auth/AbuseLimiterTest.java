@@ -209,4 +209,42 @@ class AbuseLimiterTest {
     private void fail(String email) {
         attempt(email).failed();
     }
+
+    @Test
+    @DisplayName("NFR-12 an address gets 5 reset requests an hour, in any letter case, and more an hour later")
+    void should_limitResetRequestsPerAddress() {
+        for (int i = 0; i < 5; i++) {
+            assertThat(limiter.acquireResetRequest("Mira@Example.com ")).isTrue();
+        }
+        assertThat(limiter.acquireResetRequest("mira@example.com")).isFalse();
+        assertThat(limiter.acquireResetRequest("zed@example.com")).isTrue();
+
+        clock.set(T0.plus(Duration.ofHours(1)).minusSeconds(1));
+        limiter.evictExpired();
+        assertThat(limiter.acquireResetRequest("mira@example.com")).isFalse();
+
+        clock.set(T0.plus(Duration.ofHours(1)));
+        assertThat(limiter.acquireResetRequest("mira@example.com")).isTrue();
+    }
+
+    @Test
+    @DisplayName("NFR-12 reset-request state is bounded and evicted after its hour")
+    void should_boundAndEvictResetRequests() {
+        var small = new AbuseLimiter(clock, new AbuseLimitProperties(30), 10);
+        for (int i = 0; i < 5; i++) {
+            small.acquireResetRequest("mira@example.com");
+        }
+        for (int i = 0; i < 100; i++) {
+            clock.advance(Duration.ofSeconds(1));
+            small.acquireResetRequest("flood" + i + "@example.com");
+        }
+        assertThat(small.trackedKeys()).isLessThanOrEqualTo(10);
+        assertThat(small.acquireResetRequest("mira@example.com"))
+                .as("a full address stays limited while others can go")
+                .isFalse();
+
+        clock.advance(Duration.ofHours(1));
+        small.evictExpired();
+        assertThat(small.trackedKeys()).isZero();
+    }
 }
