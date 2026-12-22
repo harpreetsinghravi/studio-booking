@@ -90,3 +90,9 @@ attempts:
     gate: slice
     result: pass
     agent: orchestrator
+  - at: "2026-12-22T23:40:58Z"
+    phase: building
+    slice: 1
+    gate: slice
+    result: fail
+    agent: orchestrator

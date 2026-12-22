@@ -684,3 +684,10 @@ slices:
       - security
       - design
       - a11y
+  - slice: 1a
+    author: "ac77df4b568da1535,ae64c69410ba3dd92"
+    round: 1
+    started: "2026-12-22T23:42:27Z"
+    closed: null
+    skipped_kinds: []
+    findings: []
