@@ -10,6 +10,8 @@ export interface ConfirmDialogData {
   /** Verb + object, e.g. "Disable user". */
   readonly confirmLabel: string;
   readonly destructive?: boolean;
+  /** The safe choice. Defaults to "Cancel". */
+  readonly cancelLabel?: string;
 }
 
 /**
@@ -25,7 +27,9 @@ export interface ConfirmDialogData {
       ><p>{{ data.message }}</p></mat-dialog-content
     >
     <mat-dialog-actions align="end">
-      <button matButton type="button" [mat-dialog-close]="false" cdkFocusInitial>Cancel</button>
+      <button matButton type="button" [mat-dialog-close]="false" cdkFocusInitial>
+        {{ data.cancelLabel ?? 'Cancel' }}
+      </button>
       <button matButton="filled" type="button" [class.destructive]="data.destructive" [mat-dialog-close]="true">
         {{ data.confirmLabel }}
       </button>
