@@ -51,6 +51,8 @@ The contract is frozen at A2; settle these when it is next changed.
 | OI-B12 | Product owner 0b | The staff list has no help text for an expired invitation ("deactivate this account and invite again", DI-12) | Add it to Invited rows, copy from the ux-designer | 1a |
 | OI-B13 | Product owner 0b | Password reset is proven with staff accounts only; customers don't exist yet | Repeat AC-06.1 to AC-06.6 with a customer account | 2a |
 | OI-B14 | Product owner 0b | The matrix shows AC-04.1 and AC-02.5 as passed, but they are only partly tested (past classes; carried criteria) | Add the missing tests with the carried criteria | 1a, 1b |
+| OI-B15 | Review 0b, cross-browser | A CSRF cookie could be planted by a sibling subdomain (unsigned double-submit cookie; sign-in clears it) | Consider a `__Host-` cookie name when the production host is known | A4 |
+| OI-B16 | Review 0b, cross-browser | Tapping "Show passwords" may close the iOS keyboard, as focus leaves the field | Check on a real iPhone together with the VoiceOver pass (OI-B4) | before M3 |
 
 ## Copy and spec changes worth making (recorded 2026-12-22, increment 0b fix round, frontend)
 

@@ -1,5 +1,5 @@
 import AxeBuilder from '@axe-core/playwright';
-import { test as base, expect, type Page } from '@playwright/test';
+import { test as base, expect, type Page, type Locator } from '@playwright/test';
 import { recordNavChanges } from './nav-changes';
 import { ADMIN_STATE, TEST_PASSWORD, uniqueEmail } from '../support/api';
 
@@ -106,4 +106,20 @@ export async function signInAs(page: Page, email: string, password = TEST_PASSWO
   await page.getByLabel('Password', { exact: true }).fill(password);
   await page.getByRole('button', { name: 'Sign in', exact: true }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Overview' })).toBeVisible();
+}
+
+/** The signed-in admin's own row, on whichever page of the staff list it is (other tests add staff all the time). */
+export async function ownStaffRow(page: Page): Promise<Locator> {
+  const mine = page.getByRole('row').filter({ hasText: '(you)' });
+  const next = page.getByRole('button', { name: 'Next page' });
+  await expect(page.getByRole('table')).toBeVisible();
+  while ((await mine.count()) === 0) {
+    // Fails here, with a clear message, when the last page has been searched.
+    await expect(next, 'a further page of the staff list to search for "(you)"').toBeEnabled();
+    const first = page.getByRole('row').nth(1);
+    const before = await first.innerText();
+    await next.click();
+    await expect(first).not.toHaveText(before, { useInnerText: true }); // the new page has replaced the old rows
+  }
+  return mine;
 }

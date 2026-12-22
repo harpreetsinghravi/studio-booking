@@ -53,11 +53,17 @@ test.describe('US-03 who can see staff accounts', () => {
       // Parallel tests invite other staff into the shared stack, so the real response is narrowed to the admin's
       // own row. Everything else is the real API: the real row, the real session, the real page.
       await page.route('**/api/v1/admin/staff-accounts?*', async (route) => {
-        const response = await route.fetch();
-        const body = await response.json();
-        const me = body.content.find(
-          (s: { email: string }) => s.email?.toLowerCase() === (process.env['E2E_ADMIN_EMAIL'] ?? '').toLowerCase(),
-        );
+        const isMe = (s: { email: string | null }) =>
+          s.email?.toLowerCase() === (process.env['E2E_ADMIN_EMAIL'] ?? '').toLowerCase();
+        const url = new URL(route.request().url());
+        let response = await route.fetch();
+        let body = await response.json();
+        for (let next = 1; !body.content.some(isMe) && next < body.page.totalPages; next++) {
+          url.searchParams.set('page', String(next));
+          response = await route.fetch({ url: url.href });
+          body = await response.json();
+        }
+        const me = body.content.find(isMe);
         await route.fulfill({
           response,
           json: { content: [me], page: { ...body.page, totalElements: 1, totalPages: 1 } },

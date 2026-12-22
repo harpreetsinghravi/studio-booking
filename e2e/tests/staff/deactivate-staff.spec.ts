@@ -1,5 +1,5 @@
 import { activeStaff, adminApi, post, signedInApi, TEST_PASSWORD, uniqueName } from '../../support/api';
-import { expect, signInAs, signInAsAdmin, test } from '../../fixtures';
+import { expect, ownStaffRow, signInAs, signInAsAdmin, test } from '../../fixtures';
 import { request as playwrightRequest, type Page } from '@playwright/test';
 
 // US-04. AC-04.3 (teaches an upcoming class) is tested in 1a, when classes exist.
@@ -67,7 +67,7 @@ test.describe('US-04 deactivate a staff account', () => {
     { tag: ['@US-04', '@AC-04.4', '@a11y'] },
     async ({ page, baseURL, expectAccessible }) => {
       await openStaff(page);
-      const mine = page.getByRole('row').filter({ hasText: '(you)' });
+      const mine = await ownStaffRow(page);
       await expect(mine.getByRole('button', { name: /^Change role for / })).toBeVisible();
       await expect(mine.getByRole('button', { name: /^Deactivate / })).toHaveCount(0);
       await expectAccessible();

@@ -1,5 +1,5 @@
 import { activeStaff, changeRole, signedInApi, TEST_PASSWORD, uniqueName } from '../../support/api';
-import { expect, signInAs, signInAsAdmin, test } from '../../fixtures';
+import { expect, ownStaffRow, signInAs, signInAsAdmin, test } from '../../fixtures';
 import type { Page } from '@playwright/test';
 
 async function openRoleDialog(page: Page, name: string) {
@@ -62,7 +62,7 @@ test.describe('US-05 change a staff role', () => {
       });
       await signInAsAdmin(page);
       await openStaff(page);
-      const mine = page.getByRole('row').filter({ hasText: '(you)' });
+      const mine = await ownStaffRow(page);
       const trigger = mine.getByRole('button', { name: /^Change role/ });
       const dialog = page.getByRole('dialog', { name: /^Change role for / });
 
