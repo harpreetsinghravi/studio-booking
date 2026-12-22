@@ -1,6 +1,7 @@
 package com.example.studiobooking.auth;
 
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
 /**
@@ -10,6 +11,7 @@ import jakarta.validation.constraints.Size;
 record LoginRequest(
         @NotBlank(message = "Enter your email address")
         @Size(max = 254, message = "Email address must be 254 characters or fewer")
+        @Pattern(regexp = "^[^\\p{Cntrl}]*$", message = "Email address can't contain control characters")
         String email,
 
         @NotBlank(message = "Enter your password")

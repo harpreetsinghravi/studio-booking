@@ -148,6 +148,21 @@ class AuthApiIT {
     }
 
     @Test
+    @DisplayName("FR-16 a control character in the email is a 400, not a database error that skips the count")
+    void should_refuseControlCharactersInTheEmail() {
+        var browser = browser().fetchCsrf();
+
+        for (var email : new String[] {"mira\u0000@example.com", "mira\n@example.com"}) {
+            var answer = browser.post("/api/v1/auth/login", Map.of("email", email, "password", PASSWORD));
+
+            assertThat(answer.status()).isEqualTo(400);
+            assertThat(answer.json().get("type").asString()).endsWith("/validation");
+            assertThat(answer.json().get("errors").get(0).get("field").asString())
+                    .isEqualTo("email");
+        }
+    }
+
+    @Test
     @DisplayName("FR-15 an Unconfirmed customer can sign in")
     void should_letAnUnconfirmedCustomerSignIn() {
         var email = TestAccounts.uniqueEmail("ana");
