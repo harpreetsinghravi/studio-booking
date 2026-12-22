@@ -1,13 +1,26 @@
-import { HttpClient, provideHttpClient, withInterceptors } from '@angular/common/http';
-import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { HttpClient, HttpErrorResponse, provideHttpClient, withInterceptors } from '@angular/common/http';
+import { HttpTestingController, TestRequest, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { firstValueFrom } from 'rxjs';
 import { csrfInterceptor } from './csrf-interceptor';
 
+const CSRF = '/api/v1/auth/csrf';
+const LOGIN = '/api/v1/auth/login';
+const problem = (slug: string) => ({ type: `https://example.test/problems/${slug}`, title: 'x', status: 403 });
+const refuse = (request: TestRequest, slug = 'csrf-token') =>
+  request.flush(problem(slug), { status: 403, statusText: 'Forbidden' });
+
 describe('csrfInterceptor', () => {
   let http: HttpClient;
   let backend: HttpTestingController;
-  const clearCookie = () => (document.cookie = 'XSRF-TOKEN=; expires=Thu, 01 Jan 1970 00:00:00 GMT');
+  const clearCookie = () => (document.cookie = 'XSRF-TOKEN=; Path=/; Max-Age=0');
+  const setCookie = (value: string) => (document.cookie = `XSRF-TOKEN=${value}; Path=/`);
+  const issue = (value: string) => {
+    const csrf = backend.expectOne(CSRF);
+    setCookie(value);
+    csrf.flush(null);
+  };
+  const header = (request: TestRequest) => request.request.headers.get('X-XSRF-TOKEN');
 
   beforeEach(() => {
     clearCookie();
@@ -23,29 +36,99 @@ describe('csrfInterceptor', () => {
     clearCookie();
   });
 
+  it('holds other calls back until the one token request has answered', () => {
+    http.get(CSRF).subscribe();
+    http.get('/api/v1/studio').subscribe();
+    http.get('/api/v1/auth/me').subscribe();
+    const csrf = backend.expectOne(CSRF); // one only
+    backend.expectNone('/api/v1/studio');
+    setCookie('first');
+    csrf.flush(null);
+    backend.expectOne('/api/v1/studio').flush(null);
+    backend.expectOne('/api/v1/auth/me').flush(null);
+  });
+
   it('fetches a token before a state-changing call when the cookie is missing', async () => {
     const done = firstValueFrom(http.post('/api/v1/auth/logout', null));
-    const csrf = backend.expectOne('/api/v1/auth/csrf');
-    document.cookie = 'XSRF-TOKEN=fresh';
-    csrf.flush(null);
+    issue('fresh');
     const logout = backend.expectOne('/api/v1/auth/logout');
-    expect(logout.request.headers.get('X-XSRF-TOKEN')).toBe('fresh');
+    expect(header(logout)).toBe('fresh');
     logout.flush(null);
     await done;
   });
 
   it('still makes the call when no token can be had, so that it reports the problem', async () => {
     const done = firstValueFrom(http.post('/api/v1/auth/logout', null));
-    backend.expectOne('/api/v1/auth/csrf').flush(null, { status: 503, statusText: 'x' });
+    backend.expectOne(CSRF).flush(null, { status: 503, statusText: 'x' });
     backend.expectOne('/api/v1/auth/logout').flush(null);
     await done;
   });
 
+  it('sends the value the cookie has now, whatever header the call came with', () => {
+    setCookie('now');
+    http.post(LOGIN, {}, { headers: { 'X-XSRF-TOKEN': 'older' } }).subscribe();
+    const login = backend.expectOne(LOGIN);
+    expect(header(login)).toBe('now');
+    login.flush(null);
+  });
+
   it('adds no request for reads, or when the cookie is there', () => {
+    setCookie('have-one');
     http.get('/api/v1/studio').subscribe();
     backend.expectOne('/api/v1/studio').flush(null);
-    document.cookie = 'XSRF-TOKEN=have-one';
     http.post('/api/v1/auth/logout', null).subscribe();
     backend.expectOne('/api/v1/auth/logout').flush(null);
+  });
+
+  it('refreshes the token and sends a refused change once more', async () => {
+    setCookie('stale');
+    const done = firstValueFrom(http.post(LOGIN, { email: 'a' }));
+    refuse(backend.expectOne(LOGIN));
+    issue('fresh');
+    const again = backend.expectOne(LOGIN);
+    expect(header(again)).toBe('fresh');
+    expect(again.request.body).toEqual({ email: 'a' });
+    again.flush({ ok: true });
+    await expect(done).resolves.toEqual({ ok: true });
+  });
+
+  it('reports a second refusal and sends nothing further', async () => {
+    setCookie('stale');
+    const done = firstValueFrom(http.post(LOGIN, {}));
+    refuse(backend.expectOne(LOGIN));
+    issue('fresh');
+    refuse(backend.expectOne(LOGIN));
+    await expect(done).rejects.toMatchObject({ status: 403 });
+    // backend.verify() (afterEach) shows there is no third attempt and no second token request.
+  });
+
+  it('reports the refusal when no new token can be had', async () => {
+    setCookie('stale');
+    const done = firstValueFrom(http.post(LOGIN, {}));
+    refuse(backend.expectOne(LOGIN));
+    backend.expectOne(CSRF).flush(null, { status: 503, statusText: 'x' });
+    await expect(done).rejects.toMatchObject({ status: 403 });
+  });
+
+  it('does not replace a token that another call has renewed meanwhile', () => {
+    setCookie('stale');
+    http.post(LOGIN, {}).subscribe();
+    const first = backend.expectOne(LOGIN);
+    setCookie('renewed');
+    refuse(first);
+    const again = backend.expectOne(LOGIN);
+    expect(header(again)).toBe('renewed');
+    again.flush(null);
+  });
+
+  it.each([
+    ['forbidden', 403],
+    ['rate-limited', 429],
+    ['unavailable', 503],
+  ])('does not send again after %s (%i)', async (slug, status) => {
+    setCookie('good');
+    const done = firstValueFrom(http.post(LOGIN, {}));
+    backend.expectOne(LOGIN).flush({ ...problem(slug), status }, { status, statusText: 'x' });
+    await expect(done).rejects.toBeInstanceOf(HttpErrorResponse);
   });
 });

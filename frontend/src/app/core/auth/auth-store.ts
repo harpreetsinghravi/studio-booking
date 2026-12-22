@@ -26,7 +26,10 @@ export class AuthStore {
     return this.#user()?.role === role;
   }
 
-  /** Called once at start-up: obtains the CSRF cookie and restores an existing session. */
+  /**
+   * Called once at start-up: obtains the CSRF cookie and restores an existing session. Other API calls made meanwhile
+   * wait for the cookie (csrfInterceptor).
+   */
   async init(): Promise<void> {
     try {
       await unwrap(getCsrfToken());
