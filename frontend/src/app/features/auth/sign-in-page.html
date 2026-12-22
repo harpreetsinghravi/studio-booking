@@ -1,0 +1,63 @@
+<section class="card" aria-labelledby="sign-in-title">
+  <h1 id="sign-in-title" class="title" tabindex="-1">Sign in</h1>
+
+  @if (notice(); as text) {
+    <p class="notice">{{ text }}</p>
+  }
+
+  @if (summaryItems().length > 0) {
+    <app-error-summary [items]="summaryItems()" />
+  }
+
+  <form novalidate (submit)="signIn($event)">
+    <app-field label="Email address" controlId="sign-in-email">
+      <mat-form-field>
+        <input
+          matInput
+          id="sign-in-email"
+          type="email"
+          autocomplete="username"
+          spellcheck="false"
+          [formField]="signInForm.email"
+          [errorStateMatcher]="emailMatcher"
+        />
+        @if (errors.inline(signInForm.email); as message) {
+          <mat-error>{{ message }}</mat-error>
+        }
+      </mat-form-field>
+    </app-field>
+
+    <app-field label="Password" controlId="sign-in-password">
+      <mat-form-field>
+        <input
+          matInput
+          id="sign-in-password"
+          [type]="hidePassword() ? 'password' : 'text'"
+          autocomplete="current-password"
+          [formField]="signInForm.password"
+          [errorStateMatcher]="passwordMatcher"
+        />
+        <button
+          matIconSuffix
+          matIconButton
+          type="button"
+          (click)="hidePassword.set(!hidePassword())"
+          aria-label="Show password"
+          [attr.aria-pressed]="!hidePassword()"
+        >
+          <mat-icon aria-hidden="true" [fontIcon]="hidePassword() ? 'visibility' : 'visibility_off'" />
+        </button>
+        @if (errors.inline(signInForm.password); as message) {
+          <mat-error>{{ message }}</mat-error>
+        }
+      </mat-form-field>
+    </app-field>
+
+    <button matButton="filled" type="submit" class="submit" [disabled]="signInForm().submitting() || locked()">
+      {{ signInForm().submitting() ? 'Signing in…' : 'Sign in' }}
+    </button>
+    @if (signInForm().submitting()) {
+      <mat-progress-bar mode="indeterminate" aria-label="Signing in" />
+    }
+  </form>
+</section>

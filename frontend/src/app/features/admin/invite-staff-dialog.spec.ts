@@ -1,0 +1,173 @@
+import { LiveAnnouncer } from '@angular/cdk/a11y';
+import { HarnessLoader } from '@angular/cdk/testing';
+import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
+import { TestBed } from '@angular/core/testing';
+import { MatDialogRef } from '@angular/material/dialog';
+import { MatFormFieldHarness } from '@angular/material/form-field/testing';
+import { MatInputHarness } from '@angular/material/input/testing';
+import { MatRadioGroupHarness } from '@angular/material/radio/testing';
+import type { ProblemDetail } from '../../api/types.gen';
+import { AuthStore } from '../../core/auth/auth-store';
+import { ApiError } from '../../core/http/api-error';
+import { Notifier } from '../../core/notifications/notifier';
+import { InviteStaffDialog } from './invite-staff-dialog';
+import { StaffStore } from './staff-store';
+
+const problem = (status: number, extra: Partial<ProblemDetail> = {}): ProblemDetail => ({
+  type: 'https://example.test/problems/x',
+  title: 'x',
+  status,
+  ...extra,
+});
+
+describe('InviteStaffDialog', () => {
+  const store = { invite: vi.fn() };
+  const ref = { close: vi.fn() };
+  const notifier = { success: vi.fn(), error: vi.fn() };
+  const auth = { refreshCsrfToken: vi.fn().mockResolvedValue(undefined) };
+  let element: HTMLElement;
+  let loader: HarnessLoader;
+  let fixture: ReturnType<typeof TestBed.createComponent<InviteStaffDialog>>;
+
+  beforeEach(async () => {
+    vi.clearAllMocks();
+    TestBed.configureTestingModule({
+      imports: [InviteStaffDialog],
+      providers: [
+        { provide: StaffStore, useValue: store },
+        { provide: MatDialogRef, useValue: ref },
+        { provide: Notifier, useValue: notifier },
+        { provide: AuthStore, useValue: auth },
+      ],
+    });
+    fixture = TestBed.createComponent(InviteStaffDialog);
+    element = fixture.nativeElement;
+    loader = TestbedHarnessEnvironment.loader(fixture);
+    await fixture.whenStable();
+  });
+
+  async function fill(name: string, email: string) {
+    const [n, e] = await loader.getAllHarnesses(MatInputHarness);
+    await n.setValue(name);
+    await e.setValue(email);
+  }
+  async function send() {
+    element.querySelector<HTMLButtonElement>('button[type=submit]')?.click();
+    await new Promise((resolve) => setTimeout(resolve));
+    await fixture.whenStable();
+  }
+  const summary = () => element.querySelector('app-error-summary')?.textContent ?? '';
+
+  it('defaults the role to Teacher and explains Admin', async () => {
+    const group = await loader.getHarness(MatRadioGroupHarness);
+    expect(await group.getCheckedValue()).toBe('TEACHER');
+    expect(element.textContent).toContain('Admins can also manage staff accounts.');
+  });
+
+  it('saves nothing and shows each field error for an empty name and "mira@" (AC-03.5)', async () => {
+    await fill('', 'mira@');
+    await send();
+    const [nameField, emailField] = await loader.getAllHarnesses(MatFormFieldHarness);
+    expect(await nameField.getTextErrors()).toEqual(['Error: Enter a name']);
+    expect(await emailField.getTextErrors()).toEqual(['Error: Enter an email address like name@example.com']);
+    expect(summary()).toContain('Enter a name');
+    expect(store.invite).not.toHaveBeenCalled();
+  });
+
+  it('sends the invitation with trimmed values and closes with the account (AC-03.1)', async () => {
+    const created = { id: 'a2', email: 'mira@example.com' };
+    store.invite.mockResolvedValue(created);
+    await fill('  Mira Chen ', ' mira@example.com ');
+    const group = await loader.getHarness(MatRadioGroupHarness);
+    await group.checkRadioButton({ label: 'Admin' });
+    await send();
+    expect(store.invite).toHaveBeenCalledWith({ name: 'Mira Chen', email: 'mira@example.com', role: 'ADMIN' });
+    expect(ref.close).toHaveBeenCalledWith(created);
+    expect(notifier.success).toHaveBeenCalledWith('Invitation sent to mira@example.com. The link works for 72 hours.');
+  });
+
+  it('shows "This email address is already in use" on the email field (AC-03.4)', async () => {
+    store.invite.mockRejectedValue(new ApiError(409, problem(409)));
+    await fill('Ana Ruiz', 'ANA@example.com');
+    await send();
+    const [, emailField] = await loader.getAllHarnesses(MatFormFieldHarness);
+    expect(await emailField.getTextErrors()).toEqual(['Error: This email address is already in use']);
+    expect(ref.close).not.toHaveBeenCalled();
+    const [name] = await loader.getAllHarnesses(MatInputHarness);
+    expect(await name.getValue()).toBe('Ana Ruiz');
+  });
+
+  it('maps server field errors onto their fields', async () => {
+    store.invite.mockRejectedValue(
+      new ApiError(400, problem(400, { errors: [{ field: 'email', code: 'email', message: 'Not an email' }] })),
+    );
+    await fill('Mira Chen', 'mira@example.com');
+    await send();
+    const [, emailField] = await loader.getAllHarnesses(MatFormFieldHarness);
+    expect(await emailField.getTextErrors()).toEqual(['Error: Not an email']);
+  });
+
+  it('reports a failure at form level without losing what was typed', async () => {
+    store.invite.mockRejectedValue(new ApiError(500, problem(500)));
+    await fill('Mira Chen', 'mira@example.com');
+    await send();
+    expect(summary()).toContain('We couldn’t send the invitation. Nothing was saved. Try again.');
+    expect(ref.close).not.toHaveBeenCalled();
+  });
+
+  it('sends the invitation again after a failed request, without any edit (F-02)', async () => {
+    store.invite.mockRejectedValue(new ApiError(503, problem(503)));
+    const announce = vi.spyOn(TestBed.inject(LiveAnnouncer), 'announce');
+    await fill('Mira Chen', 'mira@example.com');
+    await send();
+    await send();
+    expect(store.invite).toHaveBeenCalledTimes(2);
+    expect(announce).toHaveBeenCalledWith('Sending…', 'polite');
+  });
+
+  it.each([
+    ['success', () => Promise.resolve({ email: 'mira@example.com' }), 'success'],
+    ['failure', () => Promise.reject(new ApiError(500, problem(500))), 'error'],
+  ] as const)('still reports the %s when closed while sending (F-04)', async (_case, answer, channel) => {
+    let release = (): void => undefined;
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    store.invite.mockImplementation(() => gate.then(answer));
+    await fill('Mira Chen', 'mira@example.com');
+    element.querySelector<HTMLButtonElement>('button[type=submit]')?.click();
+    fixture.destroy();
+    release();
+    await new Promise((resolve) => setTimeout(resolve));
+    expect(notifier[channel]).toHaveBeenCalled();
+  });
+
+  it.each([401, 403])('closes on %i so that the signed-out or refused page is not covered (F-05)', async (status) => {
+    store.invite.mockRejectedValue(new ApiError(status, problem(status)));
+    await fill('Mira Chen', 'mira@example.com');
+    await send();
+    expect(ref.close).toHaveBeenCalledWith();
+  });
+
+  it('stays open after a CSRF refusal, gets a new token and lets the person send again (N-3)', async () => {
+    store.invite.mockRejectedValue(
+      new ApiError(403, problem(403, { type: 'https://example.test/problems/csrf-token' })),
+    );
+    await fill('Mira Chen', 'mira@example.com');
+    await send();
+    expect(ref.close).not.toHaveBeenCalled();
+    expect(auth.refreshCsrfToken).toHaveBeenCalled();
+    expect(summary()).toContain('We couldn’t send the invitation. Nothing was saved. Try again.');
+    await send();
+    expect(store.invite).toHaveBeenCalledTimes(2);
+  });
+
+  it('counts characters, not UTF-16 units, for the name limit (F-08)', async () => {
+    store.invite.mockResolvedValue({ email: 'mira@example.com' });
+    await fill('🏺'.repeat(100), 'mira@example.com');
+    await send();
+    expect(store.invite).toHaveBeenCalledTimes(1);
+    await fill('🏺'.repeat(101), 'mira@example.com');
+    await send();
+    expect(store.invite).toHaveBeenCalledTimes(1);
+    expect(summary()).toContain('Use 100 characters or fewer');
+  });
+});

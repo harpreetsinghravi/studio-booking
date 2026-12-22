@@ -1,0 +1,76 @@
+import AxeBuilder from '@axe-core/playwright';
+import { test as base, expect, type Page } from '@playwright/test';
+import { ADMIN_STATE, TEST_PASSWORD, uniqueEmail } from '../support/api';
+
+export { ADMIN_STATE, TEST_PASSWORD, uniqueEmail };
+
+/** WCAG 2.2 A/AA rule tags (gate G7: zero violations of any impact). */
+const WCAG_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
+
+interface Fixtures {
+  /** Scans the current page state; call it after each state you want covered (initial, errors, dialogs). */
+  expectAccessible: (page?: Page) => Promise<void>;
+  /** Fails the test on console errors, uncaught exceptions and CSP/Trusted Types violations. */
+  consoleGuard: void;
+}
+
+interface Options {
+  /**
+   * HTTP statuses a test provokes on purpose (the browser logs each 4xx as a console error). 401 is always
+   * allowed: the start-up session check answers it for every signed-out visitor.
+   */
+  expectedHttpErrors: number[];
+}
+
+export const test = base.extend<Fixtures & Options>({
+  expectedHttpErrors: [[], { option: true }],
+  expectAccessible: async ({ page }, use) => {
+    await use(async (target = page) => {
+      // Scan the settled state: mid-transition elements (e.g. Material's fading-in mat-error) report false
+      // color-contrast failures at partial opacity.
+      await target.evaluate(async () => {
+        await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+        await Promise.all(document.getAnimations().map((animation) => animation.finished));
+      });
+      // A Material snackbar holds its content in an aria-hidden wrapper for its first 150 ms, then moves it into the
+      // live region. Scan after the move; a wrapper that stays hidden fails here.
+      await expect(target.locator('.mat-mdc-snack-bar-label > [aria-hidden="true"]')).toHaveCount(0);
+      const results = await new AxeBuilder({ page: target }).withTags(WCAG_TAGS).analyze();
+      const summary = results.violations.map(
+        (v) => `${v.id} (${v.impact}): ${v.help} → ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`,
+      );
+      expect(summary, 'axe WCAG A/AA violations').toEqual([]);
+    });
+  },
+  consoleGuard: [
+    async ({ page, expectedHttpErrors }, use) => {
+      const problems: string[] = [];
+      const allowed = [401, ...expectedHttpErrors].map((status) => new RegExp(`status of ${status}\\b`));
+      page.on('pageerror', (error) => problems.push(`pageerror: ${error.message}`));
+      page.on('console', (message) => {
+        if (message.type() === 'error' && !allowed.some((pattern) => pattern.test(message.text()))) {
+          problems.push(`console: ${message.text()}`);
+        }
+      });
+      await use();
+      expect(problems, 'browser console errors (includes CSP violations)').toEqual([]);
+    },
+    { auto: true },
+  ],
+});
+
+export { expect };
+
+/** Signs in through the UI as the first admin (credentials from the gate's bootstrap, never stored). */
+export async function signInAsAdmin(page: Page): Promise<void> {
+  await signInAs(page, process.env['E2E_ADMIN_EMAIL'] ?? '', process.env['E2E_ADMIN_PASSWORD'] ?? '');
+}
+
+/** Signs in through the UI and waits for the back-office landing page (staff). */
+export async function signInAs(page: Page, email: string, password = TEST_PASSWORD): Promise<void> {
+  await page.goto('/sign-in');
+  await page.getByLabel('Email address').fill(email);
+  await page.getByLabel('Password', { exact: true }).fill(password);
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Overview' })).toBeVisible();
+}

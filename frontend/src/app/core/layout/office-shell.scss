@@ -1,0 +1,156 @@
+@use '@angular/material' as mat;
+
+:host {
+  // m3: system messages in the back office use the page-title size.
+  --app-system-title-size: 1.75rem;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.skip-link {
+  position: absolute;
+  left: var(--space-2);
+  top: var(--space-2);
+  transform: translateY(-200%); // out of view at any text size
+  z-index: 1000;
+  padding: var(--space-2) var(--space-4);
+  background: var(--mat-sys-inverse-surface);
+  color: var(--mat-sys-inverse-on-surface);
+  border-radius: var(--app-radius);
+  &:focus {
+    transform: none;
+  }
+}
+
+// Inverse toolbar (tokens.md §5). Focus rings flip to the light colour so they keep 3:1 on the dark bar.
+.toolbar {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap; // Q2-N02: at large text sizes the items take a second row instead of leaving the screen
+  align-items: center;
+  gap: var(--space-1) var(--space-3);
+  min-height: var(--app-toolbar-height);
+  padding: 0 var(--space-4);
+  box-sizing: border-box;
+  background: var(--mat-sys-inverse-surface);
+  color: var(--mat-sys-inverse-on-surface);
+  --mat-icon-button-icon-color: var(--mat-sys-inverse-on-surface);
+  --mat-button-text-label-text-color: var(--mat-sys-inverse-on-surface);
+  --mat-button-text-state-layer-color: var(--mat-sys-inverse-on-surface);
+  --app-focus-color: var(--mat-sys-inverse-on-surface); // 3:1 on the dark bar
+}
+
+.brand {
+  color: var(--mat-sys-inverse-on-surface);
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: 1.125rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  text-decoration: none;
+  &:hover {
+    text-decoration: underline;
+  }
+}
+
+.spacer {
+  flex: 1;
+}
+
+.identity {
+  font: var(--mat-sys-body-medium);
+  min-width: 0;
+  overflow-wrap: anywhere;
+  @media (max-width: 859.98px) {
+    display: none;
+  }
+}
+
+.toolbar-button {
+  flex: none;
+  margin-inline-start: auto; // stays at the end, also on a row of its own
+  min-height: var(--hit);
+  white-space: nowrap;
+}
+
+// One toolbar row down to 320px at normal text size (WCAG 1.4.10 reflow).
+@media (max-width: 360px) {
+  .toolbar {
+    gap: var(--space-1);
+    padding-inline: var(--space-2);
+  }
+  .brand {
+    font-size: 1rem;
+  }
+}
+
+.container {
+  flex: 1;
+  // m4: square container; the items sit inset 12px from the drawer edges.
+  @include mat.sidenav-overrides(
+    (
+      container-shape: 0,
+    )
+  );
+}
+
+.sidenav mat-nav-list {
+  padding-inline: var(--space-3);
+}
+
+// Labels wrap instead of truncating at 200% text (WCAG 1.4.4).
+.sidenav a.mat-mdc-list-item {
+  height: auto;
+  min-height: 48px;
+  padding-block: var(--space-2);
+}
+
+.sidenav [matListItemTitle] {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.sidenav {
+  width: 256px;
+  background: var(--mat-sys-surface-container-low);
+  border-right: 1px solid var(--mat-sys-outline-variant);
+}
+
+.group-heading {
+  margin: var(--space-4) var(--space-4) var(--space-2);
+  font: 700 0.75rem/1 var(--font-body);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.drawer-footer {
+  margin-top: var(--space-5);
+  padding: var(--space-4);
+  border-top: 1px solid var(--mat-sys-outline-variant);
+}
+
+.drawer-identity {
+  margin: 0 0 var(--space-3);
+  font: var(--mat-sys-body-medium);
+  overflow-wrap: anywhere;
+}
+
+.drawer-signout {
+  width: 100%;
+  min-height: var(--hit);
+}
+
+.content {
+  max-width: var(--app-content-max-width);
+  margin: 0 auto;
+  overflow-wrap: break-word;
+  padding: var(--space-5) var(--space-6) var(--space-8);
+  outline: none;
+  @media (max-width: 859.98px) {
+    padding: var(--space-4) var(--space-4) var(--space-8);
+  }
+}

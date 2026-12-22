@@ -1,0 +1,88 @@
+import { Service, computed, signal } from '@angular/core';
+import { getCsrfToken, getCurrentUser, login, logout } from '../../api/sdk.gen';
+import type { CurrentUser, LoginRequest, Role } from '../../api/types.gen';
+import { ApiError, unwrap } from '../http/api-error';
+
+/** Session state of the signed-in user (session cookie + CSRF, ADR-006). */
+@Service()
+export class AuthStore {
+  readonly #user = signal<CurrentUser | null>(null);
+
+  readonly #outage = signal<'offline' | 'error' | null>(null);
+
+  /** Set when the start-up session check could not be answered: that is not the same as being signed out. */
+  readonly outage = this.#outage.asReadonly();
+  readonly user = this.#user.asReadonly();
+  readonly isAuthenticated = computed(() => this.#user() !== null);
+  /** Teacher or admin: the back-office area. UX only; the API enforces access (FR-81). */
+  readonly isStaff = computed(() => {
+    const role = this.#user()?.role;
+    return role === 'TEACHER' || role === 'ADMIN';
+  });
+  /** Where this person lands after signing in (navigation.md §2). */
+  readonly homeUrl = computed(() => (this.isStaff() ? '/office' : '/'));
+
+  hasRole(role: Role): boolean {
+    return this.#user()?.role === role;
+  }
+
+  /** Called once at start-up: obtains the CSRF cookie and restores an existing session. */
+  async init(): Promise<void> {
+    try {
+      await unwrap(getCsrfToken());
+      const { data } = await unwrap(getCurrentUser());
+      this.#user.set(data);
+    } catch (error) {
+      if (!(error instanceof ApiError) || error.status !== 401) {
+        console.error('Session check failed', error);
+        this.#outage.set(error instanceof ApiError && error.status === 0 ? 'offline' : 'error');
+      }
+      this.#user.set(null);
+    }
+  }
+
+  /** Re-reads who is signed in, e.g. after a refusal that suggests the session changed in another tab. */
+  async refresh(): Promise<void> {
+    try {
+      const { data } = await unwrap(getCurrentUser());
+      this.#user.set(data);
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 401) this.#user.set(null);
+    }
+  }
+
+  /** Throws ApiError (401 invalid-credentials, 423 sign-in-locked with retryAt, 429 rate-limited, 400). */
+  async signIn(credentials: LoginRequest): Promise<void> {
+    const { data } = await unwrap(login({ body: credentials }));
+    this.#user.set(data);
+    // The token rotates on authentication. Signed in already, so a failure here must not read as a failed sign-in.
+    await this.refreshCsrfToken();
+  }
+
+  /**
+   * Ends the session. The local state is cleared only when the server confirms it is over (2xx, or 401: there was no
+   * session left). Otherwise throws: the session cookie still works, so the person must stay visibly signed in.
+   */
+  async signOut(): Promise<void> {
+    try {
+      await unwrap(logout());
+    } catch (error) {
+      if (!(error instanceof ApiError) || error.status !== 401) {
+        await this.refreshCsrfToken(); // a stale token is one cause: the next attempt then succeeds
+        throw error;
+      }
+    }
+    this.#user.set(null);
+    await this.refreshCsrfToken();
+  }
+
+  /** Best effort: a missing token is also fetched before the next state-changing call (csrfInterceptor). */
+  async refreshCsrfToken(): Promise<void> {
+    await unwrap(getCsrfToken()).catch(() => undefined);
+  }
+
+  /** Local reset after the server reports the session has ended. */
+  clear(): void {
+    this.#user.set(null);
+  }
+}

@@ -1,0 +1,91 @@
+# Production-like single host (deployment-architecture.md §1). Images are built and scanned in CI and pulled by
+# digest/SHA here. All secrets come from the host environment or secret store; nothing has a default.
+# Deploying is a human-approved step (A4); this file only describes the runtime.
+name: studio-booking
+
+services:
+  db:
+    image: postgres:18.7-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${DB_NAME:?}
+      POSTGRES_USER: ${DB_USERNAME:?}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?}
+    volumes:
+      - db-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+
+  api:
+    image: ${API_IMAGE:?set API_IMAGE to ghcr.io/<owner>/<app>-api@sha256:...}
+    restart: unless-stopped
+    environment:
+      DB_URL: ${DB_URL:?}
+      DB_USERNAME: ${DB_USERNAME:?}
+      DB_PASSWORD: ${DB_PASSWORD:?}
+      APP_ADMIN_EMAIL: ${APP_ADMIN_EMAIL:?set APP_ADMIN_EMAIL to the first admin's address}
+      APP_PUBLIC_BASE_URL: ${APP_PUBLIC_BASE_URL:?set APP_PUBLIC_BASE_URL to the public https URL}
+      MAIL_HOST: ${MAIL_HOST:?set MAIL_HOST to the SMTP provider}
+      MAIL_PORT: ${MAIL_PORT:-587}
+      MAIL_USERNAME: ${MAIL_USERNAME:-}
+      MAIL_PASSWORD: ${MAIL_PASSWORD:-}
+      APP_STUDIO_NAME: ${APP_STUDIO_NAME:?}
+      APP_STUDIO_ADDRESS: ${APP_STUDIO_ADDRESS:?}
+      APP_STUDIO_PHONE: ${APP_STUDIO_PHONE:?}
+      APP_STUDIO_EMAIL: ${APP_STUDIO_EMAIL:?}
+      APP_SEARCH_INDEXING: ${APP_SEARCH_INDEXING:-false}
+      APP_PROBLEMS_BASE_URI: ${APP_PROBLEMS_BASE_URI:?}
+    depends_on:
+      db:
+        condition: service_healthy
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    deploy:
+      resources:
+        limits:
+          memory: 768m
+
+  web:
+    image: ${WEB_IMAGE:?set WEB_IMAGE to ghcr.io/<owner>/<app>-web@sha256:...}
+    restart: unless-stopped
+    environment:
+      APP_SEARCH_INDEXING: ${APP_SEARCH_INDEXING:-false}
+    ports:
+      - "127.0.0.1:8080:8080" # reachable locally for health checks; the public entry point is the edge service
+    depends_on:
+      api:
+        condition: service_healthy
+    security_opt:
+      - no-new-privileges:true
+
+  # Public TLS entry point (profile "edge": the deploy script enables it; local rehearsals can run without it).
+  edge:
+    profiles: [edge]
+    image: caddy:2.11-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      SITE_DOMAIN: ${SITE_DOMAIN:?set SITE_DOMAIN to the public host name}
+      ACME_EMAIL: ${ACME_EMAIL:?set ACME_EMAIL for certificate notices}
+      ACME_CA_URL: ${ACME_CA_URL:-https://acme-v02.api.letsencrypt.org/directory}
+    volumes:
+      - ./edge/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on:
+      web:
+        condition: service_healthy
+
+volumes:
+  db-data:
+  caddy-data:
+  caddy-config:

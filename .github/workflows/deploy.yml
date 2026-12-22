@@ -1,0 +1,51 @@
+# Production deployment: DISABLED in the template.
+# Deploying is a human-approved step (factory approval A4: target, config, migration plan, backup verified).
+# Runs scripts/deploy.sh against the production Docker host over SSH (DOCKER_HOST=ssh://), with automatic rollback.
+# It can't run until the owner sets the repository variable DEPLOY_ENABLED=true after A4, and the GitHub
+# "production" environment adds a required reviewer.
+name: Deploy (disabled)
+
+on:
+  workflow_dispatch:
+    inputs:
+      image_digest_api:
+        description: api image digest (sha256:...)
+        required: true
+      image_digest_web:
+        description: web image digest (sha256:...)
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    if: ${{ vars.DEPLOY_ENABLED == 'true' }} # repository variable set only after A4
+    runs-on: ubuntu-24.04
+    environment: production # required reviewer = the owner
+    concurrency: production
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Prepare SSH and the production env file (from environment secrets)
+        env:
+          SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+          PROD_ENV: ${{ secrets.PROD_ENV_FILE }}
+        run: |
+          install -m 700 -d ~/.ssh .deploy
+          printf '%s\n' "$SSH_KEY" > ~/.ssh/id_ed25519 && chmod 600 ~/.ssh/id_ed25519
+          printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
+          printf '%s\n' "$PROD_ENV" > .deploy/prod.env && chmod 600 .deploy/prod.env
+      - name: Deploy by digest (automatic rollback on failure)
+        env:
+          DEPLOY_HOST: ${{ vars.DEPLOY_HOST }}
+          SMOKE_URL: ${{ vars.SMOKE_URL }}
+          API_IMAGE: ${{ inputs.image_digest_api }}
+          WEB_IMAGE: ${{ inputs.image_digest_web }}
+        # Inputs only via env (no expression interpolation in the script) and validated as image digests.
+        run: |
+          digest='^[a-z0-9./_-]+(:[A-Za-z0-9._-]+)?@sha256:[a-f0-9]{64}$'
+          [[ "$API_IMAGE" =~ $digest && "$WEB_IMAGE" =~ $digest ]] || { echo "inputs must be image references pinned by sha256 digest"; exit 1; }
+          scripts/deploy.sh "$API_IMAGE" "$WEB_IMAGE"

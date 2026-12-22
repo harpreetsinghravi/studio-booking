@@ -1,0 +1,97 @@
+# Local development.
+#   docker compose up -d db mailpit       PostgreSQL + Mailpit (run the API with ./mvnw and the SPA with npm start)
+#   docker compose --profile full up -d   the whole stack at http://localhost:${WEB_PORT:-8080} (E2E, G10)
+#   docker compose --profile perf run --rm k6   performance smoke against the full stack (G8)
+# Values come from .env (copy .env.example).
+name: studio-booking
+
+services:
+  db:
+    image: postgres:18.7-alpine
+    environment:
+      POSTGRES_DB: ${DB_NAME:-app}
+      POSTGRES_USER: ${DB_USERNAME:-app}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD in .env}
+    ports:
+      - "127.0.0.1:${DB_PORT:-5432}:5432"
+    volumes:
+      - db-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  # Local SMTP catcher and mailbox (ADR-005, A1-approved). SMTP :1025 stays on the compose network; the UI and API
+  # are on 127.0.0.1 only. Captured mail holds names, addresses and link tokens, so it is kept 30 days at most
+  # (L-32): MP_MAX_AGE prunes by age, MP_MAX_MESSAGES by count, and with no database file option the store is a temporary
+  # file that disappears when the container stops. The gate raises MAILPIT_MAX_MESSAGES for its own stack only.
+  mailpit:
+    image: axllent/mailpit:v1.35.1@sha256:1f1a10999bb1ff72519f4d2693b1e08d878dd90f3beeb6abb5ecf1889f960721
+    environment:
+      MP_MAX_AGE: 30d
+      MP_MAX_MESSAGES: ${MAILPIT_MAX_MESSAGES:-500}
+    ports:
+      - "127.0.0.1:${MAILPIT_PORT:-8025}:8025"
+    healthcheck:
+      test: ["CMD", "/mailpit", "readyz"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  api:
+    profiles: [full]
+    build: ./backend
+    environment:
+      DB_URL: jdbc:postgresql://db:5432/${DB_NAME:-app}?reWriteBatchedInserts=true
+      DB_USERNAME: ${DB_USERNAME:-app}
+      DB_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD in .env}
+      # The first admin is invited by email link (FR-73): no password variable exists.
+      APP_ADMIN_EMAIL: ${APP_ADMIN_EMAIL:-}
+      APP_PUBLIC_BASE_URL: ${APP_PUBLIC_BASE_URL:-http://localhost:8080}
+      MAIL_HOST: ${MAIL_HOST:-mailpit}
+      MAIL_PORT: ${MAIL_PORT:-1025}
+      APP_STUDIO_NAME: ${APP_STUDIO_NAME:-Fig Street Pottery}
+      APP_STUDIO_ADDRESS: ${APP_STUDIO_ADDRESS:-41 Fig Street;Brooklyn, NY 11201}
+      APP_STUDIO_PHONE: ${APP_STUDIO_PHONE:-(212) 555-0147}
+      APP_STUDIO_EMAIL: ${APP_STUDIO_EMAIL:-hello@example.com}
+      APP_SEARCH_INDEXING: ${APP_SEARCH_INDEXING:-false}
+      # Sign-in attempts per IP per 15 min (NFR-12). The gate stack raises it: one E2E or k6 run signs in many times.
+      APP_LOGIN_IP_LIMIT: ${APP_LOGIN_IP_LIMIT:-30}
+      SESSION_COOKIE_SECURE: ${SESSION_COOKIE_SECURE:-false}
+    depends_on:
+      db:
+        condition: service_healthy
+      mailpit:
+        condition: service_healthy
+
+  web:
+    profiles: [full]
+    build: ./frontend
+    environment:
+      # Production defaults; the gate's throwaway stack raises them so repeated E2E sign-ins aren't throttled.
+      LOGIN_RATE_LIMIT: ${LOGIN_RATE_LIMIT:-10r/m}
+      LOGIN_RATE_BURST: ${LOGIN_RATE_BURST:-5}
+      # NFR-29: the same switch as the API, for the static responses.
+      APP_SEARCH_INDEXING: ${APP_SEARCH_INDEXING:-false}
+    ports:
+      - "127.0.0.1:${WEB_PORT:-8080}:8080"
+    depends_on:
+      api:
+        condition: service_healthy
+
+  k6:
+    profiles: [perf]
+    image: grafana/k6:2.4.0
+    volumes:
+      - ./perf:/scripts:ro
+      - ./perf/results:/scripts/results
+    environment:
+      BASE_URL: http://web:8080
+      K6_ADMIN_EMAIL: ${APP_ADMIN_EMAIL:-}
+      # Set by scripts/gate.sh from the set-password email in Mailpit (scripts/lib/bootstrap-admin.mjs), never stored.
+      K6_ADMIN_PASSWORD: ${K6_ADMIN_PASSWORD:-}
+    command: run /scripts/smoke.js
+
+volumes:
+  db-data:

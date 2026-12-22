@@ -1,0 +1,108 @@
+<app-page-header heading="Staff accounts" [context]="countLine()">
+  <button pageActions matButton="filled" type="button" (click)="invite()">
+    <mat-icon aria-hidden="true" fontIcon="person_add" />
+    Invite a staff member
+  </button>
+</app-page-header>
+
+<div class="results" [attr.aria-busy]="accounts.isLoading()">
+  @if (accounts.isLoading()) {
+    <mat-progress-bar mode="indeterminate" aria-label="Loading staff accounts" class="progress" />
+  }
+
+  @if (accounts.error() && !accounts.hasValue()) {
+    <app-error-state
+      heading="We couldn’t load staff accounts"
+      message="Try again. Nothing has changed."
+      [reference]="errorReference()"
+      (retry)="accounts.reload()"
+    />
+  } @else if (isFirstLoad()) {
+    <div class="skeleton" [class.skeleton-cards]="isCompact()" aria-hidden="true">
+      @if (!isCompact()) {
+        <div class="skeleton-header"></div>
+      }
+      @for (row of [1, 2, 3]; track row) {
+        <div class="skeleton-row"></div>
+      }
+    </div>
+  } @else if (accounts.hasValue()) {
+    @let result = accounts.value();
+    @if (isCompact()) {
+      <ul class="cards" aria-label="Staff accounts">
+        @for (account of result.content; track account.id) {
+          <li class="card">
+            <span class="card-title">
+              <span class="name"
+                >{{ account.name }}
+                @if (isMe(account)) {
+                  <span> (you)</span>
+                }
+              </span>
+              <app-status-chip
+                [label]="statusOf(account).label"
+                [tone]="statusOf(account).tone"
+                [icon]="statusOf(account).icon"
+              />
+            </span>
+            <span class="secondary">{{ account.email ?? '—' }}</span>
+            <span class="secondary">{{ roleLabel(account) }}</span>
+          </li>
+        }
+      </ul>
+    } @else {
+      <table mat-table [dataSource]="result.content" class="table">
+        <caption class="visually-hidden">
+          Staff accounts, by name
+        </caption>
+        <ng-container matColumnDef="name">
+          <th mat-header-cell *matHeaderCellDef>Name</th>
+          <td mat-cell *matCellDef="let account" class="breakable">
+            <span class="name">{{ account.name }}</span>
+            @if (isMe(account)) {
+              <span class="you"> (you)</span>
+            }
+          </td>
+        </ng-container>
+        <ng-container matColumnDef="email">
+          <th mat-header-cell *matHeaderCellDef>Email</th>
+          <td mat-cell *matCellDef="let account" class="breakable">{{ account.email ?? '—' }}</td>
+        </ng-container>
+        <ng-container matColumnDef="role">
+          <th mat-header-cell *matHeaderCellDef>Role</th>
+          <td mat-cell *matCellDef="let account">{{ roleLabel(account) }}</td>
+        </ng-container>
+        <ng-container matColumnDef="status">
+          <th mat-header-cell *matHeaderCellDef>Status</th>
+          <td mat-cell *matCellDef="let account">
+            <app-status-chip
+              [label]="statusOf(account).label"
+              [tone]="statusOf(account).tone"
+              [icon]="statusOf(account).icon"
+            />
+          </td>
+        </ng-container>
+        <tr mat-header-row *matHeaderRowDef="columns; sticky: true"></tr>
+        <tr mat-row *matRowDef="let row; columns: columns"></tr>
+      </table>
+    }
+
+    @if (onlyMe()) {
+      <div class="only-me">
+        <p>You’re the only staff member. Invite a teacher so they can run their own classes.</p>
+        <button matButton="outlined" type="button" (click)="invite()">Invite a staff member</button>
+      </div>
+    }
+
+    @if (result.page.totalPages > 1) {
+      <mat-paginator
+        [length]="result.page.totalElements"
+        [pageIndex]="result.page.number"
+        [pageSize]="pageSize"
+        [hidePageSize]="true"
+        (page)="changePage($event)"
+        aria-label="Choose page of staff accounts"
+      />
+    }
+  }
+</div>

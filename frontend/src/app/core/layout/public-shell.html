@@ -1,0 +1,44 @@
+<a class="skip-link" href="#main" (click)="skipToMain($event)">Skip to the main content</a>
+
+<p class="demo">
+  <span class="wrap"><strong>Demo studio.</strong> Classes, teachers and people are sample data.</span>
+</p>
+
+<header class="head">
+  <div class="wrap">
+    <a class="mark" routerLink="/">
+      <span class="ring" aria-hidden="true"></span>
+      <span>{{ studio.name() }}</span>
+    </a>
+    @if (!state.plainHeader()) {
+      <nav aria-label="Main">
+        @if (auth.isAuthenticated()) {
+          <button type="button" class="quiet-button" (click)="signOut()">Sign out</button>
+        } @else {
+          <a class="quiet-button" routerLink="/sign-in" routerLinkActive="current">Sign in</a>
+        }
+      </nav>
+    }
+  </div>
+</header>
+
+<main id="main" class="main" tabindex="-1">
+  <router-outlet />
+</main>
+
+<footer class="foot">
+  <div class="wrap">
+    @if (studio.details(); as details) {
+      <p class="foot-name">{{ details.name }}</p>
+      <address class="address">
+        @for (line of details.addressLines; track $index) {
+          <span>{{ line }}</span>
+        }
+      </address>
+      <p class="contact">
+        <a class="nowrap" [href]="telHref(details.phone)">{{ details.phone }}</a>
+        <a [href]="'mailto:' + details.email">{{ details.email }}</a>
+      </p>
+    }
+  </div>
+</footer>

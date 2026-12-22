@@ -1,0 +1,33 @@
+package com.example.studiobooking.accounts;
+
+import jakarta.persistence.LockModeType;
+import java.time.Instant;
+import java.util.Optional;
+import java.util.UUID;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Modifying;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+
+interface AccountTokenRepository extends JpaRepository<AccountToken, UUID> {
+
+    Optional<AccountToken> findByTokenHash(byte[] tokenHash);
+
+    /** Row lock: two requests with one link are serialised, so exactly one can use it (TokenSingleUseConcurrencyIT). */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select t from AccountToken t where t.tokenHash = :tokenHash")
+    Optional<AccountToken> findByTokenHashForUpdate(@Param("tokenHash") byte[] tokenHash);
+
+    /** Issuing a new link ends the open ones of the same purpose for that account (FR-14, ASSUMPTION-21). */
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("""
+            update versioned AccountToken t set t.supersededAt = :now, t.updatedAt = :now, t.updatedBy = :actor
+            where t.accountId = :accountId and t.purpose = :purpose
+              and t.consumedAt is null and t.supersededAt is null""")
+    int supersedeOpen(
+            @Param("accountId") UUID accountId,
+            @Param("purpose") LinkPurpose purpose,
+            @Param("now") Instant now,
+            @Param("actor") UUID actor);
+}

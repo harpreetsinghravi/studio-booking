@@ -1,5 +1,122 @@
 # Studio Booking
 
+Let a small pottery studio's customers see upcoming classes and book or cancel a seat themselves, and let staff run classes, rosters and attendance without phone or email back-and-forth.
 
+Angular 22 + Angular Material · Java 25 + Spring Boot 4.2 · PostgreSQL 18 · REST + OpenAPI. Built by the AI Software Factory from the `angular-spring-postgres` stack template.
 
-Status: in specification. This repository was created by the AI Software Factory. The application code arrives in slice 0, once the requirements and the stack are approved. Until then, everything lives in `docs/spec/` and `docs/design/`.
+| Path | What |
+|---|---|
+| `frontend/` | Angular SPA (signals, Signal Forms, generated API client, Sheriff module boundaries) |
+| `backend/` | Spring Boot API (Spring Modulith modules, session + CSRF security, Flyway, Testcontainers) |
+| `docs/design/api/openapi.yaml` | The API contract. The backend must match it (G5); the frontend client is generated from it |
+| `docs/spec/` | Requirements, user stories, acceptance criteria, traceability matrix |
+| `e2e/` | Playwright end-to-end and accessibility tests |
+| `perf/` | k6 performance test and seed data |
+| `scripts/gate.sh` | Quality gates G1–G10 |
+| `.factory/` | Factory state, gate reports, waivers |
+
+## Prerequisites
+
+| Tool | Version | Check |
+|---|---|---|
+| Node.js | 24 LTS (`.nvmrc`; `nvm use`) | `node -v` |
+| Java (Temurin) | 25 (`backend/.java-version`) | `java -version` |
+| Docker | Docker Desktop or Engine with Compose v2 | `docker compose version` |
+
+Maven is not needed: use the wrapper (`backend/mvnw`).
+
+## Run locally
+
+```bash
+cp .env.example .env                      # local-only values; .env is git-ignored
+```
+
+**Everything in containers** (closest to production), at http://localhost:8080:
+
+```bash
+docker compose --profile full up -d --build --wait
+```
+
+**Day-to-day development** (hot reload):
+
+```bash
+docker compose up -d db mailpit           # PostgreSQL + Mailpit (the local mailbox, http://localhost:8025)
+cd backend && ./mvnw spring-boot:run -Dspring-boot.run.profiles=local     # API on :8080, Swagger UI at /swagger-ui.html
+cd frontend && npm ci && npm start        # SPA on http://localhost:4200, proxies /api to :8080
+```
+
+`./mvnw spring-boot:test-run` starts the API with a throwaway Testcontainers database instead (no compose needed).
+
+**First admin.** There is no admin password in any file. When no Active admin exists, the API invites `APP_ADMIN_EMAIL` at start-up and emails a set-password link (valid 72 hours) that you read in Mailpit at http://localhost:8025. Open it, choose a password, sign in at `/sign-in`. If the link expires, restart the API: it sends a new one. If the address was wrong, correct `APP_ADMIN_EMAIL` and restart: the link sent to the old address stops working, and the log names that account id (it stays listed as Invited).
+
+**Local sample staff** (only with the `local` profile, i.e. `./mvnw spring-boot:run -Dspring-boot.run.profiles=local`): Olu Adeyemi (`owner@example.com`, Admin) and Mira Chen (`mira@example.com`, Teacher), both with the dev-only password `terracotta glaze kiln 22`. Olu is Active, so no invitation is sent on a seeded database. Never loaded by the gate, the `full` profile or production.
+
+**Email.** Every email goes to Mailpit (SMTP `mailpit:1025` inside compose); nothing leaves the machine. Mailpit's UI is bound to `127.0.0.1` and its store is a temporary file, pruned after 30 days or 500 messages (`MP_MAX_AGE`, `MP_MAX_MESSAGES`: the captured mail holds names and link tokens).
+
+Stop with `docker compose --profile full down` (add `-v` to delete the local database).
+
+## Configuration
+
+All configuration is environment variables. Defaults suit local development; production values come from the platform's secret store, never from files in the repo.
+
+| Variable | Used by | Purpose |
+|---|---|---|
+| `DB_URL` | api | JDBC URL, e.g. `jdbc:postgresql://db:5432/app` |
+| `DB_USERNAME`, `DB_PASSWORD` | api, db | Database credentials |
+| `DB_NAME` | db | Database name (compose) |
+| `APP_ADMIN_EMAIL` | api | First admin (FR-73): invited by email link while no Active admin exists. There is no password variable |
+| `APP_PUBLIC_BASE_URL` | api | Where emailed links point (token in the URL fragment), e.g. `http://localhost:8080` |
+| `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD` | api | SMTP. Locally `mailpit` / `1025`, no credentials |
+| `MAILPIT_PORT` | compose | Host port of the Mailpit UI (default 8025, bound to 127.0.0.1) |
+| `APP_STUDIO_NAME`, `APP_STUDIO_ADDRESS`, `APP_STUDIO_PHONE`, `APP_STUDIO_EMAIL` | api | Studio identity for `GET /studio` and email footers (address lines separated by `;`). Fictional defaults |
+| `APP_SEARCH_INDEXING` | api, web | `false` (default): every response, API and static, says `X-Robots-Tag: noindex` (NFR-29) |
+| `APP_LOGIN_IP_LIMIT` | api | Sign-in attempts per IP per 15 minutes (default 30, NFR-12). Raised only for gate and load-test stacks |
+| `APP_JOBS_ENABLED` | api | `false` switches the in-process jobs off (email sender, limiter clean-up). Default `true` |
+| `SESSION_COOKIE_SECURE` | api | `true` (default) outside local http |
+| `APP_PROBLEMS_BASE_URI` | api | Base URI of error `type` links in API problem responses |
+| `SPRING_PROFILES_ACTIVE` | api | `local` for development; the image defaults to `prod` (JSON logs) |
+| `WEB_PORT` | compose | Host port of the web container (default 8080) |
+
+## Quality gates
+
+A change is done only when the gates pass. CI runs the same script.
+
+```bash
+scripts/gate.sh slice      # G1–G5, fast security, E2E: before finishing a slice
+scripts/gate.sh pr         # G1–G7: what CI requires to merge
+scripts/gate.sh release    # G1–G8 + G10: release candidate
+scripts/gate.sh lint unit  # any single gates: build lint unit integration contract security security-fast e2e a11y perf docs
+```
+
+CI runs the same script: `.github/workflows/ci.yml` (`gate.sh pr` on every pull request), `nightly.yml` (`gate.sh release` on all browsers), `build-images.yml` (scan, then push images to GHCR on main and tags). `deploy.yml` stays disabled until production deployment is approved (repository variable `DEPLOY_ENABLED`). Dependabot proposes weekly updates.
+
+Each run writes `.factory/reports/gate-<name>-<time>.md` (result per check, trimmed failures). Full logs are in `.factory/logs/`.
+
+| Gate | Checks |
+|---|---|
+| G1 Build | Maven package with `-Werror`; Angular production build with bundle budgets |
+| G2 Lint | Spotless, Prettier, angular-eslint, Sheriff boundaries, frontend architecture rules |
+| G3 Unit | JUnit + Mockito + ArchUnit + Modulith; Vitest. Coverage: frontend ≥70% overall and ≥80% stores; backend ≥80% services, ≥70% overall |
+| G4 Integration | Spring Boot tests on PostgreSQL 18 (Testcontainers), authorization negatives |
+| G5 Contract | Redocly lint, runtime API = contract (ContractConformanceIT), generated client up to date |
+| G6 Security | gitleaks, npm audit, SpotBugs + FindSecBugs, Semgrep, Trivy (filesystem + images) |
+| G7 E2E + a11y | Playwright flows, zero axe WCAG 2.2 A/AA violations, no console/CSP errors, Must ACs traced |
+| G8 Performance | k6 at 50 VUs: read p95 < 500 ms, write p95 < 800 ms, errors < 1% |
+| G10 Operability | README sections, stack starts healthy, smoke E2E |
+
+Contract changes: edit `docs/design/api/openapi.yaml` first, then `cd frontend && npm run api:generate`, then implement the backend until G5 passes.
+
+A failing check can be waived only with an entry in `.factory/waivers.yaml` (`id, gate, finding, reason, owner, expires`). Expired waivers fail every gate. Critical security findings cannot be waived.
+
+## Operations
+
+- **Health:** web `GET /healthz`; API liveness/readiness `/actuator/health/liveness` and `/readiness` (internal only, blocked at nginx). Every container has a healthcheck.
+- **Logs:** the API logs JSON (ECS) in the `prod` profile. Each request carries an `X-Correlation-Id` (generated if absent) that appears in logs and in error responses.
+- **Database migrations:** Flyway runs on API start-up (`backend/src/main/resources/db/migration`, `V<yyyyMMddHHmm>__<description>.sql`). Migrations are forward-only; never edit an applied migration.
+- **Images:** CI builds and scans `api` and `web` images and pushes them to GHCR tagged with the commit SHA. `docker-compose.prod.yml` runs them by digest behind a TLS proxy.
+- **Deploying** to production is a human-approved step (factory approval A4) after a backup is verified. There is no automatic production deploy.
+- **Rate limits:** nginx allows sign-in 10/min per IP (burst 5) and the API 100/s per IP; excess requests get `429`. The API adds its own limits: 30 sign-in attempts per IP per 15 minutes. nginx overwrites `X-Forwarded-For` with the connecting address, so a client can't choose the address the limit keys on. ⚠️ On Docker Desktop for Mac every published-port client can reach nginx from one gateway address, so the per-IP limit acts as a shared limit locally. Behind the Caddy edge (A4) nginx needs the `realip` module first (deploy-prep checklist).
+- **Locked out?** Five failed sign-ins for one address in 15 minutes lock it for 15 minutes (known and unknown addresses alike), even with the right password. The limits live in API memory: restarting the API clears them.
+- **Email:** emails are queued in the database (`email_outbox`) inside the business transaction and sent by a job every 15 s. A failed send is retried after 1 min, 5 min, 30 min, 2 h, 6 h and 15 h, then marked FAILED and logged by id (never the address). Sent and failed rows are removed after 30 days.
+- **Sessions:** 60 minutes idle, 12 hours in total. Every request re-reads the account, so deactivation, a password reset or a role change takes effect on the next request. Sessions are in API memory: restarting the API signs everyone out.
+- **Gate stack and the first admin:** `scripts/gate.sh` starts its own stack (own project, ports 18080 and 18025 for Mailpit), activates the first admin through the set-password email with `scripts/lib/bootstrap-admin.mjs`, and passes the random password to E2E and k6 in memory only.

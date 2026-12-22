@@ -1,0 +1,21 @@
+# Developer machine: http (no secure cookie), Swagger UI on, readable logs.
+# Reads ../.env (git-ignored; copy .env.example) so DB_PASSWORD etc. need no shell exports. Local profile only.
+spring:
+  config:
+    import: optional:file:../.env[.properties]
+  flyway:
+    # Local-only sample staff (never loaded by the gate, the full profile or production).
+    locations: classpath:db/migration,classpath:db/seed-local
+server:
+  servlet:
+    session:
+      cookie:
+        secure: false
+springdoc:
+  api-docs:
+    enabled: true
+  swagger-ui:
+    enabled: true
+logging:
+  level:
+    com.example.studiobooking: DEBUG

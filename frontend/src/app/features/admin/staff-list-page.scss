@@ -1,0 +1,128 @@
+@use '@angular/material' as mat;
+
+.results {
+  position: relative;
+}
+
+.progress {
+  position: absolute;
+  inset: 0 0 auto 0;
+}
+
+// m1: office__class-list table (tokens.md §5: rows 56px, header 48px, 12px corners).
+.table {
+  @include mat.table-overrides(
+    (
+      header-container-height: 48px,
+      row-item-container-height: 56px,
+      row-item-outline-color: var(--mat-sys-outline-variant),
+    )
+  );
+  width: 100%;
+  border: 1px solid var(--mat-sys-outline-variant);
+  border-radius: 12px;
+  overflow: hidden;
+}
+
+th.mat-mdc-header-cell {
+  background: var(--mat-sys-surface-container);
+  font-weight: 700;
+}
+
+tr:last-child td.mat-mdc-cell {
+  border-bottom: 0;
+}
+
+.name {
+  font-weight: 600;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+// A name or address without spaces wraps instead of pushing the other columns off screen (WCAG 1.4.10).
+td.breakable {
+  overflow-wrap: anywhere;
+}
+
+// Fixed shares, so that one very long name cannot squeeze ordinary addresses into pieces.
+.mat-column-name,
+.mat-column-email {
+  width: 35%;
+}
+
+.you {
+  font-weight: 400;
+  color: var(--mat-sys-on-surface-variant);
+}
+
+// Same boxes as the loaded list, so nothing moves when it arrives (G5): 48px header and 56px rows, or cards.
+.skeleton {
+  border: 1px solid var(--mat-sys-outline-variant);
+  border-radius: 12px;
+  overflow: hidden;
+}
+
+.skeleton-header {
+  height: 48px;
+  background: var(--mat-sys-surface-container);
+}
+
+.skeleton-row {
+  height: 56px;
+  box-sizing: border-box;
+  border-top: 1px solid var(--mat-sys-outline-variant);
+}
+
+.skeleton-cards {
+  display: grid;
+  gap: var(--space-3);
+  border: 0;
+  border-radius: 0;
+  .skeleton-row {
+    height: 110px;
+    border: 1px solid var(--mat-sys-outline-variant);
+    border-radius: 12px;
+    background: var(--mat-sys-surface-container);
+  }
+}
+
+.only-me {
+  margin-top: var(--space-5);
+  padding: var(--space-4);
+  border-left: 6px solid var(--c-focus);
+  background: var(--mat-sys-surface-container);
+  border-radius: var(--mat-sys-corner-extra-small);
+  p {
+    margin: 0 0 var(--space-3);
+  }
+}
+
+.cards {
+  display: grid;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.card {
+  display: grid;
+  gap: var(--space-1);
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--mat-sys-outline-variant);
+  border-radius: 12px;
+  background: var(--mat-sys-surface);
+  min-width: 0;
+}
+
+.card-title {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.secondary {
+  color: var(--mat-sys-on-surface-variant);
+  overflow-wrap: anywhere;
+}

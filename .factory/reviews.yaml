@@ -1,0 +1,469 @@
+# Per-slice review loop: rounds, findings, fixes and verification. Written by core/scripts/review-loop.mjs.
+slices:
+  - slice: 0a
+    author: "a0e3788530b8f54da,a6402dd943a909362,orchestrator"
+    round: 2
+    started: "2026-12-22T16:28:19Z"
+    closed: "2026-12-22T17:30:16Z"
+    skipped_kinds: []
+    findings:
+      - id: F-1
+        round: 1
+        reviewer: design
+        severity: major
+        summary: M1 Two-line field hints overflow their one-line slot and collide with the next field
+        where: "set-password--mobile.png, invite--mobile.png"
+        status: closed
+        fixer: a208fb07d5296d26a
+        verified_by: a8b25059b17ef2932
+        at: "2026-12-22T16:30:27Z"
+        fixed_at: "2026-12-22T16:55:09Z"
+        verified_at: "2026-12-22T16:59:04Z"
+      - id: F-2
+        round: 1
+        reviewer: design
+        severity: major
+        summary: "M2 Public primary buttons are stock Material pills; Direction A uses 4px corners, 600/16px labels, 44px height"
+        where: "public shell, sign-in--*.png"
+        status: closed
+        fixer: a208fb07d5296d26a
+        verified_by: a8b25059b17ef2932
+        at: "2026-12-22T16:30:27Z"
+        fixed_at: "2026-12-22T16:55:09Z"
+        verified_at: "2026-12-22T16:59:04Z"
+      - id: F-3
+        round: 1
+        reviewer: design
+        severity: major
+        summary: "M3 Field labels sit inside the fields; _shared.md G6 requires visible labels above"
+        where: "sign-in, set-password, invite"
+        status: closed
+        fixer: a208fb07d5296d26a
+        verified_by: a8b25059b17ef2932
+        at: "2026-12-22T16:30:27Z"
+        fixed_at: "2026-12-22T16:55:09Z"
+        verified_at: "2026-12-22T16:59:04Z"
+      - id: F-4
+        round: 1
+        reviewer: design
+        severity: major
+        summary: M4 Lock-out state not shown in the screenshots
+        where: "sign-in-locked--*.png"
+        status: closed
+        fixer: a208fb07d5296d26a
+        verified_by: a8b25059b17ef2932
+        at: "2026-12-22T16:30:28Z"
+        fixed_at: "2026-12-22T16:55:09Z"
+        verified_at: "2026-12-22T16:59:04Z"
+      - id: F-5
+        round: 1
+        reviewer: design
+        severity: major
+        summary: M5 Header Sign in button wraps to its own row on mobile
+        where: sign-in--mobile.png and other public mobile pages
+        status: closed
+        fixer: a208fb07d5296d26a
+        verified_by: a8b25059b17ef2932
+        at: "2026-12-22T16:30:28Z"
+        fixed_at: "2026-12-22T16:55:09Z"
+        verified_at: "2026-12-22T16:59:04Z"
+      - id: F-6
+        round: 1
+        reviewer: design
+        severity: minor
+        summary: "m1-m13 Design minors: table, chips, office headings, side nav, dialog, error prefix/colour/summary, demo bar, link-page copy, system pages, overview copy, missing captures"
+        where: .factory/reports/review-0a-design.md
+        status: closed
+        fixer: a208fb07d5296d26a
+        verified_by: a8b25059b17ef2932
+        at: "2026-12-22T16:30:28Z"
+        fixed_at: "2026-12-22T16:55:09Z"
+        verified_at: "2026-12-22T16:59:04Z"
+      - id: F-7
+        round: 1
+        reviewer: security
+        severity: major
+        summary: M-1 Parallel requests bypass the sign-in lock-out (check and record are not atomic)
+        where: "auth/SignInService.java:34, auth/AbuseLimiter.java:54"
+        status: closed
+        fixer: aa88dee196ba0d7c2
+        verified_by: a554b27f658fa7c97
+        at: "2026-12-22T16:32:01Z"
+        fixed_at: "2026-12-22T16:48:37Z"
+        verified_at: "2026-12-22T16:51:35Z"
+      - id: F-8
+        round: 1
+        reviewer: code
+        severity: major
+        summary: M-2 Allowed non-ASCII passwords over 72 bytes answer 500 (bcrypt limit)
+        where: "accounts/PasswordLinks.java:66, accounts/PasswordPolicy.java:52"
+        status: closed
+        fixer: aa88dee196ba0d7c2
+        verified_by: a554b27f658fa7c97
+        at: "2026-12-22T16:32:01Z"
+        fixed_at: "2026-12-22T16:48:37Z"
+        verified_at: "2026-12-22T16:51:35Z"
+      - id: F-9
+        round: 1
+        reviewer: code
+        severity: major
+        summary: M-3 One outbox row interrupted on its 7th attempt stops all email
+        where: "notifications/OutboxRepository.java:51"
+        status: closed
+        fixer: aa88dee196ba0d7c2
+        verified_by: a554b27f658fa7c97
+        at: "2026-12-22T16:32:01Z"
+        fixed_at: "2026-12-22T16:48:37Z"
+        verified_at: "2026-12-22T16:51:35Z"
+      - id: F-10
+        round: 1
+        reviewer: security
+        severity: major
+        summary: M-4 A duplicate-email race logs the name and email address
+        where: "accounts/StaffAccountStore.java:91, common/error/ApiExceptionHandler.java:98"
+        status: closed
+        fixer: aa88dee196ba0d7c2
+        verified_by: a554b27f658fa7c97
+        at: "2026-12-22T16:32:01Z"
+        fixed_at: "2026-12-22T16:48:37Z"
+        verified_at: "2026-12-22T16:51:35Z"
+      - id: F-11
+        round: 1
+        reviewer: security
+        severity: minor
+        summary: "m-1 Performance seed creates admins that can sign in ({noop} is a working encoder)"
+        where: perf/seed.sql
+        status: closed
+        fixer: aa88dee196ba0d7c2
+        verified_by: a554b27f658fa7c97
+        at: "2026-12-22T16:32:01Z"
+        fixed_at: "2026-12-22T16:48:37Z"
+        verified_at: "2026-12-22T16:51:35Z"
+      - id: F-12
+        round: 1
+        reviewer: code
+        severity: minor
+        summary: m-2 Account lookup failure answers 403 instead of 5xx
+        where: "auth/AccountSessionFilter.java:47"
+        status: closed
+        fixer: aa88dee196ba0d7c2
+        verified_by: a554b27f658fa7c97
+        at: "2026-12-22T16:32:01Z"
+        fixed_at: "2026-12-22T16:48:37Z"
+        verified_at: "2026-12-22T16:51:35Z"
+      - id: F-13
+        round: 1
+        reviewer: security
+        severity: minor
+        summary: m-3 nginx sends no X-Robots-Tag
+        where: frontend/nginx/security-headers.inc
+        status: closed
+        fixer: aa88dee196ba0d7c2
+        verified_by: a554b27f658fa7c97
+        at: "2026-12-22T16:32:01Z"
+        fixed_at: "2026-12-22T16:48:37Z"
+        verified_at: "2026-12-22T16:51:35Z"
+      - id: F-14
+        round: 1
+        reviewer: security
+        severity: minor
+        summary: m-4 Raw link stays in the outbox payload after sending
+        where: notifications/OutboxRepository.java
+        status: closed
+        fixer: aa88dee196ba0d7c2
+        verified_by: a554b27f658fa7c97
+        at: "2026-12-22T16:32:01Z"
+        fixed_at: "2026-12-22T16:48:37Z"
+        verified_at: "2026-12-22T16:51:35Z"
+      - id: F-15
+        round: 1
+        reviewer: security
+        severity: minor
+        summary: m-5 A corrected APP_ADMIN_EMAIL leaves the mistyped admin invitation live
+        where: "accounts/StaffAccountStore.java:75"
+        status: closed
+        fixer: aa88dee196ba0d7c2
+        verified_by: a554b27f658fa7c97
+        at: "2026-12-22T16:32:01Z"
+        fixed_at: "2026-12-22T16:48:37Z"
+        verified_at: "2026-12-22T16:51:35Z"
+      - id: F-16
+        round: 1
+        reviewer: security
+        severity: minor
+        summary: "m-6 Full limiter map evicts arbitrary entries, including active blocks"
+        where: "auth/AbuseLimiter.java:127"
+        status: closed
+        fixer: aa88dee196ba0d7c2
+        verified_by: a554b27f658fa7c97
+        at: "2026-12-22T16:32:01Z"
+        fixed_at: "2026-12-22T16:48:37Z"
+        verified_at: "2026-12-22T16:51:35Z"
+      - id: F-17
+        round: 1
+        reviewer: code
+        severity: minor
+        summary: m-7 A failed sign-out clears the UI but leaves the session alive
+        where: "core/auth/auth-store.ts:46"
+        status: closed
+        fixer: a208fb07d5296d26a
+        verified_by: a554b27f658fa7c97
+        at: "2026-12-22T16:32:01Z"
+        fixed_at: "2026-12-22T16:55:09Z"
+        verified_at: "2026-12-22T16:59:52Z"
+      - id: F-18
+        round: 1
+        reviewer: code
+        severity: minor
+        summary: m-8 AuditTrailIT and generated authorization-negative tests are missing
+        where: "docs/design/dev-plan.md:203"
+        status: closed
+        fixer: aa88dee196ba0d7c2
+        verified_by: a554b27f658fa7c97
+        at: "2026-12-22T16:32:01Z"
+        fixed_at: "2026-12-22T16:48:37Z"
+        verified_at: "2026-12-22T16:51:35Z"
+      - id: F-19
+        round: 1
+        reviewer: code
+        severity: minor
+        summary: m-9 NUL in the sign-in email answers 409
+        where: auth/LoginRequest.java
+        status: closed
+        fixer: aa88dee196ba0d7c2
+        verified_by: a554b27f658fa7c97
+        at: "2026-12-22T16:32:01Z"
+        fixed_at: "2026-12-22T16:48:38Z"
+        verified_at: "2026-12-22T16:51:35Z"
+      - id: F-20
+        round: 1
+        reviewer: code
+        severity: major
+        summary: "QA F-02 After a failed POST, pressing the button again without editing sends no request (sign-in, set-password, invite)"
+        where: .factory/reports/qa-exploratory-0a.md F-02
+        status: closed
+        fixer: a208fb07d5296d26a
+        verified_by: a554b27f658fa7c97
+        at: "2026-12-22T16:45:07Z"
+        fixed_at: "2026-12-22T16:55:09Z"
+        verified_at: "2026-12-22T16:59:52Z"
+      - id: F-21
+        round: 1
+        reviewer: code
+        severity: major
+        summary: "QA F-03 Failed sign-out leaves staff data on screen and the session alive (same cause as F-17, rated major by QA)"
+        where: .factory/reports/qa-exploratory-0a.md F-03
+        status: closed
+        fixer: a208fb07d5296d26a
+        verified_by: a554b27f658fa7c97
+        at: "2026-12-22T16:45:07Z"
+        fixed_at: "2026-12-22T16:55:09Z"
+        verified_at: "2026-12-22T16:59:52Z"
+      - id: F-22
+        round: 1
+        reviewer: a11y
+        severity: major
+        summary: "QA A-01 Focus barely visible on Material buttons, nav links and the password toggle (at most 1.42:1)"
+        where: .factory/reports/manual-a11y-slice-0a.md A-01
+        status: closed
+        fixer: a208fb07d5296d26a
+        verified_by: a912a7e8677a6668c
+        at: "2026-12-22T16:45:07Z"
+        fixed_at: "2026-12-22T16:55:09Z"
+        verified_at: "2026-12-22T17:13:06Z"
+      - id: F-23
+        round: 1
+        reviewer: a11y
+        severity: major
+        summary: QA A-02 Invite dialog actions cut off and unreachable at 320x256
+        where: .factory/reports/manual-a11y-slice-0a.md A-02
+        status: closed
+        fixer: a208fb07d5296d26a
+        verified_by: a912a7e8677a6668c
+        at: "2026-12-22T16:45:07Z"
+        fixed_at: "2026-12-22T16:55:09Z"
+        verified_at: "2026-12-22T17:13:06Z"
+      - id: F-24
+        round: 1
+        reviewer: code
+        severity: minor
+        summary: "QA F-04, F-05, F-06, F-12, F-13 Session and dialog edge cases in the frontend"
+        where: .factory/reports/qa-exploratory-0a.md
+        status: closed
+        fixer: a208fb07d5296d26a
+        verified_by: a554b27f658fa7c97
+        at: "2026-12-22T16:45:07Z"
+        fixed_at: "2026-12-22T16:55:09Z"
+        verified_at: "2026-12-22T16:59:52Z"
+      - id: F-25
+        round: 1
+        reviewer: code
+        severity: minor
+        summary: "QA F-07, F-08, F-10 Invite validation: blank-looking and bidi names, emoji length, dotless email domains"
+        where: .factory/reports/qa-exploratory-0a.md
+        status: closed
+        fixer: aa88dee196ba0d7c2
+        verified_by: a554b27f658fa7c97
+        at: "2026-12-22T16:45:07Z"
+        fixed_at: "2026-12-22T16:48:38Z"
+        verified_at: "2026-12-22T16:51:35Z"
+      - id: F-26
+        round: 1
+        reviewer: a11y
+        severity: minor
+        summary: "QA F-09, A-03 to A-08 Accessibility minors"
+        where: .factory/reports/manual-a11y-slice-0a.md
+        status: closed
+        fixer: a208fb07d5296d26a
+        verified_by: a912a7e8677a6668c
+        at: "2026-12-22T16:45:07Z"
+        fixed_at: "2026-12-22T16:55:09Z"
+        verified_at: "2026-12-22T17:13:06Z"
+      - id: F-27
+        round: 1
+        reviewer: security
+        severity: minor
+        summary: N-1 500 from the session filter lacks the security headers
+        where: "config/SecurityConfig.java:78"
+        status: closed
+        fixer: aa88dee196ba0d7c2
+        verified_by: a554b27f658fa7c97
+        at: "2026-12-22T16:51:35Z"
+        fixed_at: "2026-12-22T16:52:55Z"
+        verified_at: "2026-12-22T16:59:52Z"
+      - id: F-28
+        round: 1
+        reviewer: code
+        severity: minor
+        summary: N-2 Busy 429 (Retry-After 1) undocumented and worded as a per-IP limit
+        where: "ADR-007, sign-in-page.ts:32"
+        status: closed
+        fixer: a208fb07d5296d26a
+        verified_by: a554b27f658fa7c97
+        at: "2026-12-22T16:51:35Z"
+        fixed_at: "2026-12-22T16:55:09Z"
+        verified_at: "2026-12-22T16:59:52Z"
+      - id: F-29
+        round: 1
+        reviewer: design
+        severity: major
+        summary: D2-N1 Screen-reader progress text is visible on the page and stays (cdk-visually-hidden has no styles)
+        where: "sign-in-wrong, sign-in-locked, set-password-done (0a-r2)"
+        status: closed
+        fixer: a208fb07d5296d26a
+        verified_by: a8b25059b17ef2932
+        at: "2026-12-22T16:59:04Z"
+        fixed_at: "2026-12-22T17:03:48Z"
+        verified_at: "2026-12-22T17:07:04Z"
+      - id: F-30
+        round: 1
+        reviewer: design
+        severity: minor
+        summary: "D2-N2..N6 Double error report, skeleton sizes, hint indent and size, office button height 40px, merged expired-link copy"
+        where: .factory/reports/review-0a-design.md round 1
+        status: closed
+        fixer: a208fb07d5296d26a
+        verified_by: a8b25059b17ef2932
+        at: "2026-12-22T16:59:05Z"
+        fixed_at: "2026-12-22T17:03:48Z"
+        verified_at: "2026-12-22T17:07:05Z"
+      - id: F-31
+        round: 1
+        reviewer: code
+        severity: minor
+        summary: "N-3 Invite dialog closes silently on a csrf-token 403: the invitation looks sent but isn't"
+        where: features/admin/invite-staff-dialog.ts
+        status: closed
+        fixer: a208fb07d5296d26a
+        verified_by: a554b27f658fa7c97
+        at: "2026-12-22T16:59:52Z"
+        fixed_at: "2026-12-22T17:03:48Z"
+        verified_at: "2026-12-22T17:06:50Z"
+      - id: F-32
+        round: 1
+        reviewer: code
+        severity: minor
+        summary: N-4 Sign-in reported as failed when only the CSRF refresh after it failed
+        where: "core/auth/auth-store.ts:55"
+        status: closed
+        fixer: a208fb07d5296d26a
+        verified_by: a554b27f658fa7c97
+        at: "2026-12-22T16:59:52Z"
+        fixed_at: "2026-12-22T17:03:48Z"
+        verified_at: "2026-12-22T17:06:50Z"
+      - id: F-33
+        round: 1
+        reviewer: design
+        severity: minor
+        summary: "D3-1 Role help text still ~12px; use the 14/20 field hint style"
+        where: features/admin/invite-staff-dialog.scss .role-help
+        status: closed
+        fixer: a208fb07d5296d26a
+        verified_by: a8b25059b17ef2932
+        at: "2026-12-22T17:07:05Z"
+        fixed_at: "2026-12-22T17:21:44Z"
+        verified_at: "2026-12-22T17:23:30Z"
+      - id: F-34
+        round: 2
+        reviewer: a11y
+        severity: major
+        summary: "Q2-N01 Invite dialog buttons unreachable at 320x640 with 200% text"
+        where: .factory/reports/manual-a11y-slice-0a.md
+        status: closed
+        fixer: a208fb07d5296d26a
+        verified_by: a912a7e8677a6668c
+        at: "2026-12-22T17:13:06Z"
+        fixed_at: "2026-12-22T17:21:44Z"
+        verified_at: "2026-12-22T17:30:15Z"
+      - id: F-35
+        round: 2
+        reviewer: a11y
+        severity: minor
+        summary: "Q2-N02 Office header Sign out off screen at 320 px with 200% text"
+        where: .factory/reports/manual-a11y-slice-0a.md
+        status: closed
+        fixer: a208fb07d5296d26a
+        verified_by: a912a7e8677a6668c
+        at: "2026-12-22T17:13:06Z"
+        fixed_at: "2026-12-22T17:21:44Z"
+        verified_at: "2026-12-22T17:30:15Z"
+      - id: F-36
+        round: 2
+        reviewer: a11y
+        severity: minor
+        summary: Q2-N03 Page title does not match the page after set-password success and on the offline page
+        where: .factory/reports/manual-a11y-slice-0a.md
+        status: closed
+        fixer: a208fb07d5296d26a
+        verified_by: a912a7e8677a6668c
+        at: "2026-12-22T17:13:06Z"
+        fixed_at: "2026-12-22T17:21:44Z"
+        verified_at: "2026-12-22T17:30:15Z"
+      - id: F-37
+        round: 2
+        reviewer: a11y
+        severity: minor
+        summary: "Q2-N04 Password toggle moves focus to the field, so a second Enter submits"
+        where: .factory/reports/manual-a11y-slice-0a.md
+        status: closed
+        fixer: a208fb07d5296d26a
+        verified_by: a912a7e8677a6668c
+        at: "2026-12-22T17:13:07Z"
+        fixed_at: "2026-12-22T17:21:44Z"
+        verified_at: "2026-12-22T17:30:15Z"
+      - id: F-38
+        round: 2
+        reviewer: a11y
+        severity: minor
+        summary: "Q3-N05 Long heading words overflow; carried to 0b"
+        where: "set-password headings, 320 px at 200% text"
+        status: open
+        fixer: null
+        verified_by: null
+        at: "2026-12-22T17:30:15Z"
+    reviewed_by:
+      - gates
+      - code
+      - security
+      - design
+      - a11y

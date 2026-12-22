@@ -1,4 +1,14 @@
 # Waivers for failing gate checks (factory docs/architecture/quality-gates.md §3).
 # Required: id, gate, finding, reason, owner, expires (YYYY-MM-DD). Expired waivers fail every gate.
 # Critical security findings cannot be waived. Waivers are listed to the human at release approval (A3).
-waivers: []
+waivers:
+  - id: W-001
+    gate: G6
+    finding: "CVE-2026-124747, CVE-2026-38754 (HIGH) busybox 1.37.0-r32 in alpine 3.24 base images (api, web)"
+    reason: >-
+      Fixed in busybox 1.37.0-r35, which is not yet published to the Alpine v3.24 repository (checked 2026-12-20:
+      newest is r32, already applied by `apk upgrade`). Not reachable: wget is used only for the localhost HTTP
+      healthcheck (the CVE needs FTP resume), and no shell is exposed (entrypoints run java/nginx directly).
+      Nightly image rebuilds pick up r35 once published; then delete this waiver and the .trivyignore entries.
+    owner: factory stack template
+    expires: 2027-01-03

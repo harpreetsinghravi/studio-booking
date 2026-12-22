@@ -16,3 +16,27 @@ Carried into the build from the A2 design review (`.factory/reports/design-criti
 | DI-10 | critic r1 #18 | A and C share a serif + italic-accent hero; C reuses A's row layout | Only if C or a hybrid is chosen: give the hero the signature motif | 1a |
 | DI-11 | architect P7 | Emailed-link tokens in the URL fragment (`#token=`), routes under `/office/*`, `?return=` | Already in navigation.md and architecture.md; check in review | 0a |
 | DI-12 | architect P7 | Expired staff invite: no "Send a new link"; deactivate and re-invite | No new story; user guide explains it | 0b |
+
+## For the next contract change (recorded 2026-12-22, increment 0a fix round)
+
+The contract is frozen at A2; settle these when it is next changed.
+
+| ID | Source | Issue | Proposed change |
+|---|---|---|---|
+| OI-C1 | ADR-007 reservation | `login` 429 is described as per-IP limits only; it is also answered (`Retry-After: 1`) when a sign-in waits 10 s for one of the address's five places | Extend the description of the 429 response |
+| OI-C2 | QA F-10 | `x@b` and `x@localhost` are accepted: `format: email` and the SRS "valid email syntax" allow a domain without a dot | Decide whether a dotted domain is required; if so, say so in the `Email` schema and the SRS |
+| OI-C3 | Backend m-8 | `login` lists `x-roles: [VISITOR]`, but a signed-in caller can sign in again (200). `AuthorizationNegativeIT` excludes `login` for this reason | Add the signed-in roles to `x-roles`, or decide that signed-in callers are refused |
+| OI-C4 | Design m10 | SCR-07 shows "Welcome, Mira." but the link check returns no name before sign-in | Return the name with a valid staff link, or drop the name from SCR-07 |
+| OI-C5 | Design D2-N6 | SCR-07 words expired staff and first-admin links differently; the API cannot tell them apart, so the build shows one merged sentence | Add the distinction to the link check, or adopt the merged wording in SCR-07 |
+| OI-C6 | Design m13 | SCR-15 shows "link expires {date, time}" for invited staff; `StaffAccount` has no expiry field | Add the expiry to `StaffAccount`, or remove it from SCR-15 |
+
+## Follow-ups in the build
+
+| ID | Source | Issue | Fix in the build | Slice |
+|---|---|---|---|---|
+| OI-B1 | SpotBugs | `backend/spotbugs-exclude.xml` excludes `UWF_UNWRITTEN_FIELD` for `Account.deactivatedAt` because nothing in Java writes it yet | Remove the exclusion when deactivation writes the field, and check SpotBugs passes | 0b |
+| OI-B2 | QA F-05, code review | A session changed in another tab is noticed only when a call is refused | Re-read the session when the tab regains focus | 2a/2b |
+| OI-B3 | QA Q3-N05 (F-38) | Long set-password heading words overflow at 320 px with 200% text | Let headings wrap inside words when they must (`overflow-wrap`) | 0b |
+| OI-B4 | Product owner, NFR-18 | No person has checked the app with a screen reader | VoiceOver pass by a named person (owner to name) | before M3 |
+| OI-B5 | Product owner | Reviews ran in Chromium only | Nightly run covers Firefox, WebKit and the mobile project; run it by hand once per slice until then | slice 0 |
+| OI-B6 | Product owner | AC-01.2 and AC-01.4 restarts are simulated in integration tests | Restart the real stack once with an Active admin | 0b |

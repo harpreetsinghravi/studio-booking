@@ -1,0 +1,71 @@
+// Direction A "Paper & Slip" (docs/design/ux/tokens.md §1, §2; chosen at A2).
+// Components use ONLY these variables and --mat-sys-* (no hex in components).
+:root {
+  // Spacing: 4px base, 8px rhythm
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --space-7: 48px;
+  --space-8: 64px;
+  --space-9: 96px;
+
+  // Type
+  --font-display: 'Fraunces', 'Iowan Old Style', 'Palatino', Georgia, serif;
+  --font-body: 'Instrument Sans', 'Avenir Next', 'Avenir', 'Segoe UI', sans-serif;
+
+  // Palette
+  --c-bg: #f4ede1; // paper
+  --c-surface: #fbf7f0; // slip white
+  --c-surface-2: #eadfcc; // biscuit
+  --c-ink: #2b221c; // 13.6:1 on bg
+  --c-ink-muted: #5e5148; // 6.6:1 on bg
+  --c-accent: #a8452a; // terracotta: 5.1:1 on bg, white on it 5.9:1
+  --c-on-accent: #ffffff;
+  --c-accent-soft: #e9c9b8;
+  --c-line: #d3c5ae; // decorative hairlines only
+  --c-border-input: #7c6e60; // 4.2:1 on bg (WCAG 1.4.11)
+  --c-ok: #2f5d3a;
+  --c-ok-bg: #dce8d8;
+  --c-warn: #7a5200;
+  --c-warn-bg: #f2e3be;
+  --c-err: #a32a1e;
+  --c-err-bg: #f3d6cf;
+  --c-focus: #1f3a5f;
+  // Slip speckle: radial dots at 7% ink
+  --texture: radial-gradient(rgba(43, 34, 28, 0.07) 1px, transparent 1.4px) 0 0 / 7px 7px;
+
+  // Shape
+  --radius-s: 2px;
+  --radius-m: 4px;
+  --radius-pill: 999px;
+  --app-radius: 8px;
+
+  // Touch and focus (WCAG 2.5.8 needs 24px; 44px for touch)
+  --hit: 44px;
+  --focus-width: 3px;
+  --measure: 66ch;
+  --page-max: 1120px;
+  --app-content-max-width: 1440px;
+  --app-form-max-width: 480px;
+  --app-toolbar-height: 56px;
+
+  // Motion (disabled under prefers-reduced-motion in styles.scss)
+  --dur-fast: 120ms;
+  --dur-base: 220ms;
+  --ease-out: cubic-bezier(0.22, 0.61, 0.36, 1);
+
+  // Status tones: text + glyph + colour, never colour alone (tokens.md §5)
+  --status-neutral-bg: transparent;
+  --status-neutral-fg: var(--c-ink-muted);
+  --status-info-bg: var(--mat-sys-surface-container);
+  --status-info-fg: var(--c-focus);
+  --status-success-bg: var(--c-ok-bg);
+  --status-success-fg: var(--c-ok);
+  --status-warning-bg: var(--c-warn-bg);
+  --status-warning-fg: var(--c-warn);
+  --status-danger-bg: var(--c-err-bg);
+  --status-danger-fg: var(--c-err);
+}

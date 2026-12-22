@@ -1,0 +1,131 @@
+import { HttpClient, HttpRequest, provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { TestBed } from '@angular/core/testing';
+import { client } from '../../api/client.gen';
+import { AuthStore } from './auth-store';
+
+const admin = { id: 'u1', email: 'owner@example.com', name: 'Olu Adeyemi', role: 'ADMIN', status: 'ACTIVE' };
+const path = (url: string) => (r: HttpRequest<unknown>) => r.url.split('?')[0] === url;
+
+describe('AuthStore', () => {
+  let store: AuthStore;
+  let backend: HttpTestingController;
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });
+    client.setConfig({ httpClient: TestBed.inject(HttpClient) });
+    store = TestBed.inject(AuthStore);
+    backend = TestBed.inject(HttpTestingController);
+  });
+
+  afterEach(() => backend.verify());
+
+  async function respond(url: string, body: object | null, status = 200) {
+    await new Promise((resolve) => setTimeout(resolve)); // let the previous await chain issue the request
+    backend.expectOne(path(url)).flush(body, { status, statusText: 'x' });
+  }
+
+  it('restores an existing session at start-up', async () => {
+    const init = store.init();
+    await respond('/api/v1/auth/csrf', null, 204);
+    await respond('/api/v1/auth/me', admin);
+    await init;
+    expect(store.isAuthenticated()).toBe(true);
+    expect(store.hasRole('ADMIN')).toBe(true);
+    expect(store.hasRole('TEACHER')).toBe(false);
+    expect(store.isStaff()).toBe(true);
+    expect(store.homeUrl()).toBe('/office');
+  });
+
+  it('treats a teacher as staff and a customer as not staff', async () => {
+    const init = store.init();
+    await respond('/api/v1/auth/csrf', null, 204);
+    await respond('/api/v1/auth/me', { ...admin, role: 'CUSTOMER' });
+    await init;
+    expect(store.isStaff()).toBe(false);
+    expect(store.homeUrl()).toBe('/');
+  });
+
+  it('treats 401 from /auth/me as signed out', async () => {
+    const init = store.init();
+    await respond('/api/v1/auth/csrf', null, 204);
+    await respond('/api/v1/auth/me', { type: 'about:blank', title: 'Unauthorized', status: 401 }, 401);
+    await init;
+    expect(store.isAuthenticated()).toBe(false);
+    expect(store.homeUrl()).toBe('/');
+  });
+
+  it('signs in, refreshes the CSRF token, and signs out', async () => {
+    const signIn = store.signIn({ email: 'owner@example.com', password: 'secret-password' });
+    await respond('/api/v1/auth/login', admin);
+    await respond('/api/v1/auth/csrf', null, 204);
+    await signIn;
+    expect(store.user()?.name).toBe('Olu Adeyemi');
+
+    const signOut = store.signOut();
+    await respond('/api/v1/auth/logout', null, 204);
+    await respond('/api/v1/auth/csrf', null, 204);
+    await signOut;
+    expect(store.isAuthenticated()).toBe(false);
+  });
+
+  it('is signed in even when the token refresh after sign-in fails (N-4)', async () => {
+    const signIn = store.signIn({ email: 'owner@example.com', password: 'secret-password' });
+    await respond('/api/v1/auth/login', admin);
+    await respond('/api/v1/auth/csrf', { type: 'about:blank', title: 'Error', status: 503 }, 503);
+    await expect(signIn).resolves.toBeUndefined();
+    expect(store.isAuthenticated()).toBe(true);
+  });
+
+  async function signedIn() {
+    const signIn = store.signIn({ email: 'owner@example.com', password: 'secret-password' });
+    await respond('/api/v1/auth/login', admin);
+    await respond('/api/v1/auth/csrf', null, 204);
+    await signIn;
+  }
+
+  async function signOutAnswered(status: number) {
+    const outcome = store.signOut().then(
+      () => 'signed out',
+      () => 'failed',
+    );
+    await respond('/api/v1/auth/logout', { type: 'about:blank', title: 'Error', status }, status);
+    await respond('/api/v1/auth/csrf', null, 204); // refreshed either way, so that a retry has a current token
+    return outcome;
+  }
+
+  it.each([500, 403, 429])('stays signed in and reports the failure when sign-out answers %i', async (status) => {
+    await signedIn();
+    expect(await signOutAnswered(status)).toBe('failed');
+    expect(store.isAuthenticated()).toBe(true);
+  });
+
+  it('treats 401 on sign-out as already signed out', async () => {
+    await signedIn();
+    expect(await signOutAnswered(401)).toBe('signed out');
+    expect(store.isAuthenticated()).toBe(false);
+  });
+
+  it.each([
+    [503, 'error'],
+    [0, 'offline'],
+  ] as const)('does not call a %i on the session check "signed out" (F-12)', async (status, outage) => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const init = store.init();
+    await respond('/api/v1/auth/csrf', null, 204);
+    await new Promise((resolve) => setTimeout(resolve));
+    const request = backend.expectOne(path('/api/v1/auth/me'));
+    if (status === 0) request.error(new ProgressEvent('error'));
+    else request.flush(null, { status, statusText: 'x' });
+    await init;
+    expect(store.outage()).toBe(outage);
+  });
+
+  it('refreshes who is signed in (F-05)', async () => {
+    await signedIn();
+    const refresh = store.refresh();
+    await respond('/api/v1/auth/me', { ...admin, role: 'TEACHER' });
+    await refresh;
+    expect(store.hasRole('TEACHER')).toBe(true);
+  });
+});

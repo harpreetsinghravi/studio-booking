@@ -1,0 +1,5 @@
+# Container runtime behind nginx (TLS terminated there; forward headers make cookies Secure).
+logging:
+  structured:
+    format:
+      console: ecs
