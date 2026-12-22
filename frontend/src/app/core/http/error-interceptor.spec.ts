@@ -12,7 +12,12 @@ describe('errorInterceptor', () => {
   let backend: HttpTestingController;
   let router: Router;
   const notifier = { error: vi.fn(), success: vi.fn(), announce: vi.fn() };
-  const auth = { clear: vi.fn(), isAuthenticated: vi.fn(() => false), isStaff: vi.fn(() => false) };
+  const auth = {
+    clear: vi.fn(),
+    refresh: vi.fn(() => Promise.resolve()),
+    isAuthenticated: vi.fn(() => false),
+    isStaff: vi.fn(() => false),
+  };
 
   beforeEach(() => {
     TestBed.configureTestingModule({
@@ -60,14 +65,22 @@ describe('errorInterceptor', () => {
   });
 
   it('shows the forbidden page on 403 without changing the URL', async () => {
+    auth.isAuthenticated.mockReturnValue(true);
     await fail('/api/v1/admin/staff-accounts', 403, { type: 'x/forbidden', title: 'Forbidden', status: 403 });
     expect(router.navigateByUrl).toHaveBeenCalledWith('/forbidden', { skipLocationChange: true });
   });
 
   it('keeps staff inside the back office shell on 403', async () => {
+    auth.isAuthenticated.mockReturnValue(true);
     auth.isStaff.mockReturnValue(true);
     await fail('/api/v1/admin/staff-accounts', 403, { type: 'x/forbidden', title: 'Forbidden', status: 403 });
     expect(router.navigateByUrl).toHaveBeenCalledWith('/office/forbidden', { skipLocationChange: true });
+  });
+
+  it('re-reads the session on 403, and shows signed out if it has ended meanwhile (F-05)', async () => {
+    await fail('/api/v1/admin/staff-accounts', 403, { type: 'x/forbidden', title: 'Forbidden', status: 403 });
+    expect(auth.refresh).toHaveBeenCalled();
+    expect(router.navigate).toHaveBeenCalledWith(['/signed-out'], { queryParams: { return: '/' } });
   });
 
   it('leaves a missing CSRF token to the caller', async () => {

@@ -1,8 +1,23 @@
+import { inject } from '@angular/core';
 import { Routes } from '@angular/router';
+import { AuthStore } from './core/auth/auth-store';
 import { authGuard, guestGuard, homeGuard, roleGuard, staffGuard } from './core/auth/guards';
 
 /** Routes follow docs/design/ux/navigation.md §1 (back office under /office, `?return=` after sign-in). */
 export const routes: Routes = [
+  {
+    // The session check failed (server down or offline): say so at the requested URL, so that a reload resumes it.
+    path: '**',
+    canMatch: [() => inject(AuthStore).outage() !== null],
+    loadComponent: () => import('./core/layout/public-shell').then((m) => m.PublicShell),
+    children: [
+      {
+        path: '**',
+        title: 'Something went wrong',
+        loadComponent: () => import('./core/pages/unavailable-page').then((m) => m.UnavailablePage),
+      },
+    ],
+  },
   { path: '', pathMatch: 'full', canActivate: [homeGuard], children: [] },
   {
     // Public site: shell G1.

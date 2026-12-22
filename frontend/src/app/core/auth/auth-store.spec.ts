@@ -97,4 +97,27 @@ describe('AuthStore', () => {
     expect(await signOutAnswered(401)).toBe('signed out');
     expect(store.isAuthenticated()).toBe(false);
   });
+
+  it.each([
+    [503, 'error'],
+    [0, 'offline'],
+  ] as const)('does not call a %i on the session check "signed out" (F-12)', async (status, outage) => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const init = store.init();
+    await respond('/api/v1/auth/csrf', null, 204);
+    await new Promise((resolve) => setTimeout(resolve));
+    const request = backend.expectOne(path('/api/v1/auth/me'));
+    if (status === 0) request.error(new ProgressEvent('error'));
+    else request.flush(null, { status, statusText: 'x' });
+    await init;
+    expect(store.outage()).toBe(outage);
+  });
+
+  it('refreshes who is signed in (F-05)', async () => {
+    await signedIn();
+    const refresh = store.refresh();
+    await respond('/api/v1/auth/me', { ...admin, role: 'TEACHER' });
+    await refresh;
+    expect(store.hasRole('TEACHER')).toBe(true);
+  });
 });

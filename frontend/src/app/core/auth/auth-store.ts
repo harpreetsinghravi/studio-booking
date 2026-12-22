@@ -8,6 +8,10 @@ import { ApiError, unwrap } from '../http/api-error';
 export class AuthStore {
   readonly #user = signal<CurrentUser | null>(null);
 
+  readonly #outage = signal<'offline' | 'error' | null>(null);
+
+  /** Set when the start-up session check could not be answered: that is not the same as being signed out. */
+  readonly outage = this.#outage.asReadonly();
   readonly user = this.#user.asReadonly();
   readonly isAuthenticated = computed(() => this.#user() !== null);
   /** Teacher or admin: the back-office area. UX only; the API enforces access (FR-81). */
@@ -31,8 +35,19 @@ export class AuthStore {
     } catch (error) {
       if (!(error instanceof ApiError) || error.status !== 401) {
         console.error('Session check failed', error);
+        this.#outage.set(error instanceof ApiError && error.status === 0 ? 'offline' : 'error');
       }
       this.#user.set(null);
+    }
+  }
+
+  /** Re-reads who is signed in, e.g. after a refusal that suggests the session changed in another tab. */
+  async refresh(): Promise<void> {
+    try {
+      const { data } = await unwrap(getCurrentUser());
+      this.#user.set(data);
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 401) this.#user.set(null);
     }
   }
 
