@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.util.HashMap;
 import java.util.Map;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.client.RestTestClient;
 import tools.jackson.databind.JsonNode;
@@ -65,6 +66,11 @@ public final class ApiSession {
         return send("POST", uri, body);
     }
 
+    /** Any method, for tests that walk the contract. */
+    public Answer exchange(String method, String uri, Object body) {
+        return send(method, uri, body);
+    }
+
     public String cookie(String name) {
         return cookies.get(name);
     }
@@ -78,12 +84,10 @@ public final class ApiSession {
     }
 
     private Answer send(String method, String uri, Object body) {
-        var spec = "GET".equals(method) ? client.get().uri(uri) : client.post().uri(uri);
-        var request = (RestTestClient.RequestHeadersSpec<?>) spec;
+        var spec = client.method(HttpMethod.valueOf(method)).uri(uri);
+        RestTestClient.RequestHeadersSpec<?> request = spec;
         if (body != null) {
-            request = ((RestTestClient.RequestBodySpec) spec)
-                    .contentType(MediaType.APPLICATION_JSON)
-                    .body(body);
+            request = spec.contentType(MediaType.APPLICATION_JSON).body(body);
         }
         for (var cookie : cookies.entrySet()) {
             request = request.cookie(cookie.getKey(), cookie.getValue());
