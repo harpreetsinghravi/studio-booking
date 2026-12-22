@@ -60,6 +60,8 @@ export class StaffListPage {
     const total = this.accounts.value().page.totalElements;
     return `${total} ${total === 1 ? 'person' : 'people'}`;
   });
+  /** Keeps the count line's height while the first page loads (_shared.md G5: no layout shift). */
+  protected readonly countLine = computed(() => (this.isFirstLoad() ? '\u00a0' : this.context()));
   /** AC-03.7: the signed-in admin is the only staff member. */
   protected readonly onlyMe = computed(() => {
     if (!this.accounts.hasValue()) return false;

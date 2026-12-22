@@ -1,4 +1,4 @@
-<app-page-header heading="Staff accounts" [context]="context()">
+<app-page-header heading="Staff accounts" [context]="countLine()">
   <button pageActions matButton="filled" type="button" (click)="invite()">
     <mat-icon aria-hidden="true" fontIcon="person_add" />
     Invite a staff member
@@ -18,7 +18,10 @@
       (retry)="accounts.reload()"
     />
   } @else if (isFirstLoad()) {
-    <div class="skeleton" aria-hidden="true">
+    <div class="skeleton" [class.skeleton-cards]="isCompact()" aria-hidden="true">
+      @if (!isCompact()) {
+        <div class="skeleton-header"></div>
+      }
       @for (row of [1, 2, 3]; track row) {
         <div class="skeleton-row"></div>
       }

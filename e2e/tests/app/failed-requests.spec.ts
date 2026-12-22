@@ -70,6 +70,21 @@ test.describe('failed requests', () => {
     }
   });
 
+  test('the busy announcement is never visible and is cleared afterwards (D2-N1)', async ({ page }) => {
+    const attempts = await stubApi(page, 'POST /auth/login');
+    await page.goto('/sign-in');
+    await page.getByLabel('Email address').fill('owner@example.com');
+    await page.getByLabel('Password', { exact: true }).fill('any password');
+    await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+    await expect.poll(attempts).toBe(1);
+
+    const live = page.locator('.cdk-live-announcer-element');
+    await expect(live).toBeAttached();
+    const box = await live.boundingBox();
+    expect(Math.max(box?.width ?? 0, box?.height ?? 0)).toBeLessThanOrEqual(1);
+    await expect(live).toBeEmpty();
+  });
+
   test('set password: pressing the button again sends the request again (F-02)', async ({ page }) => {
     const attempts = await stubApi(page, 'POST /auth/password-sets');
     await page.goto(`/set-password#token=${'a'.repeat(43)}`);

@@ -9,7 +9,7 @@ type SubmitAction<T> = NonNullable<Extract<Parameters<typeof submit<T>>[1], (...
  * - A failure the server reported without naming a field (offline, 5xx, refusal) is dropped first. Such an error
  *   otherwise stays until a value changes, keeps the form invalid and makes "try again" send nothing. Field errors
  *   stay: that value is still the one the server refused. (The errors are reset by a new model object.)
- * - The busy state is announced (_shared.md G6, WCAG 4.1.3).
+ * - The busy state is announced (_shared.md G6, WCAG 4.1.3) and removed once the request has settled.
  */
 export function injectFormSubmit() {
   const announcer = inject(LiveAnnouncer);
@@ -21,8 +21,13 @@ export function injectFormSubmit() {
   ): Promise<boolean> => {
     model.update((value) => ({ ...value }));
     return submit(form, async (field, detail) => {
-      void announcer.announce(busy, 'polite');
-      return action(field, detail);
+      const announced = announcer.announce(busy, 'polite');
+      try {
+        return await action(field, detail);
+      } finally {
+        // After `announced`: the text is written with a short delay, so clearing sooner could be undone by it.
+        void announced.then(() => announcer.clear());
+      }
     });
   };
 }

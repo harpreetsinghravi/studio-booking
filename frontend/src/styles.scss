@@ -1,4 +1,5 @@
 // Global styles: Direction A "Paper & Slip" (docs/design/ux/tokens.md). Material 3 theme from the brand seeds.
+@use '@angular/cdk' as cdk;
 @use '@angular/material' as mat;
 @use 'material-symbols/outlined';
 @use './styles/fonts';
@@ -23,6 +24,22 @@ html {
     )
   );
   @include brand.brand-overrides;
+
+  // D2-N4: hints and errors 14/20 with normal tracking. D2-N5: 40px buttons (tokens.md §5); public pages use 44px.
+  @include mat.form-field-overrides(
+    (
+      subscript-text-size: 0.875rem,
+      subscript-text-line-height: 1.25rem,
+      subscript-text-tracking: normal,
+    )
+  );
+  @include mat.button-overrides(
+    (
+      filled-container-height: 40px,
+      outlined-container-height: 40px,
+      text-container-height: 40px,
+    )
+  );
 
   // m7: an invalid field stays in the error colour while hovered (M3 default is near-black).
   @include mat.form-field-overrides(
@@ -96,6 +113,10 @@ a {
   }
 }
 
+// D2-N1: LiveAnnouncer's live region. Its styles otherwise arrive only with a CDK overlay or focus trap, so on a plain
+// page the announcement showed as stray text.
+@include cdk.a11y-visually-hidden();
+
 .visually-hidden {
   position: absolute !important;
   width: 1px;
@@ -122,6 +143,12 @@ a {
 // The control inside app-field fills the field.
 app-field mat-form-field {
   width: 100%;
+}
+
+// D2-N4: hint and error line up with the field's edge.
+.mat-mdc-form-field-hint-wrapper.mat-mdc-form-field-hint-wrapper,
+.mat-mdc-form-field-error-wrapper.mat-mdc-form-field-error-wrapper {
+  padding-inline: 0;
 }
 
 // m6: inline errors, 14px/600 in the error colour (the "Error:" prefix is in the text, _shared.md G6).

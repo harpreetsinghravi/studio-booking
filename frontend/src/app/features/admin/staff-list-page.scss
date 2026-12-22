@@ -55,11 +55,35 @@ td.breakable {
   color: var(--mat-sys-on-surface-variant);
 }
 
-.skeleton-row {
-  height: 56px; // final row height: no layout shift
-  margin-bottom: var(--space-1);
-  border-radius: var(--app-radius);
+// Same boxes as the loaded list, so nothing moves when it arrives (G5): 48px header and 56px rows, or cards.
+.skeleton {
+  border: 1px solid var(--mat-sys-outline-variant);
+  border-radius: 12px;
+  overflow: hidden;
+}
+
+.skeleton-header {
+  height: 48px;
   background: var(--mat-sys-surface-container);
+}
+
+.skeleton-row {
+  height: 56px;
+  box-sizing: border-box;
+  border-top: 1px solid var(--mat-sys-outline-variant);
+}
+
+.skeleton-cards {
+  display: grid;
+  gap: var(--space-3);
+  border: 0;
+  border-radius: 0;
+  .skeleton-row {
+    height: 110px;
+    border: 1px solid var(--mat-sys-outline-variant);
+    border-radius: 12px;
+    background: var(--mat-sys-surface-container);
+  }
 }
 
 .only-me {
