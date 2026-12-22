@@ -14,6 +14,12 @@ import { isOutcomeUnknown, readBack } from '../../core/http/outcome';
 
 export const PAGE_SIZE = 50;
 
+export interface Invitation {
+  readonly account: StaffAccount;
+  /** Found by reading back, not answered by the request: it may be an older invitation, perhaps an expired one. */
+  readonly readBack: boolean;
+}
+
 /**
  * Staff accounts (admin, SCR-15). Provided by the page, not the root, so a list never outlives the page that
  * showed it (a signed-out admin's data is gone with the page).
@@ -46,9 +52,10 @@ export class StaffStore {
    * Sends an invitation (72-hour set-password link by email). Throws ApiError: 409 email-in-use, 400 per field, or
    * {@link UnconfirmedChange} when it cannot be told whether the invitation was saved.
    */
-  async invite(body: InviteStaffRequest): Promise<StaffAccount> {
+  async invite(body: InviteStaffRequest): Promise<Invitation> {
     const address = body.email.toLowerCase();
     let account: StaffAccount;
+    let wasReadBack = false;
     try {
       ({ data: account } = await unwrap(inviteStaff({ body })));
     } catch (error) {
@@ -59,13 +66,14 @@ export class StaffStore {
       const found = again ? await this.#findInvitation(body) : await readBack(error, () => this.#findInvitation(body));
       if (!found) throw error;
       account = found;
+      wasReadBack = true;
     }
     this.#unanswered.delete(address);
     this.accounts.reload();
-    return account;
+    return { account, readBack: wasReadBack };
   }
 
-  /** The invitation just made, if it exists: the newest accounts come first, so one page is enough. */
+  /** A matching open invitation, if there is one: the newest accounts come first, so one page is enough. */
   async #findInvitation(body: InviteStaffRequest): Promise<StaffAccount | undefined> {
     const { data } = await unwrap(listStaffAccounts({ query: { page: 0, size: PAGE_SIZE, sort: 'createdAt,desc' } }));
     return data.content.find(

@@ -56,7 +56,7 @@ describe('StaffStore', () => {
       },
       { status: 201, statusText: 'Created' },
     );
-    expect((await invited).status).toBe('INVITED');
+    expect(await invited).toMatchObject({ account: { status: 'INVITED' }, readBack: false });
 
     TestBed.tick();
     backend
@@ -200,7 +200,16 @@ describe('StaffStore', () => {
         const done = store.invite(body);
         await answer(staff, problem(503), 503);
         await answer(find, pageOf([invited]));
-        expect((await done).id).toBe(invited.id);
+        expect(await done).toMatchObject({ account: { id: invited.id }, readBack: true });
+        await reload();
+      });
+
+      it('marks an older matching invitation as read back, never as just sent (N-1)', async () => {
+        const older = { ...invited, id: 'a9', createdAt: '2026-01-05T00:00:00Z' };
+        const done = store.invite(body);
+        await answer(staff, problem(503), 503);
+        await answer(find, pageOf([older]));
+        expect(await done).toMatchObject({ account: { id: 'a9' }, readBack: true });
         await reload();
       });
 
@@ -220,7 +229,7 @@ describe('StaffStore', () => {
         const second = store.invite(body);
         await answer(staff, problem(409), 409);
         await answer(find, pageOf([invited]));
-        expect((await second).id).toBe(invited.id);
+        expect(await second).toMatchObject({ account: { id: invited.id }, readBack: true });
         await reload();
       });
     });

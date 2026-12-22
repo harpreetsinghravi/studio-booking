@@ -27,6 +27,16 @@ describe('Notifier', () => {
     );
   });
 
+  it('keeps a message to act on up for 10 seconds, politely', async () => {
+    notifier.info('Grace already has an invitation');
+    await vi.waitFor(() =>
+      expect(snackBar.open).toHaveBeenCalledWith('Grace already has an invitation', 'Dismiss', {
+        duration: 10000,
+        politeness: 'polite',
+      }),
+    );
+  });
+
   it('shows errors assertively for longer', async () => {
     notifier.error('Can’t reach the server');
     await vi.waitFor(() =>

@@ -15,6 +15,11 @@ export class Notifier {
     void this.#open(message, 5000, 'polite');
   }
 
+  /** Something to read and act on: polite, and up as long as a failure. */
+  info(message: string): void {
+    void this.#open(message, 10000, 'polite');
+  }
+
   /** Non-field failure the user should notice. */
   error(message: string): void {
     void this.#open(message, 10000, 'assertive');

@@ -94,12 +94,19 @@ export class InviteStaffDialog {
     const sent = await this.#submit(this.model, this.inviteForm, 'Sending…', async (fields) => {
       const value = fields().value();
       try {
-        const account = await this.#store.invite({
+        const { account, readBack } = await this.#store.invite({
           name: value.name.trim(),
           email: value.email.trim(),
           role: value.role,
         });
-        this.#notifier.success(`Invitation sent to ${account.email}. The link works for 72 hours.`);
+        // What was read back cannot be dated, so nothing is claimed about when its email left.
+        if (readBack) {
+          this.#notifier.info(
+            `${account.email} already has an invitation. If the email doesn’t arrive, deactivate the account and invite them again.`,
+          );
+        } else {
+          this.#notifier.success(`Invitation sent to ${account.email}. The link works for 72 hours.`);
+        }
         this.#ref.close(account);
         return undefined;
       } catch (error) {

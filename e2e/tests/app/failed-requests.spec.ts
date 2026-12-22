@@ -235,7 +235,8 @@ test.describe('failed requests', () => {
     await dialog.getByRole('button', { name: 'Send invitation' }).click();
 
     await expect(dialog).toBeHidden();
-    await expect(page.getByText('Invitation sent to jo@example.com.')).toBeVisible();
+    await expect(page.getByText('jo@example.com already has an invitation.')).toBeVisible();
+    await expect(page.getByText('Invitation sent')).toHaveCount(0);
     expect(attempts()).toBe(1);
   });
 
