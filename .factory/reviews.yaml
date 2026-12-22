@@ -1,0 +1,9 @@
+# Per-slice review loop: rounds, findings, fixes and verification. Written by core/scripts/review-loop.mjs.
+slices:
+  - slice: 0a
+    author: "a0e3788530b8f54da,a6402dd943a909362,orchestrator"
+    round: 1
+    started: "2026-12-22T16:28:19Z"
+    closed: null
+    skipped_kinds: []
+    findings: []

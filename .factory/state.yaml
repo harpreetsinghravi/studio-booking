@@ -5,11 +5,11 @@ pack: angular-spring-postgres
 track: full
 phase: foundation
 slice: null
-build: unknown
-tests: unknown
+build: pass
+tests: pass
 deployment: none
 blocked_reason: null
-last_gate: null
+last_gate: .factory/reports/gate-security-fast+e2e-20261222T162710Z.md
 history:
   - phase: intake
     at: "2026-12-21T17:55:46Z"
