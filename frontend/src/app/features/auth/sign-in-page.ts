@@ -15,7 +15,7 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
-import { Router } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { AuthStore } from '../../core/auth/auth-store';
 import { safeReturnUrl } from '../../core/auth/guards';
 import { ApiError } from '../../core/http/api-error';
@@ -42,6 +42,7 @@ const SHORT_WAIT_SECONDS = 5;
   selector: 'app-sign-in-page',
   imports: [
     FormField,
+    RouterLink,
     MatFormFieldModule,
     MatInputModule,
     MatButtonModule,
@@ -51,7 +52,7 @@ const SHORT_WAIT_SECONDS = 5;
     Field,
   ],
   templateUrl: './sign-in-page.html',
-  styleUrl: './sign-in-page.scss',
+  styleUrls: ['./auth-card.scss', './sign-in-page.scss'],
 })
 export class SignInPage {
   readonly #auth = inject(AuthStore);

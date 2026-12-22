@@ -68,6 +68,13 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
+// OI-B3: a heading word wider than its column breaks instead of overflowing (320px at 200% text, WCAG 1.4.10).
+h1,
+h2,
+h3 {
+  overflow-wrap: anywhere;
+}
+
 // Visible focus everywhere (WCAG 2.4.7); 3px, offset 3px public (tokens.md §1).
 :focus-visible {
   outline: var(--focus-width) solid var(--app-focus-color, var(--c-focus));

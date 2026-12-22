@@ -1,0 +1,94 @@
+import { Component, ElementRef, Injector, afterNextRender, computed, inject, signal, viewChild } from '@angular/core';
+import { FormField, email, form, maxLength, required } from '@angular/forms/signals';
+import { MatButtonModule } from '@angular/material/button';
+import { MatFormFieldModule } from '@angular/material/form-field';
+import { MatInputModule } from '@angular/material/input';
+import { MatProgressBarModule } from '@angular/material/progress-bar';
+import { Title } from '@angular/platform-browser';
+import { RouterLink } from '@angular/router';
+import { AuthStore } from '../../core/auth/auth-store';
+import { ApiError } from '../../core/http/api-error';
+import { injectSignOut } from '../../core/layout/sign-out';
+import { StudioStore } from '../../core/studio/studio-store';
+import { ErrorSummary } from '../../shared/ui/error-summary/error-summary';
+import { Field } from '../../shared/ui/field/field';
+import { FieldErrors } from '../../shared/util/field-errors';
+import { injectFormSubmit } from '../../shared/util/form-submit';
+import { ForgotPasswordStore } from './forgot-password-store';
+
+const EMAIL_FORMAT = 'Enter an email address in the correct format, like name@example.com';
+const FAILED = 'We couldn’t send the link. Try again in a moment.';
+
+/** SCR-06 forgot password, for customers and staff. */
+@Component({
+  selector: 'app-forgot-password-page',
+  imports: [
+    FormField,
+    RouterLink,
+    MatFormFieldModule,
+    MatInputModule,
+    MatButtonModule,
+    MatProgressBarModule,
+    ErrorSummary,
+    Field,
+  ],
+  templateUrl: './forgot-password-page.html',
+  styleUrls: ['./auth-card.scss', './forgot-password-page.scss'],
+})
+export class ForgotPasswordPage {
+  readonly #store = inject(ForgotPasswordStore);
+  readonly #injector = inject(Injector);
+  readonly #studio = inject(StudioStore);
+  readonly #title = inject(Title);
+  readonly #submit = injectFormSubmit();
+  protected readonly auth = inject(AuthStore);
+  /** Signed in: "Back to sign in" must end that session first, or it returns to it. */
+  protected readonly signOut = injectSignOut();
+
+  protected readonly model = signal({ email: '' });
+  protected readonly resetForm = form(this.model, (path) => {
+    required(path.email, { message: 'Enter your email address' });
+    email(path.email, { message: EMAIL_FORMAT });
+    maxLength(path.email, 254, { message: 'Use 254 characters or fewer' });
+  });
+
+  protected readonly sent = signal(false);
+  protected readonly submitAttempted = signal(false);
+  protected readonly errors = new FieldErrors(this.submitAttempted);
+  protected readonly emailMatcher = this.errors.matcher(this.resetForm.email);
+  protected readonly summaryItems = computed(() =>
+    this.submitAttempted()
+      ? this.errors.summary([['reset-email', this.resetForm.email]], this.resetForm().errors())
+      : [],
+  );
+  private readonly summary = viewChild(ErrorSummary);
+  private readonly confirmation = viewChild<ElementRef<HTMLElement>>('confirmation');
+
+  protected async send(event: Event): Promise<void> {
+    event.preventDefault();
+    if (this.resetForm().submitting()) return;
+    this.submitAttempted.set(true);
+    const succeeded = await this.#submit(this.model, this.resetForm, 'Sending…', async (fields) => {
+      try {
+        await this.#store.requestLink(fields().value().email.trim());
+        return undefined;
+      } catch (error) {
+        if (error instanceof ApiError && error.isCsrfRefusal) await this.auth.refreshCsrfToken();
+        return { kind: 'server', message: refusal(error) };
+      }
+    });
+    const prefix = succeeded ? '' : 'Error: ';
+    this.#title.setTitle(`${prefix}Reset your password | ${this.#studio.name()}`);
+    this.sent.set(succeeded);
+    afterNextRender(() => (succeeded ? this.confirmation()?.nativeElement.focus() : this.summary()?.focus()), {
+      injector: this.#injector,
+    });
+  }
+}
+
+/** 429: the server's own wait when it sends one, otherwise the wording of SCR-06. */
+function refusal(error: unknown): string {
+  if (!(error instanceof ApiError) || error.status !== 429) return FAILED;
+  const minutes = error.retryAfter === undefined ? 15 : Math.max(1, Math.ceil(error.retryAfter / 60));
+  return `Too many requests. Try again in ${minutes} ${minutes === 1 ? 'minute' : 'minutes'}.`;
+}

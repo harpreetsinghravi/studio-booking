@@ -220,4 +220,33 @@ describe('SetPasswordPage', () => {
     await fixture.whenStable();
     expect(auth.signOut).toHaveBeenCalled();
   });
+
+  it('offers a new link when a reset link has expired (AC-06.4)', async () => {
+    purpose.set('RESET_PASSWORD');
+    status.set('EXPIRED');
+    await fixture.whenStable();
+    expect(element.textContent).toContain('Reset links work for 60 minutes.');
+    expect(element.querySelector('a[href="/forgot-password"]')?.textContent?.trim()).toBe('Ask for a new link');
+    expect(document.title).toBe('This link has expired | Fig Street Pottery');
+  });
+
+  it('offers no new link for an expired invitation (DI-12)', async () => {
+    status.set('EXPIRED');
+    await fixture.whenStable();
+    expect(element.querySelector('a[href="/forgot-password"]')).toBeNull();
+  });
+
+  it('offers a new link for a used one (AC-06.5)', async () => {
+    status.set('USED');
+    await fixture.whenStable();
+    expect(element.querySelector('a[href="/forgot-password"]')).not.toBeNull();
+  });
+
+  it('checks the link again when asked', async () => {
+    status.set('unavailable');
+    await fixture.whenStable();
+    store.check.mockClear();
+    element.querySelector<HTMLButtonElement>('section button')?.click();
+    expect(store.check).toHaveBeenCalledWith('tok-123');
+  });
 });

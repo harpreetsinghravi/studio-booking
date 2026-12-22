@@ -52,6 +52,6 @@ export function safeReturnUrl(url: string | undefined | null, fallback = '/'): s
     url.startsWith('/') &&
     !url.startsWith('//') &&
     !url.includes('\\') &&
-    !/^\/(sign-in|set-password)(?:[/?#]|$)/.test(url);
+    !/^\/(sign-in|set-password|forgot-password)(?:[/?#]|$)/.test(url);
   return ok ? url : fallback;
 }

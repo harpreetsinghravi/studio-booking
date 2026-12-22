@@ -32,6 +32,12 @@ export const routes: Routes = [
         loadComponent: () => import('./features/auth/sign-in-page').then((m) => m.SignInPage),
       },
       {
+        // Not guest-only: a dead link on the set-password page leads here, whoever is signed in.
+        path: 'forgot-password',
+        title: 'Reset your password',
+        loadComponent: () => import('./features/auth/forgot-password-page').then((m) => m.ForgotPasswordPage),
+      },
+      {
         // The link token travels in the URL fragment (#token=…), never the query string (C-1, ADR-004).
         path: 'set-password',
         title: 'Set your password',
