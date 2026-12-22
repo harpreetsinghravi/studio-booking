@@ -68,6 +68,30 @@ test.describe('SCR-17 system pages and shells', () => {
     await expect(page).toHaveURL(/\/office\/staff$/);
   });
 
+  // OI-B10: a 0.01 ms transition on every element made a visibility change spread one nested level per frame.
+  test('with reduced motion, the navigation shows a link and its label in the same frame', async ({ page }) => {
+    await signInAsAdmin(page);
+    const early = await page.locator('#office-nav').evaluate(async (nav) => {
+      const link = nav.querySelector('a')!;
+      const label = nav.querySelector('[matlistitemtitle]')!;
+      const frame = () => new Promise((resolve) => requestAnimationFrame(resolve));
+      nav.style.setProperty('visibility', 'hidden', 'important');
+      for (let i = 0; i < 20; i++) await frame();
+      const hidden = getComputedStyle(label).visibility;
+      nav.style.setProperty('visibility', 'visible', 'important');
+      let framesWithoutLabel = 0;
+      for (let i = 0; i < 20; i++) {
+        await frame();
+        if (getComputedStyle(link).visibility === 'visible' && getComputedStyle(label).visibility !== 'visible') {
+          framesWithoutLabel++;
+        }
+      }
+      nav.style.removeProperty('visibility');
+      return { hidden, framesWithoutLabel };
+    });
+    expect(early).toEqual({ hidden: 'hidden', framesWithoutLabel: 0 });
+  });
+
   test('route changes move focus to the page heading', async ({ page }) => {
     await signInAsAdmin(page);
     await page.getByRole('navigation', { name: 'Back office' }).getByRole('link', { name: 'Staff accounts' }).click();

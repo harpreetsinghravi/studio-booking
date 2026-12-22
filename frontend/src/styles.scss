@@ -238,6 +238,9 @@ mat-error {
   *::before,
   *::after {
     animation-duration: 0.01ms !important;
-    transition-duration: 0.01ms !important;
+    // Exactly 0s: with any other value an inherited change (visibility) restarts a transition on every nested element,
+    // so it spreads one level per frame and a link shows before its label.
+    transition-duration: 0s !important;
+    transition-delay: 0s !important;
   }
 }
