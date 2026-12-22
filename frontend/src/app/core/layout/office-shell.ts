@@ -11,6 +11,7 @@ import { AuthStore } from '../auth/auth-store';
 import { StudioStore } from '../studio/studio-store';
 import { focusHeadingOnNavigation } from './focus-heading-on-navigation';
 import { OFFICE_NAV } from './nav-items';
+import { injectSignOut } from './sign-out';
 import { skipToMain } from './skip-to-main';
 
 /** Handset (navigation.md §2): below 860px the side navigation becomes a drawer. */
@@ -54,6 +55,8 @@ export class OfficeShell {
     const user = this.auth.user();
     return user ? `${user.name}, ${ROLE_LABEL[user.role]}` : '';
   });
+  /** DI-04: Sign out is in the toolbar and in the handset drawer. */
+  protected readonly signOut = injectSignOut();
 
   constructor() {
     focusHeadingOnNavigation();
@@ -68,11 +71,5 @@ export class OfficeShell {
 
   protected toggleNav(): void {
     this.navOpen.update((open) => !open);
-  }
-
-  /** DI-04: Sign out is in the toolbar and in the handset drawer. */
-  protected async signOut(): Promise<void> {
-    await this.auth.signOut();
-    await this.#router.navigateByUrl('/sign-in');
   }
 }

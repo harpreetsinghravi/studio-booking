@@ -43,13 +43,25 @@ export class AuthStore {
     await unwrap(getCsrfToken()); // the token rotates on authentication
   }
 
+  /**
+   * Ends the session. The local state is cleared only when the server confirms it is over (2xx, or 401: there was no
+   * session left). Otherwise throws: the session cookie still works, so the person must stay visibly signed in.
+   */
   async signOut(): Promise<void> {
     try {
       await unwrap(logout());
-    } finally {
-      this.#user.set(null);
-      await unwrap(getCsrfToken()).catch(() => undefined);
+    } catch (error) {
+      if (!(error instanceof ApiError) || error.status !== 401) {
+        await this.#refreshCsrfToken(); // a stale token is one cause: the next attempt then succeeds
+        throw error;
+      }
     }
+    this.#user.set(null);
+    await this.#refreshCsrfToken();
+  }
+
+  async #refreshCsrfToken(): Promise<void> {
+    await unwrap(getCsrfToken()).catch(() => undefined);
   }
 
   /** Local reset after the server reports the session has ended. */

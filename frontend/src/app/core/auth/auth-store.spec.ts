@@ -69,16 +69,32 @@ describe('AuthStore', () => {
     expect(store.isAuthenticated()).toBe(false);
   });
 
-  it('ends the local session even when sign-out fails', async () => {
+  async function signedIn() {
     const signIn = store.signIn({ email: 'owner@example.com', password: 'secret-password' });
     await respond('/api/v1/auth/login', admin);
     await respond('/api/v1/auth/csrf', null, 204);
     await signIn;
+  }
 
-    const signOut = store.signOut().catch(() => 'failed');
-    await respond('/api/v1/auth/logout', { type: 'about:blank', title: 'Error', status: 500 }, 500);
-    await respond('/api/v1/auth/csrf', null, 204);
-    await signOut;
+  async function signOutAnswered(status: number) {
+    const outcome = store.signOut().then(
+      () => 'signed out',
+      () => 'failed',
+    );
+    await respond('/api/v1/auth/logout', { type: 'about:blank', title: 'Error', status }, status);
+    await respond('/api/v1/auth/csrf', null, 204); // refreshed either way, so that a retry has a current token
+    return outcome;
+  }
+
+  it.each([500, 403, 429])('stays signed in and reports the failure when sign-out answers %i', async (status) => {
+    await signedIn();
+    expect(await signOutAnswered(status)).toBe('failed');
+    expect(store.isAuthenticated()).toBe(true);
+  });
+
+  it('treats 401 on sign-out as already signed out', async () => {
+    await signedIn();
+    expect(await signOutAnswered(401)).toBe('signed out');
     expect(store.isAuthenticated()).toBe(false);
   });
 });

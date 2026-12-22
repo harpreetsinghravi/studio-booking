@@ -2,11 +2,13 @@ import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { AuthStore } from '../auth/auth-store';
+import { Notifier } from '../notifications/notifier';
 import { StudioStore } from '../studio/studio-store';
 import { OfficeShell } from './office-shell';
 import { OFFICE_NAV } from './nav-items';
 import { PublicShell } from './public-shell';
 import { ShellState } from './shell-state';
+import { SIGN_OUT_FAILED } from './sign-out';
 
 const studio = {
   name: 'Fig Street Pottery',
@@ -145,5 +147,23 @@ describe('OfficeShell (G2)', () => {
     expect(root.querySelector('main#main-content')).not.toBeNull();
     expect(followSkipLink(root)).toBe(false);
     expect(document.activeElement?.id).toBe('main-content');
+  });
+});
+
+describe('Sign out fails (m-7)', () => {
+  it.each([
+    ['public', PublicShell, 'nav button'],
+    ['back-office', OfficeShell, 'header button.toolbar-button'],
+  ] as const)('the %s shell says so and stays on the page', async (_name, shell, selector) => {
+    const auth = setup({ name: 'Mira Chen', role: 'TEACHER' });
+    auth.signOut.mockRejectedValue(new Error('offline'));
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+    const notify = vi.spyOn(TestBed.inject(Notifier), 'error').mockImplementation(() => undefined);
+    const fixture = TestBed.createComponent<unknown>(shell);
+    await fixture.whenStable();
+    (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(selector)?.click();
+    await fixture.whenStable();
+    expect(notify).toHaveBeenCalledWith(SIGN_OUT_FAILED);
+    expect(navigate).not.toHaveBeenCalled();
   });
 });

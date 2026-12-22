@@ -6,8 +6,8 @@ import { AuthStore } from '../auth/auth-store';
 import { Notifier } from '../notifications/notifier';
 import { toProblem } from './api-error';
 
-/** Auth endpoints handle their own 401s (sign-in errors, start-up session check). */
-const SELF_HANDLED = ['/api/v1/auth/login', '/api/v1/auth/me', '/api/v1/auth/csrf'];
+/** Auth endpoints handle their own errors (sign-in and sign-out refusals, start-up session check). */
+const SELF_HANDLED = ['/api/v1/auth/login', '/api/v1/auth/logout', '/api/v1/auth/me', '/api/v1/auth/csrf'];
 
 /**
  * Cross-cutting HTTP error handling:
