@@ -14,6 +14,7 @@ import { ErrorSummary } from '../../shared/ui/error-summary/error-summary';
 import { Field } from '../../shared/ui/field/field';
 import { FieldErrors } from '../../shared/util/field-errors';
 import { injectFormSubmit } from '../../shared/util/form-submit';
+import { telHref } from '../../shared/util/tel-href';
 import { ForgotPasswordStore } from './forgot-password-store';
 
 const EMAIL_FORMAT = 'Enter an email address in the correct format, like name@example.com';
@@ -44,6 +45,8 @@ export class ForgotPasswordPage {
   protected readonly auth = inject(AuthStore);
   /** Signed in: "Back to sign in" must end that session first, or it returns to it. */
   protected readonly signOut = injectSignOut();
+  protected readonly studioPhone = computed(() => this.#studio.details()?.phone);
+  protected readonly telHref = telHref;
 
   protected readonly model = signal({ email: '' });
   protected readonly resetForm = form(this.model, (path) => {
@@ -63,6 +66,14 @@ export class ForgotPasswordPage {
   );
   private readonly summary = viewChild(ErrorSummary);
   private readonly confirmation = viewChild<ElementRef<HTMLElement>>('confirmation');
+  private readonly emailInput = viewChild<ElementRef<HTMLInputElement>>('emailInput');
+
+  /** Back to the form, with the address still there to be checked. */
+  protected tryAgain(): void {
+    this.submitAttempted.set(false);
+    this.sent.set(false);
+    afterNextRender(() => this.emailInput()?.nativeElement.focus(), { injector: this.#injector });
+  }
 
   protected async send(event: Event): Promise<void> {
     event.preventDefault();

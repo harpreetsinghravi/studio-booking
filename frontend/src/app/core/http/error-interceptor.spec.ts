@@ -89,9 +89,9 @@ describe('errorInterceptor', () => {
   });
 
   it('notifies with the support reference when a change fails with 5xx', async () => {
-    const request = firstValueFrom(http.post('/api/v1/admin/staff-accounts', {}));
+    const request = firstValueFrom(http.post('/api/v1/admin/classes', {}));
     backend
-      .expectOne('/api/v1/admin/staff-accounts')
+      .expectOne('/api/v1/admin/classes')
       .flush(
         { type: 'about:blank', title: 'Error', status: 500, correlationId: 'abc-123' },
         { status: 500, statusText: 'x' },
@@ -113,6 +113,9 @@ describe('errorInterceptor', () => {
 
   it.each([
     ['POST', '/api/v1/auth/password-resets'],
+    ['POST', '/api/v1/auth/password-sets'],
+    ['POST', '/api/v1/auth/link-checks'],
+    ['POST', '/api/v1/admin/staff-accounts'],
     ['PUT', '/api/v1/admin/staff-accounts/a2/role'],
     ['POST', '/api/v1/admin/staff-accounts/a2/deactivate'],
   ])('leaves the message to the caller for %s %s, so there is only one', async (method, url) => {

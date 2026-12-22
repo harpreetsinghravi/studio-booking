@@ -40,6 +40,7 @@ const HEADINGS: Readonly<Partial<Record<LinkStatus, string>>> = {
   SUPERSEDED: 'This link has been replaced',
   INVALID: 'This link isn’t valid',
   unavailable: 'We couldn’t check your link',
+  'maybe-saved': 'Your password may already be changed',
 };
 
 /**
@@ -68,6 +69,7 @@ export class SetPasswordPage {
   readonly #injector = inject(Injector);
   readonly #studio = inject(StudioStore);
   readonly #submit = injectFormSubmit();
+  #left = false;
   readonly #title = inject(Title);
   protected readonly auth = inject(AuthStore);
   /** Signed in as someone else: "Sign in" must end that session first, or it returns to it. */
@@ -131,14 +133,20 @@ export class SetPasswordPage {
     });
     // Staff links get a plain header (studio name only); customer links keep the site header.
     effect(() => this.#shell.setPlainHeader(this.#store.purpose() !== 'RESET_PASSWORD'));
-    inject(DestroyRef).onDestroy(() => this.#shell.setPlainHeader(false));
+    inject(DestroyRef).onDestroy(() => {
+      this.#left = true;
+      this.#shell.setPlainHeader(false);
+    });
     // The title is the h1, whatever the link turned out to be (WCAG 2.4.2). A failed save adds "Error: " below.
     effect(() => this.#title.setTitle(`${this.heading()} | ${this.#studio.name()}`));
   }
 
-  protected checkAgain(): void {
-    void this.#store.check(this.#token());
+  /** The pressed button goes: focus the heading while checking, and again for what the check found (WCAG 2.4.3). */
+  protected async checkAgain(): Promise<void> {
+    const checked = this.#store.check(this.#token());
     this.#focusHeading();
+    await checked;
+    if (!this.#left) this.#focusHeading();
   }
 
   #focusHeading(): void {
@@ -147,6 +155,7 @@ export class SetPasswordPage {
 
   protected async save(event: Event): Promise<void> {
     event.preventDefault();
+    if (this.passwordForm().submitting()) return;
     this.submitAttempted.set(true);
     const token = this.#token();
     if (!token) return;
@@ -165,7 +174,12 @@ export class SetPasswordPage {
     });
     if (this.status() !== 'VALID') {
       // A reset ends every session of that account, possibly this browser's: the header must say so (AC-06.3).
-      if (this.status() === 'done' && !this.isStaffLink() && this.auth.isAuthenticated()) void this.auth.refresh();
+      if (
+        (this.status() === 'done' || this.status() === 'maybe-saved') &&
+        !this.isStaffLink() &&
+        this.auth.isAuthenticated()
+      )
+        void this.auth.refresh();
       // Saved, or the link stopped working meanwhile: the page content changed, so focus its heading.
       this.#focusHeading();
     } else if (!saved) {

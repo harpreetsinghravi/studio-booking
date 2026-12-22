@@ -113,7 +113,7 @@ export class SignInPage {
 
   protected async signIn(event: Event): Promise<void> {
     event.preventDefault();
-    if (this.locked()) return;
+    if (this.locked() || this.signInForm().submitting()) return;
     this.submitAttempted.set(true);
     const succeeded = await this.#submit(this.model, this.signInForm, 'Signing in…', async (fields) => {
       try {

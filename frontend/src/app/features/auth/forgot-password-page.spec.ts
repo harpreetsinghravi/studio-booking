@@ -23,7 +23,10 @@ describe('ForgotPasswordPage', () => {
         provideRouter([]),
         { provide: ForgotPasswordStore, useValue: store },
         { provide: AuthStore, useValue: auth },
-        { provide: StudioStore, useValue: { name: signal('Fig Street Pottery') } },
+        {
+          provide: StudioStore,
+          useValue: { name: signal('Fig Street Pottery'), details: signal({ phone: '(212) 555-0147' }) },
+        },
       ],
     });
     fixture = TestBed.createComponent(ForgotPasswordPage);
@@ -60,11 +63,31 @@ describe('ForgotPasswordPage', () => {
     expect(document.title).toBe('Reset your password | Fig Street Pottery');
   });
 
+  it('offers another try and the studio phone when nothing arrives', async () => {
+    store.requestLink.mockResolvedValue(undefined);
+    await fill('ana@exmaple.com');
+    await send();
+    const help = element.querySelector('.still-nothing');
+    expect(help?.textContent?.replace(/\s+/g, ' ').trim()).toBe(
+      'Still nothing? Check the address and try again, or call the studio on (212) 555-0147.',
+    );
+    expect(help?.querySelector('a')?.getAttribute('href')).toBe('tel:2125550147');
+    help?.querySelector('button')?.click();
+    await fixture.whenStable();
+    expect(element.querySelector<HTMLInputElement>('#reset-email')?.value).toBe('ana@exmaple.com');
+    expect(summary()).toBe('');
+  });
+
   it('sends one request however often it is pressed while sending', async () => {
     let release = (): void => undefined;
     store.requestLink.mockReturnValue(new Promise<void>((resolve) => (release = resolve)));
     await fill('ana@example.com');
     click();
+    fixture.detectChanges();
+    // A-03: busy, but still focusable.
+    const button = element.querySelector<HTMLButtonElement>('button[type=submit]');
+    expect(button?.disabled).toBe(false);
+    expect(button?.getAttribute('aria-disabled')).toBe('true');
     click();
     element.querySelector('form')?.requestSubmit();
     release();

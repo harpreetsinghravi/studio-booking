@@ -13,7 +13,8 @@ const SELF_HANDLED = ['/api/v1/auth/login', '/api/v1/auth/logout', '/api/v1/auth
  * Changes whose page or dialog reports a network or server failure itself (after checking what happened), so no
  * second, global message is shown. 401 and 403 are still handled here.
  */
-const OWN_FAILURE = /^\/api\/v1\/(auth\/password-resets|admin\/staff-accounts\/[^/]+\/(role|deactivate))$/;
+const OWN_FAILURE =
+  /^\/api\/v1\/(auth\/(password-resets|password-sets|link-checks)|admin\/staff-accounts(\/[^/]+\/(role|deactivate))?)$/;
 
 /**
  * Cross-cutting HTTP error handling:

@@ -125,24 +125,29 @@ describe('SignInPage', () => {
     expect(auth.signIn).toHaveBeenCalledTimes(1);
   });
 
+  /** Disabled to the user, still focusable (A-03): aria-disabled, not the disabled attribute. */
+  const isDisabled = () => submitButton()?.getAttribute('aria-disabled') === 'true';
+
   it('keeps submit disabled for the locked address until the lock ends, and lifts it for another address', async () => {
     const retryAt = new Date(Date.now() + 600).toISOString();
     auth.signIn.mockRejectedValue(new ApiError(423, problem(423, { retryAt })));
     await fill('Mira@example.com', 'the right password!!');
     await submit();
-    expect(submitButton()?.disabled).toBe(true);
+    expect(isDisabled()).toBe(true);
+    submitButton()?.click(); // focusable, but a press sends nothing
+    expect(auth.signIn).toHaveBeenCalledTimes(1);
 
     const [emailInput] = await loader.getAllHarnesses(MatInputHarness);
     await emailInput.setValue('olu@example.com');
     await fixture.whenStable();
-    expect(submitButton()?.disabled).toBe(false);
+    expect(isDisabled()).toBe(false);
 
     await emailInput.setValue(' mira@example.com ');
     await fixture.whenStable();
-    expect(submitButton()?.disabled).toBe(true);
+    expect(isDisabled()).toBe(true);
 
     // The timer lifts the lock at retryAt without any countdown.
-    await vi.waitFor(() => expect(submitButton()?.disabled).toBe(false), { timeout: 3000 });
+    await vi.waitFor(() => expect(isDisabled()).toBe(false), { timeout: 3000 });
   });
 
   it('says so when the connection is rate limited', async () => {
