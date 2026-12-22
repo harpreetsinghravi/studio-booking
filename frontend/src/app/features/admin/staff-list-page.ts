@@ -58,6 +58,7 @@ export class StaffListPage {
   readonly #notifier = inject(Notifier);
   readonly #auth = inject(AuthStore);
   readonly #injector = inject(Injector);
+  readonly #host = inject<ElementRef<HTMLElement>>(ElementRef);
   /** The table or, on handsets, the card list. */
   private readonly list = viewChild<unknown, ElementRef<HTMLElement>>('list', { read: ElementRef });
 
@@ -73,10 +74,28 @@ export class StaffListPage {
 
   protected readonly isFirstLoad = computed(() => this.accounts.isLoading() && !this.accounts.hasValue());
   protected readonly errorReference = computed(() => toProblem(this.accounts.error())?.correlationId);
+  /**
+   * The API cannot sort by status, so deactivated people are moved last (and counted apart) only when the whole list
+   * is on this page. With more pages the server's order and total are shown as they are.
+   */
+  readonly #isWholeList = computed(() => this.accounts.hasValue() && this.accounts.value().page.totalPages <= 1);
+  protected readonly rows = computed(() => {
+    if (!this.accounts.hasValue()) return [];
+    const { content } = this.accounts.value();
+    return this.#isWholeList()
+      ? [...content].sort((a, b) => Number(isDeactivated(a)) - Number(isDeactivated(b)))
+      : content;
+  });
+  readonly #deactivatedCount = computed(() => (this.#isWholeList() ? this.rows().filter(isDeactivated).length : 0));
+  protected readonly caption = computed(() =>
+    this.#deactivatedCount() > 0 ? 'Staff accounts, by name, deactivated last' : 'Staff accounts, by name',
+  );
   protected readonly context = computed(() => {
     if (!this.accounts.hasValue()) return undefined;
-    const total = this.accounts.value().page.totalElements;
-    return `${total} ${total === 1 ? 'person' : 'people'}`;
+    const deactivated = this.#deactivatedCount();
+    const people = this.accounts.value().page.totalElements - deactivated;
+    const count = `${people} ${people === 1 ? 'person' : 'people'}`;
+    return deactivated > 0 ? `${count}, ${deactivated} deactivated` : count;
   });
   /** Keeps the count line's height while the first page loads (_shared.md G5: no layout shift). */
   protected readonly countLine = computed(() => (this.isFirstLoad() ? '\u00a0' : this.context()));
@@ -108,7 +127,7 @@ export class StaffListPage {
 
   /** Never your own account (FR-78); a deactivated one has nothing left to deactivate. */
   protected canDeactivate(account: StaffAccount): boolean {
-    return account.status !== 'DEACTIVATED' && !this.isMe(account);
+    return !isDeactivated(account) && !this.isMe(account);
   }
 
   protected trackById(_index: number, account: StaffAccount): string {
@@ -157,7 +176,17 @@ export class StaffListPage {
     });
   }
 
+  /** The retry button goes while loading: the page heading stays (WCAG 2.4.3). */
+  protected retry(): void {
+    this.accounts.reload();
+    this.#host.nativeElement.querySelector<HTMLElement>('h1')?.focus();
+  }
+
   protected changePage(event: PageEvent): void {
     this.#store.page.set(event.pageIndex);
   }
+}
+
+function isDeactivated(account: StaffAccount): boolean {
+  return account.status === 'DEACTIVATED';
 }

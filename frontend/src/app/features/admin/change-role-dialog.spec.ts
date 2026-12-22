@@ -82,7 +82,11 @@ describe('ChangeRoleDialog', () => {
     await open();
     expect(await (await loader.getHarness(MatRadioGroupHarness)).getCheckedValue()).toBe('TEACHER');
     await choose('Admin');
-    expect(element.textContent).toContain('Mira Chen will be able to manage staff accounts');
+    expect(element.textContent).toContain(
+      'Mira Chen will be able to manage staff accounts the next time they open a page.',
+    );
+    await choose('Teacher');
+    expect(element.textContent).toContain('Current role: Teacher. Admins can also manage staff accounts.');
   });
 
   it('saves with the ETag of the version shown (AC-05.1)', async () => {
@@ -90,7 +94,7 @@ describe('ChangeRoleDialog', () => {
     store.changeRole.mockResolvedValue({ ...account, role: 'ADMIN' });
     await choose('Admin');
     await save();
-    expect(store.changeRole).toHaveBeenCalledWith('a2', 'ADMIN', '"3"');
+    expect(store.changeRole).toHaveBeenCalledWith(account, 'ADMIN', '"3"', false);
     expect(store.apply).toHaveBeenCalled();
     expect(notifier.success).toHaveBeenCalledWith('Mira Chen is now an admin.');
   });
@@ -108,6 +112,8 @@ describe('ChangeRoleDialog', () => {
     await choose('Teacher');
     await save();
     expect(summary()).toContain('You’re the only admin. Make someone else an admin first.');
+    // Nothing under the refusal says that saving this choice would work.
+    expect(element.querySelector('#change-role-consequence')?.textContent?.trim()).toBe('');
     await save();
     expect(store.changeRole).toHaveBeenCalledTimes(2);
   });

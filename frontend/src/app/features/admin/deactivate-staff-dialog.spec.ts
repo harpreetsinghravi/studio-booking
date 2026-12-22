@@ -7,7 +7,8 @@ import { AuthStore } from '../../core/auth/auth-store';
 import { ApiError } from '../../core/http/api-error';
 import { Notifier } from '../../core/notifications/notifier';
 import { DeactivateStaffDialog } from './deactivate-staff-dialog';
-import { StaffStore, UnconfirmedChange } from './staff-store';
+import { UnconfirmedChange } from '../../core/http/outcome';
+import { StaffStore } from './staff-store';
 
 const mira: StaffAccount = {
   id: 'a2',
@@ -78,9 +79,8 @@ describe('DeactivateStaffDialog', () => {
   });
 
   it.each([
-    [refused(422, 'teaches-upcoming-classes', { upcomingClassCount: 1 }), 'Mira Chen teaches 1 upcoming class.'],
-    [refused(422, 'teaches-upcoming-classes', { upcomingClassCount: 3 }), 'Reassign or cancel them first.'],
     [refused(422, 'self-deactivation'), 'You can’t deactivate yourself while you’re the only admin.'],
+    [refused(422, 'last-admin'), 'Mira Chen is the only admin. Make someone else an admin first.'],
     [refused(503, 'x'), 'Mira Chen was not deactivated. Nothing changed. Try again.'],
     [new UnconfirmedChange(), 'We couldn’t confirm whether Mira Chen was deactivated.'],
   ])('shows why nothing was done and stays open (%#)', async (error, text) => {
@@ -90,6 +90,20 @@ describe('DeactivateStaffDialog', () => {
     expect(ref.close).not.toHaveBeenCalled();
     await press(); // pressing again sends again
     expect(store.deactivate).toHaveBeenCalledTimes(2);
+  });
+
+  it.each([
+    [1, 'Mira Chen teaches 1 upcoming class. Reassign or cancel it first.'],
+    [3, 'Mira Chen teaches 3 upcoming classes. Reassign or cancel them first.'],
+  ])('leaves only the reason and "Close" for %i upcoming classes (AC-04.3)', async (upcomingClassCount, text) => {
+    store.deactivate.mockRejectedValue(refused(422, 'teaches-upcoming-classes', { upcomingClassCount }));
+    await press();
+    expect(note()).toContain(text);
+    expect(element.querySelector('.consequence')).toBeNull();
+    expect([...element.querySelectorAll('mat-dialog-actions button')].map((b) => b.textContent?.trim())).toEqual([
+      'Close',
+    ]);
+    expect(ref.close).not.toHaveBeenCalled();
   });
 
   it('gets a new token after a CSRF refusal', async () => {

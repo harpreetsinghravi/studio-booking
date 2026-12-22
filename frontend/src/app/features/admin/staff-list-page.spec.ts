@@ -82,6 +82,31 @@ describe('StaffListPage', () => {
     expect(element.querySelector('.only-me button')?.textContent).toContain('Invite a staff member');
   });
 
+  const staffWithOneGone = () =>
+    page([
+      account({ id: 'a3', name: 'Ana Gone', email: null, status: 'DEACTIVATED', role: 'TEACHER' }),
+      account({ id: 'a2', name: 'Mira Chen', role: 'TEACHER' }),
+      account({}),
+    ]);
+  const shownNames = (element: HTMLElement) =>
+    [...element.querySelectorAll('tr[mat-row] .name')].map((name) => name.textContent?.trim());
+
+  it('lists deactivated people last and counts them apart', async () => {
+    const { element } = await render(fakeResource(staffWithOneGone()));
+    expect(shownNames(element)).toEqual(['Mira Chen', 'Olu Adeyemi', 'Ana Gone']);
+    expect(element.textContent).toContain('2 people, 1 deactivated');
+  });
+
+  it('keeps the server’s order and total when the page is not the whole list', async () => {
+    const result = staffWithOneGone();
+    const { element } = await render(
+      fakeResource({ ...result, page: { ...result.page, totalElements: 60, totalPages: 2 } }),
+    );
+    expect(shownNames(element)).toEqual(['Ana Gone', 'Mira Chen', 'Olu Adeyemi']);
+    expect(element.textContent).toContain('60 people');
+    expect(element.textContent).not.toContain('60 people,');
+  });
+
   it('shows "—" for a missing email (deactivated accounts erase it)', async () => {
     const { element } = await render(
       fakeResource(

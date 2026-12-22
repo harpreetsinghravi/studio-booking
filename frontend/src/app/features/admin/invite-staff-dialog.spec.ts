@@ -9,6 +9,7 @@ import { MatRadioGroupHarness } from '@angular/material/radio/testing';
 import type { ProblemDetail } from '../../api/types.gen';
 import { AuthStore } from '../../core/auth/auth-store';
 import { ApiError } from '../../core/http/api-error';
+import { UnconfirmedChange } from '../../core/http/outcome';
 import { Notifier } from '../../core/notifications/notifier';
 import { InviteStaffDialog } from './invite-staff-dialog';
 import { StaffStore } from './staff-store';
@@ -21,7 +22,7 @@ const problem = (status: number, extra: Partial<ProblemDetail> = {}): ProblemDet
 });
 
 describe('InviteStaffDialog', () => {
-  const store = { invite: vi.fn() };
+  const store = { invite: vi.fn(), accounts: { reload: vi.fn() } };
   const ref = { close: vi.fn() };
   const notifier = { success: vi.fn(), error: vi.fn() };
   const auth = { refreshCsrfToken: vi.fn().mockResolvedValue(undefined) };
@@ -113,6 +114,31 @@ describe('InviteStaffDialog', () => {
     await send();
     expect(summary()).toContain('We couldn’t send the invitation. Nothing was saved. Try again.');
     expect(ref.close).not.toHaveBeenCalled();
+  });
+
+  it('does not claim that nothing was saved when it cannot tell (E-03)', async () => {
+    store.invite.mockRejectedValue(new UnconfirmedChange());
+    await fill('Mira Chen', 'mira@example.com');
+    await send();
+    expect(summary()).toContain(
+      'We couldn’t confirm whether the invitation to mira@example.com was sent. Check the list before you try again.',
+    );
+    expect(summary()).not.toContain('Nothing was saved');
+    expect(store.accounts.reload).toHaveBeenCalled();
+    expect(ref.close).not.toHaveBeenCalled();
+  });
+
+  it('keeps the busy button focusable and ignores a second press (A-03)', async () => {
+    store.invite.mockReturnValue(new Promise(() => undefined));
+    await fill('Mira Chen', 'mira@example.com');
+    const button = element.querySelector<HTMLButtonElement>('button[type=submit]') as HTMLButtonElement;
+    button.click();
+    await new Promise((resolve) => setTimeout(resolve));
+    fixture.detectChanges();
+    expect(button.disabled).toBe(false);
+    expect(button.getAttribute('aria-disabled')).toBe('true');
+    button.click();
+    expect(store.invite).toHaveBeenCalledTimes(1);
   });
 
   it('sends the invitation again after a failed request, without any edit (F-02)', async () => {

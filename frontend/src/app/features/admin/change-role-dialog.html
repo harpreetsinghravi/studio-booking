@@ -9,7 +9,7 @@
       <app-error-state
         heading="We couldn’t load this account"
         message="Nothing has changed. Try again."
-        (retry)="account.reload()"
+        (retry)="retry()"
       />
     } @else if (deactivated()) {
       <p role="status">{{ name }} has been deactivated, so their role can’t be changed.</p>
@@ -43,6 +43,7 @@
         matButton="filled"
         type="submit"
         [disabled]="!current() || account.isLoading() || roleForm().submitting()"
+        disabledInteractive
       >
         {{ roleForm().submitting() ? 'Saving…' : 'Save role' }}
       </button>

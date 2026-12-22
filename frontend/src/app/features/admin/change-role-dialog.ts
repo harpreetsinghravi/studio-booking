@@ -21,12 +21,13 @@ import { Router } from '@angular/router';
 import type { StaffAccount, StaffRole } from '../../api/types.gen';
 import { AuthStore } from '../../core/auth/auth-store';
 import { ApiError } from '../../core/http/api-error';
+import { UnconfirmedChange } from '../../core/http/outcome';
 import { Notifier } from '../../core/notifications/notifier';
 import { ErrorState } from '../../shared/ui/error-state/error-state';
 import { ErrorSummary } from '../../shared/ui/error-summary/error-summary';
 import { injectFormSubmit } from '../../shared/util/form-submit';
 import { ROLE_LABELS } from './staff-display';
-import { StaffStore, UnconfirmedChange } from './staff-store';
+import { StaffStore } from './staff-store';
 
 export interface ChangeRoleData {
   readonly account: StaffAccount;
@@ -74,10 +75,17 @@ export class ChangeRoleDialog {
   /** Follows the account: a newer version replaces the choice, so that it is made against what is shown. */
   protected readonly model = linkedSignal(() => ({ role: this.current()?.role ?? this.data.account.role }));
   protected readonly roleForm = form(this.model);
+  /** The role whose saving was refused because it would leave no admin. */
+  readonly #refusedAsLastAdmin = signal<StaffRole | null>(null);
   protected readonly consequence = computed(() => {
     const role = this.model().role;
-    if (role === this.current()?.role) return `${this.isSelf ? 'You are' : `${this.name} is`} ${article(role)} now.`;
-    if (role === 'ADMIN') return `${this.name} will be able to manage staff accounts, from their next page.`;
+    const current = this.current()?.role;
+    // Under that refusal, what the choice "will" do would contradict it.
+    if (role === this.#refusedAsLastAdmin()) return '';
+    if (current && role === current) {
+      return `Current role: ${ROLE_LABELS[current]}. Admins can also manage staff accounts.`;
+    }
+    if (role === 'ADMIN') return `${this.name} will be able to manage staff accounts the next time they open a page.`;
     return this.isSelf
       ? 'You will no longer be able to manage staff accounts, and you will leave this page.'
       : `${this.name} will no longer be able to manage staff accounts.`;
@@ -109,6 +117,12 @@ export class ChangeRoleDialog {
     });
   }
 
+  /** The retry button goes while loading: keep focus on a button that stays (WCAG 2.4.3). */
+  protected retry(): void {
+    this.dismiss()?.nativeElement.focus();
+    this.account.reload();
+  }
+
   protected async save(event: Event): Promise<void> {
     event.preventDefault();
     const current = this.current();
@@ -119,12 +133,11 @@ export class ChangeRoleDialog {
       this.#ref.close();
       return;
     }
-    // The pressed button is about to be disabled, which would drop focus out of the dialog.
-    this.dismiss()?.nativeElement.focus();
     this.refusal.set(null);
+    this.#refusedAsLastAdmin.set(null);
     await this.#submit(this.model, this.roleForm, 'Saving…', async () => {
       try {
-        await this.#done(await this.#store.changeRole(current.id, role, etag));
+        await this.#done(await this.#store.changeRole(current, role, etag, this.isSelf));
       } catch (error) {
         const message = await this.#failure(error, role);
         if (message === null) return undefined;
@@ -153,8 +166,11 @@ export class ChangeRoleDialog {
   /** The message for a change that was not made, or null when a system page takes over. */
   async #failure(error: unknown, role: StaffRole): Promise<string | null> {
     if (error instanceof UnconfirmedChange) {
-      this.account.reload();
-      this.#store.accounts.reload();
+      // Your own role may be gone: reading staff data again would be refused and replace this page.
+      if (!this.isSelf) {
+        this.account.reload();
+        this.#store.accounts.reload();
+      }
       return `We couldn’t confirm whether ${this.name} is now ${article(role)}. Check the role before you try again.`;
     }
     if (!(error instanceof ApiError)) throw error;
@@ -171,6 +187,7 @@ export class ChangeRoleDialog {
       this.#store.accounts.reload();
       return 'This account no longer exists. Nothing was saved.';
     } else if (error.problem?.type.endsWith('last-admin')) {
+      this.#refusedAsLastAdmin.set(role);
       return this.isSelf
         ? 'You’re the only admin. Make someone else an admin first.'
         : `${this.name} is the only admin. Make someone else an admin first.`;

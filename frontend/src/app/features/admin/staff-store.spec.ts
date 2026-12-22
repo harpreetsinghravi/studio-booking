@@ -3,8 +3,10 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { client } from '../../api/client.gen';
+import type { StaffAccount } from '../../api/types.gen';
 import { ApiError } from '../../core/http/api-error';
-import { StaffStore, UnconfirmedChange } from './staff-store';
+import { UnconfirmedChange } from '../../core/http/outcome';
+import { StaffStore } from './staff-store';
 
 describe('StaffStore', () => {
   let store: StaffStore;
@@ -91,6 +93,7 @@ describe('StaffStore', () => {
     request.flush(body, { status, statusText: 'x' });
     return request.request;
   }
+  const current = { ...mira, email: null, createdAt: '2027-01-01T00:00:00Z' } as StaffAccount;
   const problem = (status: number) => ({ type: 'https://example.test/problems/x', title: 'x', status });
 
   it('shows the new version of a row at once, then re-reads the list', async () => {
@@ -124,7 +127,7 @@ describe('StaffStore', () => {
     });
 
     it('changes a role with the version as If-Match (AC-05.1)', async () => {
-      const changed = store.changeRole('a2', 'ADMIN', '"3"');
+      const changed = store.changeRole(current, 'ADMIN', '"3"');
       const request = await answer(`${path}/role`, { ...mira, role: 'ADMIN' });
       expect(request.method).toBe('PUT');
       expect(request.headers.get('If-Match')).toBe('"3"');
@@ -147,10 +150,79 @@ describe('StaffStore', () => {
     });
 
     it('says so when the outcome cannot be checked', async () => {
-      const done = store.changeRole('a2', 'ADMIN', '"3"').catch((e: unknown) => e);
+      const done = store.changeRole(current, 'ADMIN', '"3"').catch((e: unknown) => e);
       await answer(`${path}/role`, problem(500), 500);
       await answer(path, problem(500), 500);
       expect(await done).toBeInstanceOf(UnconfirmedChange);
+    });
+
+    describe('removing your own admin role with the answer lost (R-6)', () => {
+      const own: StaffAccount = { ...current, role: 'ADMIN' };
+      const me = { id: 'a2', name: 'Mira Chen', email: 'mira@example.com', status: 'ACTIVE' };
+
+      it('is a success when the session says you are a teacher now', async () => {
+        const done = store.changeRole(own, 'TEACHER', '"3"', true);
+        await answer(`${path}/role`, problem(503), 503);
+        await answer('/api/v1/auth/me', { ...me, role: 'TEACHER' });
+        expect((await done).role).toBe('TEACHER');
+      });
+
+      it('keeps the failure when you are still an admin', async () => {
+        const done = store.changeRole(own, 'TEACHER', '"3"', true).catch((e: unknown) => e);
+        await answer(`${path}/role`, problem(503), 503);
+        await answer('/api/v1/auth/me', { ...me, role: 'ADMIN' });
+        expect((await done) as ApiError).toMatchObject({ status: 503 });
+      });
+
+      it('says so when the session cannot be read either', async () => {
+        const done = store.changeRole(own, 'TEACHER', '"3"', true).catch((e: unknown) => e);
+        await answer(`${path}/role`, problem(503), 503);
+        await answer('/api/v1/auth/me', problem(503), 503);
+        expect(await done).toBeInstanceOf(UnconfirmedChange);
+      });
+    });
+
+    describe('an invitation with the answer lost (E-03)', () => {
+      const body = { name: 'Ana', email: 'ana@example.com', role: 'TEACHER' as const };
+      const invited = { ...current, ...body, email: 'Ana@example.com', status: 'INVITED' as const };
+      const staff = '/api/v1/admin/staff-accounts';
+      const find = `${staff}?page=0&size=50&sort=createdAt%2Cdesc`;
+      const pageOf = (content: StaffAccount[]) => ({
+        content,
+        page: { number: 0, size: 50, totalElements: content.length, totalPages: 1 },
+      });
+      const reload = async () => {
+        TestBed.tick();
+        backend.expectOne((r) => list(r.url)).flush(pageOf([]));
+      };
+
+      it('is a success when the invitation is there', async () => {
+        const done = store.invite(body);
+        await answer(staff, problem(503), 503);
+        await answer(find, pageOf([invited]));
+        expect((await done).id).toBe(invited.id);
+        await reload();
+      });
+
+      it('keeps the failure when it is not there', async () => {
+        const done = store.invite(body).catch((e: unknown) => e);
+        await answer(staff, problem(503), 503);
+        await answer(find, pageOf([]));
+        expect((await done) as ApiError).toMatchObject({ status: 503 });
+      });
+
+      it('says it cannot tell, and reads "in use" on a retry as the lost invitation', async () => {
+        const first = store.invite(body).catch((e: unknown) => e);
+        await answer(staff, problem(500), 500);
+        await answer(find, problem(500), 500);
+        expect(await first).toBeInstanceOf(UnconfirmedChange);
+
+        const second = store.invite(body);
+        await answer(staff, problem(409), 409);
+        await answer(find, pageOf([invited]));
+        expect((await second).id).toBe(invited.id);
+        await reload();
+      });
     });
 
     it('does not re-read after a refusal', async () => {

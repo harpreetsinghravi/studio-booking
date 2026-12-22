@@ -1,24 +1,15 @@
 import { LiveAnnouncer } from '@angular/cdk/a11y';
-import {
-  Component,
-  DestroyRef,
-  ElementRef,
-  Injector,
-  afterNextRender,
-  computed,
-  inject,
-  signal,
-  viewChild,
-} from '@angular/core';
+import { Component, DestroyRef, Injector, afterNextRender, computed, inject, signal, viewChild } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import type { StaffAccount } from '../../api/types.gen';
 import { AuthStore } from '../../core/auth/auth-store';
 import { ApiError } from '../../core/http/api-error';
+import { UnconfirmedChange } from '../../core/http/outcome';
 import { Notifier } from '../../core/notifications/notifier';
 import { ErrorSummary } from '../../shared/ui/error-summary/error-summary';
-import { StaffStore, UnconfirmedChange } from './staff-store';
+import { StaffStore } from './staff-store';
 
 export interface DeactivateStaffData {
   readonly account: StaffAccount;
@@ -39,33 +30,41 @@ export interface DeactivateStaffData {
       @if (problems().length > 0) {
         <app-error-summary [items]="problems()" />
       }
-      <p id="deactivate-consequence">
-        @if (data.account.status === 'INVITED') {
-          {{ name }}’s invitation stops working: they can’t set a password or sign in. Their email address is erased.
-          This can’t be undone.
-        } @else {
-          {{ name }} will be signed out and can’t sign in again. Their email address and password are erased. Their name
-          stays on past classes. This can’t be undone.
-        }
-      </p>
+      @if (!blocked()) {
+        <div id="deactivate-consequence" class="consequence">
+          <p>
+            @if (data.account.status === 'INVITED') {
+              {{ name }}’s invitation stops working: they can’t set a password or sign in. Their email address is
+              erased.
+            } @else {
+              {{ name }} will be signed out and can’t sign in again. Their email address and password are erased. Their
+              name stays on past classes.
+            }
+          </p>
+          <p class="irreversible">This can’t be undone.</p>
+        </div>
+      }
       @if (busy()) {
         <mat-progress-bar mode="indeterminate" aria-label="Deactivating" />
       }
     </mat-dialog-content>
     <mat-dialog-actions align="end">
-      <button #dismiss matButton type="button" mat-dialog-close cdkFocusInitial>
-        {{ busy() ? 'Close' : 'Keep account' }}
+      <button matButton type="button" mat-dialog-close cdkFocusInitial>
+        {{ busy() || blocked() ? 'Close' : 'Keep account' }}
       </button>
-      <button
-        matButton="filled"
-        type="button"
-        class="destructive"
-        aria-describedby="deactivate-consequence"
-        [disabled]="busy()"
-        (click)="deactivate()"
-      >
-        {{ busy() ? 'Deactivating…' : 'Deactivate ' + name }}
-      </button>
+      @if (!blocked()) {
+        <button
+          matButton="filled"
+          type="button"
+          class="destructive"
+          aria-describedby="deactivate-consequence"
+          [disabled]="busy()"
+          disabledInteractive
+          (click)="deactivate()"
+        >
+          {{ busy() ? 'Deactivating…' : 'Deactivate ' + name }}
+        </button>
+      }
     </mat-dialog-actions>
   `,
   styles: `
@@ -74,7 +73,18 @@ export interface DeactivateStaffData {
     button {
       overflow-wrap: anywhere;
     }
-    .destructive:not(:disabled) {
+    // What will happen is the text to read before confirming: full strength, body size.
+    .consequence p {
+      margin: 0 0 var(--space-2);
+      color: var(--mat-sys-on-surface);
+      font: 400 1rem/1.5rem var(--font-body);
+      letter-spacing: normal;
+    }
+    .consequence .irreversible {
+      margin-bottom: 0;
+      font-weight: 600;
+    }
+    .destructive:not(.mat-mdc-button-disabled) {
       --mat-button-filled-container-color: var(--mat-sys-error);
       --mat-button-filled-label-text-color: var(--mat-sys-on-error);
     }
@@ -97,10 +107,9 @@ export class DeactivateStaffDialog {
     const message = this.refusal();
     return message ? [{ message }] : [];
   });
+  /** Refused for a reason that trying again cannot change: only the reason and "Close" remain. */
+  protected readonly blocked = signal(false);
   private readonly summary = viewChild(ErrorSummary);
-  private readonly dismiss = viewChild.required<unknown, ElementRef<HTMLButtonElement>>('dismiss', {
-    read: ElementRef,
-  });
 
   constructor() {
     inject(DestroyRef).onDestroy(() => (this.#closed = true));
@@ -108,8 +117,6 @@ export class DeactivateStaffDialog {
 
   protected async deactivate(): Promise<void> {
     if (this.busy()) return;
-    // The pressed button is about to be disabled, which would drop focus out of the dialog.
-    this.dismiss().nativeElement.focus();
     this.busy.set(true);
     this.refusal.set(null);
     const announced = this.#announcer.announce('Deactivating…', 'polite');
@@ -147,6 +154,7 @@ export class DeactivateStaffDialog {
         this.#ref.close(); // the signed-out or refused page takes over (error interceptor)
         return;
       }
+      this.blocked.set(slugOf(error) === 'teaches-upcoming-classes');
       message = this.#refusalFor(error);
     } else {
       throw error;
@@ -161,18 +169,24 @@ export class DeactivateStaffDialog {
   }
 
   #refusalFor(error: ApiError): string {
-    switch (error.problem?.type.split('/').pop()) {
+    switch (slugOf(error)) {
       case 'teaches-upcoming-classes': {
-        const count = error.problem.upcomingClassCount ?? 1;
+        const count = error.problem?.upcomingClassCount ?? 1;
         return count === 1
           ? `${this.name} teaches 1 upcoming class. Reassign or cancel it first.`
           : `${this.name} teaches ${count} upcoming classes. Reassign or cancel them first.`;
       }
       case 'self-deactivation':
-      case 'last-admin':
         return 'You can’t deactivate yourself while you’re the only admin.';
+      // Another person’s row: only when two admins act on each other at once.
+      case 'last-admin':
+        return `${this.name} is the only admin. Make someone else an admin first.`;
       default:
         return `${this.name} was not deactivated. Nothing changed. Try again.`;
     }
   }
+}
+
+function slugOf(error: ApiError): string | undefined {
+  return error.problem?.type.split('/').pop();
 }
