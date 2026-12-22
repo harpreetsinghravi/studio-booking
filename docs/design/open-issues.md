@@ -29,6 +29,8 @@ The contract is frozen at A2; settle these when it is next changed.
 | OI-C4 | Design m10 | SCR-07 shows "Welcome, Mira." but the link check returns no name before sign-in | Return the name with a valid staff link, or drop the name from SCR-07 |
 | OI-C5 | Design D2-N6 | SCR-07 words expired staff and first-admin links differently; the API cannot tell them apart, so the build shows one merged sentence | Add the distinction to the link check, or adopt the merged wording in SCR-07 |
 | OI-C6 | Design m13 | SCR-15 shows "link expires {date, time}" for invited staff; `StaffAccount` has no expiry field | Add the expiry to `StaffAccount`, or remove it from SCR-15 |
+| OI-C7 | Review 0b R-1 | A role change or deactivation that waits more than 3 s for an account row answers 500: ADR-001 §3 says 503 `busy`, but the contract lists no 503 for `changeStaffRole` or `deactivateStaff` (the same applies to `inviteStaff`, `login` and `setPasswordWithLink`, which also lock or update an account row) | Add the 503 `Busy` response (with a wording that isn't about classes) to these operations and map the lock failure to it, with `TransactionRetry` (slice 2b) |
+| OI-C8 | QA 0b | `changeStaffRole` on an Invited or Deactivated account answers 422 `role-change-not-allowed` (SCR-15 offers no such action); the contract names only `last-admin` | Describe the refusal on the operation |
 
 ## Follow-ups in the build
 
@@ -55,3 +57,4 @@ The page specs are frozen at A2; the build shows the wording below until they ar
 | OI-C10 | Design D-9 | SCR-15 gives no text under the role choice | Adopt "Current role: {role}. Admins can also manage staff accounts." and "{name} will be able to manage staff accounts the next time they open a page." |
 | OI-C11 | Design D-8 | `listStaffAccounts` cannot sort by status, so deactivated people are listed last and counted apart only while the whole list fits on one page (50) | Offer a status-aware sort and a count per status at the next contract change |
 | OI-C12 | QA E-01, E-03, review R-6 | No spec covers a change whose answer is lost. The build reads back, then says what happened or that it could not be confirmed ("Your password may already be changed", "We couldn't confirm whether …") | Add the unknown-outcome state to SCR-07 and SCR-15 |
+| OI-B9 | Review 0b R-5 | The NFR-28 purge (outbox rows deleted 30 days after they finish) is not built yet. Deactivation removes the address's PENDING rows; SENT and FAILED rows still hold it until the purge | `daily-run` job, slice 4b (dev-plan §"4b: retention daily run") | 4b |
