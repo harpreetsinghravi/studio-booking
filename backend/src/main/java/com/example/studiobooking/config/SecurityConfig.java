@@ -22,12 +22,14 @@ import org.springframework.security.web.context.RequestAttributeSecurityContextR
 import org.springframework.security.web.context.SecurityContextRepository;
 import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
 import org.springframework.security.web.csrf.CsrfTokenRepository;
+import org.springframework.security.web.csrf.CsrfTokenRequestAttributeHandler;
 import org.springframework.security.web.header.HeaderWriterFilter;
+import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
 import org.springframework.web.servlet.HandlerExceptionResolver;
 
 /**
  * Same-origin SPA security (spring-expertise security.md): session cookie, SPA CSRF (cookie XSRF-TOKEN read by
- * Angular, BREACH-safe handler), JSON 401/403 problems, deny by default. Login and logout are controllers in the
+ * Angular, issued by GET /auth/csrf only), JSON 401/403 problems, deny by default. Login and logout are controllers in the
  * auth module; this chain only authorizes.
  */
 @Configuration(proxyBeanMethods = false)
@@ -79,9 +81,12 @@ class SecurityConfig {
                 // the error it answers itself when the lookup fails carries the security headers; before CSRF and
                 // authorization, which must see the current account.
                 .addFilterAfter(new AccountSessionFilter(sessionAccounts, clock, errors), HeaderWriterFilter.class)
-                // Security 7 SPA preset (CookieCsrfTokenRepository.withHttpOnlyFalse + SpaCsrfTokenRequestHandler),
-                // with our repository bean so the login controller rotates the same cookie.
-                .csrf(csrf -> csrf.spa().csrfTokenRepository(csrfTokenRepository))
+                // Double-submit cookie for the SPA, with our repository bean so sign-in and sign-out clear the same
+                // cookie. Not the spa() preset: its handler loads the token on every request, so any response could
+                // issue one. The plain handler loads it only to check a change or to answer GET /auth/csrf. The token
+                // is never written into a response body, so the preset's BREACH masking protects nothing here.
+                .csrf(csrf -> csrf.csrfTokenRepository(csrfTokenRepository)
+                        .csrfTokenRequestHandler(new CsrfTokenRequestAttributeHandler()))
                 .securityContext(context -> context.securityContextRepository(securityContextRepository))
                 .exceptionHandling(exceptions ->
                         exceptions.authenticationEntryPoint(problemHandlers).accessDeniedHandler(problemHandlers))
@@ -109,9 +114,10 @@ class SecurityConfig {
 
     @Bean
     CsrfTokenRepository csrfTokenRepository() {
-        var repository = CookieCsrfTokenRepository.withHttpOnlyFalse();
-        repository.setCookieCustomizer(cookie -> cookie.sameSite("Lax").path("/"));
-        return repository;
+        var cookies = CookieCsrfTokenRepository.withHttpOnlyFalse();
+        cookies.setCookieCustomizer(cookie -> cookie.sameSite("Lax").path("/"));
+        return new EndpointCsrfTokenRepository(
+                cookies, PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.GET, "/api/v1/auth/csrf"));
     }
 
     @Bean

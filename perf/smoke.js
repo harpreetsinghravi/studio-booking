@@ -49,8 +49,8 @@ export function setup() {
     tags: { name: 'setup' },
   });
   if (login.status !== 200) fail(`sign-in failed: ${login.status} ${login.body}`);
-  // Sign-in rotates the CSRF token: the old cookie is cleared and a new one comes with the next response.
-  http.get(`${BASE_URL}/api/v1/auth/me`, { tags: { name: 'setup' } });
+  // Sign-in clears the CSRF cookie; only this endpoint issues the next one.
+  http.get(`${BASE_URL}/api/v1/auth/csrf`, { tags: { name: 'setup' } });
   const jar = http.cookieJar().cookiesForURL(BASE_URL);
   if (!jar['SESSION'] || !jar['XSRF-TOKEN']) fail(`missing session cookies after sign-in: ${Object.keys(jar)}`);
   return { session: jar['SESSION'][0], xsrf: jar['XSRF-TOKEN'][0] };
