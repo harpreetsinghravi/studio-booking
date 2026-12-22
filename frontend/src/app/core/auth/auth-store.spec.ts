@@ -69,6 +69,14 @@ describe('AuthStore', () => {
     expect(store.isAuthenticated()).toBe(false);
   });
 
+  it('is signed in even when the token refresh after sign-in fails (N-4)', async () => {
+    const signIn = store.signIn({ email: 'owner@example.com', password: 'secret-password' });
+    await respond('/api/v1/auth/login', admin);
+    await respond('/api/v1/auth/csrf', { type: 'about:blank', title: 'Error', status: 503 }, 503);
+    await expect(signIn).resolves.toBeUndefined();
+    expect(store.isAuthenticated()).toBe(true);
+  });
+
   async function signedIn() {
     const signIn = store.signIn({ email: 'owner@example.com', password: 'secret-password' });
     await respond('/api/v1/auth/login', admin);

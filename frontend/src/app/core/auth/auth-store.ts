@@ -55,7 +55,8 @@ export class AuthStore {
   async signIn(credentials: LoginRequest): Promise<void> {
     const { data } = await unwrap(login({ body: credentials }));
     this.#user.set(data);
-    await unwrap(getCsrfToken()); // the token rotates on authentication
+    // The token rotates on authentication. Signed in already, so a failure here must not read as a failed sign-in.
+    await this.refreshCsrfToken();
   }
 
   /**
@@ -67,15 +68,16 @@ export class AuthStore {
       await unwrap(logout());
     } catch (error) {
       if (!(error instanceof ApiError) || error.status !== 401) {
-        await this.#refreshCsrfToken(); // a stale token is one cause: the next attempt then succeeds
+        await this.refreshCsrfToken(); // a stale token is one cause: the next attempt then succeeds
         throw error;
       }
     }
     this.#user.set(null);
-    await this.#refreshCsrfToken();
+    await this.refreshCsrfToken();
   }
 
-  async #refreshCsrfToken(): Promise<void> {
+  /** Best effort: a missing token is also fetched before the next state-changing call (csrfInterceptor). */
+  async refreshCsrfToken(): Promise<void> {
     await unwrap(getCsrfToken()).catch(() => undefined);
   }
 

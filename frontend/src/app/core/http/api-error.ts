@@ -17,6 +17,11 @@ export class ApiError extends Error {
     return this.problem?.errors ?? [];
   }
 
+  /** A 403 for a missing or stale CSRF token says nothing about the session or the role: a retry can succeed. */
+  get isCsrfRefusal(): boolean {
+    return this.status === 403 && isCsrfProblem(this.problem);
+  }
+
   get correlationId(): string | undefined {
     return this.problem?.correlationId;
   }
@@ -40,6 +45,10 @@ export async function unwrap<R extends ApiResult<unknown>>(
   const status = result.response?.status ?? 0;
   const headers = result.response?.headers;
   throw new ApiError(status, toProblem(result.error), retryAfterSeconds(headers?.get('Retry-After')));
+}
+
+export function isCsrfProblem(problem: ProblemDetail | null): boolean {
+  return problem?.type.endsWith('csrf-token') ?? false;
 }
 
 /** `Retry-After` in its delta-seconds form (the API does not send the date form). */

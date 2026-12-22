@@ -7,6 +7,7 @@ import { MatInputModule } from '@angular/material/input';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatRadioModule } from '@angular/material/radio';
 import type { StaffAccount, StaffRole } from '../../api/types.gen';
+import { AuthStore } from '../../core/auth/auth-store';
 import { ApiError } from '../../core/http/api-error';
 import { Notifier } from '../../core/notifications/notifier';
 import { ErrorSummary } from '../../shared/ui/error-summary/error-summary';
@@ -44,6 +45,7 @@ export class InviteStaffDialog {
   readonly #ref = inject<MatDialogRef<InviteStaffDialog, StaffAccount>>(MatDialogRef);
   readonly #injector = inject(Injector);
   readonly #notifier = inject(Notifier);
+  readonly #auth = inject(AuthStore);
   readonly #submit = injectFormSubmit();
   #closed = false;
 
@@ -101,7 +103,9 @@ export class InviteStaffDialog {
       } catch (error) {
         if (!(error instanceof ApiError)) throw error;
         // The session ended or the role changed (another tab): the 401/403 page takes over (error interceptor).
-        if (error.status === 401 || error.status === 403) {
+        // A CSRF refusal is neither: nothing was sent, so say so below and let a retry use a new token.
+        if (error.isCsrfRefusal) await this.#auth.refreshCsrfToken();
+        else if (error.status === 401 || error.status === 403) {
           this.#ref.close();
           return undefined;
         }

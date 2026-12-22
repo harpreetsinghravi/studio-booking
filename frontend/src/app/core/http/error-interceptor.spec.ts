@@ -88,14 +88,21 @@ describe('errorInterceptor', () => {
     expect(router.navigateByUrl).not.toHaveBeenCalled();
   });
 
-  it('notifies with the support reference on 5xx', async () => {
-    await fail('/api/v1/admin/staff-accounts', 500, {
-      type: 'about:blank',
-      title: 'Error',
-      status: 500,
-      correlationId: 'abc-123',
-    });
+  it('notifies with the support reference when a change fails with 5xx', async () => {
+    const request = firstValueFrom(http.post('/api/v1/admin/staff-accounts', {}));
+    backend
+      .expectOne('/api/v1/admin/staff-accounts')
+      .flush(
+        { type: 'about:blank', title: 'Error', status: 500, correlationId: 'abc-123' },
+        { status: 500, statusText: 'x' },
+      );
+    await expect(request).rejects.toMatchObject({ status: 500 });
     expect(notifier.error).toHaveBeenCalledWith(expect.stringContaining('Reference: abc-123'));
+  });
+
+  it('adds no notification to a failed read: the page shows its own error state (D2-N2)', async () => {
+    await fail('/api/v1/admin/staff-accounts', 500);
+    expect(notifier.error).not.toHaveBeenCalled();
   });
 
   it('leaves validation errors to the caller', async () => {

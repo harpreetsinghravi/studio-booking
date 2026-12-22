@@ -7,6 +7,7 @@ import { MatFormFieldHarness } from '@angular/material/form-field/testing';
 import { MatInputHarness } from '@angular/material/input/testing';
 import { MatRadioGroupHarness } from '@angular/material/radio/testing';
 import type { ProblemDetail } from '../../api/types.gen';
+import { AuthStore } from '../../core/auth/auth-store';
 import { ApiError } from '../../core/http/api-error';
 import { Notifier } from '../../core/notifications/notifier';
 import { InviteStaffDialog } from './invite-staff-dialog';
@@ -23,6 +24,7 @@ describe('InviteStaffDialog', () => {
   const store = { invite: vi.fn() };
   const ref = { close: vi.fn() };
   const notifier = { success: vi.fn(), error: vi.fn() };
+  const auth = { refreshCsrfToken: vi.fn().mockResolvedValue(undefined) };
   let element: HTMLElement;
   let loader: HarnessLoader;
   let fixture: ReturnType<typeof TestBed.createComponent<InviteStaffDialog>>;
@@ -35,6 +37,7 @@ describe('InviteStaffDialog', () => {
         { provide: StaffStore, useValue: store },
         { provide: MatDialogRef, useValue: ref },
         { provide: Notifier, useValue: notifier },
+        { provide: AuthStore, useValue: auth },
       ],
     });
     fixture = TestBed.createComponent(InviteStaffDialog);
@@ -142,6 +145,19 @@ describe('InviteStaffDialog', () => {
     await fill('Mira Chen', 'mira@example.com');
     await send();
     expect(ref.close).toHaveBeenCalledWith();
+  });
+
+  it('stays open after a CSRF refusal, gets a new token and lets the person send again (N-3)', async () => {
+    store.invite.mockRejectedValue(
+      new ApiError(403, problem(403, { type: 'https://example.test/problems/csrf-token' })),
+    );
+    await fill('Mira Chen', 'mira@example.com');
+    await send();
+    expect(ref.close).not.toHaveBeenCalled();
+    expect(auth.refreshCsrfToken).toHaveBeenCalled();
+    expect(summary()).toContain('We couldn’t send the invitation. Nothing was saved. Try again.');
+    await send();
+    expect(store.invite).toHaveBeenCalledTimes(2);
   });
 
   it('counts characters, not UTF-16 units, for the name limit (F-08)', async () => {
