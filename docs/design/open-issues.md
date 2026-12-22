@@ -46,6 +46,7 @@ The contract is frozen at A2; settle these when it is next changed.
 | OI-B8 | Backend 0b | Creating or editing a class must lock the teacher's account row, or it can race a deactivation (FR-78) | Take the lock in the class write transaction, with a concurrency test | 1a |
 | OI-B9 | Review 0b R-5 | The NFR-28 purge (outbox rows deleted 30 days after they finish) is not built yet. Deactivation removes the address's PENDING rows; SENT and FAILED rows still hold it until the purge | `daily-run` job, slice 4b (dev-plan §"4b: retention daily run") | 4b |
 | OI-B10 | Gate 0b | One unexplained axe failure (`link-name` on the office navigation) while the machine was overloaded; the link had its name in every sampled frame and 325 repeat scans passed | If it comes back, keep the trace and compare axe's node data; don't retry it away | watch |
+| OI-B11 | QA 0b | Not seen on screen: a stale staff page, or an open invite dialog, after another admin removes the person's access (the server refusals are integration-tested) | E2E: two browser contexts, one admin removed while the other's page and dialog are open | 1a |
 
 ## Copy and spec changes worth making (recorded 2026-12-22, increment 0b fix round, frontend)
 
