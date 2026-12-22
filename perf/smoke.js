@@ -8,22 +8,26 @@ import { check, fail, sleep } from 'k6';
 const BASE_URL = __ENV.BASE_URL || 'http://localhost:8080';
 const PROFILE = __ENV.PROFILE || 'load';
 
-const shapes = {
-  smoke: { executor: 'constant-vus', vus: 2, duration: '30s' },
-  load: {
+// 50 virtual users in all: 30 visitors reading the schedule and class pages, 20 doing staff work.
+function shape(profile, smokeVus, loadVus) {
+  if (profile === 'smoke') return { executor: 'constant-vus', vus: smokeVus, duration: '30s' };
+  return {
     executor: 'ramping-vus',
     startVUs: 0,
     stages: [
-      { duration: '30s', target: 50 },
-      { duration: '2m', target: 50 },
+      { duration: '30s', target: loadVus },
+      { duration: '2m', target: loadVus },
       { duration: '15s', target: 0 },
     ],
     gracefulRampDown: '10s',
-  },
-};
+  };
+}
 
 export const options = {
-  scenarios: { staff: shapes[PROFILE] },
+  scenarios: {
+    staff: shape(PROFILE, 2, 20),
+    visitors: { ...shape(PROFILE, 2, 30), exec: 'visitor' },
+  },
   thresholds: {
     'http_req_duration{type:read}': ['p(95)<500'],
     'http_req_duration{type:write}': ['p(95)<800'],
@@ -92,6 +96,25 @@ export default function (auth) {
       { headers: json, tags: { type: 'write', name: 'POST /auth/password-resets' } },
     );
     check(res, { 'reset 202': (r) => r.status === 202 });
+  }
+  sleep(1 + Math.random() * 2);
+}
+
+// The public pages, with no session: a page of the schedule, then one of its classes (SCR-01, SCR-02).
+export function visitor() {
+  const list = http.get(`${BASE_URL}/api/v1/classes?page=${Math.floor(Math.random() * 3)}&size=20`, {
+    tags: { type: 'read', name: 'GET /classes' },
+  });
+  const listed = check(list, {
+    'schedule 200': (r) => r.status === 200,
+    'schedule has page': (r) => r.json('page.size') === 20,
+  });
+  const ids = listed ? list.json('content.#.id') : [];
+  if (ids.length > 0) {
+    const res = http.get(`${BASE_URL}/api/v1/classes/${pick(ids)}`, {
+      tags: { type: 'read', name: 'GET /classes/{id}' },
+    });
+    check(res, { 'class 200': (r) => r.status === 200 });
   }
   sleep(1 + Math.random() * 2);
 }

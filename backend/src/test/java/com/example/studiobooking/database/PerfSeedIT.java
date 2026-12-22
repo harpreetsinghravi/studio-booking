@@ -42,6 +42,33 @@ class PerfSeedIT {
                 new ResourceDatabasePopulator(new FileSystemResource("../perf/seed.sql")).execute(dataSource));
     }
 
+    @Test
+    @DisplayName("NFR-01 the seed creates 8,000 classes, 1,200 of them upcoming, and can be run again")
+    void should_seedClasses() {
+        seed();
+        var counts = tx.execute(status -> jdbc.sql(
+                        "select count(*) as every, count(*) filter (where start_at > now()) as upcoming from classes")
+                .query()
+                .singleRow());
+
+        assertThat(counts).containsEntry("every", 8_000L).containsEntry("upcoming", 1_200L);
+    }
+
+    @Test
+    @DisplayName("NFR-01 the schedule and the teacher check are answered from their indexes at that volume")
+    void should_useTheClassIndexes() {
+        assertThat(plan("select id from classes where start_at > now() order by start_at, id limit 20"))
+                .contains("ix_classes_start_at");
+        assertThat(plan("""
+                        select count(*) from classes where teacher_id = (select teacher_id from classes limit 1)
+                        and status = 'SCHEDULED' and start_at > now()""")).contains("ix_classes_teacher_id_start_at");
+    }
+
+    private String plan(String query) {
+        return tx.execute(status -> String.join(
+                "\n", jdbc.sql("explain " + query).query(String.class).list()));
+    }
+
     @AfterEach
     void remove() {
         accounts.reset();
