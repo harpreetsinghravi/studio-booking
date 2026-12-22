@@ -1,0 +1,51 @@
+<h2 mat-dialog-title class="breakable">Change role for {{ name }}</h2>
+<form novalidate (submit)="save($event)">
+  <mat-dialog-content>
+    @if (problems().length > 0) {
+      <app-error-summary [items]="problems()" />
+    }
+
+    @if (account.error() && !account.hasValue()) {
+      <app-error-state
+        heading="We couldn’t load this account"
+        message="Nothing has changed. Try again."
+        (retry)="account.reload()"
+      />
+    } @else if (deactivated()) {
+      <p role="status">{{ name }} has been deactivated, so their role can’t be changed.</p>
+    } @else if (current()) {
+      <span id="change-role-label" class="role-label">Role</span>
+      <mat-radio-group
+        aria-labelledby="change-role-label"
+        aria-describedby="change-role-consequence"
+        [formField]="roleForm.role"
+      >
+        <mat-radio-button value="TEACHER">{{ roleLabel('TEACHER') }}</mat-radio-button>
+        <mat-radio-button value="ADMIN">{{ roleLabel('ADMIN') }}</mat-radio-button>
+      </mat-radio-group>
+      <p id="change-role-consequence" class="role-help">{{ consequence() }}</p>
+    } @else {
+      <p role="status">Loading the account…</p>
+    }
+
+    @if (account.isLoading() || roleForm().submitting()) {
+      <mat-progress-bar mode="indeterminate" [attr.aria-label]="account.isLoading() ? 'Loading' : 'Saving'" />
+    }
+  </mat-dialog-content>
+  <mat-dialog-actions align="end">
+    @if (deactivated()) {
+      <button matButton="filled" type="button" (click)="closeDeactivated()">Close</button>
+    } @else {
+      <button #dismiss matButton type="button" mat-dialog-close>
+        {{ roleForm().submitting() ? 'Close' : 'Cancel' }}
+      </button>
+      <button
+        matButton="filled"
+        type="submit"
+        [disabled]="!current() || account.isLoading() || roleForm().submitting()"
+      >
+        {{ roleForm().submitting() ? 'Saving…' : 'Save role' }}
+      </button>
+    }
+  </mat-dialog-actions>
+</form>

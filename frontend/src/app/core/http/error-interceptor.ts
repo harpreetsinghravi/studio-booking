@@ -10,6 +10,12 @@ import { isCsrfProblem, toProblem } from './api-error';
 const SELF_HANDLED = ['/api/v1/auth/login', '/api/v1/auth/logout', '/api/v1/auth/me', '/api/v1/auth/csrf'];
 
 /**
+ * Changes whose page or dialog reports a network or server failure itself (after checking what happened), so no
+ * second, global message is shown. 401 and 403 are still handled here.
+ */
+const OWN_FAILURE = /^\/api\/v1\/(auth\/password-resets|admin\/staff-accounts\/[^/]+\/(role|deactivate))$/;
+
+/**
  * Cross-cutting HTTP error handling:
  * 401 → signed-out page when a session had been open, otherwise sign-in (both keep the return path, AC-02.6) ·
  * 403 → session re-read, then the access-refused page (a missing CSRF token is left to the caller) ·
@@ -37,7 +43,7 @@ export const errorInterceptor: HttpInterceptorFn = (req, next) => {
                 })
               : router.navigate(['/signed-out'], { queryParams: { return: router.url } }),
           );
-        } else if (req.method !== 'GET' && (error.status === 0 || error.status >= 500)) {
+        } else if (req.method !== 'GET' && (error.status === 0 || error.status >= 500) && !OWN_FAILURE.test(req.url)) {
           const reference = toProblem(error)?.correlationId;
           notifier.error(
             error.status === 0

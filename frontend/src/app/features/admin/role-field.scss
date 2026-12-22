@@ -1,3 +1,4 @@
+// The Teacher/Admin radio group of the staff dialogs.
 .role-label {
   display: block;
   margin-bottom: var(--space-1);
@@ -17,4 +18,8 @@ mat-radio-group {
   display: flex;
   flex-wrap: wrap;
   column-gap: var(--space-5);
+}
+
+.breakable {
+  overflow-wrap: anywhere;
 }

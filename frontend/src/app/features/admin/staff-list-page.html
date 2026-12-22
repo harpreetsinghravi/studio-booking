@@ -29,7 +29,7 @@
   } @else if (accounts.hasValue()) {
     @let result = accounts.value();
     @if (isCompact()) {
-      <ul class="cards" aria-label="Staff accounts">
+      <ul #list class="cards" aria-label="Staff accounts" tabindex="-1">
         @for (account of result.content; track account.id) {
           <li class="card">
             <span class="card-title">
@@ -47,11 +47,12 @@
             </span>
             <span class="secondary">{{ account.email ?? '—' }}</span>
             <span class="secondary">{{ roleLabel(account) }}</span>
+            <ng-container *ngTemplateOutlet="actions; context: { $implicit: account }" />
           </li>
         }
       </ul>
     } @else {
-      <table mat-table [dataSource]="result.content" class="table">
+      <table #list mat-table [dataSource]="result.content" [trackBy]="trackById" class="table" tabindex="-1">
         <caption class="visually-hidden">
           Staff accounts, by name
         </caption>
@@ -82,6 +83,12 @@
             />
           </td>
         </ng-container>
+        <ng-container matColumnDef="actions">
+          <th mat-header-cell *matHeaderCellDef>Actions</th>
+          <td mat-cell *matCellDef="let account">
+            <ng-container *ngTemplateOutlet="actions; context: { $implicit: account }" />
+          </td>
+        </ng-container>
         <tr mat-header-row *matHeaderRowDef="columns; sticky: true"></tr>
         <tr mat-row *matRowDef="let row; columns: columns"></tr>
       </table>
@@ -106,3 +113,25 @@
     }
   }
 </div>
+
+<ng-template #actions let-account>
+  @if (canChangeRole(account) || canDeactivate(account)) {
+    <span class="actions">
+      @if (canChangeRole(account)) {
+        <button
+          matButton
+          type="button"
+          [attr.aria-label]="'Change role for ' + account.name"
+          (click)="changeRole(account)"
+        >
+          Change role
+        </button>
+      }
+      @if (canDeactivate(account)) {
+        <button matButton type="button" [attr.aria-label]="'Deactivate ' + account.name" (click)="deactivate(account)">
+          Deactivate
+        </button>
+      }
+    </span>
+  }
+</ng-template>

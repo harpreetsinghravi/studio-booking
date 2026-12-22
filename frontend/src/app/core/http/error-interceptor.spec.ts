@@ -110,4 +110,15 @@ describe('errorInterceptor', () => {
     expect(notifier.error).not.toHaveBeenCalled();
     expect(router.navigate).not.toHaveBeenCalled();
   });
+
+  it.each([
+    ['POST', '/api/v1/auth/password-resets'],
+    ['PUT', '/api/v1/admin/staff-accounts/a2/role'],
+    ['POST', '/api/v1/admin/staff-accounts/a2/deactivate'],
+  ])('leaves the message to the caller for %s %s, so there is only one', async (method, url) => {
+    const request = firstValueFrom(http.request(method, url, { body: {} }));
+    backend.expectOne(url).flush(null, { status: 503, statusText: 'x' });
+    await expect(request).rejects.toMatchObject({ status: 503 });
+    expect(notifier.error).not.toHaveBeenCalled();
+  });
 });

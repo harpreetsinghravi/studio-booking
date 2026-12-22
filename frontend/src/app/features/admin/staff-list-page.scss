@@ -45,9 +45,27 @@ td.breakable {
 }
 
 // Fixed shares, so that one very long name cannot squeeze ordinary addresses into pieces.
-.mat-column-name,
+.mat-column-name {
+  width: 22%;
+}
+
 .mat-column-email {
-  width: 35%;
+  width: 30%;
+}
+
+// Text buttons wrap under each other when the column is narrow; pulled back so their labels line up with the header.
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: var(--space-1);
+  margin-left: calc(-1 * var(--space-3));
+}
+
+// The list takes focus after an action removes a row's buttons.
+.table:focus-visible,
+.cards:focus-visible {
+  outline: var(--focus-width) solid var(--c-focus);
+  outline-offset: 2px;
 }
 
 .you {

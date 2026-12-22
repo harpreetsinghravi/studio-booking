@@ -38,7 +38,7 @@ const EMAIL_IN_USE = 'This email address is already in use';
     Field,
   ],
   templateUrl: './invite-staff-dialog.html',
-  styleUrl: './invite-staff-dialog.scss',
+  styleUrl: './role-field.scss',
 })
 export class InviteStaffDialog {
   readonly #store = inject(StaffStore);
