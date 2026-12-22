@@ -82,16 +82,40 @@ export default function (auth) {
       });
       check(res, { 'detail 200': (r) => r.status === 200, 'detail has ETag': (r) => !!r.headers['Etag'] });
     }
+  } else if (roll < 0.97) {
+    staffLifecycle(json);
   } else {
-    const unique = `${__VU}-${__ITER}-${Date.now().toString(36)}`;
+    // A reset request for an address nobody has: the answer is the same for every address (FR-20).
     const res = http.post(
-      STAFF,
-      JSON.stringify({ name: `Load Test ${unique}`, email: `k6-${unique}@example.com`, role: 'TEACHER' }),
-      { headers: json, tags: { type: 'write', name: 'POST /admin/staff-accounts' } },
+      `${BASE_URL}/api/v1/auth/password-resets`,
+      JSON.stringify({ email: `k6-nobody-${__VU}-${__ITER}@example.com` }),
+      { headers: json, tags: { type: 'write', name: 'POST /auth/password-resets' } },
     );
-    check(res, { 'invite 201': (r) => r.status === 201 });
+    check(res, { 'reset 202': (r) => r.status === 202 });
   }
   sleep(1 + Math.random() * 2);
+}
+
+// Invite, make admin, deactivate: the writes that lock the admin rows (RULE-20), so they are load-tested together.
+function staffLifecycle(json) {
+  const unique = `${__VU}-${__ITER}-${Date.now().toString(36)}`;
+  const invited = http.post(
+    STAFF,
+    JSON.stringify({ name: `Load Test ${unique}`, email: `k6-${unique}@example.com`, role: 'TEACHER' }),
+    { headers: json, tags: { type: 'write', name: 'POST /admin/staff-accounts' } },
+  );
+  if (!check(invited, { 'invite 201': (r) => r.status === 201 })) return;
+  const account = `${STAFF}/${invited.json('id')}`;
+  const changed = http.put(`${account}/role`, JSON.stringify({ role: 'ADMIN' }), {
+    headers: { ...json, 'If-Match': invited.headers['Etag'] },
+    tags: { type: 'write', name: 'PUT /admin/staff-accounts/{id}/role' },
+  });
+  check(changed, { 'role change 200': (r) => r.status === 200 });
+  const gone = http.post(`${account}/deactivate`, null, {
+    headers: json,
+    tags: { type: 'write', name: 'POST /admin/staff-accounts/{id}/deactivate' },
+  });
+  check(gone, { 'deactivate 200': (r) => r.status === 200 });
 }
 
 export function handleSummary(data) {
