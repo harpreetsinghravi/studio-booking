@@ -134,6 +134,11 @@ class AuditTrailIT {
                 Map.of("name", "Mira Chen", "email", TestAccounts.uniqueEmail("mira"), "role", "TEACHER"));
         var id = created.json().get("id").asString();
         var account = "accounts where id = '" + id + "'";
+        // Joined (only an Active account's role can change), without touching the audit columns or the open link.
+        tx.executeWithoutResult(status -> jdbc.sql(
+                        "update accounts set status = 'ACTIVE', password_hash = '{noop}x' where id = cast(:id as uuid)")
+                .param("id", id)
+                .update());
 
         clock.set(T1);
         admin.exchange(

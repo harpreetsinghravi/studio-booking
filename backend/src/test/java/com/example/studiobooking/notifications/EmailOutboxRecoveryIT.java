@@ -2,6 +2,7 @@ package com.example.studiobooking.notifications;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.when;
 
@@ -14,6 +15,11 @@ import jakarta.mail.internet.MimeMessage;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
+import java.util.UUID;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -120,6 +126,72 @@ class EmailOutboxRecoveryIT {
 
         assertThat(state(first)).isEqualTo("PENDING:1");
         assertThat(state(second)).isEqualTo("SENT:1");
+    }
+
+    @Test
+    @DisplayName("NFR-08 a lock timeout while recording one row leaves it claimed; the rest of the batch is sent")
+    void should_carryOnAfterALockTimeout() throws Exception {
+        try (var holder = new RowHolder()) {
+            doAnswer(call -> {
+                        MimeMessage message = call.getArgument(0);
+                        if (message.getAllRecipients()[0].toString().equals(first)) {
+                            holder.lock(first);
+                        }
+                        return null;
+                    })
+                    .when(mailSender)
+                    .send(any(MimeMessage.class));
+
+            assertThat(sender.sendDue()).isEqualTo(2);
+        }
+
+        assertThat(state(first)).isEqualTo("PENDING:1");
+        assertThat(state(second)).isEqualTo("SENT:1");
+    }
+
+    @Test
+    @DisplayName("NFR-08 an exhausted row that another transaction holds doesn't delay the rows behind it")
+    void should_skipAHeldExhaustedRow() throws Exception {
+        update("update email_outbox set attempts = 7", first);
+        try (var holder = new RowHolder()) {
+            holder.lock(first);
+
+            assertThat(sender.sendDue()).isEqualTo(1);
+
+            assertThat(state(second)).isEqualTo("SENT:1");
+        }
+        sender.sendDue();
+        assertThat(state(first)).isEqualTo("FAILED:7");
+    }
+
+    /** Holds one outbox row in a transaction of its own until closed (at most 10 s). */
+    private final class RowHolder implements AutoCloseable {
+
+        private final ExecutorService thread = Executors.newSingleThreadExecutor();
+        private final CountDownLatch release = new CountDownLatch(1);
+
+        void lock(String email) throws InterruptedException {
+            var held = new CountDownLatch(1);
+            thread.execute(() -> tx.executeWithoutResult(status -> {
+                jdbc.sql("select id from email_outbox where recipient_email = :email for update")
+                        .param("email", email)
+                        .query(UUID.class)
+                        .single();
+                held.countDown();
+                try {
+                    release.await(10, TimeUnit.SECONDS);
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                }
+            }));
+            assertThat(held.await(5, TimeUnit.SECONDS)).isTrue();
+        }
+
+        @Override
+        public void close() {
+            release.countDown();
+            thread.close();
+        }
     }
 
     @Test

@@ -26,7 +26,9 @@ import org.springframework.test.web.servlet.client.RestTestClient;
 import org.springframework.transaction.support.TransactionTemplate;
 
 /**
- * RULE-20: two Active admins acting on each other, or on themselves, at the same moment leave exactly one. A test
+ * RULE-20: two Active admins acting on each other, or on themselves, at the same moment leave exactly one. The one
+ * who loses a race against the other has lost the role (403); of two who demote themselves, the second is the only
+ * admin (422). A test
  * transaction holds the admin rows until both requests are waiting for them, so both passed every earlier check.
  */
 @HttpIntegrationTest
@@ -84,9 +86,15 @@ class LastAdminConcurrencyIT {
     }
 
     @ParameterizedTest
-    @CsvSource({"demote,demote,other", "deactivate,deactivate,other", "demote,deactivate,other", "demote,demote,self"})
-    @DisplayName("FR-80 of two simultaneous changes exactly one succeeds, the other is 422 last-admin")
-    void should_keepOneAdmin(String first, String second, String target) throws Exception {
+    @CsvSource({
+        "demote,demote,other,403,/forbidden",
+        "deactivate,deactivate,other,403,/forbidden",
+        "demote,deactivate,other,403,/forbidden",
+        "demote,demote,self,422,/last-admin"
+    })
+    @DisplayName("FR-80 of two simultaneous changes exactly one succeeds and one Active admin remains")
+    void should_keepOneAdmin(String first, String second, String target, int refusedStatus, String refusedType)
+            throws Exception {
         var emails = List.of(TestAccounts.uniqueEmail("olu"), TestAccounts.uniqueEmail("kim"));
         var ids = List.of(
                 accounts.active(emails.get(0), "Olu Adeyemi", Role.ADMIN),
@@ -129,8 +137,8 @@ class LastAdminConcurrencyIT {
                     .asString();
         }
 
-        assertThat(statuses).containsExactlyInAnyOrder(200, 422);
-        assertThat(refusal).endsWith("/last-admin");
+        assertThat(statuses).containsExactlyInAnyOrder(200, refusedStatus);
+        assertThat(refusal).endsWith(refusedType);
         assertThat(activeAdmins()).isEqualTo(1);
     }
 

@@ -41,7 +41,8 @@ class OutboxRepository {
     /**
      * Marks FAILED the rows whose last allowed attempt was claimed but never recorded (the process died, or saving
      * the result failed) once the claim has expired. Claiming one again would count attempt 8, which the table
-     * refuses, and roll back the whole batch.
+     * refuses, and roll back the whole batch. A row another transaction holds is left for a later run, so it can't
+     * stop the rows behind it.
      */
     @Transactional
     List<Abandoned> failExhausted(Instant now, int maxAttempts) {
@@ -49,8 +50,11 @@ class OutboxRepository {
                         update email_outbox
                         set status = 'FAILED', finished_at = :now, claimed_until = null, last_error = 'ClaimExpired',
                             payload = payload - 'link', updated_at = :now
-                        where status = 'PENDING' and attempts >= :max
-                          and (claimed_until is null or claimed_until < :now)
+                        where id in (
+                            select id from email_outbox
+                            where status = 'PENDING' and attempts >= :max
+                              and (claimed_until is null or claimed_until < :now)
+                            for update skip locked)
                         returning id, template""")
                 .param("now", ts(now))
                 .param("max", maxAttempts)

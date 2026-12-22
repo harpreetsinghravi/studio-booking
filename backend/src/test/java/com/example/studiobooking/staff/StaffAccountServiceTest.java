@@ -49,11 +49,23 @@ class StaffAccountServiceTest {
     @Test
     @DisplayName("AC-03.1 inviting passes name, email and role to the store, and nothing else")
     void should_inviteThroughTheStore() {
+        when(store.lockActiveAdmin(actor)).thenReturn(true);
         when(store.invite("Mira Chen", "mira@example.com", StaffRole.TEACHER)).thenReturn(view);
 
         var result = service.invite(new InviteStaffRequest("Mira Chen", "mira@example.com", StaffRole.TEACHER));
 
         assertThat(result).isSameAs(view);
+    }
+
+    @Test
+    @DisplayName("FR-81 a caller who is no longer an Active admin once their row is locked invites nobody")
+    void should_refuseAnInvitationFromAFormerAdmin() {
+        when(store.lockActiveAdmin(actor)).thenReturn(false);
+        var request = new InviteStaffRequest("Mira Chen", "mira@example.com", StaffRole.TEACHER);
+
+        assertThatThrownBy(() -> service.invite(request)).isInstanceOf(AccessDeniedException.class);
+
+        verify(store, never()).invite("Mira Chen", "mira@example.com", StaffRole.TEACHER);
     }
 
     @Test
@@ -143,7 +155,7 @@ class StaffAccountServiceTest {
     @Test
     @DisplayName("AC-05.2 the only admin is neither demoted nor deactivated")
     void should_keepTheLastAdmin() {
-        var id = locked(StaffRole.ADMIN, StaffStatus.ACTIVE, true, false);
+        var id = locked(StaffRole.ADMIN, StaffStatus.ACTIVE, true, true);
 
         assertThatThrownBy(() -> service.changeRole(id, 3, StaffRole.TEACHER))
                 .extracting("type")
@@ -174,5 +186,18 @@ class StaffAccountServiceTest {
         assertThatThrownBy(() -> service.changeRole(id, 3, StaffRole.ADMIN)).isInstanceOf(AccessDeniedException.class);
         assertThatThrownBy(() -> service.deactivate(id)).isInstanceOf(AccessDeniedException.class);
         verify(store, never()).deactivate(id);
+    }
+
+    @Test
+    @DisplayName("FR-81 a former admin gets 403, not a refusal that describes the account or the studio")
+    void should_checkTheCallerBeforeAnyRule() {
+        var onlyAdmin = locked(StaffRole.ADMIN, StaffStatus.ACTIVE, true, false);
+        var gone = locked(StaffRole.TEACHER, StaffStatus.DEACTIVATED, false, false);
+
+        for (var id : List.of(onlyAdmin, gone)) {
+            assertThatThrownBy(() -> service.changeRole(id, 2, StaffRole.TEACHER))
+                    .isInstanceOf(AccessDeniedException.class);
+            assertThatThrownBy(() -> service.deactivate(id)).isInstanceOf(AccessDeniedException.class);
+        }
     }
 }

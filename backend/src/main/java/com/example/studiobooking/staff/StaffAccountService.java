@@ -1,7 +1,6 @@
 package com.example.studiobooking.staff;
 
 import com.example.studiobooking.accounts.StaffAccountStore;
-import com.example.studiobooking.accounts.dto.LockedStaffAccount;
 import com.example.studiobooking.accounts.dto.StaffAccountView;
 import com.example.studiobooking.accounts.dto.StaffRole;
 import com.example.studiobooking.accounts.dto.StaffSort;
@@ -43,24 +42,38 @@ public class StaffAccountService {
         return store.get(id);
     }
 
+    /**
+     * The caller's own row is locked first and checked again: an admin who was demoted or deactivated while the
+     * request was under way invites nobody, and can't be until the invitation is stored.
+     */
+    @Transactional
     public StaffAccountView invite(InviteStaffRequest request) {
+        requireStillAdmin(store.lockActiveAdmin(CurrentActor.id()));
         return store.invite(request.name(), request.email(), request.role());
     }
 
     /**
-     * Gives the member the other staff role; it applies from their next request (FR-79). Refused if the studio would
-     * have no Active admin (FR-80), and with 412 if the account changed since the caller read it.
+     * Gives an Active member the other staff role; it applies from their next request (FR-79). Refused if the studio
+     * would have no Active admin (FR-80), for an Invited or Deactivated account, and with 412 if the account changed
+     * since the caller read it.
      */
     @Transactional
     public StaffAccountView changeRole(UUID id, long expectedVersion, StaffRole role) {
         var actor = CurrentActor.id();
         var locked = store.lockForChange(id, actor);
+        // First of all: a caller who has lost the role learns nothing else about the account or the studio.
+        requireStillAdmin(locked.actorIsActiveAdmin());
         var target = locked.account();
         if (target.version() != expectedVersion) {
             throw new PreconditionFailedException();
         }
         if (target.role() == role) {
             return target;
+        }
+        // Roles are for people who have joined: an invitation can only be withdrawn (SCR-15).
+        if (target.status() != StaffStatus.ACTIVE) {
+            throw new BusinessRuleException(
+                    "role-change-not-allowed", "You can only change the role of an active staff member.");
         }
         if (locked.onlyActiveAdmin()) {
             throw new BusinessRuleException(
@@ -69,7 +82,6 @@ public class StaffAccountService {
                             ? "You're the only admin. Make someone else an admin first."
                             : "This is the only admin. Make someone else an admin first.");
         }
-        requireStillAdmin(locked);
         return store.changeRole(id, role);
     }
 
@@ -81,6 +93,8 @@ public class StaffAccountService {
     public StaffAccountView deactivate(UUID id) {
         var actor = CurrentActor.id();
         var locked = store.lockForChange(id, actor);
+        // First of all: a caller who has lost the role learns nothing else about the account or the studio.
+        requireStillAdmin(locked.actorIsActiveAdmin());
         var target = locked.account();
         if (target.status() == StaffStatus.DEACTIVATED) {
             return target;
@@ -95,7 +109,6 @@ public class StaffAccountService {
         if (locked.onlyActiveAdmin()) {
             throw new BusinessRuleException("last-admin", "This is the only admin. Make someone else an admin first.");
         }
-        requireStillAdmin(locked);
         var upcoming = teaching.countUpcomingScheduled(id);
         if (upcoming > 0) {
             throw new TeachesUpcomingClassesException(target.name(), upcoming);
@@ -104,8 +117,8 @@ public class StaffAccountService {
     }
 
     /** The role check ran before the rows were locked: someone may have demoted the caller in between. */
-    private static void requireStillAdmin(LockedStaffAccount locked) {
-        if (!locked.actorIsActiveAdmin()) {
+    private static void requireStillAdmin(boolean stillAdmin) {
+        if (!stillAdmin) {
             throw new AccessDeniedException("The caller is no longer an admin");
         }
     }

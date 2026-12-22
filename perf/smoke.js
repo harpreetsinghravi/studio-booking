@@ -96,7 +96,8 @@ export default function (auth) {
   sleep(1 + Math.random() * 2);
 }
 
-// Invite, make admin, deactivate: the writes that lock the admin rows (RULE-20), so they are load-tested together.
+// Invite, set role, deactivate: the requests that lock the admin rows (RULE-20), so they are load-tested together.
+// The role stays the same: only an Active account's role can change, and nobody accepts a load-test invitation.
 function staffLifecycle(json) {
   const unique = `${__VU}-${__ITER}-${Date.now().toString(36)}`;
   const invited = http.post(
@@ -106,7 +107,7 @@ function staffLifecycle(json) {
   );
   if (!check(invited, { 'invite 201': (r) => r.status === 201 })) return;
   const account = `${STAFF}/${invited.json('id')}`;
-  const changed = http.put(`${account}/role`, JSON.stringify({ role: 'ADMIN' }), {
+  const changed = http.put(`${account}/role`, JSON.stringify({ role: 'TEACHER' }), {
     headers: { ...json, 'If-Match': invited.headers['Etag'] },
     tags: { type: 'write', name: 'PUT /admin/staff-accounts/{id}/role' },
   });

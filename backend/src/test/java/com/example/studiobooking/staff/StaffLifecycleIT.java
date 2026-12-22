@@ -124,11 +124,104 @@ class StaffLifecycleIT {
 
         assertThat(deactivate(olu, id).status()).isEqualTo(200);
 
-        var answer = new ApiSession(client)
-                .fetchCsrf()
-                .post("/api/v1/auth/password-sets", Map.of("token", token, "newPassword", "kiln-glaze-22xq"));
+        var visitor = new ApiSession(client).fetchCsrf();
+        var answer =
+                visitor.post("/api/v1/auth/password-sets", Map.of("token", token, "newPassword", "kiln-glaze-22xq"));
         assertThat(answer.status()).isEqualTo(422);
-        assertThat(answer.json().get("type").asString()).endsWith("/link-superseded");
+        assertThat(answer.json().get("type").asString()).endsWith("/link-invalid");
+        var check = visitor.post("/api/v1/auth/link-checks", Map.of("token", token));
+        assertThat(check.json().get("state").asString()).isEqualTo("INVALID");
+        assertThat(openLinks(id)).isZero();
+    }
+
+    @Test
+    @DisplayName("FR-77 a used link of a deactivated account is INVALID too, not 'used'")
+    void should_answerInvalidForAUsedLinkOfADeactivatedAccount() {
+        var olu = admin();
+        var email = TestAccounts.uniqueEmail("jo");
+        var created = olu.post(BASE, Map.of("name", "Jo Park", "email", email, "role", "TEACHER"));
+        var token = outbox.latestToken(email);
+        var visitor = new ApiSession(client).fetchCsrf();
+        var set = Map.of("token", token, "newPassword", "kiln-glaze-22xq");
+        assertThat(visitor.post("/api/v1/auth/password-sets", set).status()).isEqualTo(204);
+        var used = visitor.post("/api/v1/auth/link-checks", Map.of("token", token));
+        assertThat(used.json().get("state").asString()).isEqualTo("USED");
+
+        deactivate(olu, UUID.fromString(created.json().get("id").asString()));
+
+        var check = visitor.post("/api/v1/auth/link-checks", Map.of("token", token));
+        assertThat(check.json().get("state").asString()).isEqualTo("INVALID");
+        assertThat(visitor.post("/api/v1/auth/password-sets", set)
+                        .json()
+                        .get("type")
+                        .asString())
+                .endsWith("/link-invalid");
+    }
+
+    @Test
+    @DisplayName("FR-77 emails still waiting for a deactivated address are removed, sent ones and others are kept")
+    void should_dropUnsentEmails() {
+        var olu = admin();
+        var email = TestAccounts.uniqueEmail("jo");
+        var other = TestAccounts.uniqueEmail("kim");
+        var created = olu.post(BASE, Map.of("name", "Jo Park", "email", email, "role", "TEACHER"));
+        olu.post(BASE, Map.of("name", "Kim Ode", "email", other, "role", "TEACHER"));
+        tx.executeWithoutResult(status -> jdbc.sql("""
+                        insert into email_outbox
+                            (id, template, recipient_email, payload, status, next_attempt_at, finished_at, sent_at)
+                        values (uuidv7(), 'SET_PASSWORD', :email, '{}', 'SENT', now(), now(), now())""").param("email", email).update());
+
+        deactivate(olu, UUID.fromString(created.json().get("id").asString()));
+
+        assertThat(outbox.rowsTo(email)).extracting(row -> row.get("status")).containsExactly("SENT");
+        assertThat(outbox.rowsTo(other)).hasSize(1);
+    }
+
+    @Test
+    @DisplayName("FR-79 the role of an Invited or Deactivated account can't be changed")
+    void should_refuseARoleChangeUnlessActive() {
+        var olu = admin();
+        var invited = accounts.invited(TestAccounts.uniqueEmail("jo"), "Jo Park", Role.TEACHER);
+        var gone = accounts.active(TestAccounts.uniqueEmail("mira"), "Mira Chen", Role.TEACHER);
+        assertThat(deactivate(olu, gone).status()).isEqualTo(200);
+
+        for (var id : java.util.List.of(invited, gone)) {
+            var current = olu.get(BASE + "/" + id);
+
+            var answer = changeRole(olu, id, "ADMIN", current.headers().getFirst("ETag"));
+
+            assertThat(answer.status()).isEqualTo(422);
+            assertThat(answer.json().get("type").asString()).endsWith("/role-change-not-allowed");
+            assertThat(olu.get(BASE + "/" + id).json()).isEqualTo(current.json());
+        }
+    }
+
+    @Test
+    @DisplayName("FR-77 a double-clicked deactivation answers 200 twice with the same account")
+    void should_answerBothOfTwoDeactivationsAtOnce() throws Exception {
+        var olu = admin();
+        var id = accounts.active(TestAccounts.uniqueEmail("mira"), "Mira Chen", Role.TEACHER);
+        var go = new java.util.concurrent.CountDownLatch(1);
+        try (var pool = java.util.concurrent.Executors.newFixedThreadPool(2)) {
+            java.util.concurrent.Callable<ApiSession.Answer> click = () -> {
+                go.await();
+                return deactivate(olu, id);
+            };
+            var first = pool.submit(click);
+            var second = pool.submit(click);
+            go.countDown();
+
+            assertThat(first.get().status()).isEqualTo(200);
+            assertThat(second.get().status()).isEqualTo(200);
+            assertThat(second.get().json()).isEqualTo(first.get().json());
+        }
+    }
+
+    private long openLinks(UUID accountId) {
+        return tx.execute(
+                status -> jdbc.sql("""
+                        select count(*) from account_tokens
+                        where account_id = :id and consumed_at is null and superseded_at is null""").param("id", accountId).query(Long.class).single());
     }
 
     @Test
@@ -258,6 +351,12 @@ class StaffLifecycleIT {
                 assertThat(reset.get().status()).isIn(204, 422);
             }
             assertThat(accounts.statusOf(id)).isEqualTo("DEACTIVATED");
+            var erased = tx.execute(
+                    status -> jdbc.sql("select count(*) from accounts where id = :id and password_hash is null")
+                            .param("id", id)
+                            .query(Long.class)
+                            .single());
+            assertThat(erased).as("password_hash is null").isEqualTo(1);
         }
     }
 }
