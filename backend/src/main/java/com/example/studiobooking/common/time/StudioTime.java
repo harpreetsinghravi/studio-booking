@@ -1,0 +1,93 @@
+package com.example.studiobooking.common.time;
+
+import java.time.Duration;
+import java.time.Instant;
+import java.time.LocalDateTime;
+import java.time.ZoneId;
+import java.time.ZonedDateTime;
+import java.time.format.DateTimeFormatter;
+import java.util.Locale;
+import java.util.function.UnaryOperator;
+
+/**
+ * The one place that knows the studio's time rules (ADR-003). Pure: "now" is always passed in.
+ *
+ * <p>Hours and minutes are elapsed time. Days and months are calendar time at the same local studio time: a time
+ * skipped in spring moves forward by the gap, and of a time that happens twice the earlier one counts.
+ */
+public final class StudioTime {
+
+    private static final Duration CANCEL_BY_BEFORE_START = Duration.ofHours(24);
+    private static final Duration PROMOTION_CUTOFF_BEFORE_START = Duration.ofHours(2);
+    private static final int IDENTITY_RETENTION_MONTHS = 24;
+    private static final int RECENT_CLASS_DAYS = 30;
+
+    private static final DateTimeFormatter LOCAL = DateTimeFormatter.ofPattern("uuuu-MM-dd'T'HH:mm", Locale.US);
+    private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("EEE d MMM uuuu", Locale.US);
+    private static final DateTimeFormatter CLOCK = DateTimeFormatter.ofPattern("h:mm a", Locale.US);
+
+    /** A class start typed as studio wall-clock time (FR-95): it must exist exactly once. */
+    public sealed interface ClassStart {
+
+        record Valid(Instant instant) implements ClassStart {}
+
+        record Skipped(String message) implements ClassStart {}
+
+        record Repeated(String message) implements ClassStart {}
+    }
+
+    private final ZoneId zone;
+
+    public StudioTime(ZoneId zone) {
+        this.zone = zone;
+    }
+
+    public ClassStart resolveClassStart(LocalDateTime local) {
+        var offsets = zone.getRules().getValidOffsets(local);
+        if (offsets.size() == 1) {
+            return new ClassStart.Valid(local.toInstant(offsets.getFirst()));
+        }
+        // No offset: the time is skipped. Two: it happens twice. Both have a transition that says when.
+        var changesAt = zone.getRules().getTransition(local).getDateTimeBefore();
+        var day = DAY.format(local);
+        var at = CLOCK.format(changesAt);
+        return offsets.isEmpty()
+                ? new ClassStart.Skipped("This time doesn't exist on " + day + " because clocks go forward at " + at
+                        + ". Choose another time.")
+                : new ClassStart.Repeated("This time happens twice on " + day + " because clocks go back at " + at
+                        + ". Choose another time.");
+    }
+
+    /** The studio wall-clock form of an instant, as the contract writes it (StudioLocalDateTime). */
+    public String local(Instant instant) {
+        return LOCAL.format(instant.atZone(zone));
+    }
+
+    /** The latest moment a booking can be cancelled online: 24 elapsed hours before the start (RULE-04). */
+    public Instant cancelBy(Instant start) {
+        return start.minus(CANCEL_BY_BEFORE_START);
+    }
+
+    /** When the waitlist closes: 2 elapsed hours before the start (RULE-08). */
+    public Instant promotionCutoff(Instant start) {
+        return start.minus(PROMOTION_CUTOFF_BEFORE_START);
+    }
+
+    /** Until when a class keeps who was in it: start plus 24 calendar months (RULE-17). */
+    public Instant identityRetainedUntil(Instant start) {
+        return calendar(start, time -> time.plusMonths(IDENTITY_RETENTION_MONTHS));
+    }
+
+    /** Classes that started at or after this moment are "recent": 30 calendar days back (FR-57). */
+    public Instant recentClassesFrom(Instant now) {
+        return calendar(now, time -> time.minusDays(RECENT_CLASS_DAYS));
+    }
+
+    /**
+     * Calendar arithmetic at the same local time. java.time already moves a skipped time forward; for a repeated one
+     * it keeps the offset it started with, so ask for the earlier one.
+     */
+    private Instant calendar(Instant from, UnaryOperator<ZonedDateTime> step) {
+        return step.apply(from.atZone(zone)).withEarlierOffsetAtOverlap().toInstant();
+    }
+}
