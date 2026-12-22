@@ -101,21 +101,24 @@ test.describe('SCR-17 system pages and shells', () => {
   test.describe('handset', () => {
     test.use({ viewport: { width: 390, height: 800 } });
 
-    // Material reads the setting once and then waits for the drawer's `transitionend`, which must still come.
+    // N-4: Material reads the setting once and then waits for the drawer's `transitionend`, which must still come.
     test('the drawer still works when reduced motion is turned on while the app is open', async ({ page }) => {
       await page.emulateMedia({ reducedMotion: 'no-preference' });
       await signInAsAdmin(page);
+      // Material switches the drawer's transitions on 200 ms after the shell appears; opened earlier, it waits for none.
+      await expect(page.locator('.mat-drawer-container')).toHaveClass(/mat-drawer-transition/);
       const menu = page.getByRole('button', { name: 'Menu' });
-      await menu.click();
-      await page.keyboard.press('Escape');
-      await expect(menu).toHaveAttribute('aria-expanded', 'false');
+      const drawer = page.locator('#office-nav');
 
       await page.emulateMedia({ reducedMotion: 'reduce' });
-      await menu.click();
-      await expect(page.locator('#office-nav').locator(':focus')).toHaveCount(1);
-      await page.keyboard.press('Escape');
-      await expect(menu).toHaveAttribute('aria-expanded', 'false');
-      await expect(menu).toBeFocused();
+      for (let round = 0; round < 2; round++) {
+        await menu.click();
+        await expect(drawer.locator(':focus')).toHaveCount(1); // fails here without the rule in styles.scss
+        await page.keyboard.press('Escape');
+        await expect(menu).toHaveAttribute('aria-expanded', 'false');
+        await expect(drawer).toBeHidden();
+        await expect(menu).toBeFocused();
+      }
     });
 
     test(
