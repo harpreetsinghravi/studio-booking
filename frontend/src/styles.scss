@@ -106,6 +106,43 @@ a.mat-mdc-list-item.mat-mdc-list-item:focus-visible,
   overflow: visible;
 }
 
+// One 16px gap between a dialog's title and whatever follows it, whether or not a <form> wraps the content (Material's
+// own rule only matches an adjacent sibling).
+.mat-mdc-dialog-title.mat-mdc-dialog-title {
+  padding-bottom: var(--space-4);
+}
+
+.mat-mdc-dialog-content.mat-mdc-dialog-content {
+  padding-top: 0;
+}
+
+// Handsets: dialog actions stack in DOM order (safe choice first) at full width, 44px, 12px apart; the secondary
+// action is outlined so that it reads as a button of its own.
+@media (max-width: 599.98px) {
+  .mat-mdc-dialog-actions.mat-mdc-dialog-actions {
+    flex-direction: column;
+    align-items: stretch;
+    gap: var(--space-3);
+  }
+
+  // Doubled classes outrank Material's 8px margin between neighbouring buttons.
+  .mat-mdc-dialog-actions.mat-mdc-dialog-actions .mat-mdc-button-base.mat-mdc-button-base {
+    min-height: var(--hit);
+    margin: 0;
+  }
+
+  .mat-mdc-dialog-actions .mat-mdc-button.mat-mdc-button-base {
+    border: 1px solid var(--mat-sys-outline);
+  }
+}
+
+// A snackbar covers the bottom of the window: what takes focus is scrolled clear of it (see Notifier). The back office
+// scrolls inside the sidenav content, public pages scroll the document.
+html,
+.mat-drawer-content {
+  scroll-padding-bottom: 4.5rem;
+}
+
 // Sticky toolbar must not obscure focused elements (WCAG 2.4.11).
 html {
   scroll-padding-top: calc(var(--app-toolbar-height) + var(--space-2));
@@ -181,9 +218,10 @@ mat-error {
   color: var(--mat-sys-error);
 }
 
-// M4 follow-up (tokens.md §6): a disabled button keeps a 3:1 border (--c-border-input is 4.2:1 on paper).
-.mat-mdc-unelevated-button.mat-mdc-button-base:disabled,
-.mat-mdc-outlined-button.mat-mdc-button-base:disabled {
+// M4 follow-up (tokens.md §6): a disabled button keeps a 3:1 border (--c-border-input is 4.2:1 on paper). By class, as
+// a busy button stays focusable (aria-disabled, not disabled).
+.mat-mdc-unelevated-button.mat-mdc-button-base.mat-mdc-button-disabled,
+.mat-mdc-outlined-button.mat-mdc-button-base.mat-mdc-button-disabled {
   border: 1px solid var(--c-border-input);
   background: transparent;
   color: var(--c-ink-muted);
