@@ -1,7 +1,7 @@
 import { inject } from '@angular/core';
 import { Routes } from '@angular/router';
 import { AuthStore } from './core/auth/auth-store';
-import { authGuard, guestGuard, homeGuard, roleGuard, staffGuard } from './core/auth/guards';
+import { authGuard, guestGuard, roleGuard, staffGuard } from './core/auth/guards';
 
 /** Routes follow docs/design/ux/navigation.md §1 (back office under /office, `?return=` after sign-in). */
 export const routes: Routes = [
@@ -19,12 +19,24 @@ export const routes: Routes = [
       },
     ],
   },
-  { path: '', pathMatch: 'full', canActivate: [homeGuard], children: [] },
   {
     // Public site: shell G1.
     path: '',
     loadComponent: () => import('./core/layout/public-shell').then((m) => m.PublicShell),
     children: [
+      {
+        // SCR-01, the public home: everyone, signed in or not (navigation.md §2).
+        path: '',
+        pathMatch: 'full',
+        title: 'Class schedule',
+        loadComponent: () => import('./features/schedule/schedule-page').then((m) => m.SchedulePage),
+      },
+      {
+        // SCR-02. The page replaces the title with the class's own once it has loaded.
+        path: 'classes/:id',
+        title: 'Class details',
+        loadComponent: () => import('./features/schedule/class-details-page').then((m) => m.ClassDetailsPage),
+      },
       {
         path: 'sign-in',
         title: 'Sign in',
@@ -66,6 +78,10 @@ export const routes: Routes = [
         pathMatch: 'full',
         title: 'Overview',
         loadComponent: () => import('./features/office/office-home-page').then((m) => m.OfficeHomePage),
+      },
+      {
+        path: 'classes',
+        loadChildren: () => import('./features/classes/classes.routes').then((m) => m.CLASSES_ROUTES),
       },
       {
         path: 'staff',

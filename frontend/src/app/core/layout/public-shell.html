@@ -11,12 +11,34 @@
       <span>{{ studio.name() }}</span>
     </a>
     @if (!state.plainHeader()) {
-      <nav aria-label="Main">
-        @if (auth.isAuthenticated()) {
-          <button type="button" class="quiet-button" (click)="signOut()">Sign out</button>
-        } @else {
-          <a class="quiet-button" routerLink="/sign-in" routerLinkActive="current">Sign in</a>
-        }
+      <nav aria-label="Main" class="nav" [class.open]="menuOpen()">
+        <button
+          #menuButton
+          type="button"
+          class="quiet-button menu-toggle"
+          [attr.aria-expanded]="menuOpen()"
+          aria-controls="site-nav-list"
+          (click)="menuOpen.set(!menuOpen())"
+        >
+          Menu
+        </button>
+        <ul id="site-nav-list" class="nav-list">
+          <li>
+            <a class="nav-link" routerLink="/" [attr.aria-current]="onSchedule() ? 'page' : null">Schedule</a>
+          </li>
+          @if (auth.isStaff()) {
+            <li><a class="nav-link" routerLink="/office">Back office</a></li>
+          }
+          <li class="last">
+            @if (auth.isAuthenticated()) {
+              <button type="button" class="quiet-button" (click)="signOut()">Sign out</button>
+            } @else {
+              <a class="quiet-button" routerLink="/sign-in" routerLinkActive="current" ariaCurrentWhenActive="page"
+                >Sign in</a
+              >
+            }
+          </li>
+        </ul>
       </nav>
     }
   </div>

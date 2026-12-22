@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { ActivatedRouteSnapshot, Router, RouterStateSnapshot, UrlTree, provideRouter } from '@angular/router';
 import { AuthStore } from './auth-store';
-import { authGuard, guestGuard, homeGuard, roleGuard, safeReturnUrl, staffGuard } from './guards';
+import { authGuard, guestGuard, roleGuard, safeReturnUrl, staffGuard } from './guards';
 
 describe('safeReturnUrl', () => {
   it.each([
@@ -66,13 +66,6 @@ describe('guards', () => {
 
   it('lets a signed-out visitor see sign-in', () => {
     expect(run(() => guestGuard({} as ActivatedRouteSnapshot, {} as RouterStateSnapshot))).toBe(true);
-  });
-
-  it('sends the root to sign-in, or to the back office for staff', () => {
-    expect(url(run(() => homeGuard({} as ActivatedRouteSnapshot, {} as RouterStateSnapshot)))).toBe('/sign-in');
-    auth.isAuthenticated = () => true;
-    auth.homeUrl = () => '/office';
-    expect(url(run(() => homeGuard({} as ActivatedRouteSnapshot, {} as RouterStateSnapshot)))).toBe('/office');
   });
 
   it('sends signed-out users to sign in instead of the forbidden page', () => {

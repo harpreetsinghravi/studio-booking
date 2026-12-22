@@ -10,6 +10,15 @@
       filled-label-text-font: var(--font-body),
       filled-label-text-size: 1rem,
       filled-label-text-weight: 600,
+      // The secondary button of Direction A: a 2px terracotta outline on the same shape and size (dir-a .btn).
+      outlined-container-shape: var(--radius-m),
+      outlined-container-height: var(--hit),
+      outlined-horizontal-padding: var(--space-5),
+      outlined-label-text-font: var(--font-body),
+      outlined-label-text-size: 1rem,
+      outlined-label-text-weight: 600,
+      outlined-outline-color: var(--c-accent),
+      outlined-outline-width: 2px,
     )
   );
   // m11: the quiet throwing-line band above system messages, public pages only.
@@ -119,10 +128,37 @@
   }
 }
 
-// M5: one header row on handsets (navigation.md §2).
+// SCR-01 header: links in a row; below 860px they are behind "Menu" (navigation.md §2), 44px targets.
+.nav-list {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-5);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.nav-link {
+  display: inline-block;
+  min-height: 24px;
+  padding: var(--space-2) 0;
+  border-bottom: 2px solid transparent;
+  color: var(--c-ink);
+  font-weight: 600;
+  text-decoration: none;
+  &:hover,
+  &[aria-current='page'] {
+    border-bottom-color: var(--c-accent);
+  }
+}
+
+.menu-toggle {
+  display: none;
+}
+
 @media (max-width: 859.98px) {
   .head .wrap {
-    flex-wrap: nowrap;
     gap: var(--space-3);
   }
   .mark {
@@ -133,9 +169,42 @@
     padding: 0 var(--space-4);
     white-space: nowrap;
   }
-  // No "Sign in" link on the sign-in page itself.
-  nav:has(.current) {
+  // Closed, only "Menu" shows, beside the wordmark; open, the list takes the row below.
+  .menu-toggle {
+    display: inline-flex;
+  }
+  .menu-toggle[aria-expanded='true'] {
+    background: var(--c-surface-2);
+  }
+  .nav {
+    margin-left: auto;
+    text-align: right;
+  }
+  .nav.open {
+    flex-basis: 100%;
+  }
+  .nav-list {
     display: none;
+  }
+  .nav.open .nav-list {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0;
+    margin-top: var(--space-3);
+    border-top: 1px solid var(--c-line);
+    text-align: left;
+  }
+  .nav-link {
+    display: flex;
+    align-items: center;
+    min-height: var(--hit);
+  }
+  .last {
+    padding-top: var(--space-2);
+  }
+  .last .quiet-button {
+    width: 100%;
   }
 }
 

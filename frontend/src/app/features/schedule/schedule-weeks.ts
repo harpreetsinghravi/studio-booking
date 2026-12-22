@@ -1,0 +1,58 @@
+import type { ClassSummary } from '../../api/types.gen';
+import { formatDuration } from '../../shared/util/class-format';
+import {
+  formatDayAndMonth,
+  formatStudioDate,
+  formatTimeRange,
+  mondayOf,
+  studioParts,
+} from '../../shared/util/studio-date';
+
+export interface ScheduleRow {
+  readonly item: ClassSummary;
+  readonly day: string;
+  readonly weekdayMonth: string;
+  readonly year: string;
+  /** For screen readers, where the date numeral's layout would read oddly. */
+  readonly spokenDate: string;
+  /** "6:30 PM – 8:30 PM EST · 2 h · with Mira Chen" */
+  readonly meta: string;
+  /** Names the class for the row's link: "Wheel throwing basics, Tue 12 Jan 2027, 6:30 PM EST". */
+  readonly context: string;
+}
+
+export interface ScheduleWeek {
+  readonly key: string;
+  readonly heading: string;
+  readonly rows: readonly ScheduleRow[];
+}
+
+/** Groups classes, already in start order, by studio week: the current and next week together (SCR-01). */
+export function scheduleWeeks(classes: readonly ClassSummary[], now: Date): ScheduleWeek[] {
+  const today = studioParts(now).dayKey;
+  const nextMonday = new Date(`${mondayOf(today)}T00:00:00Z`);
+  nextMonday.setUTCDate(nextMonday.getUTCDate() + 7);
+  const soon = nextMonday.toISOString().slice(0, 10);
+
+  const weeks = new Map<string, { heading: string; rows: ScheduleRow[] }>();
+  for (const item of classes) {
+    const start = studioParts(item.startAt);
+    const monday = mondayOf(start.dayKey);
+    const key = monday <= soon ? 'soon' : monday;
+    const week = weeks.get(key) ?? {
+      heading: key === 'soon' ? 'This week and next' : `Week of ${formatDayAndMonth(monday, today)}`,
+      rows: [],
+    };
+    weeks.set(key, week);
+    week.rows.push({
+      item,
+      day: start.day,
+      weekdayMonth: `${start.weekday} ${start.month}`,
+      year: start.year,
+      spokenDate: `${start.weekday} ${start.day} ${start.month} ${start.year}`,
+      meta: `${formatTimeRange(item.startAt, item.endAt)} · ${formatDuration(item.durationMinutes)} · with ${item.teacherName}`,
+      context: `${item.title}, ${formatStudioDate(item.startAt)}`,
+    });
+  }
+  return [...weeks].map(([key, week]) => ({ key, ...week }));
+}

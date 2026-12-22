@@ -1,5 +1,7 @@
-import { Component, inject } from '@angular/core';
-import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { Component, ElementRef, inject, linkedSignal, viewChild } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { filter, map } from 'rxjs';
 import { telHref } from '../../shared/util/tel-href';
 import { AuthStore } from '../auth/auth-store';
 import { StudioStore } from '../studio/studio-store';
@@ -12,6 +14,7 @@ import { skipToMain } from './skip-to-main';
 @Component({
   selector: 'app-public-shell',
   imports: [RouterOutlet, RouterLink, RouterLinkActive],
+  host: { '(keydown.escape)': 'closeMenu()' },
   templateUrl: './public-shell.html',
   styleUrl: './public-shell.scss',
 })
@@ -22,8 +25,28 @@ export class PublicShell {
   protected readonly skipToMain = skipToMain;
   protected readonly signOut = injectSignOut();
 
+  readonly #router = inject(Router);
+  readonly #url = toSignal(
+    this.#router.events.pipe(
+      filter((event): event is NavigationEnd => event instanceof NavigationEnd),
+      map((event) => event.urlAfterRedirects),
+    ),
+    { initialValue: this.#router.url },
+  );
+  /** "Schedule" is the current section on the schedule and on a class's page (prototype A). */
+  protected readonly onSchedule = () => /^\/(classes\/[^/?#]+)?([?#].*)?$/.test(this.#url());
+  /** The handset's "Menu" disclosure; any navigation closes it. */
+  protected readonly menuOpen = linkedSignal({ source: () => this.#url(), computation: () => false });
+  private readonly menuButton = viewChild<ElementRef<HTMLElement>>('menuButton');
+
   constructor() {
     focusHeadingOnNavigation();
+  }
+
+  protected closeMenu(): void {
+    if (!this.menuOpen()) return;
+    this.menuOpen.set(false);
+    this.menuButton()?.nativeElement.focus();
   }
 
   protected readonly telHref = telHref;

@@ -25,6 +25,7 @@ function setup(user: { name: string; role: 'ADMIN' | 'TEACHER' } | null) {
   const auth = {
     user: signal(user),
     isAuthenticated: signal(user !== null),
+    isStaff: signal(user !== null),
     hasRole: (role: string) => user?.role === role,
     signOut: vi.fn().mockResolvedValue(undefined),
   };
@@ -74,7 +75,7 @@ describe('PublicShell (G1)', () => {
     const fixture = TestBed.createComponent(PublicShell);
     await fixture.whenStable();
     const root = fixture.nativeElement as HTMLElement;
-    expect(root.querySelector('nav[aria-label="Main"] a')?.textContent).toContain('Sign in');
+    expect(root.querySelector('nav[aria-label="Main"] .last a')?.textContent).toContain('Sign in');
     const phone = root.querySelector('footer a.nowrap');
     expect(phone?.getAttribute('href')).toBe('tel:2125550147');
     expect(phone?.textContent).toBe('(212) 555-0147');
@@ -87,7 +88,7 @@ describe('PublicShell (G1)', () => {
     const navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
     const fixture = TestBed.createComponent(PublicShell);
     await fixture.whenStable();
-    const button = (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('nav button');
+    const button = (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('nav .last button');
     expect(button?.textContent).toContain('Sign out');
     button?.click();
     await fixture.whenStable();
@@ -104,6 +105,28 @@ describe('PublicShell (G1)', () => {
     expect((fixture.nativeElement as HTMLElement).querySelector('header .mark')?.textContent).toContain(
       'Fig Street Pottery',
     );
+  });
+
+  it('offers the schedule to everyone and the back office to staff, with a Menu disclosure for handsets', async () => {
+    setup({ name: 'Mira Chen', role: 'TEACHER' });
+    const fixture = TestBed.createComponent(PublicShell);
+    await fixture.whenStable();
+    const root = fixture.nativeElement as HTMLElement;
+    expect([...root.querySelectorAll('.nav-link')].map((a) => a.textContent?.trim())).toEqual([
+      'Schedule',
+      'Back office',
+    ]);
+    const toggle = root.querySelector<HTMLButtonElement>('.menu-toggle');
+    expect(toggle?.getAttribute('aria-expanded')).toBe('false');
+    toggle?.click();
+    await fixture.whenStable();
+    expect(toggle?.getAttribute('aria-expanded')).toBe('true');
+    // jsdom applies the desktop styles, where "Menu" is hidden and cannot take focus: watch the call instead.
+    const focus = vi.spyOn(toggle as HTMLButtonElement, 'focus');
+    root.querySelector('nav')?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    await fixture.whenStable();
+    expect(toggle?.getAttribute('aria-expanded')).toBe('false');
+    expect(focus).toHaveBeenCalled();
   });
 });
 
@@ -123,7 +146,7 @@ describe('OfficeShell (G2)', () => {
     setup({ name: 'Mira Chen', role: 'TEACHER' });
     const fixture = TestBed.createComponent(OfficeShell);
     await fixture.whenStable();
-    expect(labels(fixture.nativeElement)).toEqual(['Overview']);
+    expect(labels(fixture.nativeElement)).toEqual(['Overview', 'Create a class', 'View schedule']);
   });
 
   it('shows the signed-in name and role and a Sign out button in the toolbar (DI-04)', async () => {
@@ -150,7 +173,7 @@ describe('OfficeShell (G2)', () => {
     const names = [...root.querySelectorAll('nav [role="group"]')].map(
       (group) => root.querySelector(`#${group.getAttribute('aria-labelledby')}`)?.textContent,
     );
-    expect(names).toEqual(['Back office', 'Studio']);
+    expect(names).toEqual(['Back office', 'Studio', 'Public site']);
   });
 
   it.each([
@@ -189,7 +212,7 @@ describe('OfficeShell (G2)', () => {
 
 describe('Sign out fails (m-7)', () => {
   it.each([
-    ['public', PublicShell, 'nav button'],
+    ['public', PublicShell, 'nav .last button'],
     ['back-office', OfficeShell, 'header button.toolbar-button'],
   ] as const)('the %s shell says so and stays on the page', async (_name, shell, selector) => {
     const auth = setup({ name: 'Mira Chen', role: 'TEACHER' });

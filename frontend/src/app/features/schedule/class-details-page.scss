@@ -1,0 +1,187 @@
+// Direction A class page (prototype/directions/a/class.html): reading column and a sticky card.
+:host {
+  display: block;
+}
+
+.crumb {
+  font-size: 0.9375rem;
+  span[aria-hidden] {
+    margin-inline: var(--space-1);
+  }
+  a {
+    display: inline-block;
+    min-height: 24px;
+  }
+}
+
+.layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 380px;
+  gap: var(--space-8);
+  align-items: start;
+  padding: var(--space-5) 0;
+  &.single {
+    grid-template-columns: minmax(0, 1fr);
+    max-width: 40rem;
+  }
+}
+
+.article {
+  h1 {
+    margin: 0 0 var(--space-4);
+    font: 600 clamp(2.25rem, 4.5vw, 3.5rem) / 1.12 var(--font-display);
+    outline: none;
+  }
+  h2 {
+    margin: var(--space-6) 0 var(--space-3);
+    font: 600 1.375rem/1.2 var(--font-display);
+  }
+  p {
+    max-width: var(--measure);
+  }
+  ul {
+    max-width: var(--measure);
+    margin: 0 0 var(--space-4);
+    padding-left: 1.2em;
+  }
+}
+
+// Line breaks typed by staff are kept; a long word never widens the column.
+.paragraph {
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.lede {
+  font-size: 1.1875rem;
+  line-height: 1.5;
+}
+
+.jump {
+  display: none;
+}
+
+.card {
+  position: sticky;
+  top: var(--space-5);
+  padding: var(--space-5);
+  background: var(--c-surface);
+  border: 2px solid var(--c-ink);
+  border-radius: var(--radius-m);
+  box-shadow: 6px 6px 0 var(--c-accent-soft);
+  dl {
+    display: grid;
+    gap: var(--space-3);
+    margin: 0 0 var(--space-4);
+  }
+  dt {
+    color: var(--c-ink-muted);
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+  }
+  dd {
+    margin: 0;
+    font-size: 1.125rem;
+    font-weight: 600;
+  }
+}
+
+.state {
+  margin-bottom: var(--space-3);
+}
+
+.note {
+  margin: 0;
+  padding: var(--space-3) var(--space-4);
+  border-left: 6px solid var(--c-ink-muted);
+  background: var(--c-surface);
+  strong {
+    display: block;
+    font-size: 0.8125rem;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+  }
+  &.ok {
+    border-color: var(--c-ok);
+    background: var(--c-ok-bg);
+    strong {
+      color: var(--c-ok);
+    }
+  }
+  &.warn {
+    border-color: var(--c-warn);
+    background: var(--c-warn-bg);
+    strong {
+      color: var(--c-warn);
+    }
+    a {
+      color: var(--c-ink);
+    }
+  }
+}
+
+.more {
+  margin: var(--space-3) 0 0;
+}
+
+.nowrap {
+  white-space: nowrap;
+}
+
+// The card's heading names the class where the card stands alone (handset); beside the h1 it is for screen readers.
+.card-heading {
+  margin: 0 0 var(--space-3);
+  font: 600 1.25rem/1.2 var(--font-display);
+}
+@media (min-width: 860px) {
+  .card-heading {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+
+.text-skeleton span {
+  display: block;
+  height: 4.5rem;
+  max-width: var(--measure);
+  margin-bottom: var(--space-4);
+  border-radius: var(--radius-m);
+  background: var(--c-surface-2);
+}
+
+.card-skeleton {
+  height: 25rem;
+  box-sizing: border-box;
+}
+
+// Reading order is visual order (WCAG 1.3.2): title, text, then the card, which the jump link reaches.
+@media (max-width: 859.98px) {
+  .layout {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-5);
+  }
+  .card {
+    position: static;
+  }
+  .jump {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--hit);
+    margin-bottom: var(--space-4);
+    font-weight: 600;
+  }
+}
+
+// A short window: a sticky card could not be read to its end.
+@media (max-height: 600px) {
+  .card {
+    position: static;
+  }
+}
