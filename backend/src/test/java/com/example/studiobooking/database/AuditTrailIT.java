@@ -103,7 +103,7 @@ class AuditTrailIT {
                 .fetchCsrf()
                 .post(
                         "/api/v1/auth/password-sets",
-                        Map.of("token", outbox.latestToken(email), "newPassword", "kiln-glaze-22xq-long"));
+                        Map.of("token", outbox.latestToken(email), "newPassword", "kiln-glaze-22xq"));
 
         var byHolder = new Stamp(adminId, T0, SYSTEM, T1);
         assertThat(stamps(account)).containsExactly(byHolder);

@@ -197,7 +197,7 @@ class AuthorizationNegativeIT {
         var answer = signedIn(VISITOR)
                 .post(
                         "/api/v1/auth/password-sets",
-                        Map.of("token", "A".repeat(43), "newPassword", "kiln-glaze-22xq-long"));
+                        Map.of("token", "A".repeat(43), "newPassword", "kiln-glaze-22xq"));
 
         assertThat(answer.status()).isEqualTo(422);
         assertThat(answer.json().get("type").asString()).endsWith("/link-invalid");
