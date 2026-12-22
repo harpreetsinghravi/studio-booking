@@ -205,11 +205,12 @@ slices:
         severity: minor
         summary: m-7 A failed sign-out clears the UI but leaves the session alive
         where: "core/auth/auth-store.ts:46"
-        status: fixed
+        status: closed
         fixer: a208fb07d5296d26a
-        verified_by: null
+        verified_by: a554b27f658fa7c97
         at: "2026-12-22T16:32:01Z"
         fixed_at: "2026-12-22T16:55:09Z"
+        verified_at: "2026-12-22T16:59:52Z"
       - id: F-18
         round: 1
         reviewer: code
@@ -240,22 +241,24 @@ slices:
         severity: major
         summary: "QA F-02 After a failed POST, pressing the button again without editing sends no request (sign-in, set-password, invite)"
         where: .factory/reports/qa-exploratory-0a.md F-02
-        status: fixed
+        status: closed
         fixer: a208fb07d5296d26a
-        verified_by: null
+        verified_by: a554b27f658fa7c97
         at: "2026-12-22T16:45:07Z"
         fixed_at: "2026-12-22T16:55:09Z"
+        verified_at: "2026-12-22T16:59:52Z"
       - id: F-21
         round: 1
         reviewer: code
         severity: major
         summary: "QA F-03 Failed sign-out leaves staff data on screen and the session alive (same cause as F-17, rated major by QA)"
         where: .factory/reports/qa-exploratory-0a.md F-03
-        status: fixed
+        status: closed
         fixer: a208fb07d5296d26a
-        verified_by: null
+        verified_by: a554b27f658fa7c97
         at: "2026-12-22T16:45:07Z"
         fixed_at: "2026-12-22T16:55:09Z"
+        verified_at: "2026-12-22T16:59:52Z"
       - id: F-22
         round: 1
         reviewer: a11y
@@ -284,11 +287,12 @@ slices:
         severity: minor
         summary: "QA F-04, F-05, F-06, F-12, F-13 Session and dialog edge cases in the frontend"
         where: .factory/reports/qa-exploratory-0a.md
-        status: fixed
+        status: closed
         fixer: a208fb07d5296d26a
-        verified_by: null
+        verified_by: a554b27f658fa7c97
         at: "2026-12-22T16:45:07Z"
         fixed_at: "2026-12-22T16:55:09Z"
+        verified_at: "2026-12-22T16:59:52Z"
       - id: F-25
         round: 1
         reviewer: code
@@ -318,39 +322,65 @@ slices:
         severity: minor
         summary: N-1 500 from the session filter lacks the security headers
         where: "config/SecurityConfig.java:78"
-        status: fixed
+        status: closed
         fixer: aa88dee196ba0d7c2
-        verified_by: null
+        verified_by: a554b27f658fa7c97
         at: "2026-12-22T16:51:35Z"
         fixed_at: "2026-12-22T16:52:55Z"
+        verified_at: "2026-12-22T16:59:52Z"
       - id: F-28
         round: 1
         reviewer: code
         severity: minor
         summary: N-2 Busy 429 (Retry-After 1) undocumented and worded as a per-IP limit
         where: "ADR-007, sign-in-page.ts:32"
-        status: fixed
+        status: closed
         fixer: a208fb07d5296d26a
-        verified_by: null
+        verified_by: a554b27f658fa7c97
         at: "2026-12-22T16:51:35Z"
         fixed_at: "2026-12-22T16:55:09Z"
+        verified_at: "2026-12-22T16:59:52Z"
       - id: F-29
         round: 1
         reviewer: design
         severity: major
         summary: D2-N1 Screen-reader progress text is visible on the page and stays (cdk-visually-hidden has no styles)
         where: "sign-in-wrong, sign-in-locked, set-password-done (0a-r2)"
-        status: open
-        fixer: null
+        status: fixed
+        fixer: a208fb07d5296d26a
         verified_by: null
         at: "2026-12-22T16:59:04Z"
+        fixed_at: "2026-12-22T17:03:48Z"
       - id: F-30
         round: 1
         reviewer: design
         severity: minor
         summary: "D2-N2..N6 Double error report, skeleton sizes, hint indent and size, office button height 40px, merged expired-link copy"
         where: .factory/reports/review-0a-design.md round 1
-        status: open
-        fixer: null
+        status: fixed
+        fixer: a208fb07d5296d26a
         verified_by: null
         at: "2026-12-22T16:59:05Z"
+        fixed_at: "2026-12-22T17:03:48Z"
+      - id: F-31
+        round: 1
+        reviewer: code
+        severity: minor
+        summary: "N-3 Invite dialog closes silently on a csrf-token 403: the invitation looks sent but isn't"
+        where: features/admin/invite-staff-dialog.ts
+        status: fixed
+        fixer: a208fb07d5296d26a
+        verified_by: null
+        at: "2026-12-22T16:59:52Z"
+        fixed_at: "2026-12-22T17:03:48Z"
+      - id: F-32
+        round: 1
+        reviewer: code
+        severity: minor
+        summary: N-4 Sign-in reported as failed when only the CSRF refresh after it failed
+        where: "core/auth/auth-store.ts:55"
+        status: fixed
+        fixer: a208fb07d5296d26a
+        verified_by: null
+        at: "2026-12-22T16:59:52Z"
+        fixed_at: "2026-12-22T17:03:48Z"
