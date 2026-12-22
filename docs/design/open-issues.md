@@ -26,9 +26,13 @@ The contract is frozen at A2; settle these when it is next changed.
 | OI-C1 | ADR-007 reservation | `login` 429 is described as per-IP limits only; it is also answered (`Retry-After: 1`) when a sign-in waits 10 s for one of the address's five places | Extend the description of the 429 response |
 | OI-C2 | QA F-10 | `x@b` and `x@localhost` are accepted: `format: email` and the SRS "valid email syntax" allow a domain without a dot | Decide whether a dotted domain is required; if so, say so in the `Email` schema and the SRS |
 | OI-C3 | Backend m-8 | `login` lists `x-roles: [VISITOR]`, but a signed-in caller can sign in again (200). `AuthorizationNegativeIT` excludes `login` for this reason | Add the signed-in roles to `x-roles`, or decide that signed-in callers are refused |
+| OI-C4 | Design m10 | SCR-07 shows "Welcome, Mira." but the link check returns no name before sign-in | Return the name with a valid staff link, or drop the name from SCR-07 |
+| OI-C5 | Design D2-N6 | SCR-07 words expired staff and first-admin links differently; the API cannot tell them apart, so the build shows one merged sentence | Add the distinction to the link check, or adopt the merged wording in SCR-07 |
+| OI-C6 | Design m13 | SCR-15 shows "link expires {date, time}" for invited staff; `StaffAccount` has no expiry field | Add the expiry to `StaffAccount`, or remove it from SCR-15 |
 
 ## Follow-ups in the build
 
 | ID | Source | Issue | Fix in the build | Slice |
 |---|---|---|---|---|
 | OI-B1 | SpotBugs | `backend/spotbugs-exclude.xml` excludes `UWF_UNWRITTEN_FIELD` for `Account.deactivatedAt` because nothing in Java writes it yet | Remove the exclusion when deactivation writes the field, and check SpotBugs passes | 0b |
+| OI-B2 | QA F-05, code review | A session changed in another tab is noticed only when a call is refused | Re-read the session when the tab regains focus | 2a/2b |
