@@ -1,5 +1,6 @@
 import { HttpClient, provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { client } from '../../api/client.gen';
 import { ApiError } from '../../core/http/api-error';
@@ -91,6 +92,28 @@ describe('StaffStore', () => {
     return request.request;
   }
   const problem = (status: number) => ({ type: 'https://example.test/problems/x', title: 'x', status });
+
+  it('shows the new version of a row at once, then re-reads the list', async () => {
+    const page = { number: 0, size: 50, totalElements: 1, totalPages: 1 };
+    const row = { id: 'a2', name: 'Mira Chen', role: 'TEACHER', status: 'ACTIVE', version: 3 } as const;
+    TestBed.tick();
+    backend.expectOne((r) => list(r.url)).flush({ content: [row], page });
+    await new Promise((resolve) => setTimeout(resolve));
+
+    store.apply({ ...row, status: 'DEACTIVATED', email: null, createdAt: '2027-01-01T00:00:00Z' });
+    expect(store.accounts.value()?.content[0].status).toBe('DEACTIVATED');
+
+    TestBed.tick();
+    backend.expectOne((r) => list(r.url)).flush({ content: [], page });
+  });
+
+  it('reads one account by id', () => {
+    const account = TestBed.runInInjectionContext(() => store.readAccount(signal('a2')));
+    TestBed.tick();
+    backend.expectOne((r) => r.url === '/api/v1/admin/staff-accounts/a2').flush({ id: 'a2' });
+    backend.expectOne((r) => list(r.url)).flush({ content: [], page: { number: 0, size: 50 } });
+    expect(account).toBeDefined();
+  });
 
   describe('changes to one account', () => {
     beforeEach(() => {
