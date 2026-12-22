@@ -13,7 +13,8 @@ export const routes: Routes = [
     children: [
       {
         path: '**',
-        title: 'Something went wrong',
+        // The same words as the page's h1 (WCAG 2.4.2).
+        title: () => (inject(AuthStore).outage() === 'offline' ? 'You’re offline' : 'Something went wrong on our side'),
         loadComponent: () => import('./core/pages/unavailable-page').then((m) => m.UnavailablePage),
       },
     ],

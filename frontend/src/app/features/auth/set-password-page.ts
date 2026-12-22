@@ -138,7 +138,15 @@ export class SetPasswordPage {
     });
     if (this.status() !== 'VALID') {
       // Saved, or the link stopped working meanwhile: the page content changed, so focus its heading.
-      afterNextRender(() => document.querySelector<HTMLElement>('main h1')?.focus(), { injector: this.#injector });
+      // The title follows the new heading too, replacing an earlier "Error: …" one (WCAG 2.4.2).
+      afterNextRender(
+        () => {
+          const heading = document.querySelector<HTMLElement>('main h1');
+          if (heading) document.title = `${heading.textContent?.trim()} | ${this.#studio.name()}`;
+          heading?.focus();
+        },
+        { injector: this.#injector },
+      );
     } else if (!saved) {
       document.title = `Error: Set your password | ${this.#studio.name()}`;
       afterNextRender(() => this.summary()?.focus(), { injector: this.#injector });

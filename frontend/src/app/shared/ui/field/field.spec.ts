@@ -74,3 +74,35 @@ describe('Field (label above a form field)', () => {
     expect(description()).toBe('Error: Enter a name');
   });
 });
+
+@Component({
+  imports: [Field, MatFormFieldModule, MatInputModule],
+  template: `
+    <form (submit)="$event.preventDefault()">
+      <app-field label="Password" controlId="password">
+        <mat-form-field>
+          <input matInput id="password" />
+          <button matSuffix type="button" (click)="toggled.set(!toggled())">Show password</button>
+        </mat-form-field>
+      </app-field>
+    </form>
+  `,
+})
+class WithSuffix {
+  readonly toggled = signal(false);
+}
+
+describe('Field suffix button (Q2-N04)', () => {
+  it('keeps focus on the button that was pressed, so a second Enter does not submit', async () => {
+    const fixture = TestBed.createComponent(WithSuffix);
+    document.body.append(fixture.nativeElement);
+    await fixture.whenStable();
+    const button = (fixture.nativeElement as HTMLElement).querySelector('button')!;
+    button.focus();
+    button.click();
+    await fixture.whenStable();
+    expect(fixture.componentInstance.toggled()).toBe(true);
+    expect(document.activeElement).toBe(button);
+    fixture.nativeElement.remove();
+  });
+});

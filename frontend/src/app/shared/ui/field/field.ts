@@ -1,5 +1,5 @@
-import { Component, ElementRef, afterEveryRender, contentChild, input } from '@angular/core';
-import { MAT_FORM_FIELD_DEFAULT_OPTIONS, MatFormFieldDefaultOptions } from '@angular/material/form-field';
+import { Component, ElementRef, afterEveryRender, contentChild, contentChildren, effect, input } from '@angular/core';
+import { MAT_FORM_FIELD_DEFAULT_OPTIONS, MatFormFieldDefaultOptions, MatSuffix } from '@angular/material/form-field';
 import { MatInput } from '@angular/material/input';
 
 /**
@@ -42,7 +42,17 @@ export class Field {
   private readonly control = contentChild(MatInput, { descendants: true, read: ElementRef });
   private readonly matInput = contentChild(MatInput, { descendants: true });
 
+  private readonly suffixes = contentChildren(MatSuffix, { descendants: true, read: ElementRef });
+
   constructor() {
+    // A click in the form field focuses the input. A suffix button (password toggle) must keep the focus it has,
+    // or the next Enter submits the form (WCAG 2.4.3, 3.2.2): its clicks stop here, after its own handlers.
+    effect((onCleanup) => {
+      const elements = this.suffixes().map((suffix) => suffix.nativeElement as HTMLElement);
+      const stop = (event: Event) => event.stopPropagation();
+      elements.forEach((element) => element.addEventListener('click', stop));
+      onCleanup(() => elements.forEach((element) => element.removeEventListener('click', stop)));
+    });
     // Material leaves aria-invalid off an empty required input even while it shows its error; G6 requires it.
     afterEveryRender({
       write: () => {

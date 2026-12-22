@@ -183,6 +183,23 @@ describe('SetPasswordPage', () => {
     expect(phone?.textContent?.trim()).toBe('(212) 555-0147');
   });
 
+  it('replaces the "Error:" title with the new page’s title after a successful save (Q2-N03)', async () => {
+    // The page asks for the h1 inside <main>, which the shell provides in the app.
+    const main = document.createElement('main');
+    main.append(element);
+    document.body.append(main);
+    await submit();
+    expect(document.title).toBe('Error: Set your password | Fig Street Pottery');
+    store.setPassword.mockImplementation(async () => {
+      status.set('done');
+      return null;
+    });
+    await fill('a long enough passphrase', 'a long enough passphrase');
+    await submit();
+    expect(document.title).toBe('Your account is ready | Fig Street Pottery');
+    main.remove();
+  });
+
   it('sends the password again when asked after a failed save, without any edit (F-02)', async () => {
     store.setPassword.mockResolvedValue({ fieldErrors: [], message: 'We couldn’t save your password.' });
     const announce = vi.spyOn(TestBed.inject(LiveAnnouncer), 'announce');
