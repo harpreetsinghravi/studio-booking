@@ -9,6 +9,13 @@ test.describe('visual', { tag: ['@visual'] }, () => {
     await expect(page).toHaveScreenshot('sign-in.png', { fullPage: true });
   });
 
+  test('forgot-password page', async ({ page }) => {
+    await page.goto('/forgot-password');
+    await expect(page.getByRole('heading', { level: 1, name: 'Reset your password' })).toBeVisible();
+    await expect(page.getByRole('contentinfo')).toContainText('Fig Street Pottery');
+    await expect(page).toHaveScreenshot('forgot-password.png', { fullPage: true });
+  });
+
   test.describe('signed in', () => {
     test.use({ storageState: ADMIN_STATE });
 

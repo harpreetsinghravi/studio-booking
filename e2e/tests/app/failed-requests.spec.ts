@@ -13,6 +13,16 @@ const failure = (route: Route) => route.fulfill(json({ type: 'about:blank', titl
 
 const admin = { id: 'u1', email: 'owner@example.com', name: 'Olu Adeyemi', role: 'ADMIN', status: 'ACTIVE' };
 
+const teacher = {
+  id: 'u2',
+  email: 'mira@example.com',
+  name: 'Mira Chen',
+  role: 'TEACHER',
+  status: 'ACTIVE',
+  createdAt: '2026-12-01T10:00:00Z',
+  version: 0,
+};
+
 /** Stubs the shell's calls; returns how often `failing` (which always answers 503) was requested. */
 async function stubApi(page: Page, failing: string, user: typeof admin | null = null): Promise<() => number> {
   let attempts = 0;
@@ -41,10 +51,12 @@ async function stubApi(page: Page, failing: string, user: typeof admin | null = 
       case 'GET /admin/staff-accounts':
         return route.fulfill(
           json({
-            content: [{ ...admin, createdAt: '2026-12-01T10:00:00Z', version: 0 }],
-            page: { size: 50, number: 0, totalElements: 1, totalPages: 1 },
+            content: [{ ...admin, createdAt: '2026-12-01T10:00:00Z', version: 0 }, teacher],
+            page: { size: 50, number: 0, totalElements: 2, totalPages: 1 },
           }),
         );
+      case 'GET /admin/staff-accounts/u2':
+        return route.fulfill({ ...json(teacher), headers: { ETag: '"0"' } });
       case 'POST /auth/link-checks':
         return route.fulfill(json({ state: 'VALID', purpose: 'SET_PASSWORD' }));
       default:
@@ -115,6 +127,46 @@ test.describe('failed requests', () => {
     }
   });
 
+  test('forgot password: pressing the button again sends the request again', async ({ page, expectAccessible }) => {
+    const attempts = await stubApi(page, 'POST /auth/password-resets');
+    await page.goto('/forgot-password');
+    await page.getByLabel('Email address').fill('mira@example.com');
+
+    for (const expected of [1, 2]) {
+      await page.getByRole('button', { name: 'Send the link' }).click();
+      await expect.poll(attempts).toBe(expected);
+      await expect(page.getByRole('alert')).toContainText('We couldn’t send the link. Try again in a moment.');
+    }
+    await expectAccessible();
+  });
+
+  test('deactivate: a failure says that nothing changed, once, and can be retried', async ({ page }) => {
+    const attempts = await stubApi(page, 'POST /admin/staff-accounts/u2/deactivate', admin);
+    await page.goto('/office/staff');
+    await page.getByRole('button', { name: 'Deactivate Mira Chen' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Deactivate Mira Chen?' });
+
+    for (const expected of [1, 2]) {
+      await dialog.getByRole('button', { name: 'Deactivate Mira Chen' }).click();
+      await expect.poll(attempts).toBe(expected);
+      await expect(dialog.getByRole('alert')).toContainText('Mira Chen was not deactivated. Nothing changed.');
+    }
+    await expect(page.locator('mat-snack-bar-container')).toHaveCount(0);
+  });
+
+  test('change role: a failed read of the account has its own retry', async ({ page, expectAccessible }) => {
+    const attempts = await stubApi(page, 'GET /admin/staff-accounts/u2', admin);
+    await page.goto('/office/staff');
+    await page.getByRole('button', { name: 'Change role for Mira Chen' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Change role for Mira Chen' });
+    await expect(dialog.getByRole('alert')).toContainText('We couldn’t load this account');
+    await expect(dialog.getByRole('button', { name: 'Save role' })).toBeDisabled();
+    await expectAccessible();
+
+    await dialog.getByRole('button', { name: 'Try again' }).click();
+    await expect.poll(attempts).toBe(2);
+  });
+
   test('failed sign-out says so and leaves the person signed in (F-03)', async ({ page, expectAccessible }) => {
     const attempts = await stubApi(page, 'POST /auth/logout', admin);
     await page.goto('/office/staff');
@@ -131,6 +183,21 @@ test.describe('failed requests', () => {
     ).toBeVisible();
     await expectAccessible();
   });
+});
+
+// The deactivate dialog too: both actions reachable in a short window.
+test('deactivate dialog actions are reachable at 320x256', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 256 });
+  await stubApi(page, 'none', admin);
+  await page.goto('/office/staff');
+  await page.getByRole('button', { name: 'Deactivate Mira Chen' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Deactivate Mira Chen?' });
+  await expect(dialog).toBeVisible();
+  await page.mouse.move(160, 128);
+  await page.mouse.wheel(0, 5000);
+  for (const name of ['Keep account', 'Deactivate Mira Chen']) {
+    await expect(dialog.getByRole('button', { name })).toBeInViewport({ ratio: 1 });
+  }
 });
 
 // Q2-N01: every action of a dialog can be reached by scrolling, whatever the window height or text size.

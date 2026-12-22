@@ -4,7 +4,7 @@ import { expect } from '@playwright/test';
 const MAILPIT = (process.env['E2E_MAILPIT_URL'] ?? 'http://localhost:8025').replace(/\/$/, '');
 
 interface MailpitSearch {
-  messages?: { ID: string; Created?: string }[];
+  messages?: { ID: string }[];
 }
 interface MailpitMessage {
   Subject?: string;
@@ -27,17 +27,18 @@ async function getJson<T>(path: string): Promise<T> {
  * The newest mail to `address`. The outbox sender runs every 15 s (NFR-08), so this polls (no sleeps) for up to
  * 45 s. Search is by the full address; the result is checked client-side in case a Mailpit version ignores `to:`.
  */
-export async function newestMailTo(address: string, after = 0): Promise<Mail> {
+export async function newestMailTo(address: string, accept: (mail: Mail) => boolean = () => true): Promise<Mail> {
   let found: Mail | undefined;
   await expect
     .poll(
       async () => {
         const search = await getJson<MailpitSearch>(`/api/v1/search?query=${encodeURIComponent(`to:"${address}"`)}`);
-        for (const { ID, Created } of search.messages ?? []) {
-          if (after && Created && Date.parse(Created) < after) continue;
+        for (const { ID } of search.messages ?? []) {
           const message = await getJson<MailpitMessage & { To?: { Address: string }[] }>(`/api/v1/message/${ID}`);
           if (message.To && !message.To.some((to) => to.Address.toLowerCase() === address.toLowerCase())) continue;
-          found = { subject: message.Subject ?? '', text: message.Text ?? '' };
+          const mail = { subject: message.Subject ?? '', text: message.Text ?? '' };
+          if (!accept(mail)) continue;
+          found = mail;
           return true;
         }
         return false;
@@ -46,6 +47,12 @@ export async function newestMailTo(address: string, after = 0): Promise<Mail> {
     )
     .toBe(true);
   return found as Mail;
+}
+
+/** How many mails `address` has received. Only meaningful once a later mail has arrived (the outbox is a queue). */
+export async function mailCountTo(address: string): Promise<number> {
+  const search = await getJson<MailpitSearch>(`/api/v1/search?query=${encodeURIComponent(`to:"${address}"`)}`);
+  return search.messages?.length ?? 0;
 }
 
 export interface EmailedLink {
