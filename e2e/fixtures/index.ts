@@ -24,7 +24,7 @@ interface Options {
 
 export const test = base.extend<Fixtures & Options>({
   expectedHttpErrors: [[], { option: true }],
-  expectAccessible: async ({ page }, use) => {
+  expectAccessible: async ({ page }, use, testInfo) => {
     await use(async (target = page) => {
       // Scan the settled state: mid-transition elements (e.g. Material's fading-in mat-error) report false
       // color-contrast failures at partial opacity.
@@ -39,6 +39,14 @@ export const test = base.extend<Fixtures & Options>({
       const summary = results.violations.map(
         (v) => `${v.id} (${v.impact}): ${v.help} → ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`,
       );
+      if (results.violations.length > 0) {
+        // The summary names the element; the attachment says which checks failed and with what data, and shows the DOM
+        // at the time of the scan (the failure screenshot is taken later).
+        await testInfo.attach('axe-violations', {
+          contentType: 'application/json',
+          body: JSON.stringify({ violations: results.violations, html: await target.content() }, null, 2),
+        });
+      }
       expect(summary, 'axe WCAG A/AA violations').toEqual([]);
     });
   },

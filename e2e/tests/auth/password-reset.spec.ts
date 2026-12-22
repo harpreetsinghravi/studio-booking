@@ -32,6 +32,8 @@ async function choosePassword(page: Page, password: string): Promise<void> {
 }
 
 test.describe('US-06 reset a forgotten password', () => {
+  // Most tests wait for two emails in a row (invitation, then reset); the outbox sends every 15 s (NFR-08).
+  test.describe.configure({ timeout: 90_000 });
   test.use({ expectedHttpErrors: [400, 422] });
 
   test(
