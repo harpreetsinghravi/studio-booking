@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { test as base, expect, type Page } from '@playwright/test';
+import { recordNavChanges } from './nav-changes';
 import { ADMIN_STATE, TEST_PASSWORD, uniqueEmail } from '../support/api';
 
 export { ADMIN_STATE, TEST_PASSWORD, uniqueEmail };
@@ -40,7 +41,10 @@ export const test = base.extend<Fixtures & Options>({
       // A Material snackbar holds its content in an aria-hidden wrapper for its first 150 ms, then moves it into the
       // live region. Scan after the move; a wrapper that stays hidden fails here.
       await expect(target.locator('.mat-mdc-snack-bar-label > [aria-hidden="true"]')).toHaveCount(0);
+      // OI-B10: what happened to the office navigation and the URL while axe was looking.
+      const navChanges = await recordNavChanges(target);
       const results = await new AxeBuilder({ page: target }).withTags(WCAG_TAGS).analyze();
+      const duringScan = await navChanges();
       const summary = results.violations.map(
         (v) => `${v.id} (${v.impact}): ${v.help} → ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`,
       );
@@ -49,7 +53,7 @@ export const test = base.extend<Fixtures & Options>({
         // at the time of the scan (the failure screenshot is taken later).
         await testInfo.attach('axe-violations', {
           contentType: 'application/json',
-          body: JSON.stringify({ violations: results.violations, html: await target.content() }, null, 2),
+          body: JSON.stringify({ violations: results.violations, duringScan, html: await target.content() }, null, 2),
         });
       }
       expect(summary, 'axe WCAG A/AA violations').toEqual([]);
