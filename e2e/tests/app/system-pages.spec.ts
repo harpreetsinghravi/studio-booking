@@ -1,4 +1,4 @@
-import { expect, signInAsAdmin, test } from '../../fixtures';
+import { expect, signInAsAdmin, tabKey, test } from '../../fixtures';
 
 test.describe('SCR-17 system pages and shells', () => {
   test('an unknown public page says so, with a way back', { tag: ['@a11y'] }, async ({ page, expectAccessible }) => {
@@ -39,10 +39,10 @@ test.describe('SCR-17 system pages and shells', () => {
     },
   );
 
-  test('the skip link moves focus to the main content', async ({ page }) => {
+  test('the skip link moves focus to the main content', async ({ page, browserName }) => {
     await page.goto('/sign-in');
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
-    await page.keyboard.press('Tab');
+    await page.keyboard.press(tabKey(browserName));
     const skip = page.getByRole('link', { name: 'Skip to the main content' });
     await expect(skip).toBeFocused();
     await skip.press('Enter');
@@ -50,14 +50,17 @@ test.describe('SCR-17 system pages and shells', () => {
     await expect(page).toHaveURL(/\/sign-in$/);
   });
 
-  test('the back-office shell has a skip link, a toolbar Sign out and the signed-in name', async ({ page }) => {
+  test('the back-office shell has a skip link, a toolbar Sign out and the signed-in name', async ({
+    page,
+    browserName,
+  }) => {
     await signInAsAdmin(page);
     await expect(page.getByRole('banner').getByRole('button', { name: 'Sign out' })).toBeVisible();
 
     // Signing in moved focus to the page heading; the skip link is the first stop of a fresh page load.
     await page.goto('/office/staff');
     await expect(page.getByRole('heading', { level: 1, name: 'Staff accounts' })).toBeVisible();
-    await page.keyboard.press('Tab');
+    await page.keyboard.press(tabKey(browserName));
     const skip = page.getByRole('link', { name: 'Skip to the main content' });
     await expect(skip).toBeFocused();
     await skip.press('Enter');

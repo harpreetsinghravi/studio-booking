@@ -91,6 +91,8 @@ test.describe('US-06 reset a forgotten password', () => {
       await elsewhere.dispose();
 
       await page.getByRole('main').getByRole('link', { name: 'Sign in' }).click();
+      // Let the clicked navigation finish: a goto now would abort the page's lazy chunk (a console error).
+      await expect(page.getByRole('heading', { level: 1, name: 'Sign in' })).toBeVisible();
       await signInAs(page, mira.email, NEW_PASSWORD);
     },
   );

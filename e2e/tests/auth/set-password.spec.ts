@@ -29,6 +29,8 @@ test.describe('US-03 set a password from an invitation link', () => {
       await expectAccessible();
 
       await page.getByRole('link', { name: 'Sign in' }).click();
+      // Let the clicked navigation finish: a goto now would abort the page's lazy chunk (a console error).
+      await expect(page.getByRole('heading', { level: 1, name: 'Sign in' })).toBeVisible();
       await signInAs(page, mira.email, NEW_PASSWORD);
       await expect(page.getByRole('banner').getByText('Mira Chen, Teacher')).toBeVisible();
     },

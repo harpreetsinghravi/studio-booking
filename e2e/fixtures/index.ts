@@ -4,6 +4,11 @@ import { ADMIN_STATE, TEST_PASSWORD, uniqueEmail } from '../support/api';
 
 export { ADMIN_STATE, TEST_PASSWORD, uniqueEmail };
 
+/** What WebKit logs when Playwright's screenshot injects its style into a page with the app's CSP (confirmed). */
+const SCREENSHOT_STYLE_REFUSAL =
+  "console: Refused to apply a stylesheet because its hash, its nonce, or 'unsafe-inline' does not appear in the " +
+  'style-src directive of the Content Security Policy.';
+
 /** WCAG 2.2 A/AA rule tags (gate G7: zero violations of any impact). */
 const WCAG_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
 
@@ -51,7 +56,7 @@ export const test = base.extend<Fixtures & Options>({
     });
   },
   consoleGuard: [
-    async ({ page, expectedHttpErrors }, use) => {
+    async ({ page, expectedHttpErrors, browserName }, use, testInfo) => {
       const problems: string[] = [];
       const allowed = [401, ...expectedHttpErrors].map((status) => new RegExp(`status of ${status}\\b`));
       page.on('pageerror', (error) => problems.push(`pageerror: ${error.message}`));
@@ -61,6 +66,12 @@ export const test = base.extend<Fixtures & Options>({
         }
       });
       await use();
+      // WebKit only, and only once the test has failed: Playwright's failure screenshot injects a style that the CSP
+      // refuses. In a passing test, and in other browsers, the same message is a real violation.
+      if (browserName === 'webkit' && testInfo.status !== testInfo.expectedStatus) {
+        const reported = problems.filter((problem) => problem !== SCREENSHOT_STYLE_REFUSAL);
+        problems.splice(0, problems.length, ...reported);
+      }
       expect(problems, 'browser console errors (includes CSP violations)').toEqual([]);
     },
     { auto: true },
@@ -68,6 +79,16 @@ export const test = base.extend<Fixtures & Options>({
 });
 
 export { expect };
+
+/** Below 860px the back office has a drawer instead of the side navigation, and lists are cards (navigation.md §2). */
+export function isHandset(page: Page): boolean {
+  return (page.viewportSize()?.width ?? Number.POSITIVE_INFINITY) < 860;
+}
+
+/** The key that moves to the next stop. Safari's Tab skips links unless the user has turned that on; Option+Tab does not. */
+export function tabKey(browserName: string): string {
+  return browserName === 'webkit' ? 'Alt+Tab' : 'Tab';
+}
 
 /** Signs in through the UI as the first admin (credentials from the gate's bootstrap, never stored). */
 export async function signInAsAdmin(page: Page): Promise<void> {

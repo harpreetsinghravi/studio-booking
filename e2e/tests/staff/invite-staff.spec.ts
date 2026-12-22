@@ -1,4 +1,4 @@
-import { expect, signInAsAdmin, test, uniqueEmail } from '../../fixtures';
+import { expect, isHandset, signInAsAdmin, test, uniqueEmail } from '../../fixtures';
 import { linkIn, newestMailTo } from '../../support/mailpit';
 
 test.describe('US-03 invite staff', () => {
@@ -12,7 +12,12 @@ test.describe('US-03 invite staff', () => {
 
   test('the staff list is accessible', { tag: ['@smoke', '@a11y'] }, async ({ page, expectAccessible }) => {
     await expect(page).toHaveTitle(/^Staff accounts \| .+ back office$/);
-    await expect(page.getByRole('table')).toBeVisible();
+    if (isHandset(page)) {
+      await expect(page.getByRole('list', { name: 'Staff accounts' })).toBeVisible();
+      await expect(page.getByRole('table')).toHaveCount(0);
+    } else {
+      await expect(page.getByRole('table')).toBeVisible();
+    }
     await expectAccessible();
   });
 
