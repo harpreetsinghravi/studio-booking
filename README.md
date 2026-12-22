@@ -47,7 +47,7 @@ cd frontend && npm ci && npm start        # SPA on http://localhost:4200, proxie
 
 `./mvnw spring-boot:test-run` starts the API with a throwaway Testcontainers database instead (no compose needed).
 
-**First admin.** There is no admin password in any file. When no Active admin exists, the API invites `APP_ADMIN_EMAIL` at start-up and emails a set-password link (valid 72 hours) that you read in Mailpit at http://localhost:8025. Open it, choose a password, sign in at `/sign-in`. If the link expires, restart the API: it sends a new one.
+**First admin.** There is no admin password in any file. When no Active admin exists, the API invites `APP_ADMIN_EMAIL` at start-up and emails a set-password link (valid 72 hours) that you read in Mailpit at http://localhost:8025. Open it, choose a password, sign in at `/sign-in`. If the link expires, restart the API: it sends a new one. If the address was wrong, correct `APP_ADMIN_EMAIL` and restart: the link sent to the old address stops working, and the log names that account id (it stays listed as Invited).
 
 **Local sample staff** (only with the `local` profile, i.e. `./mvnw spring-boot:run -Dspring-boot.run.profiles=local`): Olu Adeyemi (`owner@example.com`, Admin) and Mira Chen (`mira@example.com`, Teacher), both with the dev-only password `terracotta glaze kiln 22`. Olu is Active, so no invitation is sent on a seeded database. Never loaded by the gate, the `full` profile or production.
 
@@ -69,7 +69,7 @@ All configuration is environment variables. Defaults suit local development; pro
 | `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD` | api | SMTP. Locally `mailpit` / `1025`, no credentials |
 | `MAILPIT_PORT` | compose | Host port of the Mailpit UI (default 8025, bound to 127.0.0.1) |
 | `APP_STUDIO_NAME`, `APP_STUDIO_ADDRESS`, `APP_STUDIO_PHONE`, `APP_STUDIO_EMAIL` | api | Studio identity for `GET /studio` and email footers (address lines separated by `;`). Fictional defaults |
-| `APP_SEARCH_INDEXING` | api | `false` (default): every API response says `X-Robots-Tag: noindex` (NFR-29) |
+| `APP_SEARCH_INDEXING` | api, web | `false` (default): every response, API and static, says `X-Robots-Tag: noindex` (NFR-29) |
 | `APP_LOGIN_IP_LIMIT` | api | Sign-in attempts per IP per 15 minutes (default 30, NFR-12). Raised only for gate and load-test stacks |
 | `APP_JOBS_ENABLED` | api | `false` switches the in-process jobs off (email sender, limiter clean-up). Default `true` |
 | `SESSION_COOKIE_SECURE` | api | `true` (default) outside local http |
