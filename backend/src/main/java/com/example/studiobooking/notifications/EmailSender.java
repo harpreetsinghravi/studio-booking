@@ -7,6 +7,7 @@ import java.io.UnsupportedEncodingException;
 import java.time.Clock;
 import java.time.Duration;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.atomic.AtomicBoolean;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -14,6 +15,8 @@ import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.mail.javamail.MimeMessageHelper;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.json.JsonMapper;
 
 /**
  * The {@code email-sender} job (ADR-002, ADR-005 §2): claims due outbox rows, sends each over SMTP and records the
@@ -37,6 +40,8 @@ class EmailSender {
     /** The first attempt plus one per backoff step. */
     static final int MAX_ATTEMPTS = BACKOFF.size() + 1;
 
+    private static final TypeReference<Map<String, String>> PAYLOAD = new TypeReference<>() {};
+
     private static final Logger log = LoggerFactory.getLogger(EmailSender.class);
 
     private final OutboxRepository outbox;
@@ -44,6 +49,7 @@ class EmailSender {
     private final JavaMailSender mailSender;
     private final StudioInfo studio;
     private final JobRunRecorder jobRuns;
+    private final JsonMapper json;
     private final Clock clock;
     private final AtomicBoolean running = new AtomicBoolean();
 
@@ -53,12 +59,14 @@ class EmailSender {
             JavaMailSender mailSender,
             StudioInfo studio,
             JobRunRecorder jobRuns,
+            JsonMapper json,
             Clock clock) {
         this.outbox = outbox;
         this.renderer = renderer;
         this.mailSender = mailSender;
         this.studio = studio;
         this.jobRuns = jobRuns;
+        this.json = json;
         this.clock = clock;
     }
 
@@ -82,7 +90,10 @@ class EmailSender {
     /** One pass over the due rows. Returns how many were handled. Package-private for tests (fixed clock). */
     int sendDue() {
         var now = clock.instant();
-        var claimed = outbox.claimDue(now, now.plus(CLAIM), BATCH);
+        for (var row : outbox.failExhausted(now, MAX_ATTEMPTS)) {
+            log.warn("email-failed outboxId={} template={} attempts={}", row.id(), row.template(), MAX_ATTEMPTS);
+        }
+        var claimed = outbox.claimDue(now, now.plus(CLAIM), BATCH, MAX_ATTEMPTS);
         if (claimed.isEmpty()) {
             return 0;
         }
@@ -94,30 +105,44 @@ class EmailSender {
         return claimed.size();
     }
 
+    /** One row never stops the others: a failure to send or to record it stays with that row. */
     private void deliver(OutboxRepository.Claimed row) {
         try {
-            send(row);
-            outbox.markSent(row.id(), clock.instant());
-        } catch (MessagingException | UnsupportedEncodingException | RuntimeException e) {
-            var error = e.getClass().getSimpleName();
-            var now = clock.instant();
-            if (row.attempt() >= MAX_ATTEMPTS) {
-                outbox.markFailed(row.id(), now, error);
-                log.warn("email-failed outboxId={} template={} attempts={}", row.id(), row.template(), row.attempt());
-            } else {
-                outbox.reschedule(row.id(), now, now.plus(BACKOFF.get(row.attempt() - 1)), error);
-                log.info(
-                        "email-retry outboxId={} template={} attempt={} error={}",
-                        row.id(),
-                        row.template(),
-                        row.attempt(),
-                        error);
+            try {
+                send(row);
+            } catch (MessagingException | UnsupportedEncodingException | RuntimeException e) {
+                recordFailedSend(row, e.getClass().getSimpleName());
+                return;
             }
+            outbox.markSent(row.id(), clock.instant());
+        } catch (RuntimeException e) {
+            // The claim expires and the row is picked up again, or given up on after its last attempt.
+            log.error(
+                    "email-unrecorded outboxId={} template={} error={}",
+                    row.id(),
+                    row.template(),
+                    e.getClass().getSimpleName());
+        }
+    }
+
+    private void recordFailedSend(OutboxRepository.Claimed row, String error) {
+        var now = clock.instant();
+        if (row.attempt() >= MAX_ATTEMPTS) {
+            outbox.markFailed(row.id(), now, error);
+            log.warn("email-failed outboxId={} template={} attempts={}", row.id(), row.template(), row.attempt());
+        } else {
+            outbox.reschedule(row.id(), now, now.plus(BACKOFF.get(row.attempt() - 1)), error);
+            log.info(
+                    "email-retry outboxId={} template={} attempt={} error={}",
+                    row.id(),
+                    row.template(),
+                    row.attempt(),
+                    error);
         }
     }
 
     private void send(OutboxRepository.Claimed row) throws MessagingException, UnsupportedEncodingException {
-        var rendered = renderer.render(row.template(), row.payload());
+        var rendered = renderer.render(EmailTemplate.valueOf(row.template()), json.readValue(row.payload(), PAYLOAD));
         var message = mailSender.createMimeMessage();
         var helper = new MimeMessageHelper(message, true, "UTF-8");
         helper.setFrom(EmailRenderer.headerValue(studio.email()), EmailRenderer.headerValue(studio.name()));
