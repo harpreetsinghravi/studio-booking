@@ -42,7 +42,7 @@
           matIconButton
           type="button"
           (click)="hidePassword.set(!hidePassword())"
-          [attr.aria-label]="hidePassword() ? 'Show password' : 'Hide password'"
+          aria-label="Show password"
           [attr.aria-pressed]="!hidePassword()"
         >
           <mat-icon aria-hidden="true" [fontIcon]="hidePassword() ? 'visibility' : 'visibility_off'" />

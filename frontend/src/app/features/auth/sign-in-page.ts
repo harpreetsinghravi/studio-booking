@@ -9,7 +9,7 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
-import { FormField, email, form, required, submit } from '@angular/forms/signals';
+import { FormField, email, form, required } from '@angular/forms/signals';
 import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
@@ -23,14 +23,19 @@ import { StudioStore } from '../../core/studio/studio-store';
 import { ErrorSummary } from '../../shared/ui/error-summary/error-summary';
 import { Field } from '../../shared/ui/field/field';
 import { FieldErrors } from '../../shared/util/field-errors';
+import { injectFormSubmit } from '../../shared/util/form-submit';
 import { formatStudioDate } from '../../shared/util/studio-date';
 
 /** Wording of the problem types the form shows itself (AC-02.2, AC-02.3, SCR-04). */
 export const SIGN_IN_MESSAGES = {
   credentials: 'Email or password is incorrect',
   rateLimited: 'Too many attempts from your connection. Try again in a few minutes.',
+  stillChecking: 'We’re still checking another sign-in for this address. Try again in a moment.',
   unavailable: 'We couldn’t sign you in right now. Try again in a moment.',
 } as const;
+
+/** A `Retry-After` up to this long is "a moment". */
+const SHORT_WAIT_SECONDS = 5;
 
 /** SCR-04 sign in (staff in 0a; customers join in 2a). */
 @Component({
@@ -53,6 +58,7 @@ export class SignInPage {
   readonly #router = inject(Router);
   readonly #injector = inject(Injector);
   readonly #studio = inject(StudioStore);
+  readonly #submit = injectFormSubmit();
 
   /** Same-site path to return to after signing in (`?return=`, withComponentInputBinding). */
   readonly return = input<string>();
@@ -108,7 +114,7 @@ export class SignInPage {
     event.preventDefault();
     if (this.locked()) return;
     this.submitAttempted.set(true);
-    const succeeded = await submit(this.signInForm, async (fields) => {
+    const succeeded = await this.#submit(this.model, this.signInForm, 'Signing in…', async (fields) => {
       try {
         await this.#auth.signIn(fields().value());
         return undefined;
@@ -141,7 +147,11 @@ export class SignInPage {
           message: `Too many failed attempts. Try again after ${formatStudioDate(retryAt, 'time')}.`,
         };
       }
-      if (error.status === 429) return { kind: 'rate-limited', message: SIGN_IN_MESSAGES.rateLimited };
+      if (error.status === 429) {
+        // A wait of seconds means parallel sign-ins for this address are being checked, not a rate limit.
+        const brief = error.retryAfter !== undefined && error.retryAfter <= SHORT_WAIT_SECONDS;
+        return { kind: 'rate-limited', message: SIGN_IN_MESSAGES[brief ? 'stillChecking' : 'rateLimited'] };
+      }
     }
     return { kind: 'unavailable', message: SIGN_IN_MESSAGES.unavailable };
   }

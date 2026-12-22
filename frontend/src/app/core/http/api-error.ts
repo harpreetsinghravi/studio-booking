@@ -6,6 +6,8 @@ export class ApiError extends Error {
   constructor(
     readonly status: number,
     readonly problem: ProblemDetail | null,
+    /** Seconds from the `Retry-After` header, when the server sent one. */
+    readonly retryAfter?: number,
   ) {
     super(problem?.detail ?? problem?.title ?? `Request failed with status ${status}`);
     this.name = 'ApiError';
@@ -36,7 +38,13 @@ export async function unwrap<R extends ApiResult<unknown>>(
     return { data: result.data as Extract<R, { error: undefined }>['data'], etag: result.response.headers.get('ETag') };
   }
   const status = result.response?.status ?? 0;
-  throw new ApiError(status, toProblem(result.error));
+  const headers = result.response?.headers;
+  throw new ApiError(status, toProblem(result.error), retryAfterSeconds(headers?.get('Retry-After')));
+}
+
+/** `Retry-After` in its delta-seconds form (the API does not send the date form). */
+function retryAfterSeconds(value: string | null | undefined): number | undefined {
+  return value && /^\d+$/.test(value.trim()) ? Number(value) : undefined;
 }
 
 /** Extracts an RFC 9457 problem from an error body or an HttpErrorResponse (e.g. a failed httpResource). */

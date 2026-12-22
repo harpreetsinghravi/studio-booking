@@ -1,5 +1,6 @@
-import { Component, input } from '@angular/core';
+import { Component, ElementRef, afterEveryRender, contentChild, input } from '@angular/core';
 import { MAT_FORM_FIELD_DEFAULT_OPTIONS, MatFormFieldDefaultOptions } from '@angular/material/form-field';
+import { MatInput } from '@angular/material/input';
 
 /**
  * Outlined fields whose hint/error area grows with its text, so two-line hints never overlap the next field.
@@ -38,4 +39,17 @@ const FIELD_DEFAULTS: MatFormFieldDefaultOptions = { appearance: 'outline', subs
 export class Field {
   readonly label = input.required<string>();
   readonly controlId = input.required<string>();
+  private readonly control = contentChild(MatInput, { descendants: true, read: ElementRef });
+  private readonly matInput = contentChild(MatInput, { descendants: true });
+
+  constructor() {
+    // Material leaves aria-invalid off an empty required input even while it shows its error; G6 requires it.
+    afterEveryRender({
+      write: () => {
+        if (this.matInput()?.errorState) {
+          (this.control()?.nativeElement as HTMLElement).setAttribute('aria-invalid', 'true');
+        }
+      },
+    });
+  }
 }

@@ -1,3 +1,4 @@
+import { LiveAnnouncer } from '@angular/cdk/a11y';
 import { HarnessLoader } from '@angular/cdk/testing';
 import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
 import { TestBed } from '@angular/core/testing';
@@ -7,6 +8,7 @@ import { MatInputHarness } from '@angular/material/input/testing';
 import { MatRadioGroupHarness } from '@angular/material/radio/testing';
 import type { ProblemDetail } from '../../api/types.gen';
 import { ApiError } from '../../core/http/api-error';
+import { Notifier } from '../../core/notifications/notifier';
 import { InviteStaffDialog } from './invite-staff-dialog';
 import { StaffStore } from './staff-store';
 
@@ -20,6 +22,7 @@ const problem = (status: number, extra: Partial<ProblemDetail> = {}): ProblemDet
 describe('InviteStaffDialog', () => {
   const store = { invite: vi.fn() };
   const ref = { close: vi.fn() };
+  const notifier = { success: vi.fn(), error: vi.fn() };
   let element: HTMLElement;
   let loader: HarnessLoader;
   let fixture: ReturnType<typeof TestBed.createComponent<InviteStaffDialog>>;
@@ -31,6 +34,7 @@ describe('InviteStaffDialog', () => {
       providers: [
         { provide: StaffStore, useValue: store },
         { provide: MatDialogRef, useValue: ref },
+        { provide: Notifier, useValue: notifier },
       ],
     });
     fixture = TestBed.createComponent(InviteStaffDialog);
@@ -76,6 +80,7 @@ describe('InviteStaffDialog', () => {
     await send();
     expect(store.invite).toHaveBeenCalledWith({ name: 'Mira Chen', email: 'mira@example.com', role: 'ADMIN' });
     expect(ref.close).toHaveBeenCalledWith(created);
+    expect(notifier.success).toHaveBeenCalledWith('Invitation sent to mira@example.com. The link works for 72 hours.');
   });
 
   it('shows "This email address is already in use" on the email field (AC-03.4)', async () => {
@@ -105,5 +110,48 @@ describe('InviteStaffDialog', () => {
     await send();
     expect(summary()).toContain('We couldn’t send the invitation. Nothing was saved. Try again.');
     expect(ref.close).not.toHaveBeenCalled();
+  });
+
+  it('sends the invitation again after a failed request, without any edit (F-02)', async () => {
+    store.invite.mockRejectedValue(new ApiError(503, problem(503)));
+    const announce = vi.spyOn(TestBed.inject(LiveAnnouncer), 'announce');
+    await fill('Mira Chen', 'mira@example.com');
+    await send();
+    await send();
+    expect(store.invite).toHaveBeenCalledTimes(2);
+    expect(announce).toHaveBeenCalledWith('Sending…', 'polite');
+  });
+
+  it.each([
+    ['success', () => Promise.resolve({ email: 'mira@example.com' }), 'success'],
+    ['failure', () => Promise.reject(new ApiError(500, problem(500))), 'error'],
+  ] as const)('still reports the %s when closed while sending (F-04)', async (_case, answer, channel) => {
+    let release = (): void => undefined;
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    store.invite.mockImplementation(() => gate.then(answer));
+    await fill('Mira Chen', 'mira@example.com');
+    element.querySelector<HTMLButtonElement>('button[type=submit]')?.click();
+    fixture.destroy();
+    release();
+    await new Promise((resolve) => setTimeout(resolve));
+    expect(notifier[channel]).toHaveBeenCalled();
+  });
+
+  it.each([401, 403])('closes on %i so that the signed-out or refused page is not covered (F-05)', async (status) => {
+    store.invite.mockRejectedValue(new ApiError(status, problem(status)));
+    await fill('Mira Chen', 'mira@example.com');
+    await send();
+    expect(ref.close).toHaveBeenCalledWith();
+  });
+
+  it('counts characters, not UTF-16 units, for the name limit (F-08)', async () => {
+    store.invite.mockResolvedValue({ email: 'mira@example.com' });
+    await fill('🏺'.repeat(100), 'mira@example.com');
+    await send();
+    expect(store.invite).toHaveBeenCalledTimes(1);
+    await fill('🏺'.repeat(101), 'mira@example.com');
+    await send();
+    expect(store.invite).toHaveBeenCalledTimes(1);
+    expect(summary()).toContain('Use 100 characters or fewer');
   });
 });

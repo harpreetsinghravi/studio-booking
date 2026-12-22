@@ -27,6 +27,13 @@ describe('unwrap', () => {
     });
   });
 
+  it('carries Retry-After in seconds', async () => {
+    const response = new HttpErrorResponse({ status: 429, headers: new HttpHeaders({ 'Retry-After': '1' }) });
+    await expect(unwrap(Promise.resolve({ data: undefined, error: {}, response }))).rejects.toMatchObject({
+      retryAfter: 1,
+    });
+  });
+
   it('reports status 0 for network failures without a response', async () => {
     await expect(unwrap(Promise.resolve({ data: undefined, error: new Error('offline') }))).rejects.toMatchObject({
       status: 0,

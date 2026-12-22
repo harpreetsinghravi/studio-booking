@@ -89,18 +89,11 @@ export class StaffListPage {
 
   protected invite(): void {
     // The dialog is opened from this view so it sees this page's StaffStore.
-    this.#dialog
-      .open<InviteStaffDialog, undefined, StaffAccount>(InviteStaffDialog, {
-        viewContainerRef: this.#viewContainer,
-        width: '32rem',
-        maxWidth: 'calc(100vw - 32px)', // 16px margins on handsets (m5)
-      })
-      .afterClosed()
-      .subscribe((account) => {
-        if (account) {
-          this.#notifier.success(`Invitation sent to ${account.email}. The link works for 72 hours.`);
-        }
-      });
+    this.#dialog.open<InviteStaffDialog, undefined, StaffAccount>(InviteStaffDialog, {
+      viewContainerRef: this.#viewContainer,
+      width: '32rem',
+      maxWidth: 'calc(100vw - 32px)', // 16px margins on handsets (m5)
+    });
   }
 
   protected changePage(event: PageEvent): void {

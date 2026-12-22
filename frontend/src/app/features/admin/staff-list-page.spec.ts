@@ -1,7 +1,6 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { MatDialog } from '@angular/material/dialog';
-import { of } from 'rxjs';
 import type { PageStaffAccount, StaffAccount } from '../../api/types.gen';
 import { AuthStore } from '../../core/auth/auth-store';
 import { Notifier } from '../../core/notifications/notifier';
@@ -34,8 +33,8 @@ const page = (content: StaffAccount[], totalPages = 1): PageStaffAccount => ({
   page: { number: 0, size: 50, totalElements: content.length, totalPages },
 });
 
-async function render(resource: ReturnType<typeof fakeResource>, dialogResult: unknown = undefined) {
-  const open = vi.fn().mockReturnValue({ afterClosed: () => of(dialogResult) });
+async function render(resource: ReturnType<typeof fakeResource>) {
+  const open = vi.fn();
   const notifier = { success: vi.fn(), announce: vi.fn(), error: vi.fn() };
   TestBed.configureTestingModule({
     imports: [StaffListPage],
@@ -112,19 +111,10 @@ describe('StaffListPage', () => {
     expect(resource.reload).toHaveBeenCalled();
   });
 
-  it('opens the invite dialog and confirms the invitation afterwards (AC-03.1)', async () => {
-    const { element, open, notifier } = await render(
-      fakeResource(page([account({}), account({ id: 'a2', name: 'Mira Chen', email: 'mira@example.com' })])),
-      account({ id: 'a2', email: 'mira@example.com' }),
-    );
+  it('opens the invite dialog, which announces the outcome itself (AC-03.1)', async () => {
+    const { element, open, notifier } = await render(fakeResource(page([account({}), account({ id: 'a2' })])));
     element.querySelector<HTMLButtonElement>('app-page-header button')?.click();
     expect(open).toHaveBeenCalled();
-    expect(notifier.success).toHaveBeenCalledWith('Invitation sent to mira@example.com. The link works for 72 hours.');
-  });
-
-  it('says nothing when the dialog is cancelled', async () => {
-    const { element, notifier } = await render(fakeResource(page([account({}), account({ id: 'a2' })])));
-    element.querySelector<HTMLButtonElement>('app-page-header button')?.click();
     expect(notifier.success).not.toHaveBeenCalled();
   });
 });

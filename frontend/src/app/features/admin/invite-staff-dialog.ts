@@ -1,5 +1,5 @@
-import { Component, Injector, afterNextRender, computed, inject, signal, viewChild } from '@angular/core';
-import { FormField, email, form, maxLength, required, submit } from '@angular/forms/signals';
+import { Component, DestroyRef, Injector, afterNextRender, computed, inject, signal, viewChild } from '@angular/core';
+import { FormField, email, form, maxLength, required, validate } from '@angular/forms/signals';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
@@ -8,15 +8,21 @@ import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatRadioModule } from '@angular/material/radio';
 import type { StaffAccount, StaffRole } from '../../api/types.gen';
 import { ApiError } from '../../core/http/api-error';
+import { Notifier } from '../../core/notifications/notifier';
 import { ErrorSummary } from '../../shared/ui/error-summary/error-summary';
 import { Field } from '../../shared/ui/field/field';
 import { FieldErrors } from '../../shared/util/field-errors';
+import { injectFormSubmit } from '../../shared/util/form-submit';
+import { textLength } from '../../shared/util/text-length';
 import { StaffStore } from './staff-store';
 
 const EMAIL_FORMAT = 'Enter an email address like name@example.com';
 const EMAIL_IN_USE = 'This email address is already in use';
 
-/** SCR-15 "Invite a staff member" dialog (AC-03.1, AC-03.4, AC-03.5). Closes with the new account. */
+/**
+ * SCR-15 "Invite a staff member" dialog (AC-03.1, AC-03.4, AC-03.5). Closes with the new account. It announces the
+ * outcome itself, so that Esc during sending (G7) cannot lose the confirmation or the failure.
+ */
 @Component({
   selector: 'app-invite-staff-dialog',
   imports: [
@@ -37,6 +43,9 @@ export class InviteStaffDialog {
   readonly #store = inject(StaffStore);
   readonly #ref = inject<MatDialogRef<InviteStaffDialog, StaffAccount>>(MatDialogRef);
   readonly #injector = inject(Injector);
+  readonly #notifier = inject(Notifier);
+  readonly #submit = injectFormSubmit();
+  #closed = false;
 
   protected readonly model = signal<{ name: string; email: string; role: StaffRole }>({
     name: '',
@@ -45,7 +54,10 @@ export class InviteStaffDialog {
   });
   protected readonly inviteForm = form(this.model, (path) => {
     required(path.name, { message: 'Enter a name' });
-    maxLength(path.name, 100, { message: 'Use 100 characters or fewer' });
+    // Not maxLength(): it counts UTF-16 units, the contract counts characters.
+    validate(path.name, ({ value }) =>
+      textLength(value()) > 100 ? { kind: 'max-length', message: 'Use 100 characters or fewer' } : null,
+    );
     required(path.email, { message: EMAIL_FORMAT });
     email(path.email, { message: EMAIL_FORMAT });
     maxLength(path.email, 254, { message: 'Use 254 characters or fewer' });
@@ -68,10 +80,14 @@ export class InviteStaffDialog {
   );
   private readonly summary = viewChild(ErrorSummary);
 
+  constructor() {
+    inject(DestroyRef).onDestroy(() => (this.#closed = true));
+  }
+
   protected async send(event: Event): Promise<void> {
     event.preventDefault();
     this.submitAttempted.set(true);
-    const sent = await submit(this.inviteForm, async (fields) => {
+    const sent = await this.#submit(this.model, this.inviteForm, 'Sending…', async (fields) => {
       const value = fields().value();
       try {
         const account = await this.#store.invite({
@@ -79,10 +95,20 @@ export class InviteStaffDialog {
           email: value.email.trim(),
           role: value.role,
         });
+        this.#notifier.success(`Invitation sent to ${account.email}. The link works for 72 hours.`);
         this.#ref.close(account);
         return undefined;
       } catch (error) {
         if (!(error instanceof ApiError)) throw error;
+        // The session ended or the role changed (another tab): the 401/403 page takes over (error interceptor).
+        if (error.status === 401 || error.status === 403) {
+          this.#ref.close();
+          return undefined;
+        }
+        if (this.#closed) {
+          this.#notifier.error('We couldn’t send the invitation. Nothing was saved. Try again.');
+          return undefined;
+        }
         if (error.status === 409) {
           return { kind: 'email-in-use', message: EMAIL_IN_USE, fieldTree: fields.email };
         }
@@ -96,6 +122,6 @@ export class InviteStaffDialog {
         return { kind: 'server', message: 'We couldn’t send the invitation. Nothing was saved. Try again.' };
       }
     });
-    if (!sent) afterNextRender(() => this.summary()?.focus(), { injector: this.#injector });
+    if (!sent && !this.#closed) afterNextRender(() => this.summary()?.focus(), { injector: this.#injector });
   }
 }

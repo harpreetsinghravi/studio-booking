@@ -65,11 +65,12 @@ describe('Field (label above a form field)', () => {
   });
 
   it('keeps the hint, then the "Error:" message, in the accessible description', async () => {
-    const { fixture, description } = await setup();
+    const { fixture, input, description } = await setup();
     expect(description()).toBe('As it appears on the class list.');
 
     fixture.componentInstance.attempted.set(true);
     await fixture.whenStable();
+    expect(input.getAttribute('aria-invalid')).toBe('true'); // empty and required (A-05)
     expect(description()).toBe('Error: Enter a name');
   });
 });

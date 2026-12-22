@@ -1,12 +1,14 @@
+import { LiveAnnouncer } from '@angular/cdk/a11y';
 import { HarnessLoader } from '@angular/cdk/testing';
 import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { MatFormFieldHarness } from '@angular/material/form-field/testing';
 import { MatInputHarness } from '@angular/material/input/testing';
-import { ActivatedRoute, provideRouter } from '@angular/router';
+import { ActivatedRoute, Router, provideRouter } from '@angular/router';
 import { BehaviorSubject } from 'rxjs';
 import type { LinkPurpose } from '../../api/types.gen';
+import { AuthStore } from '../../core/auth/auth-store';
 import { ShellState } from '../../core/layout/shell-state';
 import { StudioStore } from '../../core/studio/studio-store';
 import { LinkStatus, SetPasswordStore } from './set-password-store';
@@ -24,6 +26,7 @@ describe('SetPasswordPage', () => {
   };
   const fragment$ = new BehaviorSubject<string | null>('token=tok-123');
   const shell = { setPlainHeader: vi.fn() };
+  const auth = { isAuthenticated: signal(false), signOut: vi.fn().mockResolvedValue(undefined) };
   let element: HTMLElement;
   let loader: HarnessLoader;
   let fixture: ReturnType<typeof TestBed.createComponent<SetPasswordPage>>;
@@ -31,6 +34,7 @@ describe('SetPasswordPage', () => {
   beforeEach(async () => {
     vi.clearAllMocks();
     status.set('VALID');
+    auth.isAuthenticated.set(false);
     purpose.set('SET_PASSWORD');
     fragment$.next('token=tok-123');
     TestBed.configureTestingModule({
@@ -39,6 +43,7 @@ describe('SetPasswordPage', () => {
         provideRouter([]),
         { provide: SetPasswordStore, useValue: store },
         { provide: ShellState, useValue: shell },
+        { provide: AuthStore, useValue: auth },
         {
           provide: StudioStore,
           useValue: { name: signal('Fig Street Pottery'), details: signal({ phone: '(212) 555-0147' }) },
@@ -176,5 +181,26 @@ describe('SetPasswordPage', () => {
     const phone = (fixture.nativeElement as HTMLElement).querySelector('a.phone');
     expect(phone?.getAttribute('href')).toBe('tel:2125550147');
     expect(phone?.textContent?.trim()).toBe('(212) 555-0147');
+  });
+
+  it('sends the password again when asked after a failed save, without any edit (F-02)', async () => {
+    store.setPassword.mockResolvedValue({ fieldErrors: [], message: 'We couldn’t save your password.' });
+    const announce = vi.spyOn(TestBed.inject(LiveAnnouncer), 'announce');
+    await fill('a long enough passphrase', 'a long enough passphrase');
+    await submit();
+    await submit();
+    expect(store.setPassword).toHaveBeenCalledTimes(2);
+    expect(announce).toHaveBeenCalledWith('Saving…', 'polite');
+  });
+
+  it('ends another person’s session before going to sign in (F-06)', async () => {
+    auth.isAuthenticated.set(true);
+    vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+    status.set('done');
+    await fixture.whenStable();
+    expect((fixture.nativeElement as HTMLElement).querySelector('a[href="/sign-in"]')).toBeNull();
+    (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('section button')?.click();
+    await fixture.whenStable();
+    expect(auth.signOut).toHaveBeenCalled();
   });
 });

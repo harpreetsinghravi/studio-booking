@@ -10,27 +10,28 @@ import {
   viewChild,
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { FormField, form, required, submit, validate } from '@angular/forms/signals';
+import { FormField, form, required, validate } from '@angular/forms/signals';
 import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { ActivatedRoute, RouterLink } from '@angular/router';
+import { AuthStore } from '../../core/auth/auth-store';
+import { injectSignOut } from '../../core/layout/sign-out';
 import { ShellState } from '../../core/layout/shell-state';
 import { StudioStore } from '../../core/studio/studio-store';
 import { ErrorSummary } from '../../shared/ui/error-summary/error-summary';
 import { Field } from '../../shared/ui/field/field';
 import { FieldErrors } from '../../shared/util/field-errors';
+import { injectFormSubmit } from '../../shared/util/form-submit';
 import { telHref } from '../../shared/util/tel-href';
+import { textLength } from '../../shared/util/text-length';
 import { SetPasswordStore } from './set-password-store';
 
 const MIN = 15;
 const MAX = 64;
 const COMMON = 'That password is too common. Try a few unrelated words.';
-
-/** Counts characters the way the API does (code points, not UTF-16 units). */
-const length = (value: string): number => Array.from(value).length;
 
 /**
  * SCR-07 set password. The token arrives in the URL fragment (`#token=…`, C-1) so it never reaches a server log;
@@ -57,6 +58,10 @@ export class SetPasswordPage {
   readonly #shell = inject(ShellState);
   readonly #injector = inject(Injector);
   readonly #studio = inject(StudioStore);
+  readonly #submit = injectFormSubmit();
+  protected readonly auth = inject(AuthStore);
+  /** Signed in as someone else: "Sign in" must end that session first, or it returns to it. */
+  protected readonly signOut = injectSignOut();
 
   readonly #fragment = toSignal(inject(ActivatedRoute).fragment, { initialValue: null });
   readonly #token = computed(() => new URLSearchParams(this.#fragment() ?? '').get('token'));
@@ -72,9 +77,9 @@ export class SetPasswordPage {
   protected readonly passwordForm = form(this.model, (path) => {
     required(path.password, { message: 'Enter a new password' });
     validate(path.password, ({ value }) =>
-      value() && length(value()) < MIN
+      value() && textLength(value()) < MIN
         ? { kind: 'min-length', message: `Use at least ${MIN} characters` }
-        : length(value()) > MAX
+        : textLength(value()) > MAX
           ? { kind: 'max-length', message: `Use ${MAX} characters or fewer` }
           : null,
     );
@@ -118,7 +123,7 @@ export class SetPasswordPage {
     this.submitAttempted.set(true);
     const token = this.#token();
     if (!token) return;
-    const saved = await submit(this.passwordForm, async (fields) => {
+    const saved = await this.#submit(this.model, this.passwordForm, 'Saving…', async (fields) => {
       const refusal = await this.#store.setPassword(token, fields().value().password);
       if (refusal === null) return undefined;
       if (refusal.link) return { kind: 'link', message: 'This link can no longer be used.' };

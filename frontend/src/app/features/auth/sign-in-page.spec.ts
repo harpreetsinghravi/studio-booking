@@ -1,3 +1,4 @@
+import { LiveAnnouncer } from '@angular/cdk/a11y';
 import { HarnessLoader } from '@angular/cdk/testing';
 import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
 import { signal } from '@angular/core';
@@ -158,5 +159,27 @@ describe('SignInPage', () => {
     expect(summaryText()).toContain(SIGN_IN_MESSAGES.unavailable);
     const [emailInput] = await loader.getAllHarnesses(MatInputHarness);
     expect(await emailInput.getValue()).toBe('mira@example.com');
+  });
+
+  it('sends the sign-in again after a failed request, without any edit (F-02)', async () => {
+    auth.signIn.mockRejectedValue(new ApiError(0, null));
+    const announce = vi.spyOn(TestBed.inject(LiveAnnouncer), 'announce');
+    await fill('owner@example.com', 'a password');
+    await submit();
+    await submit();
+    expect(auth.signIn).toHaveBeenCalledTimes(2);
+    expect(summaryText()).toContain(SIGN_IN_MESSAGES.unavailable);
+    expect(announce).toHaveBeenCalledWith('Signing in…', 'polite');
+  });
+
+  it.each([
+    [1, SIGN_IN_MESSAGES.stillChecking],
+    [60, SIGN_IN_MESSAGES.rateLimited],
+    [undefined, SIGN_IN_MESSAGES.rateLimited],
+  ])('words a 429 by how long the wait is (Retry-After %s)', async (retryAfter, message) => {
+    auth.signIn.mockRejectedValue(new ApiError(429, problem(429), retryAfter));
+    await fill('owner@example.com', 'a password');
+    await submit();
+    expect(summaryText()).toContain(message);
   });
 });
