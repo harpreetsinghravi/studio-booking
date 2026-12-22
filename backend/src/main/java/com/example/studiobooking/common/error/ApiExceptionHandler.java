@@ -1,8 +1,10 @@
 package com.example.studiobooking.common.error;
 
 import com.example.studiobooking.common.web.CorrelationIdFilter;
+import java.sql.SQLException;
 import java.util.List;
 import java.util.Objects;
+import org.hibernate.exception.ConstraintViolationException;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -95,7 +97,18 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
 
     @ExceptionHandler(DataIntegrityViolationException.class)
     ResponseEntity<ProblemDetail> handleIntegrity(DataIntegrityViolationException ex) {
-        log.warn("Data integrity violation: {}", ex.getMostSpecificCause().getMessage());
+        // Never the database's message: it quotes the row's values (NFR-16).
+        String sqlState = null;
+        String constraint = null;
+        for (Throwable cause = ex.getCause(); cause != null; cause = cause.getCause()) {
+            if (cause instanceof ConstraintViolationException violation) {
+                constraint = violation.getConstraintName();
+            }
+            if (cause instanceof SQLException sql) {
+                sqlState = sql.getSQLState();
+            }
+        }
+        log.warn("Data integrity violation: sqlState={} constraint={}", sqlState, constraint);
         return respond(HttpStatus.CONFLICT, "conflict", "This change conflicts with existing data.");
     }
 

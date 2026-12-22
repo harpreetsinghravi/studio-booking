@@ -1,6 +1,7 @@
 package com.example.studiobooking.common;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.awaitility.Awaitility.await;
 
 import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.Logger;
@@ -9,17 +10,23 @@ import ch.qos.logback.classic.spi.ThrowableProxyUtil;
 import ch.qos.logback.core.read.ListAppender;
 import com.example.studiobooking.accounts.Role;
 import com.example.studiobooking.accounts.StaffAccountStore;
+import com.example.studiobooking.accounts.dto.StaffRole;
 import com.example.studiobooking.support.ApiSession;
 import com.example.studiobooking.support.HttpIntegrationTest;
 import com.example.studiobooking.support.Outbox;
 import com.example.studiobooking.support.TestAccounts;
+import java.time.Duration;
 import java.util.Map;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.web.servlet.client.RestTestClient;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -46,6 +53,9 @@ class LogPiiIT {
 
     @Autowired
     Outbox outbox;
+
+    @Autowired
+    JdbcClient jdbc;
 
     @Autowired
     TransactionTemplate tx;
@@ -90,6 +100,53 @@ class LogPiiIT {
             ((Logger) LoggerFactory.getLogger(name)).setLevel(null);
         }
         logs.stop();
+    }
+
+    @Test
+    @DisplayName("NFR-16 two invitations racing for one address: the loser gets 409 and the logs hold no name or email")
+    void should_logNoPersonalDataWhenInvitationsRace() throws Exception {
+        var adminEmail = TestAccounts.uniqueEmail("olu.adeyemi");
+        accounts.active(adminEmail, "Olu Adeyemi", Role.ADMIN);
+        var admin = new ApiSession(client);
+        admin.login(adminEmail, TestAccounts.PASSWORD);
+        var email = TestAccounts.uniqueEmail("race.winner");
+        var inserted = new CountDownLatch(1);
+        var commit = new CountDownLatch(1);
+
+        try (var pool = Executors.newFixedThreadPool(2)) {
+            // The other invitation: inserted but not committed, so the request's "is it taken?" check can't see it.
+            var other = pool.submit(() -> tx.executeWithoutResult(status -> {
+                store.invite("Mira Chen", email, StaffRole.TEACHER);
+                inserted.countDown();
+                awaitQuietly(commit);
+            }));
+            assertThat(inserted.await(10, TimeUnit.SECONDS)).isTrue();
+            var request = pool.submit(() -> admin.post(
+                    "/api/v1/admin/staff-accounts", Map.of("name", "Mira Chen", "email", email, "role", "TEACHER")));
+            await().atMost(Duration.ofSeconds(2))
+                    .pollInterval(Duration.ofMillis(20))
+                    .until(this::anInsertIsWaiting);
+            commit.countDown();
+            other.get();
+
+            assertThat(request.get().status()).isEqualTo(409);
+        }
+
+        assertThat(everythingLogged()).doesNotContain(email, "Mira Chen");
+    }
+
+    private boolean anInsertIsWaiting() {
+        return tx.execute(status -> jdbc.sql("""
+                        select count(*) from pg_stat_activity
+                        where wait_event_type = 'Lock' and query like 'insert into accounts%'""").query(Long.class).single() > 0);
+    }
+
+    private static void awaitQuietly(CountDownLatch latch) {
+        try {
+            latch.await(10, TimeUnit.SECONDS);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
     }
 
     private String everythingLogged() {
