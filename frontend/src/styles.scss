@@ -243,4 +243,10 @@ mat-error {
     transition-duration: 0s !important;
     transition-delay: 0s !important;
   }
+
+  // Material's drawer waits for `transitionend` when the setting is turned on after the app has started. It transitions
+  // only `transform`, which isn't inherited, so this doesn't bring the spreading back.
+  .mat-drawer-transition .mat-drawer {
+    transition-duration: 0.01ms !important;
+  }
 }

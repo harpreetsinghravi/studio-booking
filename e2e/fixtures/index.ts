@@ -10,6 +10,12 @@ const SCREENSHOT_STYLE_REFUSAL =
   "console: Refused to apply a stylesheet because its hash, its nonce, or 'unsafe-inline' does not appear in the " +
   'style-src directive of the Content Security Policy.';
 
+/**
+ * What Firefox logs when a test leaves the page while a font is still loading: NS_BINDING_ABORTED (0x804B0002). A font
+ * that is missing or blocked has another status and still fails the test.
+ */
+const FONT_LOAD_ABORTED = /downloadable font: download failed .* status=2152398850 /;
+
 /** WCAG 2.2 A/AA rule tags (gate G7: zero violations of any impact). */
 const WCAG_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
 
@@ -65,6 +71,7 @@ export const test = base.extend<Fixtures & Options>({
       const allowed = [401, ...expectedHttpErrors].map((status) => new RegExp(`status of ${status}\\b`));
       page.on('pageerror', (error) => problems.push(`pageerror: ${error.message}`));
       page.on('console', (message) => {
+        if (browserName === 'firefox' && FONT_LOAD_ABORTED.test(message.text())) return;
         if (message.type() === 'error' && !allowed.some((pattern) => pattern.test(message.text()))) {
           problems.push(`console: ${message.text()}`);
         }
