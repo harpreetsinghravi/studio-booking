@@ -14,7 +14,7 @@ import { AuthStore } from '../auth/auth-store';
       message="The link may be old or mistyped. Classes that have finished are removed from the schedule."
     >
       <a matButton="filled" [routerLink]="auth.isStaff() ? '/office' : '/sign-in'">{{
-        auth.isStaff() ? 'Back to the back office' : 'Go to sign in'
+        auth.isStaff() ? 'Back to overview' : 'Go to sign in'
       }}</a>
     </app-system-message>
   `,

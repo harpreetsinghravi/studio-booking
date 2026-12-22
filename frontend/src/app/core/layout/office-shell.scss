@@ -1,4 +1,8 @@
+@use '@angular/material' as mat;
+
 :host {
+  // m3: system messages in the back office use the page-title size.
+  --app-system-title-size: 1.75rem;
   display: flex;
   flex-direction: column;
   height: 100%;
@@ -63,10 +67,32 @@
 
 .toolbar-button {
   min-height: var(--hit);
+  white-space: nowrap;
+}
+
+// One toolbar row down to 320px: neither the studio name nor "Sign out" breaks (WCAG 1.4.10 reflow).
+@media (max-width: 360px) {
+  .toolbar {
+    gap: var(--space-1);
+    padding-inline: var(--space-2);
+  }
+  .brand {
+    font-size: 1rem;
+  }
 }
 
 .container {
   flex: 1;
+  // m4: square container; the items sit inset 12px from the drawer edges.
+  @include mat.sidenav-overrides(
+    (
+      container-shape: 0,
+    )
+  );
+}
+
+.sidenav mat-nav-list {
+  padding-inline: var(--space-3);
 }
 
 .sidenav {

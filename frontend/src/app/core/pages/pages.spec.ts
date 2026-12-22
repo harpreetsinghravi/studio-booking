@@ -37,7 +37,7 @@ describe('system pages (SCR-17)', () => {
   it('shows not found with a way back for staff', async () => {
     const { element } = await render(NotFoundPage, true);
     expect(element.querySelector('h1')?.textContent).toBe('We can’t find that page');
-    expect(element.querySelector('a')?.textContent).toContain('Back to the back office');
+    expect(element.querySelector('a')?.textContent).toContain('Back to overview');
   });
 
   it('shows not found with sign-in for visitors', async () => {

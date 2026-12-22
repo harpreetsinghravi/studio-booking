@@ -42,7 +42,7 @@ export const routes: Routes = [
       {
         path: '',
         pathMatch: 'full',
-        title: 'Back office',
+        title: 'Overview',
         loadComponent: () => import('./features/office/office-home-page').then((m) => m.OfficeHomePage),
       },
       {

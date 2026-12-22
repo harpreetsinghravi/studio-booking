@@ -22,8 +22,12 @@ const DEFAULT_ICONS: Record<StatusTone, string> = {
       display: inline-flex;
       align-items: center;
       gap: var(--space-1);
-      padding: 2px var(--space-2) 2px 6px;
-      border-radius: 999px;
+      vertical-align: middle;
+      min-height: 28px;
+      box-sizing: border-box;
+      padding: 0 var(--space-3) 0 var(--space-2);
+      border: 1px solid currentColor;
+      border-radius: 8px;
       font: var(--mat-sys-label-medium);
       white-space: nowrap;
     }

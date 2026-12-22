@@ -9,11 +9,13 @@ import { PageHeader } from '../../shared/ui/page-header/page-header';
   selector: 'app-office-home-page',
   imports: [PageHeader, MatButtonModule, RouterLink],
   template: `
-    <app-page-header heading="Back office" />
+    <app-page-header heading="Overview" />
     <p>Welcome, {{ auth.user()?.name }}.</p>
-    <p>Classes and rosters arrive with the next release of the back office.</p>
     @if (auth.hasRole('ADMIN')) {
+      <p>You can manage staff accounts here. Classes and rosters are coming soon.</p>
       <a matButton="filled" routerLink="/office/staff">Staff accounts</a>
+    } @else {
+      <p>Classes and rosters are coming soon.</p>
     }
   `,
 })

@@ -1,6 +1,8 @@
 <a class="skip-link" href="#main" (click)="skipToMain($event)">Skip to the main content</a>
 
-<p class="demo"><strong>Demo</strong> Demo studio. Classes, teachers and people are sample data.</p>
+<p class="demo">
+  <span class="wrap"><strong>Demo studio.</strong> Classes, teachers and people are sample data.</span>
+</p>
 
 <header class="head">
   <div class="wrap">
@@ -13,7 +15,7 @@
         @if (auth.isAuthenticated()) {
           <button type="button" class="quiet-button" (click)="signOut()">Sign out</button>
         } @else {
-          <a class="quiet-button" routerLink="/sign-in">Sign in</a>
+          <a class="quiet-button" routerLink="/sign-in" routerLinkActive="current">Sign in</a>
         }
       </nav>
     }

@@ -55,7 +55,7 @@
         <ng-container matColumnDef="name">
           <th mat-header-cell *matHeaderCellDef>Name</th>
           <td mat-cell *matCellDef="let account">
-            {{ account.name }}
+            <span class="name">{{ account.name }}</span>
             @if (isMe(account)) {
               <span class="you"> (you)</span>
             }

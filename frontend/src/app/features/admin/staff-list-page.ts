@@ -93,7 +93,7 @@ export class StaffListPage {
       .open<InviteStaffDialog, undefined, StaffAccount>(InviteStaffDialog, {
         viewContainerRef: this.#viewContainer,
         width: '32rem',
-        maxWidth: '100vw',
+        maxWidth: 'calc(100vw - 32px)', // 16px margins on handsets (m5)
       })
       .afterClosed()
       .subscribe((account) => {

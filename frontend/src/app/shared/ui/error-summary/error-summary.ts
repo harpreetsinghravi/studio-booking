@@ -30,8 +30,8 @@ export type { ErrorSummaryItem };
       display: block;
       margin-bottom: var(--space-5);
       padding: var(--space-4);
-      border: 2px solid var(--mat-sys-error);
-      border-radius: var(--app-radius);
+      border-left: 6px solid var(--mat-sys-error);
+      border-radius: var(--radius-m);
       background: var(--mat-sys-error-container);
       color: var(--mat-sys-on-error-container);
       outline: none;
@@ -43,6 +43,7 @@ export type { ErrorSummaryItem };
     .title {
       margin: 0 0 var(--space-2);
       font: var(--mat-sys-title-medium);
+      font-weight: 700;
     }
     .list {
       margin: 0;
@@ -50,6 +51,7 @@ export type { ErrorSummaryItem };
     }
     a {
       display: inline-block;
+      vertical-align: top; /* keeps the list marker level with the first line */
       min-block-size: 24px; /* WCAG 2.2 SC 2.5.8 target size */
       padding-block: 2px;
       color: inherit;

@@ -14,7 +14,7 @@ test.describe('visual', { tag: ['@visual'] }, () => {
 
     test('back-office overview', async ({ page }) => {
       await page.goto('/office');
-      await expect(page.getByRole('heading', { level: 1, name: 'Back office' })).toBeVisible();
+      await expect(page.getByRole('heading', { level: 1, name: 'Overview' })).toBeVisible();
       await page.mouse.move(-1, -1);
       await expect(page).toHaveScreenshot('office-overview.png', { fullPage: true });
     });

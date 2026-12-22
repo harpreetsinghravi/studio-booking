@@ -11,7 +11,7 @@ import { AuthStore } from '../auth/auth-store';
   template: `
     <app-system-message heading="You don’t have access to this page" [message]="message()">
       <a matButton="filled" [routerLink]="auth.homeUrl()">{{
-        auth.isStaff() ? 'Back to the back office' : 'Go to the home page'
+        auth.isStaff() ? 'Back to overview' : 'Go to the home page'
       }}</a>
     </app-system-message>
   `,

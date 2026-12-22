@@ -30,7 +30,7 @@ import { Component, input } from '@angular/core';
     }
     .title {
       margin: 0;
-      font: var(--mat-sys-headline-small);
+      font: 600 1.75rem/1.2 var(--font-display);
       color: var(--mat-sys-on-surface);
       outline: none;
     }
