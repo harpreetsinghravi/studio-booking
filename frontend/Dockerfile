@@ -21,7 +21,8 @@ COPY nginx/templates/ /etc/nginx/templates/
 COPY nginx/*.inc /etc/nginx/conf.d/
 ENV API_UPSTREAM=api:8080 \
     LOGIN_RATE_LIMIT=10r/m \
-    LOGIN_RATE_BURST=5
+    LOGIN_RATE_BURST=5 \
+    APP_SEARCH_INDEXING=false
 COPY --from=build /app/dist/frontend/browser/ /usr/share/nginx/html/
 # nginx (uid 101) from the base image.
 USER 101

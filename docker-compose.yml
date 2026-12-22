@@ -72,6 +72,8 @@ services:
       # Production defaults; the gate's throwaway stack raises them so repeated E2E sign-ins aren't throttled.
       LOGIN_RATE_LIMIT: ${LOGIN_RATE_LIMIT:-10r/m}
       LOGIN_RATE_BURST: ${LOGIN_RATE_BURST:-5}
+      # NFR-29: the same switch as the API, for the static responses.
+      APP_SEARCH_INDEXING: ${APP_SEARCH_INDEXING:-false}
     ports:
       - "127.0.0.1:${WEB_PORT:-8080}:8080"
     depends_on:

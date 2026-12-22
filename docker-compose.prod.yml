@@ -54,6 +54,8 @@ services:
   web:
     image: ${WEB_IMAGE:?set WEB_IMAGE to ghcr.io/<owner>/<app>-web@sha256:...}
     restart: unless-stopped
+    environment:
+      APP_SEARCH_INDEXING: ${APP_SEARCH_INDEXING:-false}
     ports:
       - "127.0.0.1:8080:8080" # reachable locally for health checks; the public entry point is the edge service
     depends_on:

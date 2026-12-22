@@ -6,6 +6,16 @@ server_tokens off;
 limit_req_zone $binary_remote_addr zone=login:10m rate=${LOGIN_RATE_LIMIT};
 limit_req_zone $binary_remote_addr zone=api:10m rate=100r/s;
 
+# NFR-29: static responses say "noindex" unless APP_SEARCH_INDEXING is true (the API reads the same setting and marks
+# its own responses). An empty value makes add_header send nothing (NginxHeadersIT checks both).
+map "${APP_SEARCH_INDEXING}" $robots_tag {
+    default "noindex";
+    "true"  "";
+    "yes"   "";
+    "on"    "";
+    "1"     "";
+}
+
 upstream api {
     server ${API_UPSTREAM};
     keepalive 16;
@@ -22,6 +32,7 @@ server {
     gzip_types text/css application/javascript application/json image/svg+xml;
 
     location = /healthz {
+        include /etc/nginx/conf.d/security-headers.inc;
         access_log off;
         default_type text/plain;
         return 200 "ok\n";
@@ -47,6 +58,7 @@ server {
 
     # Actuator stays internal (the container healthcheck calls the API directly).
     location /actuator/ {
+        include /etc/nginx/conf.d/security-headers.inc;
         return 404;
     }
 

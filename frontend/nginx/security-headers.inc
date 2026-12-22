@@ -10,3 +10,5 @@ add_header Permissions-Policy "camera=(), microphone=(), geolocation=(), payment
 add_header Cross-Origin-Opener-Policy "same-origin" always;
 add_header Cross-Origin-Resource-Policy "same-origin" always;
 # No Cross-Origin-Embedder-Policy: payment iframes (e.g. Stripe) don't support cross-origin isolation.
+# NFR-29: "noindex" until APP_SEARCH_INDEXING is true; $robots_tag (templates/) is then empty and nginx sends nothing.
+add_header X-Robots-Tag $robots_tag always;

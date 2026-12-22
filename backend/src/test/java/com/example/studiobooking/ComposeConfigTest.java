@@ -38,6 +38,19 @@ class ComposeConfigTest {
     }
 
     @Test
+    @DisplayName("NFR-29 the web container gets APP_SEARCH_INDEXING too, and the image defaults it to false")
+    void should_passSearchIndexingToTheWebContainer() throws Exception {
+        for (var file : new String[] {"docker-compose.yml", "docker-compose.prod.yml"}) {
+            var compose = read(file);
+            var web = compose.substring(compose.indexOf("\n  web:\n"));
+            assertThat(web.substring(0, web.indexOf("depends_on:")))
+                    .as(file)
+                    .contains("APP_SEARCH_INDEXING: ${APP_SEARCH_INDEXING:-false}");
+        }
+        assertThat(read("frontend/Dockerfile")).contains("APP_SEARCH_INDEXING=false");
+    }
+
+    @Test
     @DisplayName("ADR-004 no deployment file or example carries an initial admin password")
     void should_haveNoAdminPasswordVariable() throws Exception {
         for (var file : new String[] {"docker-compose.yml", "docker-compose.prod.yml", ".env.example", "README.md"}) {
