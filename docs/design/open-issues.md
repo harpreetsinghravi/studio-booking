@@ -31,6 +31,7 @@ The contract is frozen at A2; settle these when it is next changed.
 | OI-C6 | Design m13 | SCR-15 shows "link expires {date, time}" for invited staff; `StaffAccount` has no expiry field | Add the expiry to `StaffAccount`, or remove it from SCR-15 |
 | OI-C13 | Review 0b R-1 | A role change or deactivation that waits more than 3 s for an account row answers 500: ADR-001 §3 says 503 `busy`, but the contract lists no 503 for `changeStaffRole` or `deactivateStaff` (the same applies to `inviteStaff`, `login` and `setPasswordWithLink`, which also lock or update an account row) | Add the 503 `Busy` response (with a wording that isn't about classes) to these operations and map the lock failure to it, with `TransactionRetry` (slice 2b) |
 | OI-C14 | QA 0b | `changeStaffRole` on an Invited or Deactivated account answers 422 `role-change-not-allowed` (SCR-15 offers no such action); the contract names only `last-admin` | Describe the refusal on the operation |
+| OI-C15 | Cross-browser run 0b (XB-1) | architecture.md describes CSRF as Spring's `csrf.spa()` preset; since c409631 only `GET /auth/csrf` issues the cookie, because the preset set one on every response and parallel first requests got different tokens | Update the sentence when architecture.md is next changed |
 
 ## Follow-ups in the build
 
@@ -47,6 +48,9 @@ The contract is frozen at A2; settle these when it is next changed.
 | OI-B9 | Review 0b R-5 | The NFR-28 purge (outbox rows deleted 30 days after they finish) is not built yet. Deactivation removes the address's PENDING rows; SENT and FAILED rows still hold it until the purge | `daily-run` job, slice 4b (dev-plan §"4b: retention daily run") | 4b |
 | OI-B10 | Gate 0b | Unexplained, intermittent axe failure: `link-name` on the office navigation's Overview link in `staff-access.spec.ts` (AC-03.6), in 2 of 4 full gate runs on 2026-12-22. Not reproduced alone: 325 link scans, 60 repeats of the affected specs; the link had its name in every sampled frame. Ruled out: web fonts still loading | A failing scan now attaches axe's data and the DOM (`axe-violations`). Read it at the next failure and fix the cause; don't add retries for it | next failure |
 | OI-B11 | QA 0b | Not seen on screen: a stale staff page, or an open invite dialog, after another admin removes the person's access (the server refusals are integration-tested) | E2E: two browser contexts, one admin removed while the other's page and dialog are open | 1a |
+| OI-B12 | Product owner 0b | The staff list has no help text for an expired invitation ("deactivate this account and invite again", DI-12) | Add it to Invited rows, copy from the ux-designer | 1a |
+| OI-B13 | Product owner 0b | Password reset is proven with staff accounts only; customers don't exist yet | Repeat AC-06.1 to AC-06.6 with a customer account | 2a |
+| OI-B14 | Product owner 0b | The matrix shows AC-04.1 and AC-02.5 as passed, but they are only partly tested (past classes; carried criteria) | Add the missing tests with the carried criteria | 1a, 1b |
 
 ## Copy and spec changes worth making (recorded 2026-12-22, increment 0b fix round, frontend)
 

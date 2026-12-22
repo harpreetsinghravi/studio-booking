@@ -471,7 +471,7 @@ slices:
     author: "a51f568629d4f10ef,a0d1aee0545d71e77"
     round: 1
     started: "2026-12-22T21:05:24Z"
-    closed: null
+    closed: "2026-12-22T22:00:36Z"
     skipped_kinds: []
     findings:
       - id: F-1
@@ -504,12 +504,12 @@ slices:
         severity: minor
         summary: "D-7..D-13 Column shift, count and order of deactivated staff, role hints, dialog gap, snackbar cover, public link style, reset help text"
         where: .factory/reports/review-0b-design.md
-        status: fixed
+        status: closed
         fixer: a5b6b1deea7a8e985
         verified_by: a6e770ee062436712
         at: "2026-12-22T21:08:00Z"
         fixed_at: "2026-12-22T21:47:16Z"
-        verified_at: "2026-12-22T21:42:02Z"
+        verified_at: "2026-12-22T21:57:01Z"
       - id: F-4
         round: 1
         reviewer: code
@@ -660,19 +660,27 @@ slices:
         severity: minor
         summary: "D2-1 progress bar reads as an underline and moves the dialog; D2-2 Save role still offered after the last-admin refusal"
         where: "deactivate-busy--*, role-last-admin--*"
-        status: fixed
+        status: closed
         fixer: a5b6b1deea7a8e985
-        verified_by: null
+        verified_by: a6e770ee062436712
         at: "2026-12-22T21:42:02Z"
         fixed_at: "2026-12-22T21:47:16Z"
+        verified_at: "2026-12-22T21:57:01Z"
       - id: F-17
         round: 1
         reviewer: code
         severity: minor
         summary: N-1 Invitation read-back can report an old invitation as newly sent
         where: "admin/staff-store.ts:59, invite-staff-dialog.ts:102"
-        status: fixed
+        status: closed
         fixer: a5b6b1deea7a8e985
-        verified_by: null
+        verified_by: ae5910f0b521ea96b
         at: "2026-12-22T21:44:47Z"
         fixed_at: "2026-12-22T21:47:16Z"
+        verified_at: "2026-12-22T22:00:36Z"
+    reviewed_by:
+      - gates
+      - code
+      - security
+      - design
+      - a11y
