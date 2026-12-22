@@ -10,6 +10,7 @@ import { correlationIdInterceptor } from './core/http/correlation-id-interceptor
 import { csrfInterceptor } from './core/http/csrf-interceptor';
 import { errorInterceptor } from './core/http/error-interceptor';
 import { AppTitleStrategy } from './core/layout/app-title-strategy';
+import { focusClickedControls } from './core/layout/focus-clicked-control';
 
 export const appConfig: ApplicationConfig = {
   providers: [
@@ -27,6 +28,7 @@ export const appConfig: ApplicationConfig = {
       // (keeps accessible names clean: axe label-content-name-mismatch).
       inject(MatIconRegistry).setDefaultFontSetClass('material-symbols-outlined', 'mat-ligature-font');
     }),
+    provideAppInitializer(focusClickedControls),
     provideAppInitializer(() => inject(AuthStore).init()),
   ],
 };

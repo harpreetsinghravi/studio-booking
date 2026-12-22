@@ -1,6 +1,9 @@
+import { BreakpointObserver } from '@angular/cdk/layout';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { Router, provideRouter } from '@angular/router';
+import { of } from 'rxjs';
 import { AuthStore } from '../auth/auth-store';
 import { Notifier } from '../notifications/notifier';
 import { StudioStore } from '../studio/studio-store';
@@ -148,6 +151,28 @@ describe('OfficeShell (G2)', () => {
       (group) => root.querySelector(`#${group.getAttribute('aria-labelledby')}`)?.textContent,
     );
     expect(names).toEqual(['Back office', 'Studio']);
+  });
+
+  it.each([
+    ['nowhere', () => (document.activeElement as HTMLElement | null)?.blur(), '.menu-button'],
+    [
+      'inside the closed drawer',
+      (root: HTMLElement) => root.querySelector<HTMLElement>('nav a')?.focus(),
+      '.menu-button',
+    ],
+    ['on the page', (root: HTMLElement) => root.querySelector<HTMLElement>('main')?.focus(), 'main'],
+  ] as const)('after the drawer closes with focus %s, focus ends on %s', async (_where, move, expected) => {
+    setup({ name: 'Mira Chen', role: 'TEACHER' });
+    TestBed.overrideProvider(BreakpointObserver, { useValue: { observe: () => of({ matches: true }) } });
+    const fixture = TestBed.createComponent(OfficeShell);
+    document.body.append(fixture.nativeElement);
+    await fixture.whenStable();
+    const root = fixture.nativeElement as HTMLElement;
+
+    move(root);
+    fixture.debugElement.query(By.css('mat-sidenav')).triggerEventHandler('closed');
+
+    expect(document.activeElement).toBe(root.querySelector(expected));
   });
 
   it('has a skip link and a labelled main landmark', async () => {

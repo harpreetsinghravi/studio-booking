@@ -1,5 +1,5 @@
 import { BreakpointObserver } from '@angular/cdk/layout';
-import { Component, computed, inject, linkedSignal } from '@angular/core';
+import { Component, DOCUMENT, ElementRef, computed, inject, linkedSignal, viewChild } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
@@ -57,6 +57,10 @@ export class OfficeShell {
   /** DI-04: Sign out is in the toolbar and in the handset drawer. */
   protected readonly signOut = injectSignOut();
 
+  readonly #document = inject(DOCUMENT);
+  private readonly menuButton = viewChild<unknown, ElementRef<HTMLElement>>('menuButton', { read: ElementRef });
+  private readonly drawer = viewChild<unknown, ElementRef<HTMLElement>>('drawer', { read: ElementRef });
+
   constructor() {
     focusHeadingOnNavigation();
   }
@@ -64,6 +68,17 @@ export class OfficeShell {
   /** The drawer closes after any choice, including the current page (which starts no navigation). */
   protected closeDrawer(): void {
     if (this.isHandset()) this.navOpen.set(false);
+  }
+
+  /**
+   * Material's own focus return is not reliable: with reduced motion it can note an element inside the drawer as the
+   * opener, and focus is then lost. Focus that has moved on elsewhere (the next page's heading) is left there.
+   */
+  protected returnFocusToMenu(): void {
+    const focused = this.#document.activeElement;
+    if (focused === this.#document.body || this.drawer()?.nativeElement.contains(focused)) {
+      this.menuButton()?.nativeElement.focus();
+    }
   }
 
   protected toggleNav(): void {
