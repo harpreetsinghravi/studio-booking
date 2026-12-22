@@ -7,14 +7,20 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayDeque;
-import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
 import java.util.HexFormat;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
-import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.locks.Condition;
+import java.util.concurrent.locks.ReentrantLock;
+import java.util.function.Consumer;
+import java.util.function.Function;
+import java.util.function.Predicate;
 import org.jspecify.annotations.Nullable;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
@@ -25,9 +31,14 @@ import org.springframework.stereotype.Component;
  *       right password; a success resets the count. Known and unknown addresses behave identically (FR-16);
  *   <li>per IP address: at most {@code ipLimit} (30) sign-in attempts per 15 minutes, successful ones included.
  * </ul>
- * Keys are SHA-256 hashes, so raw emails and addresses are not kept even in memory. State is bounded (at most
+ * The per-email count holds for attempts made at the same moment too: {@link #reserve} takes one of the five places
+ * before the password is checked, so recorded failures plus checks in progress never exceed five. A further attempt
+ * waits for one of those checks to finish: it is then locked out if they failed, and goes ahead if they succeeded
+ * (several devices signing in at once must all get in).
+ *
+ * <p>Keys are SHA-256 hashes, so raw emails and addresses are not kept even in memory. State is bounded (at most
  * {@value #MAX_KEYS} keys per kind), evicted when its window passes, and lost on restart (single instance,
- * ADR-007). Time comes from the injected Clock.
+ * ADR-007). Time comes from the injected Clock; only the bounded wait uses real time.
  */
 @Component
 class AbuseLimiter {
@@ -36,52 +47,173 @@ class AbuseLimiter {
     static final Duration WINDOW = Duration.ofMinutes(15);
     static final Duration BLOCK = Duration.ofMinutes(15);
     static final int MAX_KEYS = 50_000;
+    static final Duration MAX_WAIT = Duration.ofSeconds(10);
 
-    private record EmailState(
-            ArrayDeque<Instant> failures, @Nullable Instant blockedUntil) {}
+    /** What {@link #reserve} answers. */
+    sealed interface Reservation permits Attempt, Blocked, Busy {}
+
+    /** The address is blocked until then. */
+    record Blocked(Instant until) implements Reservation {}
+
+    /** Every place stayed taken for the whole wait: try again shortly. */
+    record Busy() implements Reservation {}
+
+    /**
+     * One password check in progress. Tell it the outcome; closing it without one (an unexpected error) gives the
+     * place back without counting anything.
+     */
+    final class Attempt implements Reservation, AutoCloseable {
+
+        private final String key;
+        private boolean settled;
+
+        private Attempt(String key) {
+            this.key = key;
+        }
+
+        void succeeded() {
+            settle(state -> state.failures.clear());
+        }
+
+        /** Counts the failure. The 5th within the window starts the block. */
+        void failed() {
+            settle(state -> {
+                var now = clock.instant();
+                state.prune(now);
+                state.failures.add(now);
+                if (state.failures.size() >= MAX_EMAIL_FAILURES) {
+                    state.failures.clear();
+                    state.blockedUntil = now.plus(BLOCK);
+                }
+            });
+        }
+
+        @Override
+        public void close() {
+            settle(state -> {});
+        }
+
+        private void settle(Consumer<EmailState> outcome) {
+            lock.lock();
+            try {
+                if (settled) {
+                    return;
+                }
+                settled = true;
+                // Present: state with a check in progress is never removed.
+                var state = Objects.requireNonNull(emails.get(key));
+                state.inFlight--;
+                state.touched = clock.instant();
+                outcome.accept(state);
+                if (state.isIdle(clock.instant())) {
+                    emails.remove(key);
+                }
+                settledSignal.signalAll();
+            } finally {
+                lock.unlock();
+            }
+        }
+    }
+
+    /** Guarded by {@link #lock}. */
+    private static final class EmailState {
+
+        private final ArrayDeque<Instant> failures = new ArrayDeque<>();
+        private @Nullable Instant blockedUntil;
+        private int inFlight;
+        private Instant touched;
+
+        private EmailState(Instant now) {
+            this.touched = now;
+        }
+
+        private void prune(Instant now) {
+            failures.removeIf(at -> !at.isAfter(now.minus(WINDOW)));
+        }
+
+        private boolean isBlocked(Instant now) {
+            return blockedUntil != null && now.isBefore(blockedUntil);
+        }
+
+        private boolean isIdle(Instant now) {
+            prune(now);
+            return inFlight == 0 && failures.isEmpty() && !isBlocked(now);
+        }
+    }
 
     private final Clock clock;
     private final int ipLimit;
-    private final Map<String, EmailState> emails = new ConcurrentHashMap<>();
-    private final Map<String, ArrayDeque<Instant>> ips = new ConcurrentHashMap<>();
+    private final int maxKeys;
+    private final ReentrantLock lock = new ReentrantLock();
+    private final Condition settledSignal = lock.newCondition();
+    private final Map<String, EmailState> emails = new HashMap<>();
+    private final Map<String, ArrayDeque<Instant>> ips = new HashMap<>();
 
+    @Autowired
     AbuseLimiter(Clock clock, AbuseLimitProperties properties) {
+        this(clock, properties, MAX_KEYS);
+    }
+
+    /** With a small bound, for tests. */
+    AbuseLimiter(Clock clock, AbuseLimitProperties properties, int maxKeys) {
         this.clock = clock;
         this.ipLimit = properties.ipLimit();
+        this.maxKeys = maxKeys;
     }
 
-    /** When this address may try again, if it is blocked now. Checked before the password. */
+    /** When this address may try again, if it is blocked now. */
     Optional<Instant> blockedUntil(String email) {
-        var state = emails.get(emailKey(email));
-        var now = clock.instant();
-        if (state != null && state.blockedUntil() != null && now.isBefore(state.blockedUntil())) {
-            return Optional.of(state.blockedUntil());
+        lock.lock();
+        try {
+            var state = emails.get(emailKey(email));
+            return state != null && state.isBlocked(clock.instant())
+                    ? Optional.ofNullable(state.blockedUntil)
+                    : Optional.empty();
+        } finally {
+            lock.unlock();
         }
-        return Optional.empty();
     }
 
-    /** Counts a failed sign-in. The 5th within the window starts the block. */
-    void recordFailure(String email) {
-        var now = clock.instant();
-        makeRoom(emails);
-        emails.compute(emailKey(email), (key, state) -> {
-            var failures = new ArrayDeque<Instant>();
-            if (state != null) {
-                state.failures().stream()
-                        .filter(at -> at.isAfter(now.minus(WINDOW)))
-                        .forEach(failures::add);
+    /**
+     * Takes a place for one password check, before the password is looked at. A blocked address gets {@link Blocked},
+     * so a correct password during a block is refused too (AC-02.3).
+     */
+    Reservation reserve(String email) {
+        var key = emailKey(email);
+        var waitNanos = MAX_WAIT.toNanos();
+        lock.lock();
+        try {
+            while (true) {
+                var now = clock.instant();
+                var state = emails.get(key);
+                if (state == null) {
+                    makeRoom(emails, s -> s.inFlight > 0, s -> s.isBlocked(now), s -> s.touched);
+                    state = new EmailState(now);
+                    emails.put(key, state);
+                }
+                if (state.isBlocked(now)) {
+                    return new Blocked(Objects.requireNonNull(state.blockedUntil));
+                }
+                state.prune(now);
+                if (state.failures.size() + state.inFlight < MAX_EMAIL_FAILURES) {
+                    state.inFlight++;
+                    state.touched = now;
+                    return new Attempt(key);
+                }
+                // Recorded failures alone never reach five (the fifth starts the block), so checks are in progress.
+                if (waitNanos <= 0) {
+                    return new Busy();
+                }
+                try {
+                    waitNanos = settledSignal.awaitNanos(waitNanos);
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                    return new Busy();
+                }
             }
-            failures.add(now);
-            if (failures.size() >= MAX_EMAIL_FAILURES) {
-                return new EmailState(new ArrayDeque<>(), now.plus(BLOCK));
-            }
-            var blocked = state == null ? null : state.blockedUntil();
-            return new EmailState(failures, blocked);
-        });
-    }
-
-    void recordSuccess(String email) {
-        emails.remove(emailKey(email));
+        } finally {
+            lock.unlock();
+        }
     }
 
     /**
@@ -89,51 +221,77 @@ class AbuseLimiter {
      * the window ends (the earliest time another attempt is allowed) if the limit is reached.
      */
     Optional<Instant> acquireIp(String ip) {
-        var now = clock.instant();
-        makeRoom(ips);
-        var retryAt = new Instant[1];
-        ips.compute(ipKey(ip), (key, attempts) -> {
-            var window = new ArrayDeque<Instant>();
-            if (attempts != null) {
-                attempts.stream().filter(at -> at.isAfter(now.minus(WINDOW))).forEach(window::add);
+        var key = ipKey(ip);
+        lock.lock();
+        try {
+            var now = clock.instant();
+            var window = ips.get(key);
+            if (window == null) {
+                makeRoom(ips, w -> false, w -> isOverLimit(w, now), ArrayDeque::getLast);
+                window = new ArrayDeque<>();
+                ips.put(key, window);
             }
+            window.removeIf(at -> !at.isAfter(now.minus(WINDOW)));
             if (window.size() >= ipLimit) {
-                retryAt[0] = Objects.requireNonNull(window.peekFirst()).plus(WINDOW);
-            } else {
-                window.add(now);
+                return Optional.of(Objects.requireNonNull(window.peekFirst()).plus(WINDOW));
             }
-            return window;
-        });
-        return Optional.ofNullable(retryAt[0]);
+            window.add(now);
+            return Optional.empty();
+        } finally {
+            lock.unlock();
+        }
     }
 
     /** Drops state whose window has passed, once a minute (and on demand when a map is full). */
     @Scheduled(fixedRateString = "PT1M")
     void evictExpired() {
-        var now = clock.instant();
-        emails.entrySet().removeIf(entry -> isExpired(entry.getValue(), now));
-        ips.entrySet().removeIf(entry -> entry.getValue().stream().noneMatch(at -> at.isAfter(now.minus(WINDOW))));
+        lock.lock();
+        try {
+            var now = clock.instant();
+            emails.values().removeIf(state -> state.isIdle(now));
+            ips.values().removeIf(window -> window.stream().noneMatch(at -> at.isAfter(now.minus(WINDOW))));
+        } finally {
+            lock.unlock();
+        }
     }
 
     int trackedKeys() {
-        return emails.size() + ips.size();
+        lock.lock();
+        try {
+            return emails.size() + ips.size();
+        } finally {
+            lock.unlock();
+        }
     }
 
-    private static boolean isExpired(EmailState state, Instant now) {
-        var blocked = state.blockedUntil() != null && now.isBefore(state.blockedUntil());
-        return !blocked && state.failures().stream().noneMatch(at -> at.isAfter(now.minus(WINDOW)));
+    private boolean isOverLimit(ArrayDeque<Instant> window, Instant now) {
+        return window.stream().filter(at -> at.isAfter(now.minus(WINDOW))).count() >= ipLimit;
     }
 
-    /** At the bound, drop expired state first, then the oldest entries, so memory can't grow without limit. */
-    private <T> void makeRoom(Map<String, T> map) {
-        if (map.size() < MAX_KEYS) {
+    /**
+     * At the bound: drop expired state, then a tenth of the rest, those that are not blocking anyone first and the
+     * longest untouched first within each group. So flooding the limiter with new keys doesn't lift a block while
+     * anything else can go. Entries with a check in progress stay.
+     */
+    private <T> void makeRoom(
+            Map<String, T> map, Predicate<T> inUse, Predicate<T> blocking, Function<T, Instant> lastUsed) {
+        if (map.size() < maxKeys) {
             return;
         }
         evictExpired();
-        if (map.size() >= MAX_KEYS) {
-            var keys = new ArrayList<>(map.keySet());
-            keys.stream().limit(MAX_KEYS / 10).forEach(map::remove);
+        if (map.size() < maxKeys) {
+            return;
         }
+        Comparator<Map.Entry<String, T>> order = Comparator.<Map.Entry<String, T>, Boolean>comparing(
+                        entry -> blocking.test(entry.getValue()))
+                .thenComparing(entry -> lastUsed.apply(entry.getValue()));
+        var victims = map.entrySet().stream()
+                .filter(entry -> !inUse.test(entry.getValue()))
+                .sorted(order)
+                .limit(Math.max(1, maxKeys / 10))
+                .map(Map.Entry::getKey)
+                .toList();
+        victims.forEach(map::remove);
     }
 
     private static String emailKey(String email) {

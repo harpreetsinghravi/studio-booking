@@ -12,7 +12,7 @@ import org.springframework.stereotype.Service;
 /**
  * Sign-in with abuse limits (ADR-007), in the order that leaks least: the IP limit, then the per-email block
  * (before the password is looked at, so a correct password during a block is refused too, AC-02.3), then the
- * credentials. Failures are counted for known and unknown addresses alike (FR-16).
+ * credentials, with one of the address's five places reserved so parallel guesses can't outrun the count. Failures are counted for known and unknown addresses alike (FR-16).
  */
 @Service
 class SignInService {
@@ -31,17 +31,25 @@ class SignInService {
         limiter.acquireIp(clientIp).ifPresent(retryAt -> {
             throw new RateLimitedException(secondsUntil(retryAt));
         });
-        limiter.blockedUntil(email).ifPresent(until -> {
-            throw new SignInLockedException(until, secondsUntil(until));
-        });
-        try {
-            var authentication = authenticationManager.authenticate(
-                    UsernamePasswordAuthenticationToken.unauthenticated(email, password));
-            limiter.recordSuccess(email);
-            return authentication;
-        } catch (BadCredentialsException e) {
-            limiter.recordFailure(email);
-            throw e;
+        return switch (limiter.reserve(email)) {
+            case AbuseLimiter.Blocked(var until) -> throw new SignInLockedException(until, secondsUntil(until));
+            case AbuseLimiter.Busy() -> throw new RateLimitedException(1);
+            case AbuseLimiter.Attempt attempt -> check(attempt, email, password);
+        };
+    }
+
+    /** Every way out of the check gives the reserved place back. */
+    private Authentication check(AbuseLimiter.Attempt attempt, String email, String password) {
+        try (attempt) {
+            try {
+                var authentication = authenticationManager.authenticate(
+                        UsernamePasswordAuthenticationToken.unauthenticated(email, password));
+                attempt.succeeded();
+                return authentication;
+            } catch (BadCredentialsException e) {
+                attempt.failed();
+                throw e;
+            }
         }
     }
 

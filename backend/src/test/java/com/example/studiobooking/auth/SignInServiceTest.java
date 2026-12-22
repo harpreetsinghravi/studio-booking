@@ -121,4 +121,49 @@ class SignInServiceTest {
                         RateLimitedException.class,
                         e -> assertThat(e.retryAfterSeconds()).isEqualTo(15 * 60));
     }
+
+    @Test
+    @DisplayName("NFR-12 40 wrong passwords at once reach the password check 5 times at most")
+    void should_checkAtMostFivePasswordsAtOnce() throws Exception {
+        var checks = new java.util.concurrent.atomic.AtomicInteger();
+        var fiveIn = new java.util.concurrent.CountDownLatch(5);
+        var finish = new java.util.concurrent.CountDownLatch(1);
+        when(manager.authenticate(any())).thenAnswer(call -> {
+            checks.incrementAndGet();
+            fiveIn.countDown();
+            finish.await(5, java.util.concurrent.TimeUnit.SECONDS);
+            throw new BadCredentialsException("no");
+        });
+
+        try (var pool = java.util.concurrent.Executors.newFixedThreadPool(40)) {
+            var results = new java.util.ArrayList<java.util.concurrent.Future<?>>();
+            for (int i = 0; i < 40; i++) {
+                var ip = "198.51.100." + i;
+                results.add(pool.submit(() -> service.signIn("mira@example.com", "wrong", ip)));
+            }
+            assertThat(fiveIn.await(5, java.util.concurrent.TimeUnit.SECONDS)).isTrue();
+            finish.countDown();
+            var locked = 0;
+            for (var result : results) {
+                try {
+                    result.get();
+                } catch (java.util.concurrent.ExecutionException e) {
+                    locked += e.getCause() instanceof SignInLockedException ? 1 : 0;
+                }
+            }
+            assertThat(locked).isEqualTo(35);
+        }
+        assertThat(checks).hasValue(5);
+    }
+
+    @Test
+    @DisplayName("NFR-12 a check that ends in an unexpected error counts nothing and gives its place back")
+    void should_releaseThePlaceOnAnyError() {
+        when(manager.authenticate(any())).thenThrow(new IllegalStateException("database down"));
+
+        for (int i = 0; i < 12; i++) {
+            assertThatThrownBy(() -> service.signIn("mira@example.com", "right", "198.51.100.1"))
+                    .isInstanceOf(IllegalStateException.class);
+        }
+    }
 }
