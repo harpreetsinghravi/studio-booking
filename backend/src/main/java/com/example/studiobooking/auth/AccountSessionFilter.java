@@ -10,9 +10,11 @@ import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.time.Clock;
 import java.time.Duration;
+import java.util.Optional;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.filter.OncePerRequestFilter;
+import org.springframework.web.servlet.HandlerExceptionResolver;
 
 /**
  * Re-reads the signed-in account on every authenticated request (ADR-004 §5):
@@ -34,9 +36,12 @@ public final class AccountSessionFilter extends OncePerRequestFilter {
     private final SessionAccounts accounts;
     private final Clock clock;
 
-    public AccountSessionFilter(SessionAccounts accounts, Clock clock) {
+    private final HandlerExceptionResolver errors;
+
+    public AccountSessionFilter(SessionAccounts accounts, Clock clock, HandlerExceptionResolver errors) {
         this.accounts = accounts;
         this.clock = clock;
+        this.errors = errors;
     }
 
     @Override
@@ -44,7 +49,17 @@ public final class AccountSessionFilter extends OncePerRequestFilter {
             throws ServletException, IOException {
         var authentication = SecurityContextHolder.getContext().getAuthentication();
         if (authentication != null && authentication.getPrincipal() instanceof AppUserPrincipal principal) {
-            var current = accounts.find(principal.id()).filter(account -> stillValid(principal, account));
+            Optional<SessionAccount> found;
+            try {
+                found = accounts.find(principal.id());
+            } catch (RuntimeException e) {
+                // Answered here: left to the container, the error dispatch meets "deny all" and says 403. The
+                // session is kept, so the user carries on once the database is back.
+                SecurityContextHolder.clearContext();
+                errors.resolveException(request, response, null, e);
+                return;
+            }
+            var current = found.filter(account -> stillValid(principal, account));
             if (current.isPresent()) {
                 refresh(principal, current.get());
             } else {

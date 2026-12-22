@@ -32,8 +32,8 @@ class AccountSessionFilterTest {
     private final MutableClock clock = new MutableClock();
     private final Map<UUID, SessionAccount> accounts = new HashMap<>();
     private final UUID id = UUID.randomUUID();
-    private final AccountSessionFilter filter =
-            new AccountSessionFilter(a -> Optional.ofNullable(accounts.get(a)), clock);
+    private final AccountSessionFilter filter = new AccountSessionFilter(
+            a -> Optional.ofNullable(accounts.get(a)), clock, (request, response, handler, error) -> null);
 
     @BeforeEach
     void setUp() {

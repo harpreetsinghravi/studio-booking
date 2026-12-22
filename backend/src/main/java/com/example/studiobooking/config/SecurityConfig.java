@@ -5,6 +5,7 @@ import com.example.studiobooking.auth.SessionAccounts;
 import com.example.studiobooking.common.error.ProblemSecurityHandlers;
 import com.example.studiobooking.common.security.LongPasswordEncoder;
 import java.time.Clock;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnBooleanProperty;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -22,6 +23,7 @@ import org.springframework.security.web.context.SecurityContextHolderFilter;
 import org.springframework.security.web.context.SecurityContextRepository;
 import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
 import org.springframework.security.web.csrf.CsrfTokenRepository;
+import org.springframework.web.servlet.HandlerExceptionResolver;
 
 /**
  * Same-origin SPA security (spring-expertise security.md): session cookie, SPA CSRF (cookie XSRF-TOKEN read by
@@ -40,6 +42,7 @@ class SecurityConfig {
             CsrfTokenRepository csrfTokenRepository,
             SecurityContextRepository securityContextRepository,
             SessionAccounts sessionAccounts,
+            @Qualifier("handlerExceptionResolver") HandlerExceptionResolver errors,
             Clock clock)
             throws Exception {
         http.authorizeHttpRequests(authorize -> authorize
@@ -72,7 +75,8 @@ class SecurityConfig {
                         .anyRequest()
                         .denyAll())
                 // Account re-read per request: epoch, 12 h limit, role reload (ADR-004 §5).
-                .addFilterAfter(new AccountSessionFilter(sessionAccounts, clock), SecurityContextHolderFilter.class)
+                .addFilterAfter(
+                        new AccountSessionFilter(sessionAccounts, clock, errors), SecurityContextHolderFilter.class)
                 // Security 7 SPA preset (CookieCsrfTokenRepository.withHttpOnlyFalse + SpaCsrfTokenRequestHandler),
                 // with our repository bean so the login controller rotates the same cookie.
                 .csrf(csrf -> csrf.spa().csrfTokenRepository(csrfTokenRepository))
