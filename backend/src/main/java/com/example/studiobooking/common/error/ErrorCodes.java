@@ -21,7 +21,8 @@ final class ErrorCodes {
         var last = codes[codes.length - 1];
         var constraint = last.contains(".") ? last.substring(last.lastIndexOf('.') + 1) : last;
         return switch (constraint) {
-            case "NotBlank", "NotNull", "NotEmpty" -> "required";
+            case "NotBlank", "NotNull", "NotEmpty", "VisibleText" -> "required";
+            case "MaxCharacters" -> "max-length";
             case "Email" -> "email";
             case "Pattern" -> "pattern";
             case "Min", "Max", "Positive", "PositiveOrZero", "DecimalMin", "DecimalMax" -> "range";

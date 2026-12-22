@@ -1,6 +1,9 @@
 package com.example.studiobooking.staff;
 
 import com.example.studiobooking.accounts.dto.StaffRole;
+import com.example.studiobooking.common.validation.MaxCharacters;
+import com.example.studiobooking.common.validation.VisibleText;
+import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -9,12 +12,19 @@ import jakarta.validation.constraints.Size;
 
 /**
  * Contract schema InviteStaffRequest. There is no password and no status: an invited account has neither (FR-74).
- * The name is shown in emails and lists, so control characters are refused.
+ * The name is shown in emails and lists, so it must have something to read and may not contain control or
+ * text-reordering characters.
  */
 record InviteStaffRequest(
         @NotBlank(message = "Enter a name")
-        @Size(max = 100, message = "Name must be 100 characters or fewer")
-        @Pattern(regexp = "^[^\\p{Cntrl}]*$", message = "Name can't contain control characters")
+        @VisibleText(message = "Enter a name")
+        @MaxCharacters(value = 100, message = "Name must be 100 characters or fewer")
+        // Controls, line separators, and the bidi embeddings, overrides and isolates that reorder the text around
+        // them. The plain direction marks (U+200E, U+200F) and joiners stay allowed: real names carry them.
+        @Pattern(
+                regexp = "^[^\\p{Cc}\\u2028\\u2029\\u202A-\\u202E\\u2066-\\u2069]*$",
+                message = "Name can't contain control characters")
+        @Schema(maxLength = 100)
         String name,
 
         @NotBlank(message = "Enter an email address like name@example.com")
