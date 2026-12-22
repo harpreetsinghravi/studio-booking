@@ -177,3 +177,13 @@ td.breakable {
   color: var(--mat-sys-on-surface-variant);
   overflow-wrap: anywhere;
 }
+
+// OI-B12: help under an invitation's status.
+.invite-help {
+  display: block;
+  max-width: 16rem;
+  padding-block: var(--space-1);
+  color: var(--mat-sys-on-surface-variant);
+  font: var(--mat-sys-body-small);
+  white-space: normal;
+}

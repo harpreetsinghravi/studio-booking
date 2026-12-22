@@ -49,6 +49,9 @@
               <span class="secondary">{{ account.email }}</span>
             }
             <span class="secondary">{{ roleLabel(account) }}</span>
+            @if (account.status === 'INVITED') {
+              <span class="secondary invite-help">{{ expiredHelp }}</span>
+            }
             <ng-container *ngTemplateOutlet="actions; context: { $implicit: account }" />
           </li>
         }
@@ -87,6 +90,9 @@
                 [icon]="statusOf(account).icon"
               />
             </span>
+            @if (account.status === 'INVITED') {
+              <span class="invite-help">{{ expiredHelp }}</span>
+            }
           </td>
         </ng-container>
         <ng-container matColumnDef="actions">

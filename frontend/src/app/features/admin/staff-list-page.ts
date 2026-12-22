@@ -62,6 +62,8 @@ export class StaffListPage {
   /** The table or, on handsets, the card list. */
   private readonly list = viewChild<unknown, ElementRef<HTMLElement>>('list', { read: ElementRef });
 
+  /** DI-12, OI-B12: there is no "send a new link"; the API gives no expiry time, so every invitation says it. */
+  protected readonly expiredHelp = 'Link expired? Deactivate this account and invite them again.';
   protected readonly accounts = this.#store.accounts;
   protected readonly pageSize = PAGE_SIZE;
   protected readonly columns = ['name', 'email', 'role', 'status', 'actions'];
