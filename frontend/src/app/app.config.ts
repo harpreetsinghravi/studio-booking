@@ -1,4 +1,4 @@
-import { provideHttpClient, withInterceptors, withXsrfConfiguration } from '@angular/common/http';
+import { provideHttpClient, withInterceptors, withNoXsrfProtection } from '@angular/common/http';
 import { ApplicationConfig, inject, provideAppInitializer, provideBrowserGlobalErrorListeners } from '@angular/core';
 import { MatIconRegistry } from '@angular/material/icon';
 import { TitleStrategy, provideRouter, withComponentInputBinding, withInMemoryScrolling } from '@angular/router';
@@ -16,10 +16,11 @@ export const appConfig: ApplicationConfig = {
   providers: [
     provideBrowserGlobalErrorListeners(),
     provideRouter(routes, withComponentInputBinding(), withInMemoryScrolling({ scrollPositionRestoration: 'enabled' })),
-    // Fetch is the default backend in v22 (no withFetch()). XSRF names stated explicitly (Spring Security defaults).
+    // Fetch is the default backend in v22 (no withFetch()). csrfInterceptor owns the XSRF header: Angular's own XSRF
+    // interceptor runs first and throws on a damaged cookie, so it is off.
     provideHttpClient(
       withInterceptors([correlationIdInterceptor, csrfInterceptor, errorInterceptor]),
-      withXsrfConfiguration({ cookieName: 'XSRF-TOKEN', headerName: 'X-XSRF-TOKEN' }),
+      withNoXsrfProtection(),
     ),
     provideHeyApiClient(client), // generated client uses Angular's HttpClient (ADR-010)
     { provide: TitleStrategy, useExisting: AppTitleStrategy },

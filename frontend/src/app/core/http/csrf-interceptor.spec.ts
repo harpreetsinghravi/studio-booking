@@ -1,4 +1,10 @@
-import { HttpClient, HttpErrorResponse, provideHttpClient, withInterceptors } from '@angular/common/http';
+import {
+  HttpClient,
+  HttpErrorResponse,
+  provideHttpClient,
+  withInterceptors,
+  withNoXsrfProtection,
+} from '@angular/common/http';
 import { HttpTestingController, TestRequest, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { firstValueFrom } from 'rxjs';
@@ -25,7 +31,10 @@ describe('csrfInterceptor', () => {
   beforeEach(() => {
     clearCookie();
     TestBed.configureTestingModule({
-      providers: [provideHttpClient(withInterceptors([csrfInterceptor])), provideHttpClientTesting()],
+      providers: [
+        provideHttpClient(withInterceptors([csrfInterceptor]), withNoXsrfProtection()),
+        provideHttpClientTesting(),
+      ],
     });
     http = TestBed.inject(HttpClient);
     backend = TestBed.inject(HttpTestingController);
@@ -78,6 +87,18 @@ describe('csrfInterceptor', () => {
     backend.expectOne('/api/v1/studio').flush(null);
     http.post('/api/v1/auth/logout', null).subscribe();
     backend.expectOne('/api/v1/auth/logout').flush(null);
+  });
+
+  it.each(['get', 'post'] as const)('replaces a cookie that cannot be decoded, before a %s', (method) => {
+    setCookie('100%');
+    http.request(method, '/api/v1/auth/me').subscribe();
+    const csrf = backend.expectOne(CSRF);
+    expect(document.cookie).not.toContain('XSRF-TOKEN');
+    setCookie('fresh');
+    csrf.flush(null);
+    const call = backend.expectOne('/api/v1/auth/me');
+    expect(header(call)).toBe(method === 'post' ? 'fresh' : null);
+    call.flush(null);
   });
 
   it('refreshes the token and sends a refused change once more', async () => {

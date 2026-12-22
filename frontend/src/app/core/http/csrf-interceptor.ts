@@ -12,8 +12,8 @@ const HEADER = 'X-XSRF-TOKEN';
  * Keeps the CSRF cookie and header in step (ADR-006):
  * - While there is no cookie, every other API call waits for one shared `/auth/csrf` request. Calls sent side by side
  *   without a cookie could each be given their own token, and the header then differ from the cookie.
- * - A change carries the header for the cookie as it is when the call is sent. Angular's own XSRF interceptor runs
- *   before this one, so it has not seen a token fetched here.
+ * - A change carries the header for the cookie as it is when the call is sent. This replaces Angular's XSRF
+ *   interceptor, which is switched off in app.config.
  * - A change refused with `csrf-token` was not executed: a new token is fetched and the call is sent once more. A
  *   second refusal reaches the caller.
  */
