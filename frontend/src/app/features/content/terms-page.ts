@@ -19,6 +19,7 @@ export class TermsPage {
   ];
   protected readonly sections: readonly ContentSection[] = [
     { id: 'studio', title: 'Who we are' },
+    { id: 'account', title: 'Your account' },
     { id: 'booking', title: 'Booking and paying' },
     { id: 'cancelling', title: 'Cancelling' },
     { id: 'waitlist', title: 'The waitlist' },

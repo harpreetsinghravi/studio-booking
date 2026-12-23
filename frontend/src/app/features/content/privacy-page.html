@@ -6,7 +6,7 @@
   [sections]="sections"
 >
   <section>
-    <h2 id="who" tabindex="-1">Who we are</h2>
+    <h2 id="who" tabindex="-1">Who we are and how to contact us</h2>
     @if (studio.details(); as details) {
       <p>
         {{ details.name }}, {{ details.addressLines.join(', ') }}. Email
@@ -21,68 +21,116 @@
     <h2 id="collect" tabindex="-1">What we collect, and why</h2>
     <table role="table">
       <caption>
-        What this site keeps today
+        What this site keeps, why, and for how long
       </caption>
       <thead role="rowgroup">
         <tr role="row">
           <th role="columnheader" scope="col">What</th>
           <th role="columnheader" scope="col">Why</th>
+          <th role="columnheader" scope="col">Legal basis</th>
           <th role="columnheader" scope="col">How long</th>
         </tr>
       </thead>
       <tbody role="rowgroup">
         <tr role="row">
           <th role="rowheader" scope="row">
+            Your account: name, email address, phone number if you give one, a one-way hash of your password, when you
+            confirmed you are 18 or older, when you confirmed your email address and when you last signed in
+          </th>
+          <td role="cell" data-label="Why">
+            So that you can sign in and, once online booking opens, book classes. The phone number is only used if the
+            studio needs to reach you about a class
+          </td>
+          <td role="cell" data-label="Legal basis">Providing what you ask for</td>
+          <td role="cell" data-label="How long">
+            Deleted 7 days after sign-up if the email address is never confirmed; otherwise after 24 months without a
+            sign-in or booking
+          </td>
+        </tr>
+        <tr role="row">
+          <th role="rowheader" scope="row">
+            Bookings, waitlist entries and attendance marks. None are kept yet: online booking isn’t open
+          </th>
+          <td role="cell" data-label="Why">To run classes</td>
+          <td role="cell" data-label="Legal basis">Providing what you ask for</td>
+          <td role="cell" data-label="How long">24 months after the class, then anonymised</td>
+        </tr>
+        <tr role="row">
+          <th role="rowheader" scope="row">
+            Emails we send you, such as the links to confirm your address or reset your password, and a record that each
+            link was sent and used
+          </th>
+          <td role="cell" data-label="Why">So that you can confirm your address and get back into your account</td>
+          <td role="cell" data-label="Legal basis">Providing what you ask for</td>
+          <td role="cell" data-label="How long">30 days</td>
+        </tr>
+        <tr role="row">
+          <th role="rowheader" scope="row">
             Server logs of visits: the network (IP) address, the time, the page visited, the page that linked to it, and
             the browser
           </th>
           <td role="cell" data-label="Why">To run the site, keep it secure and find faults</td>
-          <td role="cell" data-label="How long">No limit is applied automatically yet</td>
+          <td role="cell" data-label="Legal basis">
+            The studio’s interest in running its classes and keeping the site secure
+          </td>
+          <td role="cell" data-label="How long">30 days</td>
         </tr>
         <tr role="row">
           <th role="rowheader" scope="row">
             Staff accounts: name, email address, role, a one-way hash of the password and the time of the last sign-in
           </th>
           <td role="cell" data-label="Why">So that studio staff can sign in and run classes</td>
+          <td role="cell" data-label="Legal basis">Their work with the studio</td>
           <td role="cell" data-label="How long">
             Until the account is deactivated, when the email address and password are erased. The name stays on past
             classes, and the time of the last sign-in stays with it. Emails already sent may still be on record with the
-            address.
+            address
           </td>
         </tr>
         <tr role="row">
           <th role="rowheader" scope="row">A record of which staff member made or changed a class or an account</th>
           <td role="cell" data-label="Why">To run classes, keep the site secure and find faults</td>
+          <td role="cell" data-label="Legal basis">
+            The studio’s interest in running its classes and keeping the site secure
+          </td>
           <td role="cell" data-label="How long">
             For as long as the class or account is kept, even after the staff member is deactivated
           </td>
         </tr>
-        <tr role="row">
-          <th role="rowheader" scope="row">Emails to staff: invitations and password resets</th>
-          <td role="cell" data-label="Why">So that staff can set or reset a password</td>
-          <td role="cell" data-label="How long">No limit is applied automatically yet</td>
-        </tr>
       </tbody>
     </table>
+  </section>
+
+  <section>
+    <h2 id="retention" tabindex="-1">How long we keep it</h2>
     <p>
-      The legal basis is the studio’s interest in running its classes and keeping the site secure, and for staff, their
-      work with the studio.
+      <strong>Automatic deletion isn’t switched on yet.</strong> It starts before the site opens to real customers.
+      These are the periods it will apply:
     </p>
+    <ul>
+      <li>booking, waitlist and attendance records: 24 months after the class, then anonymised;</li>
+      <li>accounts whose email address was never confirmed: deleted 7 days after sign-up;</li>
+      <li>
+        other accounts: deleted after 24 months without a sign-in or booking, after an email that warns you 30 days
+        before;
+      </li>
+      <li>server logs, email records and backups: 30 days.</li>
+    </ul>
   </section>
 
   <section>
     <h2 id="receives" tabindex="-1">Who receives it</h2>
     <p>
       This demo uses no outside company to receive your information: no analytics, no advertising and no outside fonts
-      or scripts. Teachers’ names are shown on the public schedule.
+      or scripts. Studio staff can see what they need to run classes. Teachers’ names are shown on the public schedule.
     </p>
   </section>
 
   <section>
-    <h2 id="tracking" tabindex="-1">No selling or tracking</h2>
+    <h2 id="tracking" tabindex="-1">No selling, sharing or tracking</h2>
     <p>
-      We don’t sell or share information about you. We don’t track you across sites, so a “Do Not Track” signal from
-      your browser changes nothing.
+      We don’t sell or share information about you, and we don’t use advertising or tracking technology. No one else
+      tracks you through this site.
     </p>
   </section>
 
@@ -90,24 +138,40 @@
     <h2 id="cookies" tabindex="-1">Cookies</h2>
     <ul>
       <li><strong>XSRF-TOKEN</strong> protects forms from being sent by another site.</li>
-      <li><strong>SESSION</strong> keeps a staff member signed in.</li>
+      <li><strong>SESSION</strong> keeps you signed in.</li>
     </ul>
     <p>Both are needed for the site to work. There are no other cookies.</p>
-  </section>
-
-  <section>
-    <h2 id="rights" tabindex="-1">Your rights</h2>
     <p>
-      You can ask to see, correct, delete or receive a copy of information about you, or object to how it is used. Email
-      or call the studio. You can also complain to the data protection or consumer authority where you live.
+      If you create an account after looking at a class, your browser also remembers that class for up to a day, so that
+      the page you confirm your email on can take you back to it. It isn’t sent to us.
     </p>
   </section>
 
   <section>
-    <h2 id="changes" tabindex="-1">Changes and age</h2>
+    <h2 id="rights" tabindex="-1">Your rights and how to use them</h2>
+    <p>You can ask to see, correct, delete or receive a copy of information about you, or object to how it is used.</p>
     <p>
-      We’ll change this notice, and its date, when what the site does changes, before customer accounts open for
-      example. Classes are for adults, 18 and over.
+      The site can’t yet do these for you: there is no page to change, download or close your account. Email or call the
+      studio for any of them. You can also complain to the data protection or consumer authority where you live.
     </p>
+  </section>
+
+  <section>
+    <h2 id="dnt" tabindex="-1">Do Not Track</h2>
+    <p>We don’t track you across sites, so a “Do Not Track” signal from your browser changes nothing.</p>
+  </section>
+
+  <section>
+    <h2 id="changes" tabindex="-1">Changes to this notice</h2>
+    <p>
+      We change this notice, and its date, when what the site does changes. If a change matters to people with an
+      account, we’ll email them before it applies.
+    </p>
+    <p>Effective date: 23 December 2026.</p>
+  </section>
+
+  <section>
+    <h2 id="adults" tabindex="-1">Adults only</h2>
+    <p>Accounts and classes are for adults, 18 and over.</p>
   </section>
 </app-content-page>

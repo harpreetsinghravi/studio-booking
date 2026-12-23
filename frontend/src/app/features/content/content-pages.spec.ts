@@ -120,4 +120,55 @@ describe('content pages (SCR-10)', () => {
     expect(element.textContent).toContain('(212) 555-0147');
     expect(element.textContent).toContain('We reply within 5 business days');
   });
+
+  it('gives the privacy notice every section it must have, and its effective date (AC-40.1)', async () => {
+    const { element } = await render(PrivacyPage);
+    expect([...element.querySelectorAll('h2[id]')].map((h) => h.id)).toEqual([
+      'who',
+      'collect',
+      'retention',
+      'receives',
+      'tracking',
+      'cookies',
+      'rights',
+      'dnt',
+      'changes',
+      'adults',
+    ]);
+    expect(element.textContent).toContain('Effective date: 23 December 2026.');
+  });
+
+  it('states the retention periods, and that nothing deletes by itself yet (AC-40.2)', async () => {
+    const { element } = await render(PrivacyPage);
+    const text = element.querySelector('#retention')?.parentElement?.textContent?.replace(/\s+/g, ' ') ?? '';
+    for (const period of [
+      '24 months after the class, then anonymised',
+      'never confirmed: deleted 7 days after sign-up',
+      'deleted after 24 months without a sign-in or booking, after an email that warns you 30 days before',
+      'server logs, email records and backups: 30 days',
+      'Automatic deletion isn’t switched on yet. It starts before the site opens to real customers.',
+    ]) {
+      expect(text).toContain(period);
+    }
+  });
+
+  it('states the terms of booking (AC-40.3)', async () => {
+    const { element } = await render(TermsPage);
+    const text = element.textContent?.replace(/\s+/g, ' ') ?? '';
+    for (const part of [
+      'Booking online will cost nothing',
+      'paid at the studio',
+      'one seat in a class',
+      'until 24 hours before the class starts',
+      'until Fri 15 Jan 2027 at 10:00 AM EST',
+      'phoning the studio',
+      'no fee for a late cancellation',
+      'closes 2 hours before',
+      'If the studio cancels',
+      'no separate cooling-off period',
+    ]) {
+      expect(text).toContain(part);
+    }
+    expect(text.toLowerCase()).not.toContain('void where prohibited');
+  });
 });
