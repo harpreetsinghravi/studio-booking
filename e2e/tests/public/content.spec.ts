@@ -75,7 +75,7 @@ test.describe('US-40 what the legal pages say', () => {
       await page.goto('/privacy');
       const main = page.getByRole('main');
       for (const text of [
-        '24 months after the class, then anonymised',
+        '24 months after the class, then anonymized',
         'deleted 7 days after sign-up',
         'deleted after 24 months without a sign-in or booking, after an email that warns you 30 days before',
         'server logs, email records and backups: 30 days',
