@@ -15,6 +15,7 @@ import { ErrorSummary } from '../../shared/ui/error-summary/error-summary';
 import { Field } from '../../shared/ui/field/field';
 import { FieldErrors } from '../../shared/util/field-errors';
 import { injectFormSubmit } from '../../shared/util/form-submit';
+import { NEW_EMAIL } from '../../shared/util/new-email';
 import { textLength } from '../../shared/util/text-length';
 import { StaffStore } from './staff-store';
 
@@ -63,6 +64,10 @@ export class InviteStaffDialog {
     );
     required(path.email, { message: EMAIL_FORMAT });
     email(path.email, { message: EMAIL_FORMAT });
+    validate(path.email, ({ value }) => {
+      const address = value().trim();
+      return address && !NEW_EMAIL.test(address) ? { kind: 'email', message: EMAIL_FORMAT } : null;
+    });
     maxLength(path.email, 254, { message: 'Use 254 characters or fewer' });
   });
 

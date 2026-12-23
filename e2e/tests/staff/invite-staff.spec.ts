@@ -94,4 +94,27 @@ test.describe('US-03 invite staff', () => {
       await expect(page.getByRole('button', { name: 'Invite a staff member' }).first()).toBeFocused();
     },
   );
+
+  test(
+    'an address without a dot in its domain is refused before anything is sent',
+    { tag: ['@US-03', '@AC-03.5', '@a11y'] },
+    async ({ page, expectAccessible }) => {
+      let invitations = 0;
+      page.on('request', (request) => {
+        if (request.method() === 'POST' && request.url().endsWith('/api/v1/admin/staff-accounts')) invitations++;
+      });
+      await page.getByRole('button', { name: 'Invite a staff member' }).first().click();
+      const dialog = page.getByRole('dialog', { name: 'Invite a staff member' });
+      await dialog.getByLabel('Name').fill('Someone Else');
+      await dialog.getByLabel('Email address').fill('x@localhost');
+      await dialog.getByRole('button', { name: 'Send invitation' }).click();
+
+      const summary = dialog.getByRole('alert').filter({ hasText: 'There is a problem' });
+      await expect(summary).toBeFocused();
+      await expect(summary).toContainText('Enter an email address like name@example.com');
+      await expect(dialog.getByLabel('Email address')).toHaveAttribute('aria-invalid', 'true');
+      await expectAccessible();
+      expect(invitations).toBe(0);
+    },
+  );
 });
