@@ -40,6 +40,8 @@ export class ScheduleStore {
   readonly loadingMore = this.#loadingMore.asReadonly();
   /** The class to put focus back on, or null when this is not a way back. */
   readonly returnTo = this.restored ? this.#memory.openedId : null;
+  /** Where its link was in the window. */
+  readonly returnTop = this.restored ? this.#memory.openedTop : null;
   readonly #moreFailed = signal(false);
   readonly moreFailed = this.#moreFailed.asReadonly();
 
@@ -50,7 +52,9 @@ export class ScheduleStore {
   readonly hasMore = computed(() => this.loaded() && this.#nextPage() < this.#totalPages());
 
   constructor() {
-    if (!this.restored) this.forgetOpened();
+    // The way back is used once: a later Back from somewhere else returns to where the page was then.
+    this.#memory.openedId = null;
+    this.#memory.openedTop = null;
     // Kept as it changes, not on the way out: by then the resource has been destroyed and holds nothing.
     effect(() => {
       if (!this.loaded()) return;
@@ -61,16 +65,6 @@ export class ScheduleStore {
   opened(id: string, top: number | null = null): void {
     this.#memory.openedId = id;
     this.#memory.openedTop = top;
-  }
-
-  /** Where the opened class's link was in the window, when this is a way back. */
-  get returnTop(): number | null {
-    return this.restored ? this.#memory.openedTop : null;
-  }
-
-  private forgetOpened(): void {
-    this.#memory.openedId = null;
-    this.#memory.openedTop = null;
   }
 
   /**
@@ -95,7 +89,7 @@ export class ScheduleStore {
       }
       let pages = Math.max(1, Math.min(covered, totalPages));
       // A class added above can push the one to return to onto the next page.
-      const opened = this.#memory.openedId;
+      const opened = this.returnTo;
       const has = (list: readonly ClassSummary[]) => list.some((item) => item.id === opened);
       if (opened && has(this.#list()) && !has(read) && covered < totalPages) {
         read.push(...(await this.#page(covered)).content);

@@ -216,6 +216,18 @@ describe('ScheduleStore', () => {
     expect(ids(back.store)).toEqual(['a', 'b', 'c']);
   });
 
+  it('uses the way back once (F-1)', async () => {
+    const back = await comeBack();
+    const memory = TestBed.inject(ScheduleMemory);
+    TestBed.tick();
+    TestBed.resetTestingModule();
+
+    const again = setup({ trigger: 'popstate', memory });
+    expect(back.store.returnTo).toBe('c');
+    expect(again.store.returnTo).toBeNull();
+    expect(again.store.returnTop).toBeNull();
+  });
+
   it('starts afresh when the schedule is opened by a link', () => {
     const memory = new ScheduleMemory();
     memory.snapshot = { classes: [], nextPage: 2, totalPages: 3 };

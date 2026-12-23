@@ -147,6 +147,24 @@ test(
   },
 );
 
+test('the way back to a class is used once', { tag: ['@US-09'] }, async ({ page }) => {
+  await stubSchedule(page);
+  const { link } = await openFromSecondPage(page, 'Class 28');
+  await page.goBack();
+  await expect(link).toBeFocused();
+
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await page.getByRole('banner').getByRole('link', { name: 'Sign in' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Sign in' })).toBeVisible();
+  await page.goBack();
+
+  await expect(page.locator('li.row')).toHaveCount(40);
+  // Long enough for a late jump: the router's scroll and the page's own come after the rows.
+  await page.evaluate(() => new Promise((resolve) => setTimeout(resolve, 300)));
+  expect(await page.evaluate(() => window.scrollY)).toBe(0);
+  await expect(link).not.toBeFocused();
+});
+
 test('“Show more” pressed during the re-read waits for it', { tag: ['@US-09'] }, async ({ page }) => {
   const { hold } = await stubSchedule(page);
   await openFromSecondPage(page, 'Class 28');

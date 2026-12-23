@@ -1,5 +1,14 @@
 import { LiveAnnouncer } from '@angular/cdk/a11y';
-import { Component, DOCUMENT, ElementRef, Injector, afterNextRender, computed, inject } from '@angular/core';
+import {
+  Component,
+  DOCUMENT,
+  DestroyRef,
+  ElementRef,
+  Injector,
+  afterNextRender,
+  computed,
+  inject,
+} from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
 import { Router, RouterLink, Scroll } from '@angular/router';
@@ -34,12 +43,15 @@ export class SchedulePage {
   readonly #notifier = inject(Notifier);
   protected readonly telHref = telHref;
   protected readonly outdatedMessage = OUTDATED;
+  /** Reads can outlast the page: nothing is said or moved once it has been left. */
+  #left = false;
 
   readonly #now = new Date();
   protected readonly weeks = computed(() => scheduleWeeks(this.store.classes(), this.#now));
   protected readonly isEmpty = computed(() => this.store.loaded() && this.store.classes().length === 0);
 
   constructor() {
+    inject(DestroyRef).onDestroy(() => (this.#left = true));
     if (this.store.restored) void this.#readAgain();
 
     // Back from a class: focus returns to its link. The router puts the scroll position back.
@@ -81,6 +93,7 @@ export class SchedulePage {
 
   async #readAgain(): Promise<void> {
     await this.store.refresh(() => this.#holdPlace());
+    if (this.#left) return;
     if (this.store.outdated()) this.#notifier.info(OUTDATED);
   }
 
@@ -93,6 +106,7 @@ export class SchedulePage {
    * it was in the window, with focus still on it. If it has gone, the next one that is left takes its place.
    */
   #holdPlace(): void {
+    if (this.#left) return;
     const host = this.#host.nativeElement;
     const rows = [...host.querySelectorAll<HTMLElement>('li.row')];
     const active = this.#document.activeElement as HTMLElement | null;
@@ -147,6 +161,7 @@ export class SchedulePage {
   /** Announces what arrived and moves to the first new class (SCR-01). */
   protected async showMore(): Promise<void> {
     const newIds = await this.store.loadMore();
+    if (this.#left) return;
     const added = newIds.length;
     if (added === 0) {
       this.#afterButtonGone();

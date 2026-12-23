@@ -1,3 +1,4 @@
+import { LiveAnnouncer } from '@angular/cdk/a11y';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
@@ -29,6 +30,9 @@ async function render(over: {
   classes?: ClassSummary[];
   hasMore?: boolean;
   outdated?: boolean;
+  restored?: boolean;
+  refresh?: (beforeChange: () => void) => Promise<void>;
+  loadMore?: () => Promise<readonly string[]>;
 }) {
   const store = {
     loaded: signal(over.loaded ?? true),
@@ -42,16 +46,19 @@ async function render(over: {
     opened: vi.fn(),
     returnTo: null,
     returnTop: null,
-    restored: null,
+    restored: over.restored ? {} : null,
     outdated: signal(over.outdated ?? false),
     checking: signal(false),
-    refresh: vi.fn().mockResolvedValue(undefined),
-    loadMore: vi.fn().mockResolvedValue([]),
+    refresh: vi.fn(over.refresh ?? (() => Promise.resolve())),
+    loadMore: vi.fn(over.loadMore ?? (() => Promise.resolve([]))),
   };
+  const notifier = { info: vi.fn() };
+  const announcer = { announce: vi.fn().mockResolvedValue(undefined) };
   TestBed.configureTestingModule({
     providers: [
       provideRouter([]),
-      { provide: Notifier, useValue: { info: vi.fn() } },
+      { provide: Notifier, useValue: notifier },
+      { provide: LiveAnnouncer, useValue: announcer },
       {
         provide: StudioStore,
         useValue: { details: signal({ phone: '(212) 555-0147', email: 'hello@example.com' }) },
@@ -61,7 +68,7 @@ async function render(over: {
   TestBed.overrideComponent(SchedulePage, { set: { providers: [{ provide: ScheduleStore, useValue: store }] } });
   const fixture = TestBed.createComponent(SchedulePage);
   await fixture.whenStable();
-  return { fixture, element: fixture.nativeElement as HTMLElement, store };
+  return { fixture, element: fixture.nativeElement as HTMLElement, store, notifier, announcer };
 }
 
 const text = (element: Element | null) => element?.textContent?.replace(/\s+/g, ' ').trim();
@@ -124,6 +131,42 @@ describe('SchedulePage (SCR-01)', () => {
     );
     element.querySelector<HTMLButtonElement>('.outdated button')?.click();
     expect(store.refresh).toHaveBeenCalled();
+  });
+
+  it('says nothing about a re-read that fails after the page was left (F-2)', async () => {
+    let fail: () => void = () => undefined;
+    const { fixture, notifier } = await render({
+      classes: [summary({})],
+      restored: true,
+      outdated: true,
+      // As the store does: the page is told just before the list changes, then the read settles.
+      refresh: (beforeChange) =>
+        new Promise<void>((resolve) => {
+          fail = () => {
+            beforeChange();
+            resolve();
+          };
+        }),
+    });
+    fixture.destroy();
+    fail();
+    await new Promise((resolve) => setTimeout(resolve));
+    expect(notifier.info).not.toHaveBeenCalled();
+  });
+
+  it('announces nothing when more arrives after the page was left (F-2)', async () => {
+    let arrive: (ids: string[]) => void = () => undefined;
+    const { fixture, element, announcer } = await render({
+      classes: [summary({})],
+      hasMore: true,
+      loadMore: () => new Promise((resolve) => (arrive = resolve)),
+    });
+    element.querySelector<HTMLButtonElement>('.more-button')?.click();
+    fixture.destroy();
+    arrive(['c2']);
+    // An error from a destroyed injector (NG0911) would fail the run as an unhandled rejection.
+    await new Promise((resolve) => setTimeout(resolve));
+    expect(announcer.announce).not.toHaveBeenCalled();
   });
 
   it('asks for more when there is more', async () => {
