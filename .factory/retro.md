@@ -14,3 +14,11 @@
 - Worked well: 0a's lessons in the build hand-off; reviewers' concurrency storms; attaching axe's data to failures.
 - Orchestrator errors: blamed load for an intermittent failure before testing the idea; one commit message said "gate passed" when it hadn't (corrected before any push).
 - Improvement: assert configuration by its effect, not its presence; stub refusals only where the real server would give them; read a gate result before writing the commit.
+
+## 1a (2026-12-22)
+- Gate: the first full run failed one test in two browsers (time for two emails, the same cause as in 0b; now fixed in the mail helper for every test).
+- Review: 22 findings (6 major, 0 blockers) in 3 rounds. The majors: a two-digit year broke the class form, the phone menu moved, fixed text that wasn't true for every class, misleading status on phones, missing picker buttons.
+- Root causes: input nobody tried (year 0027), copy taken from a prototype as if it were true for all classes, and fixes that caused new findings (kept rows after Back, kept entries after a session end).
+- Worked well: all browsers from the first gate; a fresh reviewer for the last round found what the long-running one had not; stopping at a clean point to repair the factory.
+- Cost: the plan's 5-hour limit stopped all reviewers once (PD-20).
+- Improvement: when a fix keeps state (rows, entries), list in its hand-off when that state must be forgotten, and test it.

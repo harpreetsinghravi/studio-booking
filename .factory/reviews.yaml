@@ -900,19 +900,54 @@ slices:
         severity: minor
         summary: "N-1 Back shows old schedule rows: started classes, stale seats, missing additions"
         where: "schedule-store.ts:16"
-        status: fixed
+        status: closed
         fixer: a9d4e465f87b9da8e
-        verified_by: null
+        verified_by: a795dd3e4d584e8a7
         at: "2026-12-23T03:29:35Z"
         fixed_at: "2026-12-23T03:56:29Z"
+        verified_at: "2026-12-23T04:03:06Z"
       - id: F-19
         round: 1
         reviewer: code
         severity: minor
         summary: "N-2 Unanswered create attempts are forgotten when a session ends, so a retry can make a second class"
         where: "class-editor-store.ts:32, unsaved-work.ts"
+        status: closed
+        fixer: a9d4e465f87b9da8e
+        verified_by: a795dd3e4d584e8a7
+        at: "2026-12-23T03:29:35Z"
+        fixed_at: "2026-12-23T03:56:30Z"
+        verified_at: "2026-12-23T04:03:06Z"
+      - id: F-20
+        round: 1
+        reviewer: code
+        severity: minor
+        summary: R3-1 A later Back jumps to a class opened before
+        where: "schedule-page.ts:47"
         status: fixed
         fixer: a9d4e465f87b9da8e
         verified_by: null
-        at: "2026-12-23T03:29:35Z"
-        fixed_at: "2026-12-23T03:56:30Z"
+        at: "2026-12-23T04:03:06Z"
+        fixed_at: "2026-12-23T04:07:30Z"
+      - id: F-21
+        round: 1
+        reviewer: code
+        severity: minor
+        summary: R3-2 Work on the schedule continues after the page is left and speaks on the next page
+        where: "schedule-page.ts:82"
+        status: fixed
+        fixer: a9d4e465f87b9da8e
+        verified_by: null
+        at: "2026-12-23T04:03:06Z"
+        fixed_at: "2026-12-23T04:07:30Z"
+      - id: F-22
+        round: 1
+        reviewer: code
+        severity: minor
+        summary: R3-3 No test for a create that answers after the session ended
+        where: "class-editor-store.ts:82"
+        status: fixed
+        fixer: a9d4e465f87b9da8e
+        verified_by: null
+        at: "2026-12-23T04:03:06Z"
+        fixed_at: "2026-12-23T04:07:30Z"
