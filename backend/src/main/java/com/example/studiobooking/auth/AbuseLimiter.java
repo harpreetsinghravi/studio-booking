@@ -32,7 +32,7 @@ import org.springframework.transaction.event.TransactionalEventListener;
  *   <li>per email: the 5th consecutive failure within 15 minutes blocks that address for 15 minutes, even for the
  *       right password; a success resets the count. Known and unknown addresses behave identically (FR-16). A
  *       password set through an emailed link ends the block and forgets the failures ({@link #forgetFailures});
- *   <li>per IP address: at most {@code ipLimit} (30) sign-in attempts per 15 minutes, successful ones included;
+ *   <li>per IP address (IPv6: per /64 network, {@link ClientNetwork}): at most {@code ipLimit} (30) sign-in attempts per 15 minutes, successful ones included;
  *   <li>per email: at most 5 password-reset requests per hour lead to an email, known address or not; at most 5
  *       requests for a new confirmation link likewise, counted on their own;
  *   <li>per IP address: at most {@code ipLimit} sign-ups and as many confirmation resends per 15 minutes, each
@@ -285,7 +285,7 @@ class AbuseLimiter {
 
     /** The same limit and window as sign-in, counted apart for each action. */
     Optional<Instant> acquireIp(IpAction action, String ip) {
-        return acquireIpPlace(hash(action.name() + "|" + ip));
+        return acquireIpPlace(hash(action.name() + "|" + ClientNetwork.of(ip)));
     }
 
     private Optional<Instant> acquireIpPlace(String key) {
@@ -443,7 +443,7 @@ class AbuseLimiter {
     }
 
     private static String ipKey(String ip) {
-        return hash("ip|" + ip);
+        return hash("ip|" + ClientNetwork.of(ip));
     }
 
     private static String hash(String value) {

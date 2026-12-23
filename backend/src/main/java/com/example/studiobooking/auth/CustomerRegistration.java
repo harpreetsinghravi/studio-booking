@@ -5,6 +5,7 @@ import com.example.studiobooking.accounts.EmailConfirmations;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.Locale;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Service;
@@ -31,6 +32,7 @@ class CustomerRegistration {
     SignUpResponse signUp(SignUpRequest request, String clientIp) {
         requireRoom(AbuseLimiter.IpAction.SIGN_UP, clientIp);
         var created = signUps.signUp(request.name(), request.email(), request.password(), request.phone());
+        SecurityLog.success("sign-up", created.id());
         return new SignUpResponse(created.id(), created.status());
     }
 
@@ -58,6 +60,7 @@ class CustomerRegistration {
 
     private void requireRoom(AbuseLimiter.IpAction action, String clientIp) {
         limiter.acquireIp(action, clientIp).ifPresent(retryAt -> {
+            SecurityLog.overLimit(action.name().toLowerCase(Locale.ROOT).replace('_', '-'));
             throw new RateLimitedException(secondsUntil(retryAt));
         });
     }
