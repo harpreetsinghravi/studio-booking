@@ -1,7 +1,4 @@
 import { Service } from '@angular/core';
-import { MatDialog } from '@angular/material/dialog';
-import { Observable, map } from 'rxjs';
-import { ConfirmDialog, ConfirmDialogData } from '../../shared/ui/confirm-dialog/confirm-dialog';
 
 export interface HasUnsavedChanges {
   /** What would be lost ("your new class", "your changes to Pinch pots"), or null when nothing would. */
@@ -54,20 +51,4 @@ export class UnsavedWork {
   forget(): void {
     this.#kept = null;
   }
-}
-
-/** SCR-12's question before entries are thrown away. */
-export function askToLeave(dialog: MatDialog, lost: string): Observable<boolean> {
-  return dialog
-    .open<ConfirmDialog, ConfirmDialogData, boolean>(ConfirmDialog, {
-      data: {
-        title: 'Leave without saving?',
-        message: `${lost[0].toUpperCase()}${lost.slice(1)} will be lost.`,
-        cancelLabel: 'Keep editing',
-        confirmLabel: 'Leave',
-      },
-      maxWidth: 'calc(100vw - 32px)',
-    })
-    .afterClosed()
-    .pipe(map((leave) => leave === true));
 }
