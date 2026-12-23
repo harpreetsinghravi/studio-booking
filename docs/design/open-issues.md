@@ -53,6 +53,8 @@ The contract is frozen at A2; settle these when it is next changed.
 | OI-B14 | Product owner 0b | The matrix shows AC-04.1 and AC-02.5 as passed, but they are only partly tested (past classes; carried criteria) | Add the missing tests with the carried criteria | 1a, 1b |
 | OI-B15 | Review 0b, cross-browser | A CSRF cookie could be planted by a sibling subdomain (unsigned double-submit cookie; sign-in clears it) | Consider a `__Host-` cookie name when the production host is known | A4 |
 | OI-B16 | Review 0b, cross-browser | Tapping "Show passwords" may close the iOS keyboard, as focus leaves the field | Check on a real iPhone together with the VoiceOver pass (OI-B4) | before M3 |
+| OI-B17 | Template review T-9 | nginx overwrites `X-Forwarded-Proto` with its own scheme, so behind a TLS edge the XSRF cookie would be issued without `Secure` | Set `Secure` on the CSRF cookie from the same setting as the session cookie, with a test behind an edge | A4 |
+| OI-B18 | QA E-10 | Malformed addresses such as `/classes/%00` get nginx's bare 400 page | Left as is: no link leads there. Consider a branded 400 page with the go-live work | A4 |
 
 ## Copy and spec changes worth making (recorded 2026-12-22, increment 0b fix round, frontend)
 

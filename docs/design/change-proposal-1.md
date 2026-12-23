@@ -823,3 +823,7 @@ Accessed 2026-12-22.
 - **Conflict:** AC-09.1 (A1) says a schedule row shows "Tue 12 Jan 2027, 6:30 PM EST". The approved prototype and SCR-01 (A2, later) show day, month and weekday without the year.
 - **Built:** as designed; the year is in the row's text for screen readers and on the class page.
 - **Recommendation:** keep the design and change AC-09.1 to "Tue 12 Jan, 6:30 PM EST" for the visible row, with the year available to assistive technology. Needs A1, together with D2 to D4.
+
+## Added 2026-12-22: apostrophes in AC-08.7
+
+- AC-08.7 quotes "This time doesn't exist on ..." with a straight apostrophe; every other message shown to people uses a typographic one. Correction without a choice: use "doesn’t" in AC-08.7, the server message and its tests, together with the A1 changes above.

@@ -697,44 +697,48 @@ slices:
         severity: major
         summary: D1a-1 Opening the mobile menu moves the Menu button to its own row
         where: .factory/reports/review-1a-design.md
-        status: fixed
+        status: closed
         fixer: a0e92d8a0236ac19e
-        verified_by: null
+        verified_by: aa840e3e351f613d2
         at: "2026-12-23T02:44:56Z"
         fixed_at: "2026-12-23T03:13:09Z"
+        verified_at: "2026-12-23T03:26:50Z"
       - id: F-2
         round: 1
         reviewer: design
         severity: major
         summary: D1a-2 Fixed Good to know text is not true for every class
         where: .factory/reports/review-1a-design.md
-        status: fixed
+        status: closed
         fixer: a0e92d8a0236ac19e
-        verified_by: null
+        verified_by: aa840e3e351f613d2
         at: "2026-12-23T02:44:56Z"
         fixed_at: "2026-12-23T03:13:09Z"
+        verified_at: "2026-12-23T03:26:50Z"
       - id: F-3
         round: 1
         reviewer: design
         severity: major
         summary: D1a-3 Started and cancelled classes mislead on the first mobile screen
         where: .factory/reports/review-1a-design.md
-        status: fixed
+        status: closed
         fixer: a0e92d8a0236ac19e
-        verified_by: null
+        verified_by: aa840e3e351f613d2
         at: "2026-12-23T02:44:56Z"
         fixed_at: "2026-12-23T03:13:09Z"
+        verified_at: "2026-12-23T03:26:51Z"
       - id: F-4
         round: 1
         reviewer: design
         severity: major
         summary: D1a-4 No visible date and time picker buttons on desktop
         where: .factory/reports/review-1a-design.md
-        status: fixed
+        status: closed
         fixer: a0e92d8a0236ac19e
-        verified_by: null
+        verified_by: aa840e3e351f613d2
         at: "2026-12-23T02:44:56Z"
         fixed_at: "2026-12-23T03:13:09Z"
+        verified_at: "2026-12-23T03:26:51Z"
       - id: F-5
         round: 1
         reviewer: design
@@ -742,128 +746,173 @@ slices:
         summary: D1a-5 to D1a-11 Schedule and class page polish
         where: .factory/reports/review-1a-design.md
         status: fixed
-        fixer: a0e92d8a0236ac19e
-        verified_by: null
+        fixer: a9d4e465f87b9da8e
+        verified_by: aa840e3e351f613d2
         at: "2026-12-23T02:44:56Z"
-        fixed_at: "2026-12-23T03:13:09Z"
+        fixed_at: "2026-12-23T03:56:29Z"
+        verified_at: "2026-12-23T03:26:51Z"
       - id: F-6
         round: 1
         reviewer: design
         severity: minor
         summary: "D1a-12 to D1a-18 Class form, staff list and sample data polish"
         where: .factory/reports/review-1a-design.md
-        status: fixed
+        status: closed
         fixer: a0e92d8a0236ac19e
-        verified_by: null
+        verified_by: aa840e3e351f613d2
         at: "2026-12-23T02:44:56Z"
         fixed_at: "2026-12-23T03:13:09Z"
+        verified_at: "2026-12-23T03:26:51Z"
       - id: F-7
         round: 1
         reviewer: code
         severity: major
         summary: "R-1 A year below 1000 breaks the class form: the refusal shows no message"
         where: "shared/util/studio-date.ts:108"
-        status: fixed
+        status: closed
         fixer: a0e92d8a0236ac19e
-        verified_by: null
+        verified_by: a9cfe20317543ec19
         at: "2026-12-23T02:48:59Z"
         fixed_at: "2026-12-23T03:13:09Z"
+        verified_at: "2026-12-23T03:29:34Z"
       - id: F-8
         round: 1
         reviewer: code
         severity: minor
         summary: R-2 Show more skips a class when one starts meanwhile
         where: "schedule-store.ts:46"
-        status: fixed
+        status: closed
         fixer: a0e92d8a0236ac19e
-        verified_by: null
+        verified_by: a9cfe20317543ec19
         at: "2026-12-23T02:48:59Z"
         fixed_at: "2026-12-23T03:13:10Z"
+        verified_at: "2026-12-23T03:29:34Z"
       - id: F-9
         round: 1
         reviewer: code
         severity: minor
         summary: R-3 Lost answers on create can lead to a duplicate public class or a wrong success
         where: "class-editor-store.ts:27"
-        status: fixed
+        status: closed
         fixer: a0e92d8a0236ac19e
-        verified_by: null
+        verified_by: a9cfe20317543ec19
         at: "2026-12-23T02:48:59Z"
         fixed_at: "2026-12-23T03:13:10Z"
+        verified_at: "2026-12-23T03:29:34Z"
       - id: F-10
         round: 1
         reviewer: code
         severity: minor
         summary: R-4 Long unbroken titles and names scroll the page sideways
         where: "class-details-page, schedule-page"
-        status: fixed
+        status: closed
         fixer: a0e92d8a0236ac19e
-        verified_by: null
+        verified_by: a9cfe20317543ec19
         at: "2026-12-23T02:48:59Z"
         fixed_at: "2026-12-23T03:13:10Z"
+        verified_at: "2026-12-23T03:29:35Z"
       - id: F-11
         round: 1
         reviewer: code
         severity: minor
         summary: R-5 Two protections can be removed without a test failing
         where: "ClassInput, ClassManagementService tests"
-        status: fixed
+        status: closed
         fixer: a3c30bb3a95d7de0b
-        verified_by: null
+        verified_by: a9cfe20317543ec19
         at: "2026-12-23T02:48:59Z"
         fixed_at: "2026-12-23T02:57:48Z"
+        verified_at: "2026-12-23T03:29:35Z"
       - id: F-12
         round: 1
         reviewer: code
         severity: minor
         summary: R-6 Invisible characters count towards the minimum length
         where: "MinCharacters.java, ClassInput.java"
-        status: fixed
+        status: closed
         fixer: a3c30bb3a95d7de0b
-        verified_by: null
+        verified_by: a9cfe20317543ec19
         at: "2026-12-23T02:48:59Z"
         fixed_at: "2026-12-23T02:57:48Z"
+        verified_at: "2026-12-23T03:29:35Z"
       - id: F-13
         round: 1
         reviewer: code
         severity: minor
         summary: R-7 The API accepts strings for numbers and numbers for text
         where: "application.yaml:68"
-        status: fixed
+        status: closed
         fixer: a3c30bb3a95d7de0b
-        verified_by: null
+        verified_by: a9cfe20317543ec19
         at: "2026-12-23T02:48:59Z"
         fixed_at: "2026-12-23T02:57:48Z"
+        verified_at: "2026-12-23T03:29:35Z"
       - id: F-14
         round: 1
         reviewer: a11y
         severity: major
         summary: "QA E-01 A refused start date shows no message (same cause as R-1; also year 9999)"
         where: .factory/reports/qa-exploratory-1a.md
-        status: fixed
+        status: closed
         fixer: a0e92d8a0236ac19e
-        verified_by: null
+        verified_by: a9cfe20317543ec19
         at: "2026-12-23T03:01:44Z"
         fixed_at: "2026-12-23T03:13:10Z"
+        verified_at: "2026-12-23T03:29:35Z"
       - id: F-15
         round: 1
         reviewer: code
         severity: minor
         summary: "QA E-02, E-03, E-06, E-08, E-09, E-10 Times past midnight, past cancel-by preview, dead ends, Back loses the place, blank /office/classes, odd addresses"
         where: .factory/reports/qa-exploratory-1a.md
-        status: fixed
+        status: closed
         fixer: a0e92d8a0236ac19e
-        verified_by: null
+        verified_by: a9cfe20317543ec19
         at: "2026-12-23T03:01:44Z"
         fixed_at: "2026-12-23T03:13:10Z"
+        verified_at: "2026-12-23T03:29:35Z"
       - id: F-16
         round: 1
         reviewer: code
         severity: minor
         summary: "QA E-04, E-05 A half-filled class form is lost when the session ends or on Sign out"
         where: .factory/reports/qa-exploratory-1a.md
-        status: fixed
+        status: closed
         fixer: a0e92d8a0236ac19e
-        verified_by: null
+        verified_by: a9cfe20317543ec19
         at: "2026-12-23T03:01:44Z"
         fixed_at: "2026-12-23T03:13:10Z"
+        verified_at: "2026-12-23T03:29:35Z"
+      - id: F-17
+        round: 1
+        reviewer: design
+        severity: minor
+        summary: "D2a-1 to D2a-5 Action bar at the end of the form, row height, loading card, unconfirmed message link, line break"
+        where: .factory/reports/review-1a-design.md
+        status: fixed
+        fixer: a9d4e465f87b9da8e
+        verified_by: null
+        at: "2026-12-23T03:26:51Z"
+        fixed_at: "2026-12-23T03:56:29Z"
+      - id: F-18
+        round: 1
+        reviewer: code
+        severity: minor
+        summary: "N-1 Back shows old schedule rows: started classes, stale seats, missing additions"
+        where: "schedule-store.ts:16"
+        status: fixed
+        fixer: a9d4e465f87b9da8e
+        verified_by: null
+        at: "2026-12-23T03:29:35Z"
+        fixed_at: "2026-12-23T03:56:29Z"
+      - id: F-19
+        round: 1
+        reviewer: code
+        severity: minor
+        summary: "N-2 Unanswered create attempts are forgotten when a session ends, so a retry can make a second class"
+        where: "class-editor-store.ts:32, unsaved-work.ts"
+        status: fixed
+        fixer: a9d4e465f87b9da8e
+        verified_by: null
+        at: "2026-12-23T03:29:35Z"
+        fixed_at: "2026-12-23T03:56:30Z"
