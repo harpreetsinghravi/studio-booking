@@ -817,3 +817,9 @@ Accessed 2026-12-22.
 - NIST SP 800-63B-4, §3.2.2: https://pages.nist.gov/800-63-4/sp800-63b.html
 - Spring Framework, `PessimisticLockingFailureException`: https://docs.spring.io/spring-framework/docs/current/javadoc-api/org/springframework/dao/PessimisticLockingFailureException.html
 - Spring Framework, transaction-bound events: https://docs.spring.io/spring-framework/reference/data-access/transaction/event.html
+
+## Added 2026-12-22: the year on schedule rows (OI-D6)
+
+- **Conflict:** AC-09.1 (A1) says a schedule row shows "Tue 12 Jan 2027, 6:30 PM EST". The approved prototype and SCR-01 (A2, later) show day, month and weekday without the year.
+- **Built:** as designed; the year is in the row's text for screen readers and on the class page.
+- **Recommendation:** keep the design and change AC-09.1 to "Tue 12 Jan, 6:30 PM EST" for the visible row, with the year available to assistive technology. Needs A1, together with D2 to D4.

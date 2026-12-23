@@ -241,6 +241,8 @@ gate_main() {
     case "$arg" in
       slice) gates="$gates build lint integration unit contract security-fast e2e"; scoped=1 ;;
       pr | merge) gates="$gates build lint integration unit contract security e2e"; scoped=1 ;;
+      # Every browser setup, required once per UI slice before its review closes (quality-gates.md §2a).
+      browsers) gates="$gates e2e"; scoped=1; export E2E_PROJECTS="${E2E_PROJECTS:-chromium firefox webkit mobile}" ;;
       release | all) gates="$gates build lint integration unit contract security e2e perf docs"; full=1 ;;
       build | lint | unit | integration | contract | security | security-fast | e2e | a11y | perf | docs) gates="$gates $arg" ;;
       -h | --help) gate_usage ;;
