@@ -39,7 +39,7 @@ async function fill(page: Page, entry: Entry): Promise<void> {
     .fill(entry.time ?? '18:30');
   await form(page)
     .getByLabel('Length')
-    .selectOption({ label: entry.length ?? '2 h' });
+    .selectOption({ label: entry.length ?? '2 hours' });
   await form(page)
     .getByLabel('Capacity')
     .fill(entry.capacity ?? '8');
@@ -115,7 +115,7 @@ test.describe('US-08 create a class', () => {
       await expect(page.getByText('Error: Capacity must be 1 to 30')).toBeVisible();
       // The length is a list of allowed values only (SCR-12), with the range beside it.
       await expect(page.getByText('30 minutes to 8 hours.')).toBeVisible();
-      await expect(form(page).getByLabel('Length').getByRole('option', { name: '20 min' })).toHaveCount(0);
+      await expect(form(page).getByLabel('Length').getByRole('option', { name: '20 minutes' })).toHaveCount(0);
       await expectAccessible();
 
       // 20 minutes can only be sent to the server, which refuses it by name.
