@@ -1,8 +1,11 @@
 import { LiveAnnouncer } from '@angular/cdk/a11y';
 import { Component, DestroyRef, Injector, afterNextRender, computed, inject, signal, viewChild } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
 import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
+import { NavigationStart, Router } from '@angular/router';
+import { filter } from 'rxjs';
 import type { StaffAccount } from '../../api/types.gen';
 import { AuthStore } from '../../core/auth/auth-store';
 import { ApiError } from '../../core/http/api-error';
@@ -105,7 +108,9 @@ export class DeactivateStaffDialog {
   protected readonly refusal = signal<string | null>(null);
   protected readonly problems = computed(() => {
     const message = this.refusal();
-    return message ? [{ message }] : [];
+    if (!message) return [];
+    // Refused because they teach: the way to those classes (AC-04.3, K7).
+    return [this.blocked() ? { message, link: { route: '/office/classes', text: 'See classes' } } : { message }];
   });
   /** Refused for a reason that trying again cannot change: only the reason and "Close" remain. */
   protected readonly blocked = signal(false);
@@ -113,6 +118,13 @@ export class DeactivateStaffDialog {
 
   constructor() {
     inject(DestroyRef).onDestroy(() => (this.#closed = true));
+    // "See classes" leaves the page: the dialog goes with it.
+    inject(Router)
+      .events.pipe(
+        filter((event) => event instanceof NavigationStart),
+        takeUntilDestroyed(),
+      )
+      .subscribe(() => this.#ref.close());
   }
 
   protected async deactivate(): Promise<void> {

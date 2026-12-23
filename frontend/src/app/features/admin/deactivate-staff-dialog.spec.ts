@@ -1,5 +1,6 @@
 import { LiveAnnouncer } from '@angular/cdk/a11y';
 import { TestBed } from '@angular/core/testing';
+import { Router, provideRouter } from '@angular/router';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { of } from 'rxjs';
 import type { ProblemDetail, StaffAccount } from '../../api/types.gen';
@@ -36,6 +37,7 @@ describe('DeactivateStaffDialog', () => {
     TestBed.configureTestingModule({
       imports: [DeactivateStaffDialog],
       providers: [
+        provideRouter([]),
         { provide: MAT_DIALOG_DATA, useValue: { account: mira, focusList } },
         { provide: StaffStore, useValue: store },
         { provide: MatDialogRef, useValue: ref },
@@ -104,7 +106,27 @@ describe('DeactivateStaffDialog', () => {
       'Close',
     ]);
     expect(ref.close).not.toHaveBeenCalled();
+    // AC-04.3: the refusal leads to the classes (K7).
+    const link = element.querySelector<HTMLAnchorElement>('app-error-summary a');
+    expect(link?.textContent).toBe('See classes');
+    expect(link?.getAttribute('href')).toBe('/office/classes');
   });
+
+  it('closes when the person goes to another page', async () => {
+    await TestBed.inject(Router)
+      .navigateByUrl('/office/classes')
+      .catch(() => false);
+    expect(ref.close).toHaveBeenCalled();
+  });
+
+  it.each([[refused(422, 'last-admin')], [refused(503, 'x')]])(
+    'offers no link to the classes for another refusal (%#)',
+    async (error) => {
+      store.deactivate.mockRejectedValue(error);
+      await press();
+      expect(element.querySelector('app-error-summary a')).toBeNull();
+    },
+  );
 
   it('gets a new token after a CSRF refusal', async () => {
     store.deactivate.mockRejectedValue(refused(403, 'csrf-token'));
