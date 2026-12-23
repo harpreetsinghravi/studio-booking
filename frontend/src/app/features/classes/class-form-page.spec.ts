@@ -381,6 +381,30 @@ describe('ClassFormPage, an unanswered create and an ended session (N-2)', () =>
       expect(second.http.match((r) => r.method === 'POST')).toHaveLength(0);
     },
   );
+
+  it('does not send again a class that was saved after the page had gone (F-3)', async () => {
+    const first = await open();
+    await fill(first.fixture, FILLED);
+    first.press();
+    const sent = await first.request('POST', '/staff/classes');
+    first.auth.isAuthenticated.set(false);
+    first.fixture.destroy();
+    sent.flush({ id: 'c9' }, { status: 201, statusText: 'Created' });
+    await new Promise((resolve) => setTimeout(resolve));
+    const work = TestBed.inject(UnsavedWork);
+    TestBed.resetTestingModule();
+
+    const second = await open(work);
+    second.press();
+    (await second.request('GET', '/api/v1/classes')).flush({ content: [listed], page: { totalPages: 1 } });
+    await vi.waitFor(() => {
+      TestBed.tick();
+      expect(second.element.querySelector('a[href="/classes/c9"]')?.textContent).toBe(
+        'See that class (opens in a new tab)',
+      );
+    });
+    expect(second.http.match((r) => r.method === 'POST')).toHaveLength(0);
+  });
 });
 
 describe('toClassInput', () => {
