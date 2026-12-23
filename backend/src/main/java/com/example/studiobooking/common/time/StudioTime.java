@@ -52,7 +52,7 @@ public final class StudioTime {
         var day = DAY.format(local);
         var at = CLOCK.format(changesAt);
         return offsets.isEmpty()
-                ? new ClassStart.Skipped("This time doesn't exist on " + day + " because clocks go forward at " + at
+                ? new ClassStart.Skipped("This time doesn’t exist on " + day + " because clocks go forward at " + at
                         + ". Choose another time.")
                 : new ClassStart.Repeated("This time happens twice on " + day + " because clocks go back at " + at
                         + ". Choose another time.");

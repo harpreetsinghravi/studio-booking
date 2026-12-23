@@ -18,9 +18,8 @@ class ServerCopyTest {
 
     private static final Pattern STRAIGHT_APOSTROPHE = Pattern.compile("[A-Za-z]'[a-z]");
 
-    // Fixed word for word by AC-08.7 and the field rules, or never shown to anyone (an internal assertion).
-    private static final List<String> EXCEPTIONS =
-            List.of("This time doesn't exist on ", "Only a staff account that isn't deactivated yet");
+    // Never shown to anyone (an internal assertion).
+    private static final List<String> EXCEPTIONS = List.of("Only a staff account that isn't deactivated yet");
 
     @Test
     @DisplayName("Messages and email texts use a typographic apostrophe")

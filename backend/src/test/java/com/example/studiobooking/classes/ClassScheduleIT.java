@@ -369,7 +369,7 @@ class ClassScheduleIT {
 
     @ParameterizedTest
     @CsvSource({
-        "2027-03-14T02:30, nonexistent-local-time, This time doesn't exist on Sun 14 Mar 2027 because clocks go "
+        "2027-03-14T02:30, nonexistent-local-time, This time doesn’t exist on Sun 14 Mar 2027 because clocks go "
                 + "forward at 2:00 AM. Choose another time."
     })
     @DisplayName("AC-08.7 a skipped time is refused on the start field")
@@ -621,7 +621,7 @@ class ClassScheduleIT {
         assertThat(answer.status()).isEqualTo(422);
         assertThat(answer.json().get("type").asString()).endsWith("/teaches-upcoming-classes");
         assertThat(answer.json().get("detail").asString())
-                .isEqualTo("Mira teaches 1 upcoming class. Reassign or cancel it first.");
+                .isEqualTo("Mira Chen teaches 1 upcoming class. Reassign or cancel it first.");
         assertThat(answer.json().get("upcomingClassCount").asInt()).isEqualTo(1);
         assertThat(accounts.statusOf(mira)).isEqualTo("ACTIVE");
     }

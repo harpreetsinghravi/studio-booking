@@ -144,11 +144,11 @@ class StaffAccountServiceTest {
 
         assertThatThrownBy(() -> service.deactivate(id))
                 .isInstanceOf(TeachesUpcomingClassesException.class)
-                .hasMessage("Mira teaches 1 upcoming class. Reassign or cancel it first.")
+                .hasMessage("Mira Chen teaches 1 upcoming class. Reassign or cancel it first.")
                 .extracting(e -> ((TeachesUpcomingClassesException) e).extensions())
                 .isEqualTo(Map.of("upcomingClassCount", 1L));
         assertThatThrownBy(() -> service.deactivate(id))
-                .hasMessage("Mira teaches 2 upcoming classes. Reassign or cancel them first.");
+                .hasMessage("Mira Chen teaches 2 upcoming classes. Reassign or cancel them first.");
         verify(store, never()).deactivate(id);
     }
 

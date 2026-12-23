@@ -15,8 +15,7 @@ class TeachesUpcomingClassesException extends ProblemException {
     }
 
     private static String message(String staffName, long count) {
-        var firstName = staffName.strip().split("\\s+", 2)[0];
-        return firstName + " teaches " + count + " upcoming " + (count == 1 ? "class" : "classes")
+        return staffName.strip() + " teaches " + count + " upcoming " + (count == 1 ? "class" : "classes")
                 + ". Reassign or cancel " + (count == 1 ? "it" : "them") + " first.";
     }
 
