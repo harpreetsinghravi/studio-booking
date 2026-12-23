@@ -2,21 +2,21 @@
 current:
   gate: A1
   decision: approve
-  notes: "Re-approval after CR-1 (change proposal 1). Stack and hosting unchanged, $0 a month."
-  decided_at: "2026-12-23T14:27:43Z"
+  notes: "Re-approval after CR-2 (change proposal 2). Stack and hosting unchanged, $0 a month."
+  decided_at: "2026-12-23T22:01:54Z"
   decided_by: human via /factory-approve
-  git_head: 566cd71763673564faac0bb44ff51877dcb484d4
+  git_head: 8de0917521e9dfb3348ce02b7cfe171395a5b35f
   artifacts:
     - path: docs/design/stack-decision.md
       sha256: 5ebf830b773bdac411abb39d4c413ab28b5886eef0293b9b11a0cd81f9bfc2bc
     - path: docs/legal/obligations.md
-      sha256: f9745d25ba6ecb1fd6f97da45621f626095d47b7c187e6beda8b9f4c51c4e6b1
+      sha256: 7194f5f5ed4e3f89012f7fc3223c712ead15d31c89ad12ee364b5803a7f6b0b4
     - path: docs/spec/03-roles-permissions.md
-      sha256: b128c43622df30d8eea2c53db093d4c7a7c51847cf7af4fabf5a88df05a81512
+      sha256: d0a7d90010ab7b5754efb0712a54611d380e59150568f4278676be3da3c968a4
     - path: docs/spec/04-user-stories.md
-      sha256: 6e9bfc334c49d791040bae304ef9469b1db5cb94d3a5b6e5998ada48e3c254ef
+      sha256: abe355e6f738113b0723b7d2e38c82a26ddee38cbe28e2d6a603f8925402ffc6
     - path: docs/spec/SRS.md
-      sha256: 5ad7b0db6eb028f1e437f893ded5d9e19435aac391b321c7b353f33e4efb4723
+      sha256: 375d308bae32a666618f481b4ea292d91824403368d47ceea8f47a50710f5ad1
     - path: docs/spec/backlog.md
       sha256: f8c502fa2304e74fa57c7a54b67a03fba5ed424d79d38c319c14478ddbb70ef7
   missing_artifacts: []
@@ -38,6 +38,26 @@ history:
         sha256: eb326c0cd0491f3433d0fd3aa25d6908a91f17dbd0c7187a6d21525b6774826f
       - path: docs/spec/SRS.md
         sha256: 3da786c54b169be20fdbec8871237708a839c406e87bca2794a0cb2d3dcccf73
+      - path: docs/spec/backlog.md
+        sha256: f8c502fa2304e74fa57c7a54b67a03fba5ed424d79d38c319c14478ddbb70ef7
+    missing_artifacts: []
+  - gate: A1
+    decision: approve
+    notes: "Re-approval after CR-1 (change proposal 1). Stack and hosting unchanged, $0 a month."
+    decided_at: "2026-12-23T14:27:43Z"
+    decided_by: human via /factory-approve
+    git_head: 566cd71763673564faac0bb44ff51877dcb484d4
+    artifacts:
+      - path: docs/design/stack-decision.md
+        sha256: 5ebf830b773bdac411abb39d4c413ab28b5886eef0293b9b11a0cd81f9bfc2bc
+      - path: docs/legal/obligations.md
+        sha256: f9745d25ba6ecb1fd6f97da45621f626095d47b7c187e6beda8b9f4c51c4e6b1
+      - path: docs/spec/03-roles-permissions.md
+        sha256: b128c43622df30d8eea2c53db093d4c7a7c51847cf7af4fabf5a88df05a81512
+      - path: docs/spec/04-user-stories.md
+        sha256: 6e9bfc334c49d791040bae304ef9469b1db5cb94d3a5b6e5998ada48e3c254ef
+      - path: docs/spec/SRS.md
+        sha256: 5ad7b0db6eb028f1e437f893ded5d9e19435aac391b321c7b353f33e4efb4723
       - path: docs/spec/backlog.md
         sha256: f8c502fa2304e74fa57c7a54b67a03fba5ed424d79d38c319c14478ddbb70ef7
     missing_artifacts: []

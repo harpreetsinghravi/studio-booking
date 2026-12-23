@@ -88,3 +88,7 @@ interventions:
     phase: building
     category: approval
     summary: "CR-2 approve: Client confirmation: written statement by the owner in the client role, 2026-12-23: \"As the studio owner, I accept CR-2\" (pilot convention, stakeholders.md)."
+  - at: "2026-12-23T22:01:54Z"
+    phase: building
+    category: approval
+    summary: "A1 approve: Re-approval after CR-2 (change proposal 2). Stack and hosting unchanged, $0 a month."
