@@ -55,7 +55,7 @@ Priority is MoSCoW. "Stories" lists the stories that implement and test each FR.
 | FR-14 | When an Unconfirmed customer requests a new confirmation email, the system shall send a new link and invalidate all earlier links for that account. | Must | RULE-19 | US-16 |
 | FR-15 | When a user submits the email address and password of an Active or Unconfirmed customer account or an Active staff account, the system shall start a session for that user. | Must | BR-02, BR-10 | US-02, US-17 |
 | FR-16 | If sign-in credentials do not match an account allowed to sign in under FR-15, then the system shall refuse sign-in with "Email or password is incorrect" without saying which part was wrong. | Must | BR-08 | US-02, US-17 |
-| FR-17 | If 5 consecutive sign-in attempts for one email address fail within 15 minutes, then the system shall refuse sign-in for that address for 15 minutes and show when it can be tried again. When a password is set through a valid emailed link for that address, the system shall end the refusal at once and disregard the earlier failed attempts. (Changed by CR-1.) | Must | BR-08, NFR-12 | US-02, US-06 |
+| FR-17 | If 5 consecutive sign-in attempts for one email address (ignoring letter case) fail within 15 minutes, then the system shall refuse sign-in for that address for 15 minutes and show when it can be tried again. When a password is set through a valid emailed link for that address (password reset or staff set-password), the system shall end the refusal at once and disregard the earlier failed attempts, including any that started before the password was set. Asking for a link, or a refused password, shall not end it. (Changed by CR-1.) | Must | BR-08, NFR-12 | US-02, US-06 |
 | FR-18 | When a signed-in user signs out, the system shall end the session. | Must | BR-08 | US-02, US-17 |
 | FR-19 | When a visitor who is not signed in chooses to book or join a waitlist, the system shall ask them to sign in or sign up and, after sign-in, return them to that class's details. | Must | BR-02 | US-17 |
 | FR-20 | When anyone requests a password reset for an email address, the system shall show the same confirmation whether or not an account exists and, for an Active account, send a single-use reset link valid for 60 minutes. | Must | BR-08, ASSUMPTION-21 | US-06 |
@@ -140,7 +140,7 @@ Priority is MoSCoW. "Stories" lists the stories that implement and test each FR.
 ### Staff accounts
 | ID | Requirement (EARS) | Priority | Traces to | Stories |
 |---|---|---|---|---|
-| FR-73 | When the system starts with no Active admin account, the system shall create an Invited admin account for the email address in the operator's configuration (or reuse it if it already exists as Invited) and send it a new set-password link valid for 72 hours. | Must | BR-10, PA-02 | US-01 |
+| FR-73 | When the system starts with no Active admin account, the system shall create an Invited admin account for the email address in the operator's configuration (or reuse it if it already exists as Invited) and send it a new set-password link valid for 72 hours. If the configured address fails the field rules, the system shall invite nobody and log an error without the address (CR-1). | Must | BR-10, PA-02 | US-01 |
 | FR-74 | When an admin creates a staff account with a name, email address and role (Admin or Teacher), the system shall create it as Invited and email a set-password link valid for 72 hours. | Must | BR-10, Q-08 | US-03 |
 | FR-75 | When an Invited staff member sets a password through a valid set-password link, the system shall set the account to Active. | Must | BR-10 | US-03, US-01 |
 | FR-76 | If a new staff account's email address matches any existing account regardless of letter case, then the system shall refuse it. | Must | BR-10, ASSUMPTION-04 | US-03 |
@@ -176,7 +176,7 @@ Priority is MoSCoW. "Stories" lists the stories that implement and test each FR.
 | Field | Rule |
 |---|---|
 | Customer / staff name | Required; 1–100 characters after trimming spaces |
-| Email address | Required; valid email syntax; a new address needs a domain with a dot (`name@example.com`, not `name@example`; CR-1); at most 254 characters; unique across all accounts ignoring letter case |
+| Email address | Required; valid email syntax; an address being stored (sign-up, staff invitation, email change, first admin in the configuration) needs a domain with a dot and at least 2 characters after the last dot (`name@example.com`, not `name@example`; CR-1); at most 254 characters; unique across all accounts ignoring letter case |
 | Phone (customer) | Optional; 7–20 characters of digits, spaces, `+`, `-`, `(`, `)` |
 | Password | 15–64 characters; any characters incl. spaces; not on the blocklist (NFR-10) |
 | 18+ confirmation | Required checkbox at sign-up, unticked by default |

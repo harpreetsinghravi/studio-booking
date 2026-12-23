@@ -12,6 +12,7 @@ All times are studio time (America/New_York). All people are fictional; emails u
 - **"Wheel throwing basics"**: Tue 12 Jan 2027 18:30, 2 h, teacher Mira, capacity 8, price $45. Cancel-by Mon 11 Jan 18:30; promotion cut-off Tue 12 Jan 16:30.
 - **"Pinch pots"**: Sat 16 Jan 2027 10:00, 2 h, teacher Mira, capacity 6. Cancel-by Fri 15 Jan 10:00; cut-off Sat 08:00.
 - "Full" means Confirmed bookings = capacity.
+- Quoted messages are shown with typographic apostrophes (’), however they are typed here.
 
 ---
 
@@ -55,6 +56,7 @@ AC-02.2  Given Mira has an Active teacher account
          When she signs in with a wrong password
          Then she sees "Email or password is incorrect" and stays signed out
 AC-02.3  Given 5 sign-in attempts for Mira's email failed within the last 15 minutes
+         And no password has been set through an emailed link since
          When anyone tries to sign in as Mira with the correct password
          Then sign-in is refused with the time when it can be tried again
 AC-02.4  Given Mira is signed in
@@ -169,8 +171,10 @@ AC-06.5  Given Ana has already used her reset link
 AC-06.6  Given Ana has a valid reset link
          When she enters a 14-character password
          Then it is refused with "Use at least 15 characters"
-AC-06.7  Given sign-in for Ana's email is refused after 5 failed attempts
-         When she sets a new valid password through her reset link
+AC-06.7  Given sign-in for Ana's email is refused after 5 failed attempts and she has asked for a reset link
+         When she tries to sign in before using the link
+         Then sign-in is still refused
+         When she then sets a new valid password through the link
          Then she can sign in with the new password at once
 ```
 
@@ -237,7 +241,8 @@ AC-08.8  Given Mira is creating a class
 AC-09.1  Given "Wheel throwing basics" has 5 Confirmed bookings and "Pinch pots" has none
          When a visitor opens the schedule
          Then "Wheel throwing basics" is listed before "Pinch pots"
-         And it shows "Tue 12 Jan, 6:30 PM EST", "2 h", "Mira Chen" and "3 seats left", and its text for screen readers includes the year 2027
+         And it shows "Tue 12 Jan, 6:30 PM EST", "2 h", "Mira Chen" and "3 seats left"
+         And the date a screen reader announces for that row includes the year 2027
          And "Pinch pots" shows "6 seats left"
 AC-09.2  Given "Pinch pots" has 6 Confirmed bookings out of 6
          When a visitor opens the schedule
@@ -371,7 +376,7 @@ AC-15.2  Given a visitor is signing up
          When they submit without the 18+ confirmation
          Then no account is created and the confirmation shows "You must be 18 or older to book classes"
 AC-15.3  Given a visitor is signing up
-         When they enter "eve@" as email, a 14-character password and phone "abc"
+         When they enter "eve@example" as email, a 14-character password and phone "abc"
          Then no account is created and each of the three fields shows its error
 AC-15.4  Given Ana has an account with ana@example.com
          When a visitor signs up with Ana@Example.com
