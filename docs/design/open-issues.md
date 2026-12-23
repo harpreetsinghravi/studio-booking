@@ -128,3 +128,11 @@ The page specs are frozen at A2; the build shows the wording below until they ar
 | OI-G3 | Design N-5 | At 320x256 with 200% text the focused field is visible, but the half-scrolled top bar can still cut off its label | Scroll margin on the form fields, with the next change to the back-office shell |
 | OI-G4 | Design round 2, SCR-12 | The time-lock notice says "cancel the class", which staff can't do between 2b (bookings lock the time) and 3b (cancelling) | 2b: word it for what staff can do then |
 | OI-G5 | Factory pack review B-2 (2026-12-23) | Class form: title "A" is sent and saved, but the answer and the read-back are lost; the person puts the old title back while someone else changes the capacity. After the 412 the merge puts "A" back and calls it "their change" (`class-form-page.ts:556`, `class-form-model.ts:164`), because "own save" needs every field to match. Nothing is saved without another press | At the start of 2a: compare field by field with what was sent, as the pack's user form now does (`user-merge.ts`) |
+
+## Recorded in the 2a review
+
+| ID | Source | Issue | Proposed change |
+|---|---|---|---|
+| OI-H1 | Design round 2, N1 and N4 to N10 | Texts and one layout differ from the page specs approved with CR-2: SCR-07 (intro for someone who never signed up, address as wrapping text, "may already be set", outline button on a replaced link, invalid link), SCR-03 (answers after "Send it again", address meanwhile taken), SCR-06 (no "60 minutes"), booking rules | Bring the page specs in line at the next approval. AC-16.1's sentence is unchanged |
+| OI-H2 | QA E-05 | The icon font is 4.0 MB for about 20 icons. It is loaded where an icon shows, sign-in and sign-up included | Subset the font at build time; before A4, and in the factory pack |
+| OI-H3 | QA E-02, E-03 | Sign-out with a lost answer and an over-long password are fixed here | The factory pack has the same code: port with its next change |
