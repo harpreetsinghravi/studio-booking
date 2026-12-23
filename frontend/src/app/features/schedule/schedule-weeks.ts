@@ -1,5 +1,5 @@
 import type { ClassSummary } from '../../api/types.gen';
-import { formatDuration } from '../../shared/util/class-format';
+import { formatDuration, formatPrice } from '../../shared/util/class-format';
 import {
   formatDayAndMonth,
   formatStudioDate,
@@ -19,6 +19,8 @@ export interface ScheduleRow {
   readonly time: string;
   /** "2 h", apart so that on handsets it goes with the teacher and no line begins or ends with a dot. */
   readonly length: string;
+  /** "$45"; null without a price, and for a cancelled class (SCR-01). */
+  readonly price: string | null;
   /** Names the class for the row's link: "Wheel throwing basics, Tue 12 Jan 2027, 6:30 PM EST". */
   readonly context: string;
 }
@@ -53,6 +55,7 @@ export function scheduleWeeks(classes: readonly ClassSummary[], now: Date): Sche
       spokenDate: `${start.weekday} ${start.day} ${start.month} ${start.year}`,
       time: keepTogether(formatTimeRange(item.startAt, item.endAt)),
       length: keepTogether(formatDuration(item.durationMinutes)),
+      price: item.priceUsd && item.availability !== 'CANCELLED' ? formatPrice(item.priceUsd) : null,
       context: `${item.title}, ${formatStudioDate(item.startAt)}`,
     });
   }
