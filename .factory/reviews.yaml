@@ -994,3 +994,45 @@ slices:
         at: "2026-12-23T16:14:44Z"
         fixed_at: "2026-12-23T16:17:50Z"
         verified_at: "2026-12-23T16:18:47Z"
+      - id: F-3
+        round: 1
+        reviewer: code
+        severity: minor
+        summary: "E-01 Chromium turns an accented domain into xn-- form, so the invite dialog accepts it"
+        where: invite-staff-dialog.ts
+        status: open
+        fixer: null
+        verified_by: null
+        at: "2026-12-23T16:31:34Z"
+      - id: F-4
+        round: 1
+        reviewer: a11y
+        severity: minor
+        summary: A-01 A sign-in refusal that arrives after leaving the page retitles the next page
+        where: sign-in-page.ts
+        status: fixed
+        fixer: orchestrator
+        verified_by: null
+        at: "2026-12-23T16:31:34Z"
+        fixed_at: "2026-12-23T16:32:12Z"
+      - id: F-5
+        round: 1
+        reviewer: code
+        severity: minor
+        summary: E-02 A slow successful sign-in pulls a person who has left the page to /office
+        where: sign-in-page.ts
+        status: fixed
+        fixer: orchestrator
+        verified_by: null
+        at: "2026-12-23T16:31:34Z"
+        fixed_at: "2026-12-23T16:32:13Z"
+      - id: F-6
+        round: 1
+        reviewer: code
+        severity: minor
+        summary: E-03 Leading spaces in an email field move the caret to the start
+        where: email fields
+        status: open
+        fixer: null
+        verified_by: null
+        at: "2026-12-23T16:31:34Z"

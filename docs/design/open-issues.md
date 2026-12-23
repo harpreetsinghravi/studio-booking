@@ -100,3 +100,10 @@ The page specs are frozen at A2; the build shows the wording below until they ar
 | OI-D11 | QA E-04, E-05 | After a session ends, the class form's entries are held in the tab's memory and returned only to the same person; a reload or closed tab loses them. Sign out asks first | Describe in SCR-12 and navigation.md (OI-3). **In change proposal 1, awaiting re-approval** |
 | OI-D12 | QA E-09 | `/office/classes` redirects to the overview until the class list exists | Replace with SCR-11 (1b) |
 | OI-D13 | Design D1a-4 | Safari has no picker for a time field, so "Start time" is typed there; the date field has an added "Open calendar" button, not yet tried on a real Safari | Check with the VoiceOver pass (OI-B4) |
+
+## Recorded in the 1a-fix review
+
+| ID | Source | Issue | Proposed change |
+|---|---|---|---|
+| OI-E1 | QA E-01, CR-1 | Chromium turns an accented domain into its `xn--` form inside the email field, so the invite dialog accepts `ana@bücher.example` there and sends the ASCII form; Firefox and WebKit refuse it. What is stored is ASCII, as the contract requires | Accept it and say so in the criterion's wording at the next spec change |
+| OI-E2 | QA E-03 | In an email field, spaces typed before the address move the caret to the start in Chromium and WebKit (`  x@example.com` becomes `@example.comx`) | Fix in the shared email field before customer sign-up (2a) |
