@@ -2,55 +2,55 @@
 current:
   gate: A2
   decision: approve
-  notes: "Re-approval after CR-1 (change proposal 1). Direction A unchanged (client choice of 2026-12-21 stands). About 19.9 sessions, inside 16-22; $0."
-  decided_at: "2026-12-23T14:28:20Z"
+  notes: "Re-approval after CR-2 (change proposal 2). Direction A unchanged (client choice of 2026-12-21 stands). About 21.1 sessions, inside 16-22; $0. New pages not seen as pictures yet: captures are a merge condition."
+  decided_at: "2026-12-23T22:02:36Z"
   decided_by: human via /factory-approve
-  git_head: 566cd71763673564faac0bb44ff51877dcb484d4
+  git_head: d46ec4ca7e7473b91f6d8d5ae66b693a06d63f65
   artifacts:
     - path: docs/design/api/openapi.yaml
-      sha256: 0980fe68462d2712fd68151211e818ca60791c34a5a8b70924959f7de30fe817
+      sha256: da9672a8c69aaf65d914a13cd34a59ac31a7db34b482b693dd88a81bcca7010d
     - path: docs/design/architecture.md
-      sha256: 5c2b019d4c82f90429b89e3d9160ef5ba859f158d8069377808e3519ea8e653a
+      sha256: b3535696ba3be7a7e249ea857efd5f59065ee7b5f80f8351c601be4f52a352d0
     - path: docs/design/data-model.md
-      sha256: e98049c0a224bd6cbf992e35315de656ee2d755532f40c567e6da3144b55a1e1
+      sha256: a44bd7c04d783c8cad4338524cd4038348f186b06daff8d48c8ceb5ed100e24b
     - path: docs/design/dev-plan.md
-      sha256: f01ab7ac0e10831bca66b69e2f2a2539c89d2b20f14596c36112e5704f966ccb
+      sha256: 3a5524a814933eecce70b170af54ff5bdb86c505ae91676e0b29f168ffb45dea
     - path: docs/design/slice-scope.yaml
-      sha256: 5ab06946df2bd90bf413cf7cbed8567e163a0b5c68b660a5c22dea2c7af27147
+      sha256: d9180658f50193accd51fb64e0afb2e3fed6e5da095cb032793b5ed7fcc0f1e4
     - path: docs/design/ux/brand.md
-      sha256: 0d9d0313f4d323f64f98a594d44f1296f235d42a29c5c508abb500f38d10f117
+      sha256: 7198d8c68823069676a24a92d5d1b17a22aecdfbccbd00b5dbfd7bf84836b9e0
     - path: docs/design/ux/navigation.md
-      sha256: 6a682c1dbbd4f751c85ee19dc77051a6db78d81a3169d06fe63bc09890c345d0
+      sha256: a622e4c5096522d4ab764f3ef94a3f763fbf6d49621020c8340d09949251e4d6
     - path: docs/design/ux/pages/SCR-01-schedule.md
       sha256: 748c7e3244c902dcb9241e132d217723e85580f03abd82b4e6f30e21488835a5
     - path: docs/design/ux/pages/SCR-02-class-details.md
-      sha256: 64ad05e44c078def19754f992d412119d313ae80fa2f94e5272e427f5c9e154b
+      sha256: 042fbe6e637993bae5d5f1a8003475ff384562bbe5b67fb29e8ae7046bdb3d8f
     - path: docs/design/ux/pages/SCR-03-sign-up.md
-      sha256: d58d0a28b4fb94b3eb79633ce355611578f337e90708a583139a8cce3971b21f
+      sha256: 5abcae301e977b0c868e6b9db1e1faefa55299ada868d3d4c50cc206ee4f6c4f
     - path: docs/design/ux/pages/SCR-04-sign-in.md
-      sha256: b3165c3d33870d6d0524747fa1c2f738aec91133c1669b01e9e82233c10785d2
+      sha256: 7ecf7d763378763364a2db0a531e2f575dfe3c366b2ad61b2769c3b1f85470d7
     - path: docs/design/ux/pages/SCR-05-confirm-email.md
-      sha256: 4f3575baf40d1a77e8cdfa744b53ccc41e97eaab1ae89f3cd609f1b0d8f37191
+      sha256: 69996f35637f6d20a9db601f5558365deafad138f80ec3184053c881a4254488
     - path: docs/design/ux/pages/SCR-06-forgot-password.md
-      sha256: fa92e5aed865791a354d0f64e35ee833f79394288bba338a2499b6cf0a67dfe3
+      sha256: 72777e82a743ef31739950e0cd1708f01a00fc726cd212a1e0d4e6c7ec5f589f
     - path: docs/design/ux/pages/SCR-07-set-password.md
-      sha256: d39d870748e2766d3679977da93be601d6f469f826fc9fc7ea4b426a87b8c124
+      sha256: e016ccd6abe5246e50f244b319a24109f9d1b49acc0cc397178826d6e25502bf
     - path: docs/design/ux/pages/SCR-08-my-bookings.md
       sha256: 69dd8e064c44100b6e1d2d71b2b0c0b13606fda514d4d8f1e682f1de8289f8b2
     - path: docs/design/ux/pages/SCR-09-my-account.md
-      sha256: 05709db86001828fc2ad726568b927cdfdac5e1d7678b2d0d80a9fc6ffe6eaaa
+      sha256: 9a76eed3cb882c65a22e43ae961ed57147b66518d013b8e4b4ffc746b1b68647
     - path: docs/design/ux/pages/SCR-10-legal-page.md
-      sha256: 8972d76b8cde97a432073900710a533a92e28ea4e61ada8ad97f4a2b454bbaec
+      sha256: 472e0d60322ec063b7a24f2a91ff846da99868af3fdc1294ffbb86c300acf15d
     - path: docs/design/ux/pages/SCR-11-classes-back-office.md
-      sha256: 70a5c56e2d477454f98cba5974b3dede27020ac531a21d27c358238a0a55fea9
+      sha256: b963304f0c314d6981240af9313b72f6457b8a0e12767eaac6fbaf2a7f28f024
     - path: docs/design/ux/pages/SCR-12-class-form.md
       sha256: 3fea2869c2ee7cccbe41db396df298df3effd0c5d6f1ee2d2c1665f597f2d93d
     - path: docs/design/ux/pages/SCR-13-class-roster.md
       sha256: 77ec7bc12ae81030232b6a63cf63dced5bf9fa45cd2ff6a300c0cefa3491fbdd
     - path: docs/design/ux/pages/SCR-14-book-for-customer-dialog.md
-      sha256: 7e80bbe867b7357ddc7bd2ef1eb9f70916d8a6e2c0f7e6b264d83ee710fdb7f9
+      sha256: 644710c91bb0915060bf9940adf273eab0c082313d3c699e2a0095676f417d24
     - path: docs/design/ux/pages/SCR-15-staff-accounts.md
-      sha256: 94a5f1a0457e0841604dc49d4f882f2cdf1e21a4e13476f58ce16f144b7bdf2b
+      sha256: c116a5cf9c0b07b35bb7553830f0f1ee555d0ebf5878cbff87481fba6461fd17
     - path: docs/design/ux/pages/SCR-16-staff-profile.md
       sha256: 573ee15080696041b2f03382236658a5585879712ec47921f8302b609c61e036
     - path: docs/design/ux/pages/SCR-17-system-pages.md
@@ -316,6 +316,264 @@ history:
         sha256: 59bc01bd4272fac131e76d456b3b990baf9d2eef5ec953a7528094f4827473e2
       - path: docs/design/ux/pages/_shared.md
         sha256: 154a1374722450ba5331e6301a51aa7168a30dc58443ad9a219eac54d971b18c
+      - path: docs/design/ux/prototype/base.css
+        sha256: d9fe785597703cd64826aa65745f1b42428018c24aa508eb871bf2afb3fe770b
+      - path: docs/design/ux/prototype/dir-a.css
+        sha256: f64567d499db107662d24f5634ce3fdf96119ea0e886a4beafe970c30c865c6b
+      - path: docs/design/ux/prototype/dir-b.css
+        sha256: 108beb7d4dff6340e9bd1e6302a7b731da1c2d3aecd20f0a7ad27329010dbe2c
+      - path: docs/design/ux/prototype/dir-c.css
+        sha256: 71b1ea9f1c46c61858ba35de66bbe59af880718a1cce33e0a1c5038788b1bb2a
+      - path: docs/design/ux/prototype/directions/a/class.html
+        sha256: ea68d9c097ca96ce96e764e21ad8a9842c41f51d7d8dc1f9ec1446462e42bcb2
+      - path: docs/design/ux/prototype/directions/a/my-bookings.html
+        sha256: 93f636f2fd814626155777ca7b2a2ab855531abec07d49d42c151827ed978bdc
+      - path: docs/design/ux/prototype/directions/a/schedule.html
+        sha256: ee6781878aad603d9a234e114cd6d64bf53ceb6ad779117728432e09b3dea904
+      - path: docs/design/ux/prototype/directions/b/class.html
+        sha256: f0a970bd5b640c5a48a66a094e63522161bb4925d2a85fcba60828d93cb0b15e
+      - path: docs/design/ux/prototype/directions/b/my-bookings.html
+        sha256: 9eae59e933bd70bd136426350beca447ac3b3bd78e3eaecca2972fb11bd069b5
+      - path: docs/design/ux/prototype/directions/b/schedule.html
+        sha256: 6d182ed9082c42aab3f7a290253ef3b2ce17fe9c782598251755d1e79ae61268
+      - path: docs/design/ux/prototype/directions/c/class.html
+        sha256: 824b4ded7580e1d8b186086d9a793aa404c9e3c2f0b870b52932328c66914ea5
+      - path: docs/design/ux/prototype/directions/c/my-bookings.html
+        sha256: 3883c627ef62ed4b5610ea1a1e67c6908049996234602369bada152d963b8cf4
+      - path: docs/design/ux/prototype/directions/c/schedule.html
+        sha256: e1525e64c3af5a0703951eefc9636d6da8a40d8fd5c2aa3ba80b4468ca821c00
+      - path: docs/design/ux/prototype/fonts/archivo/LICENSE
+        sha256: c3c8402eec0e31dc9a76851235b1c02a0bb821488b2db8e35bcc2ab60ca8fc2b
+      - path: docs/design/ux/prototype/fonts/archivo/archivo-latin-400-italic.woff2
+        sha256: aff750193376fa0cc7299242c3847f3c1189a78a23d526bfc205dbfc526a5403
+      - path: docs/design/ux/prototype/fonts/archivo/archivo-latin-400-normal.woff2
+        sha256: 07f9160163da2ec0f6376ef9d27a2bb8163f98019ba798da4baafb154e30056e
+      - path: docs/design/ux/prototype/fonts/archivo/archivo-latin-500-italic.woff2
+        sha256: 1b04809472d012ad761f52cb13bba0ce644c3637728f8d8b15273a7b63d97c24
+      - path: docs/design/ux/prototype/fonts/archivo/archivo-latin-500-normal.woff2
+        sha256: ab74eca5ad115fe4cfec82ba641e5d37e4d92c58dfb1bfc1e464e9039c9d17cf
+      - path: docs/design/ux/prototype/fonts/archivo/archivo-latin-600-italic.woff2
+        sha256: e4b27833506a0782e1d9123e94dc40a3770d2881aa77408d8845be06d5b55701
+      - path: docs/design/ux/prototype/fonts/archivo/archivo-latin-600-normal.woff2
+        sha256: d9e8c29fdd348edde2a4f9aae438e569dd165bbbdebda78495824a2d9aaa67e8
+      - path: docs/design/ux/prototype/fonts/archivo/archivo-latin-700-italic.woff2
+        sha256: 8b6268c2884ad2b89cb947b6823f2218eaad07fcf8dec770ef95c244fdd3273a
+      - path: docs/design/ux/prototype/fonts/archivo/archivo-latin-700-normal.woff2
+        sha256: abada6cd4c92a9a706f6d7ed3189f322ff43dd78b9402c7d1137465b861d2a04
+      - path: docs/design/ux/prototype/fonts/archivo/archivo-latin-800-italic.woff2
+        sha256: 233015a2c744abf1bd7029ed0f192d253b47c234b9db508d73085fe7cf91cd73
+      - path: docs/design/ux/prototype/fonts/archivo/archivo-latin-800-normal.woff2
+        sha256: c26cda2400b374eb1adb6e0973c86f455e2df17ca57c6755eb37d7bde47663fb
+      - path: docs/design/ux/prototype/fonts/archivo/archivo-latin-900-italic.woff2
+        sha256: 0b65e05659690df4729c867697c859bf95a9eb80993c7cebe9056defd425dd17
+      - path: docs/design/ux/prototype/fonts/archivo/archivo-latin-900-normal.woff2
+        sha256: e915040a27c5310623be7ae57b6e4c508e8800206dcc37abe99984510e74a66d
+      - path: docs/design/ux/prototype/fonts/dm-mono/LICENSE
+        sha256: d2766c396a8534cba53340f8af2037749b6a0a1dd3587348c917a70e779d2e32
+      - path: docs/design/ux/prototype/fonts/dm-mono/dm-mono-latin-400-italic.woff2
+        sha256: 350b68680c016cf06d06516eeaebf341979b250cd023b0d35a795e62f6f471fd
+      - path: docs/design/ux/prototype/fonts/dm-mono/dm-mono-latin-400-normal.woff2
+        sha256: e1896b13b2b1bb112fac2f9571bd6c40e118746e77a4511edbf43fbb41bf3e1e
+      - path: docs/design/ux/prototype/fonts/dm-mono/dm-mono-latin-500-italic.woff2
+        sha256: 8646989c2ee61b283a65e97f7c99362c94d12b2b51cbb1d8af75a83d29a8a002
+      - path: docs/design/ux/prototype/fonts/dm-mono/dm-mono-latin-500-normal.woff2
+        sha256: 9964608a849396bd00c4bfd7034afe03486469dcf20b4f6b8cbdfdd310369951
+      - path: docs/design/ux/prototype/fonts/dm-sans/LICENSE
+        sha256: 6fbd040a29c2037a765dfb9f2561e9965b5c95c6dcb5dce516089d63d5f17af7
+      - path: docs/design/ux/prototype/fonts/dm-sans/dm-sans-latin-400-italic.woff2
+        sha256: 5da946c1525e99ad130ac74ad021cb4f85a8be57ee167969ce4573bff1d84f10
+      - path: docs/design/ux/prototype/fonts/dm-sans/dm-sans-latin-400-normal.woff2
+        sha256: 4ab51eb2cd7305d177187908d6397474d4520663f6c6e572feb0a64f4fa80006
+      - path: docs/design/ux/prototype/fonts/dm-sans/dm-sans-latin-500-italic.woff2
+        sha256: a44f40e9bafa2b7c9abd0bccd85305778c48326f5c5bf731d43db6e4993c63a3
+      - path: docs/design/ux/prototype/fonts/dm-sans/dm-sans-latin-500-normal.woff2
+        sha256: 19bf1984956517c35c2bd35b6cdedac12a21d6fcd3596c614ecdfb88b648909d
+      - path: docs/design/ux/prototype/fonts/dm-sans/dm-sans-latin-600-italic.woff2
+        sha256: 3b0ba1ee5d9948eb1d157cb5522998f18956df42d5be23895dad6e6fc1019a83
+      - path: docs/design/ux/prototype/fonts/dm-sans/dm-sans-latin-600-normal.woff2
+        sha256: 6bb2b2645ba5eeaecf56322c543fa3a75b87b927977b9c03b1dabc4205089120
+      - path: docs/design/ux/prototype/fonts/dm-sans/dm-sans-latin-700-italic.woff2
+        sha256: 7f07b05e2297ea9295c9f93a950b00adf085806f4b7196ce7bf241efdea83387
+      - path: docs/design/ux/prototype/fonts/dm-sans/dm-sans-latin-700-normal.woff2
+        sha256: 35c5efa0e5daa52ee5c6500f5be354bf751fb65c4e49e1d6806c6eb5883e8fe9
+      - path: docs/design/ux/prototype/fonts/dm-sans/dm-sans-latin-800-italic.woff2
+        sha256: 0e9ed828b906d9a68e9fffbac8d71caeb71b80eb27b299279b89fcf653d79e14
+      - path: docs/design/ux/prototype/fonts/dm-sans/dm-sans-latin-800-normal.woff2
+        sha256: 094c859b70f10e1e010d293381f5cd032ef9929380e2dca97d12a574c2ef5c0a
+      - path: docs/design/ux/prototype/fonts/dm-sans/dm-sans-latin-900-italic.woff2
+        sha256: 964fa8451a40c62040768b561b200bf1a50d11b776b5f2c4d0b9c4a3f3277d92
+      - path: docs/design/ux/prototype/fonts/dm-sans/dm-sans-latin-900-normal.woff2
+        sha256: d61c2ddffc7ab3a5dc2fe3e1f5eb94d776ca4d0b00ac1eeb7f12344066e1cac9
+      - path: docs/design/ux/prototype/fonts/dm-serif-display/LICENSE
+        sha256: e9d4ced9825bf03a6b634c37fe8ae974f6d1b80fbb0bd3ae9b089987e4dc541b
+      - path: docs/design/ux/prototype/fonts/dm-serif-display/dm-serif-display-latin-400-italic.woff2
+        sha256: ed8b291611e32fa2d2900488dd48fc95faf0957b2ef7ddf1527e8d21dd9cf2df
+      - path: docs/design/ux/prototype/fonts/dm-serif-display/dm-serif-display-latin-400-normal.woff2
+        sha256: fdf61e20fd2c0108e0ea28da4daca0035205b4b7fc031a3974b865b704de160a
+      - path: docs/design/ux/prototype/fonts/fraunces/LICENSE
+        sha256: cd3384cafac6f2bddc3955273958a2e029f97027c8037ac539ef5744a77b579e
+      - path: docs/design/ux/prototype/fonts/fraunces/fraunces-latin-400-italic.woff2
+        sha256: ed2efc3595c8a2a1dbf3bab1a287cf3522c42d59e535356a7d4ab5c374a8ff41
+      - path: docs/design/ux/prototype/fonts/fraunces/fraunces-latin-400-normal.woff2
+        sha256: e558f39453a9c611908be04294b50dea5f21ae6c49b41c6e47f4115e91f90209
+      - path: docs/design/ux/prototype/fonts/fraunces/fraunces-latin-500-italic.woff2
+        sha256: f7bb788a9bd23361b409404dc5416284ead3c969bfa6816c6e3292617f298e44
+      - path: docs/design/ux/prototype/fonts/fraunces/fraunces-latin-500-normal.woff2
+        sha256: 7975c1ef7caf89d0606dd985d35abe31a619c19262cf13f5a05938cc68fb27b2
+      - path: docs/design/ux/prototype/fonts/fraunces/fraunces-latin-600-italic.woff2
+        sha256: 23712db611d0799df860504f0e6626ade20588fab2b8f4882d0e711a330da1b7
+      - path: docs/design/ux/prototype/fonts/fraunces/fraunces-latin-600-normal.woff2
+        sha256: 0464a46b3d2fb1870df9062cea4a24f9c59fbfab59c0bb97d9cae59fe2c97329
+      - path: docs/design/ux/prototype/fonts/fraunces/fraunces-latin-700-italic.woff2
+        sha256: 7dc50bd3be8ae258d8ab4a8fd208745cd2b4f4a1c9fc0bab90d3170124509535
+      - path: docs/design/ux/prototype/fonts/fraunces/fraunces-latin-700-normal.woff2
+        sha256: 08ebf8f161a2f6497a5f278cae80a526858b9e1aee3e21009362032d8f0c16fb
+      - path: docs/design/ux/prototype/fonts/fraunces/fraunces-latin-800-italic.woff2
+        sha256: 554265f5806fcbcd83a551b95a56b7e459c9c4db6730320dca554fdfe8f02e90
+      - path: docs/design/ux/prototype/fonts/fraunces/fraunces-latin-800-normal.woff2
+        sha256: daf58e7501e629454cb9749ba92db31c5fb540f29d25097aafadf09ca60ee9d5
+      - path: docs/design/ux/prototype/fonts/fraunces/fraunces-latin-900-italic.woff2
+        sha256: 46998b6a42b4f1e787937b1a056752796db37c835e47bb3f0f89d8469a6738fd
+      - path: docs/design/ux/prototype/fonts/fraunces/fraunces-latin-900-normal.woff2
+        sha256: 260485eb7d18e5d71b2fce7dd285c3d3737f8c1f5e89079f9e6ee973ad00c66b
+      - path: docs/design/ux/prototype/fonts/instrument-sans/LICENSE
+        sha256: c27a3c53c3beed7f5c26853afa15991478ff7145d3754a36b0382f84e10c0d03
+      - path: docs/design/ux/prototype/fonts/instrument-sans/instrument-sans-latin-400-italic.woff2
+        sha256: b089ac6fca39eb8d49d166db9e33574fb891223cfa5d63b3b3be1668f1cfe28b
+      - path: docs/design/ux/prototype/fonts/instrument-sans/instrument-sans-latin-400-normal.woff2
+        sha256: 9a91efaa3599a6ef01b2f49e9ec670e3a2f39baeef09c73198f1052cf3bb0850
+      - path: docs/design/ux/prototype/fonts/instrument-sans/instrument-sans-latin-500-italic.woff2
+        sha256: 02007805cd77359a5da5c76dda8b8a02e164f5e49d0971a7e17035986b214159
+      - path: docs/design/ux/prototype/fonts/instrument-sans/instrument-sans-latin-500-normal.woff2
+        sha256: 9d3547da16d950d12a677c772a3ff9b69846e60e7dcd1b5efd540993f7286532
+      - path: docs/design/ux/prototype/fonts/instrument-sans/instrument-sans-latin-600-italic.woff2
+        sha256: 9fdebca47cf724170f4b2ade07b1d69e56da8f550ebce8cd3d8a92589694c40a
+      - path: docs/design/ux/prototype/fonts/instrument-sans/instrument-sans-latin-600-normal.woff2
+        sha256: efb770916eda95a0e31d80cccde9651d4e8617010b21220e9f227c4820d675da
+      - path: docs/design/ux/prototype/fonts/instrument-sans/instrument-sans-latin-700-italic.woff2
+        sha256: 77be5291bd5cc2cf5cb1b55b97d9ce9427ece3acb9067942470a19b6a02f4c4c
+      - path: docs/design/ux/prototype/fonts/instrument-sans/instrument-sans-latin-700-normal.woff2
+        sha256: bcf650536cae57403741af193e1e237c245f8929b936f03601279079a64fd699
+      - path: docs/design/ux/prototype/nav.js
+        sha256: dec0e01a2038a4c1a363209af76a48c3ad620e669e46c26d9efb33c6cf718038
+      - path: docs/design/ux/prototype/office.css
+        sha256: 254cca3719ae6ea29aa5ffb2cd4b99ac97181311788c7d92eaceb6c590c856b1
+      - path: docs/design/ux/prototype/office/class-form.html
+        sha256: 3d1d719fe7b74f983faf182b9839cd98d0a296d1dcde4d8281c6e387fe65658f
+      - path: docs/design/ux/prototype/office/class-list.html
+        sha256: 666959926816e44f8fb13b071b73eadb3aa79c4c3c3223ec30eb45d5387120c1
+      - path: docs/design/ux/prototype/office/roster.html
+        sha256: 587299c509f30080e635536a5187e2222a0daff70fa956cc21aa5cabd849ddbb
+      - path: docs/design/ux/prototype/tokens.css
+        sha256: 9385003d316f9d0538260651dfa7c671aba1e8727a565e4ef53209e9d3d0d279
+      - path: docs/design/ux/screenshots/directions__a__class--desktop.png
+        sha256: d0672f1a4445e195967a7c94eb32186089be9a09b27c6ff7ba990b5d7c8cea8a
+      - path: docs/design/ux/screenshots/directions__a__class--mobile.png
+        sha256: cb2c09de4c6b911cdcb5db05dda8563a566c1b95e93a9d8aba1ca416e2e80cc7
+      - path: docs/design/ux/screenshots/directions__a__my-bookings--desktop.png
+        sha256: 438ad33faebfc97c28c181fdce9261e6b29f877098d9de7e161aba47b0713bde
+      - path: docs/design/ux/screenshots/directions__a__my-bookings--mobile.png
+        sha256: 3eff98fd3b01d5dd2ccef9dd95818032af41c67593bf2c4932a1096579bce785
+      - path: docs/design/ux/screenshots/directions__a__schedule--desktop.png
+        sha256: ca184835aa72ddbce104bd123143287edecba71b9f39a653e223967011a94c89
+      - path: docs/design/ux/screenshots/directions__a__schedule--mobile.png
+        sha256: 613b40c7d6ed0d3120ecbc299ec2b5f7436cce8b7474eb05628fb25c589c3e15
+      - path: docs/design/ux/screenshots/directions__b__class--desktop.png
+        sha256: 9086843c1697587e59ac098614fcc3724b0b91cdad5ce85203f1fd7482edff5f
+      - path: docs/design/ux/screenshots/directions__b__class--mobile.png
+        sha256: 28de9b7e89ff2193459284029fffbbb3c0de39110c7528cee7e6f916238693ae
+      - path: docs/design/ux/screenshots/directions__b__my-bookings--desktop.png
+        sha256: 4362acb932558efb711bbd266068ae24dadf557fd66a3c6849937502e958e258
+      - path: docs/design/ux/screenshots/directions__b__my-bookings--mobile.png
+        sha256: 13d6e0a3f4aa36c729276d2c93a9f53e0d8f0ff82699918486d198d5a33aa7a6
+      - path: docs/design/ux/screenshots/directions__b__schedule--desktop.png
+        sha256: 1bbb0921f592d791db4248b0e1195b26c512e424d40caea970aff705c8126c6a
+      - path: docs/design/ux/screenshots/directions__b__schedule--mobile.png
+        sha256: c465d1bb7c361a7ece95a3f5bf437d3c0ddff34645bbd489e23c757a94faa798
+      - path: docs/design/ux/screenshots/directions__c__class--desktop.png
+        sha256: dcab2e939d1e9475ce091e1a3f14bb477698354eb98c6c2f96517dbf0d7fe1d0
+      - path: docs/design/ux/screenshots/directions__c__class--mobile.png
+        sha256: fc49e7ee7ffec655d2706927bc0b03c17fe9a0a50d3982699bf65ba2840a5f0c
+      - path: docs/design/ux/screenshots/directions__c__my-bookings--desktop.png
+        sha256: e81252b963dcf78ae8cf2dd9d2811df667fe014b012dedeaf85e13f6b09f9abd
+      - path: docs/design/ux/screenshots/directions__c__my-bookings--mobile.png
+        sha256: fbd7d9b81a92f7e196c28b9fcb8688d3671c8ed63b5a1bdb1173d65d7689baf8
+      - path: docs/design/ux/screenshots/directions__c__schedule--desktop.png
+        sha256: f8a64150da844e8bdcb9f08ed8dc325df26eb236760cff8581df861df2b28122
+      - path: docs/design/ux/screenshots/directions__c__schedule--mobile.png
+        sha256: a7fa8173da143b05d54c70bec62b68202df21018df0b1cf48c7b7f492a5d02a0
+      - path: docs/design/ux/screenshots/office__class-form--desktop.png
+        sha256: 7d9a447a68fe21a56b7b34dbe5e348c5d184ef8788782289750db66f83a2c313
+      - path: docs/design/ux/screenshots/office__class-form--mobile.png
+        sha256: 3ea879ffd69402c73d6c6f2b6c146c98feabed5dd5769a78e7624ea5637fdc83
+      - path: docs/design/ux/screenshots/office__class-list--desktop.png
+        sha256: 872d1f036d601c06fc570f8e5437c0b10987f4f201e85ed5d52d53955c25a1ba
+      - path: docs/design/ux/screenshots/office__class-list--mobile.png
+        sha256: f31bf051b2fde950d6f3780a957feee398baa601abbf90090571155f51d01382
+      - path: docs/design/ux/screenshots/office__roster--desktop.png
+        sha256: e1d8f51e72e6567f6fc090dce86f8f811d49b227c673586455c4598b33e23f03
+      - path: docs/design/ux/screenshots/office__roster--mobile.png
+        sha256: 88682293d8ca83486b57da5d830ac0f4bb3ba734c68b98bec5cee81325026665
+      - path: docs/design/ux/tokens.md
+        sha256: fdb567d47ee0f00f5ac4d6067ddbc3eb4d4fa4868eadea8b6186d6490e5c8a6d
+    missing_artifacts: []
+  - gate: A2
+    decision: approve
+    notes: "Re-approval after CR-1 (change proposal 1). Direction A unchanged (client choice of 2026-12-21 stands). About 19.9 sessions, inside 16-22; $0."
+    decided_at: "2026-12-23T14:28:20Z"
+    decided_by: human via /factory-approve
+    git_head: 566cd71763673564faac0bb44ff51877dcb484d4
+    artifacts:
+      - path: docs/design/api/openapi.yaml
+        sha256: 0980fe68462d2712fd68151211e818ca60791c34a5a8b70924959f7de30fe817
+      - path: docs/design/architecture.md
+        sha256: 5c2b019d4c82f90429b89e3d9160ef5ba859f158d8069377808e3519ea8e653a
+      - path: docs/design/data-model.md
+        sha256: e98049c0a224bd6cbf992e35315de656ee2d755532f40c567e6da3144b55a1e1
+      - path: docs/design/dev-plan.md
+        sha256: f01ab7ac0e10831bca66b69e2f2a2539c89d2b20f14596c36112e5704f966ccb
+      - path: docs/design/slice-scope.yaml
+        sha256: 5ab06946df2bd90bf413cf7cbed8567e163a0b5c68b660a5c22dea2c7af27147
+      - path: docs/design/ux/brand.md
+        sha256: 0d9d0313f4d323f64f98a594d44f1296f235d42a29c5c508abb500f38d10f117
+      - path: docs/design/ux/navigation.md
+        sha256: 6a682c1dbbd4f751c85ee19dc77051a6db78d81a3169d06fe63bc09890c345d0
+      - path: docs/design/ux/pages/SCR-01-schedule.md
+        sha256: 748c7e3244c902dcb9241e132d217723e85580f03abd82b4e6f30e21488835a5
+      - path: docs/design/ux/pages/SCR-02-class-details.md
+        sha256: 64ad05e44c078def19754f992d412119d313ae80fa2f94e5272e427f5c9e154b
+      - path: docs/design/ux/pages/SCR-03-sign-up.md
+        sha256: d58d0a28b4fb94b3eb79633ce355611578f337e90708a583139a8cce3971b21f
+      - path: docs/design/ux/pages/SCR-04-sign-in.md
+        sha256: b3165c3d33870d6d0524747fa1c2f738aec91133c1669b01e9e82233c10785d2
+      - path: docs/design/ux/pages/SCR-05-confirm-email.md
+        sha256: 4f3575baf40d1a77e8cdfa744b53ccc41e97eaab1ae89f3cd609f1b0d8f37191
+      - path: docs/design/ux/pages/SCR-06-forgot-password.md
+        sha256: fa92e5aed865791a354d0f64e35ee833f79394288bba338a2499b6cf0a67dfe3
+      - path: docs/design/ux/pages/SCR-07-set-password.md
+        sha256: d39d870748e2766d3679977da93be601d6f469f826fc9fc7ea4b426a87b8c124
+      - path: docs/design/ux/pages/SCR-08-my-bookings.md
+        sha256: 69dd8e064c44100b6e1d2d71b2b0c0b13606fda514d4d8f1e682f1de8289f8b2
+      - path: docs/design/ux/pages/SCR-09-my-account.md
+        sha256: 05709db86001828fc2ad726568b927cdfdac5e1d7678b2d0d80a9fc6ffe6eaaa
+      - path: docs/design/ux/pages/SCR-10-legal-page.md
+        sha256: 8972d76b8cde97a432073900710a533a92e28ea4e61ada8ad97f4a2b454bbaec
+      - path: docs/design/ux/pages/SCR-11-classes-back-office.md
+        sha256: 70a5c56e2d477454f98cba5974b3dede27020ac531a21d27c358238a0a55fea9
+      - path: docs/design/ux/pages/SCR-12-class-form.md
+        sha256: 3fea2869c2ee7cccbe41db396df298df3effd0c5d6f1ee2d2c1665f597f2d93d
+      - path: docs/design/ux/pages/SCR-13-class-roster.md
+        sha256: 77ec7bc12ae81030232b6a63cf63dced5bf9fa45cd2ff6a300c0cefa3491fbdd
+      - path: docs/design/ux/pages/SCR-14-book-for-customer-dialog.md
+        sha256: 7e80bbe867b7357ddc7bd2ef1eb9f70916d8a6e2c0f7e6b264d83ee710fdb7f9
+      - path: docs/design/ux/pages/SCR-15-staff-accounts.md
+        sha256: 94a5f1a0457e0841604dc49d4f882f2cdf1e21a4e13476f58ce16f144b7bdf2b
+      - path: docs/design/ux/pages/SCR-16-staff-profile.md
+        sha256: 573ee15080696041b2f03382236658a5585879712ec47921f8302b609c61e036
+      - path: docs/design/ux/pages/SCR-17-system-pages.md
+        sha256: 59bc01bd4272fac131e76d456b3b990baf9d2eef5ec953a7528094f4827473e2
+      - path: docs/design/ux/pages/_shared.md
+        sha256: 7480f738e98ec39f92bee48135ae8d2d4f90912b03e72fa275af027c671193f9
       - path: docs/design/ux/prototype/base.css
         sha256: d9fe785597703cd64826aa65745f1b42428018c24aa508eb871bf2afb3fe770b
       - path: docs/design/ux/prototype/dir-a.css

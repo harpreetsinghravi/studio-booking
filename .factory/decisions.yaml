@@ -262,6 +262,6 @@ decisions:
     reversibility: easy
     impact: high
     predicted_at: "2026-12-23T22:00:35Z"
-    answer: null
-    agree: null
-    resolved_at: null
+    answer: "approve (CR-2, A1, A2)"
+    agree: true
+    resolved_at: "2026-12-23T22:02:36Z"

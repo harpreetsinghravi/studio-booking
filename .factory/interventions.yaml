@@ -92,3 +92,7 @@ interventions:
     phase: building
     category: approval
     summary: "A1 approve: Re-approval after CR-2 (change proposal 2). Stack and hosting unchanged, $0 a month."
+  - at: "2026-12-23T22:02:36Z"
+    phase: building
+    category: approval
+    summary: "A2 approve: Re-approval after CR-2 (change proposal 2). Direction A unchanged (client choice of 2026-12-21 stands). About 21.1 sessions, inside 16-22; $0. New pages not seen as pictures yet: captures are a merge condition."
