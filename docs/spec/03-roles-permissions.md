@@ -4,7 +4,7 @@
 
 Roles (Q-08, answered 2026-12-21):
 - **ROLE-visitor**: anyone not signed in.
-- **ROLE-customer**: an adult with a customer account. An Unconfirmed customer can sign in but can't book or join waitlists (RULE-19).
+- **ROLE-customer**: an adult with a customer account. Someone who has signed up but not yet chosen a password through the emailed link can't sign in (RULE-19).
 - **ROLE-teacher**: studio staff who teach; runs classes, rosters, attendance and bookings for customers.
 - **ROLE-admin**: the studio owner; everything a teacher can do plus staff-account management.
 
@@ -16,7 +16,8 @@ The operator (factory owner) has no in-app role: they set the first admin's emai
 | Class details × view | ✓ | ✓ | ✓ | ✓ | FR-05 |
 | Legal pages × view | ✓ | ✓ | ✓ | ✓ | FR-08 |
 | Customer account × sign up | ✓ | — | — | — | FR-09..11 |
-| Customer account × confirm email / resend link | ✓ (link holder) | own | — | — | FR-12..14 |
+| Customer account × choose the first password by email link | ✓ (link holder) | ✓ (link holder) | ✓ (link holder) | ✓ (link holder) | FR-12 |
+| Customer account × ask for a new link with an old one | ✓ (link holder) | ✓ (link holder) | — | — | FR-13, FR-14 |
 | Session × sign in | ✓ | ✓ (replaces the current session) | ✓ (replaces the current session) | ✓ (replaces the current session) | FR-15..17 |
 | Session × sign out | — | own | own | own | FR-18 |
 | Password × reset by email link | ✓ | ✓ | ✓ | ✓ | FR-20..21 |

@@ -98,10 +98,10 @@ Cross-module foreign keys (documented per modular-design.md §2): `classes.teach
 | role | text | no | `ck_accounts_role` in (`CUSTOMER`,`TEACHER`,`ADMIN`); `trg_accounts_role_kind` forbids changing between CUSTOMER and a staff role | INTERNAL | |
 | status | text | no | `ck_accounts_status`: CUSTOMER → (`UNCONFIRMED`,`ACTIVE`); TEACHER/ADMIN → (`INVITED`,`ACTIVE`,`DEACTIVATED`) | INTERNAL | Warned = ACTIVE with `deletion_due_at` set |
 | name | varchar(100) | no | `ck_accounts_name_length` `char_length(btrim(name)) between 1 and 100` | PII-contact | Kept for deactivated staff (FR-77) |
-| email | text | yes | `uq_accounts_email` unique; `ck_accounts_email_lower` (email = lower(email)); `ck_accounts_email_length` ≤ 254; `ck_accounts_email_presence` (email is null) = (status = 'DEACTIVATED') | PII-contact | Unique across customers and staff (FR-11, FR-76) |
+| email | text | yes | `uq_accounts_email` unique; `ck_accounts_email_lower` (email = lower(email)); `ck_accounts_email_length` ≤ 254; `ck_accounts_email_presence` (email is null) = (status = 'DEACTIVATED') | PII-contact | Unique across customers and staff (FR-11, FR-76). An Unconfirmed row gives way: a sign-up replaces its details; an invitation or a confirmed email change deletes it (ADR-004 point 9) |
 | phone | varchar(20) | yes | `ck_accounts_phone` null or (role = 'CUSTOMER' and phone ~ `'^[0-9 +()-]{7,20}$'`) | PII-contact | Customers only, optional |
-| password_hash | text | yes | `ck_accounts_password_presence`: null only when status in (`INVITED`,`DEACTIVATED`) | SECRET | Delegating encoder, bcrypt `{bcrypt}` prefix (template; NFR-10) |
-| adult_confirmed_at | timestamptz | yes | `ck_accounts_adult` (role = 'CUSTOMER') = (adult_confirmed_at is not null) | PII-behavioural | 18+ checkbox time (FR-09) |
+| password_hash | text | yes | `ck_accounts_password_presence`: null exactly when status in (`UNCONFIRMED`,`INVITED`,`DEACTIVATED`) | SECRET | Delegating encoder, bcrypt `{bcrypt}` prefix (template; NFR-10) |
+| adult_confirmed_at | timestamptz | yes | `ck_accounts_adult` (role = 'CUSTOMER') = (adult_confirmed_at is not null) | PII-behavioural | Time of the 18+ confirmation. While Unconfirmed: the checkbox of the latest sign-up (FR-09, FR-11), and the 7 days of FR-89 count from it. Then the moment the holder set the password through the sign-up link (FR-12), equal to `email_confirmed_at` |
 | email_confirmed_at | timestamptz | yes | `ck_accounts_confirmed` customers: (status = 'ACTIVE') = (email_confirmed_at is not null) | PII-behavioural | Activity (RULE-17) |
 | last_sign_in_at | timestamptz | yes | | PII-behavioural | Activity (RULE-17) |
 | last_booking_at | timestamptz | yes | | PII-behavioural | Latest booking created for the account by anyone (RULE-17, ASSUMPTION-36) |
@@ -109,7 +109,7 @@ Cross-module foreign keys (documented per modular-design.md §2): `classes.teach
 | deletion_due_at | timestamptz | yes | see above | PII-behavioural | warned_at + 30 calendar days (ADR-003) |
 | session_epoch | integer | no | default 0; `ck_accounts_session_epoch` ≥ 0 | INTERNAL | Increment = end all sessions (ADR-004) |
 | deactivated_at | timestamptz | yes | `ck_accounts_deactivated` (status = 'DEACTIVATED') = (deactivated_at is not null) | INTERNAL | |
-| created_at, updated_at, created_by, updated_by, version | audit | | | INTERNAL | `created_at` of a customer = sign-up time (FR-89) |
+| created_at, updated_at, created_by, updated_by, version | audit | | | INTERNAL | `created_at` of a customer = first sign-up |
 
 ### account_tokens (module `accounts`): single-use emailed links (ADR-004)
 | Column | Type | Null | Constraint | PII | Notes |
@@ -121,7 +121,7 @@ Cross-module foreign keys (documented per modular-design.md §2): `classes.teach
 | new_email | text | yes | `ck_account_tokens_new_email` (purpose = 'CHANGE_EMAIL') = (new_email is not null); lower-case; ≤ 254 | PII-contact | FR-24 (Should) |
 | expires_at | timestamptz | no | `ck_account_tokens_expiry` expires_at > created_at | INTERNAL | 24 h / 60 min / 72 h / 24 h, elapsed |
 | consumed_at | timestamptz | yes | `ck_account_tokens_single_end` not (consumed_at is not null and superseded_at is not null) | INTERNAL | |
-| superseded_at | timestamptz | yes | see above | INTERNAL | Set when a newer token of the same purpose is issued (FR-14, ASSUMPTION-21) |
+| superseded_at | timestamptz | yes | see above | INTERNAL | Set when a newer token of the same purpose is issued (FR-14, ASSUMPTION-21); on `CHANGE_EMAIL` also when a password is set or changed (FR-21, FR-25) |
 | audit columns | | | | INTERNAL | |
 
 ### classes (module `classes`; counters maintained by booking triggers)
@@ -278,6 +278,7 @@ Location `backend/src/main/resources/db/migration/`, names `V<yyyyMMddHHmm>__<de
 | 0 | `V…__create_job_runs.sql` | Seeds the three job rows |
 | 0 | `R__accounts_guards.sql` | Role-kind trigger |
 | 1 | `V…__create_classes.sql` | Including the counter and history columns (zero until slice 2) |
+| 2 | `V…__unconfirmed_accounts_have_no_password.sql` | `ck_accounts_password_presence` made exact (CR-2); clears the password of unconfirmed test accounts. X-db-destructive |
 | 2 | `V…__create_bookings.sql` | Without `promoted_from_entry_id` (waitlist not built yet) |
 | 2 | `R__booking_invariants.sql` (v1) | Booking guard and counter triggers |
 | 3 | `V…__create_waitlist_entries.sql` | Plus `waitlist_queue_no_seq` |
@@ -287,12 +288,12 @@ Location `backend/src/main/resources/db/migration/`, names `V<yyyyMMddHHmm>__<de
 | 4 | `V…__create_account_closures.sql` | |
 
 - **Seed data:** fictional only (NFR-27). Ana Ruiz, Ben Okafor, Cara Li, Dan Weiss, Eve Novak, Olu Adeyemi and Mira Chen at `example.com`, phones 555-0100..0199, and the two shared classes from `04-user-stories.md`. They live in `db/seed-local/` and are loaded only by the `local` profile (`spring.flyway.locations` adds it). Tests build their own data. The 10× load-test set (NFR-01) is generated by a script under `perf/`, never by migrations.
-- **Destructive changes:** none planned. Any later DROP or data-losing ALTER needs the human `X-db-destructive` approval and expand → migrate → contract (db-standards).
+- **Destructive changes:** one, `V…__unconfirmed_accounts_have_no_password.sql` (CR-2, only with the owner's X-db-destructive approval). It runs in one step, without expand and contract, because only local test databases exist. Any later DROP or data-losing ALTER needs the human `X-db-destructive` approval and expand → migrate → contract (db-standards).
 
 ## Retention and deletion
 | Data | Where | Kept | Deleted or anonymised by | Source |
 |---|---|---|---|---|
-| Customer identity (name, email, phone, password hash) | `accounts` | While the account exists | Account closure: row deleted (FR-84, ADR-006); inactivity closure 30 days after warning (FR-88); unconfirmed after 7 days (FR-89) | RULE-17..19 |
+| Customer identity (name, email, phone, password hash) | `accounts` | While the account exists | Account closure: row deleted (FR-84, ADR-006); inactivity closure 30 days after warning (FR-88); unconfirmed 7 days after the latest sign-up (FR-89), or at once when its address goes to a staff member or a confirmed email change (FR-24, FR-73, FR-76) | RULE-17..19 |
 | Bookings, waitlist entries, attendance marks with identity | `bookings`, `waitlist_entries`, `attendance_marks` | 24 calendar months after class start | Daily run: `customer_id = NULL` and customer actor ids nulled; counts kept (FR-86) | RULE-17 |
 | The same at account closure | as above | — | Anonymised in the closure transaction (FR-84) | RULE-18 |
 | Staff email and password | `accounts` | Until deactivation | Nulled at deactivation; name kept (FR-77) | Q-09 |

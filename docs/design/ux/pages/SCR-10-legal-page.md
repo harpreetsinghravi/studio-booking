@@ -1,5 +1,5 @@
 # SCR-10 Legal page (privacy, terms of booking, accessibility; also Booking rules and Visit)
-**Pattern:** Content (one layout, three legal pages; the proposed `/booking-rules` and `/visit` reuse it). **Routes:** `/privacy`, `/terms`, `/accessibility`. **Roles:** all. **Stories:** US-07 (AC-07.1, 07.2), US-40 (AC-40.1..40.4). Shell: G1.
+**Pattern:** Content (one layout, three legal pages; the content pages `/booking-rules` and `/visit` reuse it). **Routes:** `/privacy`, `/terms`, `/accessibility`. **Roles:** all. **Stories:** US-07 (AC-07.1, 07.2), US-40 (AC-40.1..40.4). Shell: G1.
 
 ## Wireframe
 ```
@@ -14,7 +14,7 @@ Last updated: {date}   Print this page
 ## Components
 Draft note (info note, first element in `main`, required by AC-07.2), `h1`, summary box, table of contents (`nav aria-label="On this page"`), sections `h2` with ids, retention table (real `<table>` with caption), "Print this page" button, last-updated line. Measure 66 ch; body 17 px.
 ## Content structure (copy lives in content inventory C-14..C-16)
-- **Privacy (AC-40.1/40.2):** who we are and contact; what we collect, why, legal basis, how long; who receives it (hosting, email processors); no selling, sharing or tracking; cookies (strictly necessary only); your rights and how to use them (link to My account for download and close); Do Not Track; changes; adults only; effective date. Retention table: bookings, waitlist and attendance 24 months then anonymised; unconfirmed accounts 7 days; inactivity 24 months with a 30-day warning; logs, email records, backups 30 days.
+- **Privacy (AC-40.1/40.2):** who we are and contact; what we collect, why, legal basis, how long; who receives it (hosting, email processors); no selling, sharing or tracking; cookies (strictly necessary only); your rights and how to use them (link to My account for download and close); Do Not Track; changes; adults only; effective date. Retention table: bookings, waitlist and attendance 24 months then anonymised; unconfirmed accounts 7 days after the latest sign-up; inactivity 24 months with a 30-day warning; logs, email records, backups 30 days. Until the daily run works (4b), it says that automatic deletion isn't switched on yet and starts before the site opens to real customers (AC-40.2).
 - **Terms of booking (AC-40.3):** booking is free, price paid at the studio; one seat per customer per class; cancel online until 24 hours before with a **worked example** ("Pinch pots, Sat 16 Jan 10:00 AM EST: cancel online until Fri 15 Jan 10:00 AM EST. After that, call the studio."); late cancellation by phone, no fee or no-show charge; waitlist closes 2 hours before the start; if the studio cancels a class; no cooling-off period; no "void where prohibited" wording.
 - **Accessibility statement (AC-40.4):** WCAG 2.2 AA, date of last test, known limitations, "Email hello@example.com or call (212) 555-0147. We reply within 5 business days."
 - **Booking rules (C-08):** how to book, the cancel-by rule with the DST example in words, waitlist and automatic seats, arriving late, what to bring.

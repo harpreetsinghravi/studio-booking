@@ -23,6 +23,8 @@ The contract is frozen at A2; settle these when it is next changed.
 
 **Change proposal 1 (2026-12-22):** an item marked "in change proposal 1, awaiting re-approval" is settled by the edits on the branch `design/change-proposal-1`. They take effect when CR-1, A1 and A2 are recorded; code still to be written is placed in dev-plan.md.
 
+**Change proposal 2 (2026-12-23):** an item marked "in change proposal 2, awaiting approval" is settled by the edits on the branch `design/change-proposal-2`. They take effect when CR-2, A1 and A2 are recorded (the database change also needs X-db-destructive). The open findings of the 2a review are sorted in dev-plan.md §6, "2a-fix".
+
 | ID | Source | Issue | Proposed change |
 |---|---|---|---|
 | OI-C1 | ADR-007 reservation | `login` 429 is described as per-IP limits only; it is also answered (`Retry-After: 1`) when a sign-in waits 10 s for one of the address's five places | Extend the description of the 429 response. **Approved with change proposal 1 (2026-12-23)** (K1) |
@@ -42,7 +44,7 @@ The contract is frozen at A2; settle these when it is next changed.
 | OI-B1 | SpotBugs | `backend/spotbugs-exclude.xml` excludes `UWF_UNWRITTEN_FIELD` for `Account.deactivatedAt` because nothing in Java writes it yet | Remove the exclusion when deactivation writes the field, and check SpotBugs passes | 0b (done in 0b) |
 | OI-B2 | QA F-05, code review | A session changed in another tab is noticed only when a call is refused | Re-read the session when the tab regains focus | 2a/2b |
 | OI-B3 | QA Q3-N05 (F-38) | Long set-password heading words overflow at 320 px with 200% text | Let headings wrap inside words when they must (`overflow-wrap`) | 0b (done in 0b) |
-| OI-B4 | Product owner, NFR-18 | No person has checked the app with a screen reader | Owner's decision (2026-12-23, factory ADR-014): no person does this. A tool drives a real screen reader: NVDA with Chromium on a hosted Windows machine (`screen-reader/`, run on every pull request that changes the pages). VoiceOver was tried three times and never ran: no hosted Mac was free. "Manual VoiceOver" in NFR-18, SRS and architecture §NFR changes to that wording at the next re-approval. Known limits: no VoiceOver, no screen reader user | before M3 |
+| OI-B4 | Product owner, NFR-18 | No person has checked the app with a screen reader | Owner's decision (2026-12-23, factory ADR-014): no person does this. A tool drives a real screen reader: NVDA with Chromium on a hosted Windows machine (`screen-reader/`, run on every pull request that changes the pages). VoiceOver was tried three times and never ran: no hosted Mac was free. The wording of NFR-18, SRS and architecture §10 follows: **in change proposal 2, awaiting approval** (D3). Known limits: no VoiceOver, no screen reader user | before M3 |
 | OI-B5 | Product owner | Reviews ran in Chromium only | Nightly run covers Firefox, WebKit and the mobile project; run it by hand once per slice until then | slice 0 |
 | OI-B6 | Product owner | AC-01.2 and AC-01.4 restarts are simulated in integration tests | Restart the real stack once with an Active admin | 0b (done in 0b) |
 | OI-B7 | Backend 0b | A password reset does not lift a 15-minute sign-in lock (FR-17 as written) | Owner to decide whether a completed reset should lift it; no change until then. **Approved with change proposal 1 (2026-12-23)** (D2: yes; code in 1a-fix, AC-06.7 accepted with a customer in 2a). **Built in 1a-fix**; AC-06.7 with a customer stays in 2a **Sign-in page built in 1a-fix** (form and submit stay enabled during a lock; the message offers the reset). | 1a-fix, 2a |
@@ -60,7 +62,7 @@ The contract is frozen at A2; settle these when it is next changed.
 | OI-B19 | Product owner 1a | The refusal dialog names the person in full ("Mira Chen teaches 1 upcoming class"), AC-04.3 says "Mira teaches ..." | Keep the full name (two people can share a first name); adjust the AC's wording with change proposal 1. **Approved with change proposal 1 (2026-12-23)**. The server's own message still uses the first name. **Server message uses the full name since 1a-fix** | 1a-fix |
 | OI-B20 | Product owner 1a | Two classes with the same time, title and teacher, or overlapping classes of one teacher, are allowed; no requirement forbids them | Accepted for the pilot; ask the studio owner at the M3 demo | M3 |
 | OI-B21 | Product owner 1a | The performance gate had not run since 0a. After 1a it passed with the short k6 profile only (`gate-perf-20261223T043609Z.md`); the pages and the class list have changed since | Full load profile on the 1b build, with the staff class list in the script | 1b, before the pull request is merged |
-| OI-B22 | Product owner 1a | The schedule's intro says "Small groups of up to eight"; a class can have up to 30 seats | Studio owner approves or changes the sentence with C-05 and C-07 | M3 |
+| OI-B22 | Product owner 1a | The schedule's intro says "Small groups of up to eight"; a class can have up to 30 seats | **In change proposal 2, awaiting approval** (D5: "Small groups at the wheel"; page text and baselines in 2a-fix) | 2a-fix |
 
 ## Copy and spec changes worth making (recorded 2026-12-22, increment 0b fix round, frontend)
 
@@ -113,15 +115,15 @@ The page specs are frozen at A2; the build shows the wording below until they ar
 
 | ID | Question | Default applied |
 |---|---|---|
-| OI-F1 | SCR-11's question (called OI-7 there): "Upcoming" and "Last 30 days" as two tabs? | Yes |
-| OI-F2 | Q-UX-3: a "Visit" page | Yes, in the SCR-10 layout, sample content from `docs/content/` |
-| OI-F3 | Q-UX-4: a "Booking rules" page | Yes, in the SCR-10 layout |
+| OI-F1 | SCR-11's question (called OI-7 there): "Upcoming" and "Last 30 days" as two tabs? | Yes. **In change proposal 2, awaiting approval** (D6) |
+| OI-F2 | Q-UX-3: a "Visit" page | Yes, in the SCR-10 layout, sample content from `docs/content/`. **In change proposal 2, awaiting approval** (D6) |
+| OI-F3 | Q-UX-4: a "Booking rules" page | Yes, in the SCR-10 layout. **In change proposal 2, awaiting approval** (D6) |
 
 ## Recorded in the 1b review
 
 | ID | Source | Issue | Proposed change |
 |---|---|---|---|
-| OI-G1 | Design D-3, SCR-11 | The class list has no search, teacher or status filter, sort or price: `listStaffClasses` has no such parameters and `StaffClassListItem` no price. "See classes" from the deactivate refusal opens the whole list | Contract change, teacher filter first, then status and price; with the next contract change (2c touches the staff area). For the owner at the next approval |
+| OI-G1 | Design D-3, SCR-11 | The class list has no search, teacher or status filter, sort or price: `listStaffClasses` has no such parameters and `StaffClassListItem` no price. "See classes" from the deactivate refusal opens the whole list | Contract change, teacher filter first, then status and price; with the next contract change (2c touches the staff area). **In change proposal 2, awaiting approval** (D2: teacher filter and price in 2c; search, status filter and sorting dropped) |
 | OI-G2 | Design D-1, SCR-01, SCR-02, DI-07 | Until booking opens the schedule and the class page say "Online booking isn't open yet" and the heading reads "Pick a class", unlike the approved texts | **Temporary.** 2b restores the approved texts and removes "isn't open yet" everywhere, with new baselines |
 | OI-G3 | Design N-5 | At 320x256 with 200% text the focused field is visible, but the half-scrolled top bar can still cut off its label | Scroll margin on the form fields, with the next change to the back-office shell |
 | OI-G4 | Design round 2, SCR-12 | The time-lock notice says "cancel the class", which staff can't do between 2b (bookings lock the time) and 3b (cancelling) | 2b: word it for what staff can do then |

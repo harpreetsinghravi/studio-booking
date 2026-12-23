@@ -108,5 +108,5 @@ Method: I read my own HTML and CSS against each item; I could not run a browser 
 ## 9. Open UX questions (recommended defaults)
 - **Q-UX-1** Which direction? Default: **A**. 
 - **Q-UX-2** Studio name and address are placeholders ("Fig Street Pottery"). Default: keep as the fictional pilot identity.
-- **Q-UX-3** Should the public site have a "Visit" page (hours, access, directions, C-07)? Default: yes, one static page not in 06-screens.md, added to the nav as a content page using the SCR-10 layout (flagged in navigation.md; needs spec-owner approval because it is not in the screen list).
-- **Q-UX-4** Booking rules / FAQ page (C-08) likewise. Default: yes, same layout as SCR-10.
+- **Q-UX-3** Should the public site have a "Visit" page (hours, access, directions, C-07)? Default: yes, one static page not in 06-screens.md, added to the nav as a content page using the SCR-10 layout (flagged in navigation.md; needs spec-owner approval because it is not in the screen list). **Answered: yes (change proposal 2).**
+- **Q-UX-4** Booking rules / FAQ page (C-08) likewise. Default: yes, same layout as SCR-10. **Answered: yes (change proposal 2).**

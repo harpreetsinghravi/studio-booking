@@ -39,6 +39,10 @@ AC-01.3  Given the first admin's set-password link was sent 72 hours and 1 minut
 AC-01.4  Given the first admin is still Invited and their link has expired
          When the app restarts
          Then a new set-password link is sent to owner@example.com and still only one admin account exists
+AC-01.5  Given no Active admin exists, and someone signed up as a customer with owner@example.com and never used the link
+         When the app starts
+         Then an Invited admin for owner@example.com exists and receives a set-password link valid for 72 hours
+         And the customer sign-up is gone and its link no longer works
 ```
 
 ## US-02 [Must] As ROLE-teacher or ROLE-admin, I want to sign in to and out of the back office, so that only studio staff manage classes. Traces: FR-15, FR-16, FR-17, FR-18, FR-81, NFR-12
@@ -89,7 +93,7 @@ AC-03.2  Given Mira has an unexpired set-password link
 AC-03.3  Given Mira has an unexpired set-password link
          When she sets the password "password1234567"
          Then it is refused because it is a common password
-AC-03.4  Given Ana has a customer account with ana@example.com
+AC-03.4  Given Ana has an Active customer account with ana@example.com
          When Olu creates a staff account for ANA@example.com
          Then it is refused with "This email address is already in use"
 AC-03.5  Given Olu is creating a staff account
@@ -101,6 +105,11 @@ AC-03.6  Given Mira is signed in as teacher
 AC-03.7  Given Olu is the only staff member
          When he opens the staff list
          Then it lists only Olu and offers "Invite a staff member"
+AC-03.8  Given someone signed up as a customer with mira@example.com and has not used the link
+         When Olu creates a staff account for mira@example.com
+         Then the account appears in the staff list with status Invited and Mira receives a set-password email valid for 72 hours
+         And the customer sign-up is gone and its link no longer works
+         But if a password was set through that link before the invitation is stored, the invitation is refused as in AC-03.4
 ```
 
 ## US-04 [Must] As ROLE-admin, I want to deactivate a staff account, so that people who leave lose access. Traces: FR-77, FR-78, RULE-20, Q-08, Q-09
@@ -360,49 +369,70 @@ AC-14.3  Given "Pinch pots" has never had a booking or waitlist entry and Ana is
 
 ## Slice 2: booking and cancellation
 
-## US-15 [Must] As ROLE-visitor, I want to sign up for a customer account, so that I can book classes. Traces: FR-09, FR-10, FR-11, FR-22, RULE-19, NFR-23, ASSUMPTION-01, ASSUMPTION-03
+## US-15 [Must] As ROLE-visitor, I want to sign up for a customer account, so that I can book classes. Traces: FR-09, FR-10, FR-11, FR-14, RULE-19, NFR-12, NFR-23, ASSUMPTION-01, ASSUMPTION-03
 
 **Rules → examples**
-- Name, email, password (15–64), optional phone, 18+ confirmation; account starts Unconfirmed; duplicate email refused.
-  - Eve signs up → Unconfirmed, confirmation email sent.
+- Name, email, optional phone, 18+ confirmation; account starts Unconfirmed, without a password; the address of a confirmed account is refused; signing up again with an unconfirmed address replaces the first sign-up.
+  - Eve signs up → Unconfirmed, email with a link to choose a password.
 
 **Acceptance criteria**
 ```gherkin
 AC-15.1  Given no account exists for eve@example.com
-         When Eve signs up with name "Eve Novak", eve@example.com, a valid 16-character password, no phone, and confirms she is 18 or older
-         Then her account exists with status Unconfirmed
-         And she receives an email-confirmation link valid for 24 hours
+         When Eve signs up with name "Eve Novak", eve@example.com, no phone, and confirms she is 18 or older
+         Then her account exists with status Unconfirmed and has no password
+         And she receives a link, valid for 24 hours, to choose one
 AC-15.2  Given a visitor is signing up
          When they submit without the 18+ confirmation
          Then no account is created and the confirmation shows "You must be 18 or older to book classes"
 AC-15.3  Given a visitor is signing up
-         When they enter "eve@example" as email, a 14-character password and phone "abc"
+         When they enter no name, "eve@example" as email and phone "abc"
          Then no account is created and each of the three fields shows its error
-AC-15.4  Given Ana has an account with ana@example.com
+AC-15.4  Given Ana has an Active account with ana@example.com
          When a visitor signs up with Ana@Example.com
          Then no account is created and they see "An account with this email already exists. Sign in or reset your password."
 AC-15.5  Given a visitor opens sign-up
          When they read the form
          Then a link to the privacy notice and the terms of booking is shown before the submit button
+AC-15.6  Given someone signed up with eve@example.com at 10:00:00 and never used the link
+         When Eve signs up with the same address
+         Then she sees the same result as for a new sign-up and one account exists, with the details she entered
+         And she receives a new link and the earlier link no longer works
+         When 5 confirmation emails have gone to eve@example.com since 10:00:00 and someone signs up with it at 10:59:59
+         Then they see the same result, but nothing is stored or sent and the last link still works
+         But the same sign-up at 11:00:00 is stored and a new link is sent
+         And sign-ups with eve+1@example.com to eve+5@example.com never stop a sign-up with eve@example.com
 ```
 
-## US-16 [Must] As ROLE-customer, I want to confirm my email address, so that I can book and receive messages about my bookings. Traces: FR-12, FR-13, FR-14, RULE-19
+## US-16 [Must] As ROLE-customer, I want to confirm my email address, so that I can book and receive messages about my bookings. Traces: FR-12, FR-13, FR-14, FR-16, FR-17, FR-20, FR-22, RULE-19, NFR-23
 
 **Acceptance criteria**
 ```gherkin
 AC-16.1  Given Eve's confirmation link was sent 23 hours and 59 minutes ago
          When she opens it
-         Then her account is Active and she is told she can now book
+         Then the page says before the button "By setting a password you confirm that you are 18 or older, agree to the Terms of booking and have read the Privacy notice.", with links to both
+         When she chooses a valid password
+         Then her account is Active, that moment is stored as her 18+ confirmation, and she is told that her account is ready
+         And she can sign in with that password
 AC-16.2  Given Eve's confirmation link was sent 24 hours and 1 minute ago
          When she opens it
          Then her account stays Unconfirmed and she is offered a new link
-AC-16.3  Given Eve requested a second confirmation email
+AC-16.3  Given Eve asked for a second confirmation email
          When she opens the first link
-         Then she is told the link no longer works
-         And the second link confirms her account
-AC-16.4  Given Eve has already confirmed her account
+         Then she is told the link has been replaced
+         And the second link lets her choose a password
+AC-16.4  Given Eve has already chosen a password through her link
          When she opens the same link again
-         Then she is told her email is already confirmed
+         Then she is told that her account is ready and offered to sign in
+AC-16.5  Given a stranger signed up with ana@example.com, for which no account existed
+         When the link is opened, by Ana or by a mail scanner, and no password is set
+         Then the account stays Unconfirmed
+         And every sign-in for ana@example.com is refused, with "Email or password is incorrect" until FR-17 locks the address
+         When Ana then chooses a password through the link
+         Then only that password signs in
+AC-16.6  Given Eve signed up and has not used her link
+         When she asks for a password reset for eve@example.com
+         Then she sees the same message as in AC-06.1
+         And she receives a new link, valid for 24 hours, to choose her password
 ```
 
 ## US-17 [Must] As ROLE-customer, I want to sign in and out and come back to the class I was looking at, so that booking takes as few steps as possible. Traces: FR-15, FR-16, FR-18, FR-19
@@ -436,9 +466,10 @@ AC-18.1  Given it is Mon 4 Jan 2027, Ana is signed in and "Pinch pots" has 6 sea
 AC-18.2  Given Ana holds a Confirmed booking for "Pinch pots"
          When she books "Pinch pots" again
          Then it is refused with "You're already booked for this class" and seats left is unchanged
-AC-18.3  Given Eve is signed in with an Unconfirmed account
-         When she books "Pinch pots"
-         Then it is refused with "Confirm your email address to book" and an option to resend the link
+AC-18.3  Given Eve signed up and has not used her link
+         When she chooses to book "Pinch pots"
+         Then she is asked to sign in, and the page says "Just signed up? Use the link in our email to choose a password."
+         And she can ask for a new link there, and holds no booking for "Pinch pots"
 AC-18.4  Given it is Fri 15 Jan 2027 11:00 and "Pinch pots" has a free seat
          When Ana starts booking "Pinch pots"
          Then before confirming she is told "This class starts in less than 24 hours, so this booking can't be cancelled online"
@@ -586,7 +617,8 @@ AC-40.1  Given a visitor opens the privacy notice
          And it shows its effective date
 AC-40.2  Given a visitor opens the privacy notice
          When they read the retention section
-         Then it gives 24 months for booking, waitlist and attendance records, 7 days for unconfirmed accounts, deletion after 24 months without sign-in or booking following a 30-day warning, 30 days for logs, email records and backups
+         Then it gives 24 months for booking, waitlist and attendance records, 7 days after the latest sign-up for unconfirmed accounts, deletion after 24 months without sign-in or booking following a 30-day warning, 30 days for logs, email records and backups
+         And while automatic deletion is not switched on, it says so and that it starts before the site opens to real customers
 AC-40.3  Given a visitor opens the terms of booking
          When they read them
          Then they state that booking online costs nothing and the price is paid at the studio, one seat per customer per class, cancel online until 24 hours before the start with a worked example, later cancellations by phoning the studio, no fee for late cancellation or no-show, the waitlist closing 2 hours before the start, what happens when the studio cancels a class, and that no separate cooling-off period applies
@@ -628,7 +660,7 @@ AC-24.6  Given Ana is signed in as a customer
          Then access is refused
 ```
 
-## US-26 [Must] As ROLE-customer, I want to join the waitlist of a full class, so that I can get a seat if one frees up. Traces: FR-03, FR-40, FR-41, FR-42, RULE-06, RULE-08, Q-05
+## US-26 [Must] As ROLE-customer, I want to join the waitlist of a full class, so that I can get a seat if one frees up. Traces: FR-03, FR-30, FR-40, FR-41, FR-42, RULE-06, RULE-08, Q-05
 
 **Rules → examples**
 - RULE-06 only when full and before the cut-off; order by join time.
@@ -654,9 +686,9 @@ AC-26.5  Given "Pinch pots" is full and it is Sat 16 Jan 2027 08:00:00
 AC-26.6  Given Ana holds a Waiting entry for "Pinch pots"
          When she asks to join again
          Then it is refused with "You're already on the waitlist for this class"
-AC-26.7  Given Eve is signed in with an Unconfirmed account and "Pinch pots" is full
+AC-26.7  Given Eve signed up and has not used her link, and "Pinch pots" is full
          When she asks to join its waitlist
-         Then it is refused with "Confirm your email address to join the waitlist"
+         Then she is asked to sign in, as in AC-18.3, and holds no Waiting entry for "Pinch pots"
 AC-26.8  Given Ana is signed in as a customer and "Pinch pots" is full
          When she submits a waitlist join naming Ben as the customer
          Then it is refused and Ben holds no Waiting entry for "Pinch pots"
@@ -847,7 +879,7 @@ AC-25.3  Given Ben is signed in
          Then he gets "Not found" and Ana's details are unchanged
 ```
 
-## US-34 [Should] As ROLE-customer, I want to change my email address, so that studio messages reach my current inbox. Traces: FR-24
+## US-34 [Should] As ROLE-customer, I want to change my email address, so that studio messages reach my current inbox. Traces: FR-24, FR-21, FR-25
 
 **Acceptance criteria**
 ```gherkin
@@ -857,12 +889,21 @@ AC-34.1  Given Ana is signed in
 AC-34.2  Given Ana opens that confirmation link within 24 hours
          When the link is used
          Then she signs in with ana.ruiz@example.com from then on
-AC-34.3  Given Ben has ben@example.com
+AC-34.3  Given Ben has an Active account with ben@example.com
          When Ana changes her email to ben@example.com
          Then it is refused with "This email address is already in use"
 AC-34.4  Given Ben is signed in
          When he submits an email change for Ana's account
          Then he gets "Not found", Ana's email is unchanged and no confirmation link is sent
+AC-34.5  Given Ana asked to change her email to ana.ruiz@example.com less than 24 hours ago and has not confirmed it
+         When her password is set through a reset link, or changed while she is signed in
+         Then the email-change link no longer works and her address is still ana@example.com
+AC-34.6  Given someone signed up as a customer with ana.ruiz@example.com and has not used the link
+         When Ana changes her email to ana.ruiz@example.com
+         Then a confirmation link is sent to that address and the other sign-up stays until Ana confirms
+         When she confirms the change
+         Then the address is Ana's, and the other sign-up is gone and its link no longer works
+         But if a password was set through the sign-up link first, her confirmation is refused with "This email address is already in use" and she keeps ana@example.com
 ```
 
 ## US-35 [Should] As ROLE-customer or staff member, I want to change my password, so that I can replace a weak or shared one. Traces: FR-25, FR-22
@@ -956,7 +997,7 @@ AC-39.2  Given Ana was warned on Mon 1 Jan 2029 and has had no activity since
 AC-39.3  Given Ana was warned on Mon 1 Jan 2029 and signed in on Fri 5 Jan 2029
          When the daily run happens on Wed 31 Jan 2029
          Then her account stays Active
-AC-39.4  Given Eve signed up on Mon 4 Jan 2027 and never confirmed her email
+AC-39.4  Given Eve last signed up on Mon 4 Jan 2027 and never used her link
          When the daily run happens on Mon 11 Jan 2027
          Then Eve's account no longer exists
 AC-39.5  Given Ana was warned on Mon 1 Jan 2029 and has not signed in since
