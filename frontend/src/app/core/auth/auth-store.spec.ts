@@ -25,6 +25,11 @@ describe('AuthStore', () => {
     backend.expectOne(path(url)).flush(body, { status, statusText: 'x' });
   }
 
+  async function loseAnswer(url: string) {
+    await new Promise((resolve) => setTimeout(resolve));
+    backend.expectOne(path(url)).error(new ProgressEvent('error')); // status 0
+  }
+
   it('restores an existing session at start-up', async () => {
     const init = store.init();
     await respond('/api/v1/auth/csrf', null, 204);
@@ -95,9 +100,10 @@ describe('AuthStore', () => {
       expect(store.isAuthenticated()).toBe(false);
     });
 
-    it('is signed in when the session turns out to be open for that address', async () => {
+    it.each(['busy', 'lost'])('is signed in when the session is open for that address (answer: %s)', async (answer) => {
       const done = attempt();
-      await respond('/api/v1/auth/login', busy, 503);
+      if (answer === 'lost') await loseAnswer('/api/v1/auth/login');
+      else await respond('/api/v1/auth/login', busy, 503);
       await respond('/api/v1/auth/me', admin);
       await respond('/api/v1/auth/csrf', null, 204);
       expect(await done).toBe('signed in');
