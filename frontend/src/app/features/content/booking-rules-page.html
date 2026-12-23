@@ -1,5 +1,5 @@
 <app-content-page heading="Booking rules" path="/booking-rules" [sections]="sections">
-  <p><strong>Online booking isn’t open yet.</strong> This is how it will work.</p>
+  <p contentLead class="lead"><strong>Online booking isn’t open yet.</strong> This is how it will work.</p>
 
   <section>
     <h2 id="book" tabindex="-1">How to book</h2>
@@ -16,8 +16,8 @@
       that is Fri 15 Jan 2027 at 10:00 AM EST.
     </p>
     <p>
-      24 hours means 24 real hours. In the weeks when the clocks change, the latest time to cancel shows one hour
-      earlier or later on the clock than the class starts.
+      24 hours means 24 real hours. If the clocks change during those 24 hours, the latest time to cancel is an hour
+      earlier or later on the clock than the class’s start time.
     </p>
     @if (studio.details(); as details) {
       <p>

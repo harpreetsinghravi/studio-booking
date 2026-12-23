@@ -116,3 +116,10 @@ The page specs are frozen at A2; the build shows the wording below until they ar
 | OI-F1 | SCR-11's question (called OI-7 there): "Upcoming" and "Last 30 days" as two tabs? | Yes |
 | OI-F2 | Q-UX-3: a "Visit" page | Yes, in the SCR-10 layout, sample content from `docs/content/` |
 | OI-F3 | Q-UX-4: a "Booking rules" page | Yes, in the SCR-10 layout |
+
+## Recorded in the 1b review
+
+| ID | Source | Issue | Proposed change |
+|---|---|---|---|
+| OI-G1 | Design D-3, SCR-11 | The class list has no search, teacher or status filter, sort or price: `listStaffClasses` has no such parameters and `StaffClassListItem` no price. "See classes" from the deactivate refusal opens the whole list | Contract change, teacher filter first, then status and price; with the next contract change (2c touches the staff area). For the owner at the next approval |
+| OI-G2 | Design D-1, SCR-01, SCR-02, DI-07 | Until booking opens the schedule and the class page say "Online booking isn't open yet" and the heading reads "Pick a class", unlike the approved texts | **Temporary.** 2b restores the approved texts and removes "isn't open yet" everywhere, with new baselines |

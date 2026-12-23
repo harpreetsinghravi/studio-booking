@@ -85,6 +85,13 @@
           }
         </dl>
 
+        <!-- Until booking opens (2b). Above the cancellation rule, whose AC-10.1 wording stays. -->
+        <p class="not-open">
+          <strong>Online booking isn’t open yet.</strong>
+          @if (v.bookable) {
+            The cancellation rule below applies once it opens.
+          }
+        </p>
         @if (v.full && !v.closed) {
           <p class="note">This class is full.</p>
           <p class="more"><a routerLink="/">See other classes</a></p>

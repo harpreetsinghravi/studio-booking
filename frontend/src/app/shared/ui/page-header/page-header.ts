@@ -28,6 +28,11 @@ import { Component, input } from '@angular/core';
       gap: var(--space-4);
       margin-bottom: var(--space-5);
     }
+    // A title typed by staff, or a sentence naming one, never widens the page (WCAG 1.4.10).
+    .heading {
+      min-width: 0;
+      overflow-wrap: anywhere;
+    }
     .title {
       margin: 0;
       font: 600 1.75rem/1.2 var(--font-display);

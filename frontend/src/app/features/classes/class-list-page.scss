@@ -30,6 +30,18 @@
   }
 }
 
+.outcome {
+  margin: 0 0 var(--space-4);
+  padding: var(--space-3) var(--space-4);
+  border-left: 6px solid var(--c-focus);
+  background: var(--mat-sys-surface-container);
+  overflow-wrap: anywhere;
+  &:focus-visible {
+    outline: var(--focus-width) solid var(--c-focus);
+    outline-offset: 2px;
+  }
+}
+
 .scroll {
   position: relative; // keeps the hidden texts of the table inside what scrolls
   overflow-x: auto;

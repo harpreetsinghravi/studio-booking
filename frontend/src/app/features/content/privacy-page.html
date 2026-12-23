@@ -32,18 +32,28 @@
       </thead>
       <tbody role="rowgroup">
         <tr role="row">
-          <th role="rowheader" scope="row">Server logs of visits: the network (IP) address, time, page and browser</th>
+          <th role="rowheader" scope="row">
+            Server logs of visits: the network (IP) address, time, page, the page that linked here and browser
+          </th>
           <td role="cell" data-label="Why">To run the site, keep it secure and find faults</td>
           <td role="cell" data-label="How long">No limit is applied automatically yet</td>
         </tr>
         <tr role="row">
           <th role="rowheader" scope="row">
-            Staff accounts: name, email address, role and a one-way hash of the password
+            Staff accounts: name, email address, role, a one-way hash of the password and the time of the last sign-in
           </th>
           <td role="cell" data-label="Why">So that studio staff can sign in and run classes</td>
           <td role="cell" data-label="How long">
             Until the account is deactivated, when the email address and password are erased. The name stays on past
-            classes. Emails already sent may still be on record with the address.
+            classes, and the time of the last sign-in stays with it. Emails already sent may still be on record with the
+            address.
+          </td>
+        </tr>
+        <tr role="row">
+          <th role="rowheader" scope="row">A record of which staff member made or changed a class or an account</th>
+          <td role="cell" data-label="Why">To run classes, keep the site secure and find faults</td>
+          <td role="cell" data-label="How long">
+            For as long as the class or account is kept, also after the staff member is deactivated
           </td>
         </tr>
         <tr role="row">

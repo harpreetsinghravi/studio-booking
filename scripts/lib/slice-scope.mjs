@@ -85,20 +85,51 @@ export function parseScope(text) {
   return { increments, errors };
 }
 
-/** Stories file → { criteria: Map(AC → {story, text}), priorities: Map(US → priority), storyIds }. */
+// A criterion is defined by a line that starts with its id, after any list, checkbox, table, heading, quote or emphasis
+// marks, "Scenario:" or a story cell. A mention inside a sentence is not a criterion (PD-25).
+const AC_LINE =
+  /^(?:\s|[>*`#_+|-]|\[[ xX]\]|\[(?=AC-)|\d+[.)]\s|Scenario(?: Outline)?:|US-\d+\s*\|)*(AC-(\d+)\.\d+)(?![A-Za-z0-9]|\.\d)\s*(.*)/;
+const AC_ID = /AC-\d+\.\d+/g;
+
+/** Stories file → { criteria: Map(AC → {story, text}), priorities: Map(US → priority), mentioned: Set(AC) }. */
 export function parseStories(text) {
   const criteria = new Map();
   const priorities = new Map();
   for (const line of text.split('\n')) {
     const story = line.match(/\b(US-\d+)\s*\[(Must|Should|Could|Won't)\]/i);
     if (story) priorities.set(story[1], story[2]);
-    // Only at the start of a line (after list, table or emphasis marks): a mention inside a sentence is not a criterion (PD-25).
-    const ac = line.match(/^[\s|>*`#-]*(AC-(\d+)\.\d+)\b\s*(.*)/);
+    const ac = line.match(AC_LINE);
     if (ac && !criteria.has(ac[1]))
-      criteria.set(ac[1], { story: `US-${ac[2]}`, text: ac[3].replace(/[|*`]/g, '').trim().slice(0, 90) });
+      criteria.set(ac[1], {
+        story: `US-${ac[2]}`,
+        text: ac[3]
+          .replace(/[|*`]/g, '')
+          .replace(/^[\s\]_]+/, '')
+          .trim()
+          .slice(0, 90),
+      });
   }
   for (const ac of criteria.values()) ac.priority = priorities.get(ac.story) ?? 'Unknown';
-  return { criteria, priorities };
+  return { criteria, priorities, mentioned: new Set(text.match(AC_ID)) };
+}
+
+/**
+ * What would let a requirement go untraced without anyone noticing: a Must story with no criteria, or an id that is
+ * mentioned or tagged but that no line defines (a typo, or a layout the parser doesn't read).
+ */
+export function storyProblems({ criteria, priorities, mentioned }, tagged = []) {
+  const problems = [];
+  const covered = new Set([...criteria.values()].map((ac) => ac.story));
+  const bare = [...priorities].filter(([id, priority]) => priority.toLowerCase() === 'must' && !covered.has(id));
+  if (bare.length) problems.push(`Must stories without acceptance criteria: ${bare.map(([id]) => id).join(', ')}`);
+  for (const [where, ids] of [
+    [`mentioned in ${STORIES_FILE}`, mentioned],
+    ['tagged in a test', tagged],
+  ]) {
+    const missing = [...new Set(ids)].filter((id) => !criteria.has(id));
+    if (missing.length) problems.push(`Criteria ${where} but never defined: ${missing.join(', ')}`);
+  }
+  return problems;
 }
 
 export const parseOperationIds = (openapiText) =>

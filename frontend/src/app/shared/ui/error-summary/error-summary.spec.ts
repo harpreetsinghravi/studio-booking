@@ -33,4 +33,18 @@ describe('ErrorSummary', () => {
     expect(alert.getAttribute('role')).toBe('alert');
     expect(description(alert)).toBe(expected);
   });
+
+  it('describes each of two summaries on a page by its own errors', async () => {
+    const profile = await render([{ message: 'Enter your name' }]);
+    profile.remove();
+    const fixture = TestBed.createComponent(ErrorSummary);
+    fixture.componentRef.setInput('items', [{ message: 'Enter your new password' }]);
+    // TestBed removes the earlier root when it creates the next one.
+    document.body.append(profile, fixture.nativeElement);
+    await fixture.whenStable();
+    const password = fixture.nativeElement as HTMLElement;
+    expect(description(profile)).toBe('Enter your name');
+    expect(description(password)).toBe('Enter your new password');
+    expect(password.getAttribute('aria-labelledby')).not.toBe(profile.getAttribute('aria-labelledby'));
+  });
 });

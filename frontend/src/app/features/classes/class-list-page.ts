@@ -22,10 +22,11 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule, MatMenuTrigger } from '@angular/material/menu';
 import { MatPaginatorModule, PageEvent } from '@angular/material/paginator';
 import { MatTableModule } from '@angular/material/table';
-import { RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { map } from 'rxjs';
 import type { ClassPeriod, StaffClassListItem } from '../../api/types.gen';
 import { toProblem } from '../../core/http/api-error';
+import { KEEPS_FOCUS } from '../../core/layout/keeps-focus';
 import { Notifier } from '../../core/notifications/notifier';
 import { EmptyState } from '../../shared/ui/empty-state/empty-state';
 import { ErrorState } from '../../shared/ui/error-state/error-state';
@@ -34,7 +35,11 @@ import { SlowNotice } from '../../shared/ui/slow-notice/slow-notice';
 import { StatusChip, StatusTone } from '../../shared/ui/status-chip/status-chip';
 import { formatDuration } from '../../shared/util/class-format';
 import { formatStudioDay, keepTogether, studioParts } from '../../shared/util/studio-date';
+import { ClassListPlace } from './class-list-place';
 import { ClassListStore, PAGE_SIZE } from './class-list-store';
+
+/** Far beyond any studio's list; a larger number in the address is not a page. */
+const MAX_PAGE = 100_000;
 import { DeleteClassData, DeleteClassDialog } from './delete-class-dialog';
 
 interface ClassRow {
@@ -47,8 +52,14 @@ interface ClassRow {
   /** The date under "Today" and "Tomorrow". */
   readonly date: string | null;
   readonly booked: string;
+  readonly bookedSpoken: string;
   readonly waiting: string;
-  readonly status: { readonly label: string; readonly tone: StatusTone; readonly icon?: string };
+  readonly status: {
+    readonly label: string;
+    readonly tone: StatusTone;
+    readonly icon?: string;
+    readonly filled?: boolean;
+  };
   readonly canEdit: boolean;
   /** Nobody is booked or waiting. Whether anyone ever was is asked before deleting (FR-66). */
   readonly canDelete: boolean;
@@ -77,6 +88,9 @@ interface ClassRow {
 })
 export class ClassListPage {
   readonly #store = inject(ClassListStore);
+  readonly #place = inject(ClassListPlace);
+  readonly #router = inject(Router);
+  readonly #route = inject(ActivatedRoute);
   readonly #dialog = inject(MatDialog);
   readonly #viewContainer = inject(ViewContainerRef);
   readonly #notifier = inject(Notifier);
@@ -86,15 +100,26 @@ export class ClassListPage {
 
   /** `?period=recent`: the second tab. */
   readonly period = input<string>();
+  /** `?page=2`: the second page, so that Back and the form return to it (E-02). */
+  readonly page = input<string>();
 
   protected readonly current = computed<ClassPeriod>(() => (this.period() === 'recent' ? 'RECENT' : 'UPCOMING'));
-  /** Each tab starts on its first page. */
-  protected readonly page = linkedSignal({ source: () => this.current(), computation: () => 0 });
-  protected readonly classes = this.#store.list(computed(() => ({ period: this.current(), page: this.page() })));
+  /** The page asked for, from 0. Anything that is not a page number is the first one. */
+  protected readonly pageIndex = computed(() => {
+    const number = Number(this.page());
+    return Number.isInteger(number) && number > 1 && number <= MAX_PAGE ? number - 1 : 0;
+  });
+  /** What the last delete did. Forgotten when another tab or page is chosen. */
+  protected readonly outcome = linkedSignal<ClassPeriod, string | null>({
+    source: () => this.current(),
+    computation: () => null,
+  });
+  protected readonly classes = this.#store.list(computed(() => ({ period: this.current(), page: this.pageIndex() })));
   protected readonly other = this.#store.count(computed(() => (this.current() === 'RECENT' ? 'UPCOMING' : 'RECENT')));
 
   protected readonly pageSize = PAGE_SIZE;
   protected readonly columns = ['title', 'starts', 'teacher', 'booked', 'waiting', 'status', 'actions'];
+  private readonly outcomeLine = viewChild<ElementRef<HTMLElement>>('outcomeLine');
   private readonly list = viewChild<unknown, ElementRef<HTMLElement>>('list', { read: ElementRef });
   protected readonly isCompact = toSignal(
     inject(BreakpointObserver)
@@ -136,9 +161,38 @@ export class ClassListPage {
   });
 
   #announced = '';
+  /** The page a press of the pager asked for, until it has arrived or failed. */
+  #pagedTo: number | null = null;
 
   constructor() {
     inject(DestroyRef).onDestroy(() => (this.#left = true));
+    // A pager press belongs to the tab it was made on.
+    effect(() => {
+      this.current();
+      this.#pagedTo = null;
+    });
+    // Where the form goes back to.
+    effect(() => {
+      const period = this.period();
+      const page = this.pageIndex();
+      untracked(() => this.#place.remember({ period, page: page > 0 ? String(page + 1) : undefined }));
+    });
+    // The pager goes while its page loads and focus with it (A-01): the first class of the new page takes it.
+    effect(() => {
+      const failed = !!this.classes.error();
+      const arrived = this.classes.hasValue() && !this.classes.isLoading() ? this.classes.value().page : null;
+      if (this.#pagedTo === null || this.classes.isLoading()) return;
+      if (failed) {
+        this.#pagedTo = null;
+        untracked(() => this.#afterRender(() => this.#focusHeading()));
+      } else if (arrived && arrived.number === this.#pagedTo) {
+        this.#pagedTo = null;
+        const first = arrived.number * arrived.size + 1;
+        const last = Math.min(first + arrived.size - 1, arrived.totalElements);
+        const said = `Page ${arrived.number + 1} of ${arrived.totalPages}: classes ${first} to ${last} of ${arrived.totalElements}`;
+        untracked(() => this.#afterRender(() => this.#readOn(said)));
+      }
+    });
     // The result count for screen-reader users (WCAG 4.1.3), only when it changes.
     effect(() => {
       const total = this.#total();
@@ -154,12 +208,41 @@ export class ClassListPage {
     effect(() => {
       if (!this.classes.hasValue() || this.classes.isLoading()) return;
       const { content, page } = this.classes.value();
-      if (content.length === 0 && page.number > 0) this.page.set(Math.max(0, page.totalPages - 1));
+      if (content.length === 0 && page.number > 0) {
+        untracked(() => this.#showPage(Math.max(0, page.totalPages - 1), true));
+      }
     });
   }
 
   protected changePage(event: PageEvent): void {
-    this.page.set(event.pageIndex);
+    this.outcome.set(null);
+    this.#pagedTo = event.pageIndex;
+    this.#showPage(event.pageIndex);
+  }
+
+  #showPage(index: number, replaceUrl = false): void {
+    void this.#router.navigate([], {
+      relativeTo: this.#route,
+      queryParams: { page: index > 0 ? index + 1 : null },
+      queryParamsHandling: 'merge',
+      replaceUrl,
+      info: KEEPS_FOCUS,
+    });
+  }
+
+  /** Focus on the new page's first class, from where the rest is read and tabbed on; then which page it is. */
+  #readOn(said: string): void {
+    const active = this.#host.nativeElement.ownerDocument.activeElement;
+    // Only if the person has not moved on meanwhile.
+    if (!active || active === active.ownerDocument.body) {
+      this.#host.nativeElement.querySelector<HTMLElement>('a.title')?.focus({ preventScroll: true });
+      this.list()?.nativeElement.scrollIntoView?.({ block: 'start' });
+    }
+    this.#notifier.announce(said);
+  }
+
+  #afterRender(action: () => void): void {
+    afterNextRender(action, { injector: this.#injector });
   }
 
   protected trackById(_index: number, row: ClassRow): string {
@@ -179,7 +262,7 @@ export class ClassListPage {
       data: {
         classId: row.id,
         title: row.title,
-        removed: () => this.#removed(row.id),
+        removed: (result) => this.#removed(row.id, result),
         stale: () => this.#reload(),
       },
       // So that the dialog sees this page's store.
@@ -188,8 +271,10 @@ export class ClassListPage {
       width: '32rem',
       maxWidth: 'calc(100vw - 32px)',
     });
-    // A removed row moves the focus on to the list (see `#removed`).
-    dialog.afterClosed().subscribe(() => opener.focus());
+    // After a delete the button goes with its row, and the result takes focus (see `#removed`).
+    dialog.afterClosed().subscribe((result) => {
+      if (result !== 'removed') opener.focus();
+    });
   }
 
   /** The answer can come after the person has left: then there is nothing here to change or to focus. */
@@ -199,24 +284,20 @@ export class ClassListPage {
     this.other.reload();
   }
 
-  #removed(id: string): void {
-    if (this.#left) return;
-    const othersStay = this.rows().some((row) => row.id !== id);
+  #removed(id: string, result: string): void {
+    if (this.#left) {
+      this.#notifier.success(result);
+      return;
+    }
+    this.outcome.set(result);
     if (this.classes.hasValue()) {
       this.classes.value.update((value) =>
         value ? { ...value, content: value.content.filter((item) => item.id !== id) } : value,
       );
     }
     this.#reload();
-    // The row and its menu are gone: the list takes focus, or the heading when nothing is left in it.
-    afterNextRender(
-      () => {
-        const list = othersStay ? this.list()?.nativeElement : undefined;
-        if (list) list.focus();
-        else this.#focusHeading();
-      },
-      { injector: this.#injector },
-    );
+    // The row and its menu are gone: the result takes focus and is said first (SR-04).
+    this.#afterRender(() => this.outcomeLine()?.nativeElement.focus());
   }
 
   #focusHeading(): void {
@@ -226,9 +307,10 @@ export class ClassListPage {
 
 function toRow(item: StaffClassListItem, now: number): ClassRow {
   const start = studioParts(item.startAt);
+  const today = studioParts(new Date(now)).dayKey;
   const near = [
-    ['Today', studioParts(new Date(now)).dayKey],
-    ['Tomorrow', studioParts(new Date(now + 86_400_000)).dayKey],
+    ['Today', today],
+    ['Tomorrow', nextDay(today)],
   ].find(([, day]) => day === start.dayKey);
   const day = formatStudioDay(item.startAt);
   const clock = `${start.clock} ${start.zone}`;
@@ -240,6 +322,7 @@ function toRow(item: StaffClassListItem, now: number): ClassRow {
     starts: keepTogether(`${near ? near[0] : day}, ${clock}`),
     date: near ? keepTogether(day) : null,
     booked: `${item.confirmedCount} / ${item.capacity} booked`,
+    bookedSpoken: `${item.confirmedCount} of ${item.capacity} booked`,
     waiting: `${item.waitingCount} waiting`,
     status: statusOf(item),
     canEdit: !item.started && item.status === 'SCHEDULED',
@@ -247,9 +330,17 @@ function toRow(item: StaffClassListItem, now: number): ClassRow {
   };
 }
 
+/** The calendar day after `dayKey`. Calendar arithmetic: a day is not always 24 hours. */
+function nextDay(dayKey: string): string {
+  const day = new Date(`${dayKey}T00:00:00Z`);
+  day.setUTCDate(day.getUTCDate() + 1);
+  return day.toISOString().slice(0, 10);
+}
+
 function statusOf(item: StaffClassListItem): ClassRow['status'] {
   if (item.status === 'CANCELLED') return { label: 'Cancelled', tone: 'neutral', icon: 'close' };
-  if (item.started) return { label: 'Ended', tone: 'neutral' };
-  if (item.confirmedCount >= item.capacity) return { label: 'Full', tone: 'warning' };
+  if (item.started) return { label: 'Ended', tone: 'neutral', icon: 'check' };
+  // A full class is good news: a filled circle, not a warning triangle (SCR-11 "Full ●").
+  if (item.confirmedCount >= item.capacity) return { label: 'Full', tone: 'warning', icon: 'circle', filled: true };
   return { label: 'Scheduled', tone: 'success' };
 }

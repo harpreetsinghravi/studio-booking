@@ -7,7 +7,7 @@
 // Without scope mode (release gate, no scope file) every Must AC is required.
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { parseStories, resolveScope } from './slice-scope.mjs';
+import { parseStories, resolveScope, storyProblems } from './slice-scope.mjs';
 
 const STORIES = 'docs/spec/04-user-stories.md';
 const OUTPUT = 'docs/spec/traceability.md';
@@ -20,7 +20,8 @@ if (!existsSync(STORIES)) {
 }
 
 // 1. Acceptance criteria with the priority of their story.
-const { criteria } = parseStories(readFileSync(STORIES, 'utf8'));
+const stories = parseStories(readFileSync(STORIES, 'utf8'));
+const { criteria } = stories;
 
 let scope = null;
 try {
@@ -111,7 +112,7 @@ const musts = [...criteria.values()].filter((ac) => ac.priority.toLowerCase() ==
 console.log(
   `${criteria.size} acceptance criteria; ${musts - untraced.length} of ${musts} required Must criteria have passing tests${plannedCount ? ` (${plannedCount} more planned in later increments)` : ''}. Matrix: ${OUTPUT}`,
 );
-if (untraced.length > 0) {
-  console.log(`Must criteria without a passing test:\n  ${untraced.join('\n  ')}`);
-  process.exit(1);
-}
+if (untraced.length > 0) console.log(`Must criteria without a passing test:\n  ${untraced.join('\n  ')}`);
+const problems = storyProblems(stories, evidence.keys());
+if (problems.length > 0) console.log(problems.join('\n'));
+if (untraced.length > 0 || problems.length > 0) process.exit(1);

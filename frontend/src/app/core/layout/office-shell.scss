@@ -154,3 +154,18 @@
     padding: var(--space-4) var(--space-4) var(--space-8);
   }
 }
+
+// A short window at large text has no room for a bar that stays (WCAG 2.4.11): the whole page scrolls, so the bar goes
+// out of the way of what has focus.
+@media (max-height: 560px) {
+  :host {
+    overflow-y: auto;
+  }
+  .toolbar {
+    position: static;
+    flex: none;
+  }
+  .container {
+    flex: 1 0 100%;
+  }
+}

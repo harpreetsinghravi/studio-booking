@@ -13,6 +13,20 @@
   );
 }
 
+:host textarea:disabled {
+  resize: none;
+}
+
+// WebKit fades the parts of a locked date or time until they can't be read; staff need these values.
+input:disabled {
+  &::-webkit-datetime-edit,
+  &::-webkit-date-and-time-value {
+    opacity: 1;
+    color: var(--mat-sys-on-surface-variant);
+    -webkit-text-fill-color: var(--mat-sys-on-surface-variant);
+  }
+}
+
 .crumb {
   margin-bottom: var(--space-2);
   font-size: 0.875rem;

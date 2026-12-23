@@ -19,6 +19,11 @@
   }
 </nav>
 
+@if (outcome(); as result) {
+  <!-- Takes focus after a delete, so that the result is the first thing said (SR-04). -->
+  <p #outcomeLine class="outcome" tabindex="-1" data-restored-focus>{{ result }}</p>
+}
+
 <div class="results" [attr.aria-busy]="classes.isLoading()">
   @if (classes.error() && !classes.hasValue()) {
     <app-error-state
@@ -38,7 +43,7 @@
       }
     </div>
   } @else if (emptyHeading(); as heading) {
-    <app-empty-state icon="event" [heading]="heading" message="Create a class so people can book it.">
+    <app-empty-state icon="event" [heading]="heading" message="Create a class to put it on the public schedule.">
       <a matButton="outlined" routerLink="/office/classes/new">Create a class</a>
     </app-empty-state>
   } @else if (classes.hasValue()) {
@@ -53,9 +58,14 @@
               <p class="secondary">{{ row.date }}</p>
             }
             <p class="secondary">{{ row.teacher }} · {{ row.length }}</p>
-            <p>{{ row.booked }}, {{ row.waiting }}</p>
+            <p><ng-container *ngTemplateOutlet="bookedCount; context: { $implicit: row }" />, {{ row.waiting }}</p>
             <span class="card-foot">
-              <app-status-chip [label]="row.status.label" [tone]="row.status.tone" [icon]="row.status.icon" />
+              <app-status-chip
+                [label]="row.status.label"
+                [tone]="row.status.tone"
+                [icon]="row.status.icon"
+                [filled]="row.status.filled ?? false"
+              />
               <ng-container *ngTemplateOutlet="actions; context: { $implicit: row }" />
             </span>
           </li>
@@ -94,7 +104,9 @@
           </ng-container>
           <ng-container matColumnDef="booked">
             <th mat-header-cell *matHeaderCellDef scope="col" class="number">Booked</th>
-            <td mat-cell *matCellDef="let row" class="number">{{ row.booked }}</td>
+            <td mat-cell *matCellDef="let row" class="number">
+              <ng-container *ngTemplateOutlet="bookedCount; context: { $implicit: row }" />
+            </td>
           </ng-container>
           <ng-container matColumnDef="waiting">
             <th mat-header-cell *matHeaderCellDef scope="col" class="number">Waiting</th>
@@ -103,7 +115,12 @@
           <ng-container matColumnDef="status">
             <th mat-header-cell *matHeaderCellDef scope="col">Status</th>
             <td mat-cell *matCellDef="let row">
-              <app-status-chip [label]="row.status.label" [tone]="row.status.tone" [icon]="row.status.icon" />
+              <app-status-chip
+                [label]="row.status.label"
+                [tone]="row.status.tone"
+                [icon]="row.status.icon"
+                [filled]="row.status.filled ?? false"
+              />
             </td>
           </ng-container>
           <ng-container matColumnDef="actions">
@@ -130,6 +147,14 @@
     }
   }
 </div>
+
+<!-- "8 / 8" is read as "8 slash 8": a screen reader gets words (SR-03). -->
+<ng-template #bookedCount let-row>
+  <span class="booked"
+    ><span aria-hidden="true">{{ row.booked }}</span
+    ><span class="visually-hidden">{{ row.bookedSpoken }}</span></span
+  >
+</ng-template>
 
 <ng-template #actions let-row>
   <button
