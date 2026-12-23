@@ -48,12 +48,31 @@ html {
       outlined-error-hover-label-text-color: var(--mat-sys-error),
     )
   );
+  // D1a-13: a focused field is ringed in the focus colour; in the primary (terracotta) it read as an error.
+  @include mat.form-field-overrides(
+    (
+      outlined-focus-outline-color: var(--mat-sys-tertiary),
+      outlined-focus-label-text-color: var(--mat-sys-tertiary),
+      // D1a-15: what is typed is set in normal tracking (M3 spaces it out).
+      container-text-tracking: normal,
+    )
+  );
+  @include mat.select-overrides(
+    (
+      trigger-text-tracking: normal,
+    )
+  );
   // m3: dialog titles in the body face, 600. m5: 12px corners.
   @include mat.dialog-overrides(
     (
       container-shape: 12px,
       subhead-font: var(--font-body),
       subhead-weight: 600,
+      // D1a-16: what a dialog asks the person to accept is body text, not a muted caption.
+      supporting-text-color: var(--mat-sys-on-surface),
+      supporting-text-size: 1rem,
+      supporting-text-line-height: 1.5rem,
+      supporting-text-tracking: normal,
     )
   );
 }
@@ -104,6 +123,7 @@ a.mat-mdc-list-item.mat-mdc-list-item:focus-visible,
 .mat-mdc-dialog-content.mat-mdc-dialog-content {
   max-height: none;
   overflow: visible;
+  overflow-wrap: anywhere; // it may quote a title or a name
 }
 
 // One 16px gap between a dialog's title and whatever follows it, whether or not a <form> wraps the content (Material's
@@ -179,6 +199,31 @@ a {
   border: 0;
 }
 
+// The public header's quiet button ("Sign in", "Menu"). DI-02: the label is centred in its box.
+.quiet-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--hit);
+  padding: 0 var(--space-5);
+  box-sizing: border-box;
+  border: 2px solid var(--c-border-input);
+  border-radius: var(--radius-m);
+  background: transparent;
+  color: var(--c-ink);
+  font: 600 1rem/1 var(--font-body);
+  text-decoration: none;
+  cursor: pointer;
+  &:hover {
+    border-color: var(--c-accent);
+  }
+}
+
+// DI-09: a phone number never breaks at its hyphen.
+.nowrap {
+  white-space: nowrap;
+}
+
 .tabular-nums {
   font-variant-numeric: tabular-nums;
 }
@@ -202,6 +247,28 @@ a {
   }
   .#{$class}:where(.mat-mdc-button-base) {
     min-height: var(--mat-button-#{$appearance}-container-height);
+  }
+}
+
+// D1a-4: Material hides the browser's picker button, without which a date or time field looks like a text box.
+input.mat-mdc-input-element:is([type='date'], [type='time'])::-webkit-calendar-picker-indicator {
+  display: block;
+}
+
+// m11: throwing lines (brand.md: ridges left by the potter's fingers), above system messages and empty states. The
+// public shell turns them on with --app-system-band.
+.app-band {
+  display: var(--app-system-band, none);
+  width: 96px;
+  height: 19px;
+  margin-bottom: var(--space-4);
+  background: repeating-linear-gradient(var(--c-accent) 0 3px, transparent 3px 8px);
+}
+
+// D1a-12: the class form's bar stays at the bottom of the scrolling area; what takes focus stops above it.
+@media (min-height: 561px) {
+  .mat-drawer-content:has(app-class-form-page) {
+    scroll-padding-bottom: 6rem;
   }
 }
 

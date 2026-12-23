@@ -108,26 +108,6 @@
   }
 }
 
-// DI-02: the label is centred in its box (inline-flex, align-items: center).
-.quiet-button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-height: var(--hit);
-  padding: 0 var(--space-5);
-  box-sizing: border-box;
-  border: 2px solid var(--c-border-input);
-  border-radius: var(--radius-m);
-  background: transparent;
-  color: var(--c-ink);
-  font: 600 1rem/1 var(--font-body);
-  text-decoration: none;
-  cursor: pointer;
-  &:hover {
-    border-color: var(--c-accent);
-  }
-}
-
 // SCR-01 header: links in a row; below 860px they are behind "Menu" (navigation.md §2), 44px targets.
 .nav-list {
   display: flex;
@@ -158,18 +138,28 @@
 }
 
 @media (max-width: 859.98px) {
+  // Wordmark and "Menu" keep one row, open or closed; the open list takes a row of its own below.
   .head .wrap {
-    gap: var(--space-3);
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 0 var(--space-3);
   }
+  // At large text on a narrow screen the name moves under the ring rather than breaking a word.
   .mark {
+    flex-wrap: wrap;
     min-width: 0;
     font-size: 1.25rem;
+    row-gap: var(--space-1);
+    span:last-child {
+      flex: 1 1 0;
+      min-width: min-content;
+      overflow-wrap: break-word;
+    }
   }
   .quiet-button {
     padding: 0 var(--space-4);
     white-space: nowrap;
   }
-  // Closed, only "Menu" shows, beside the wordmark; open, the list takes the row below.
   .menu-toggle {
     display: inline-flex;
   }
@@ -177,28 +167,31 @@
     background: var(--c-surface-2);
   }
   .nav {
-    margin-left: auto;
-    text-align: right;
+    display: none;
+    grid-column: 1 / -1;
   }
   .nav.open {
-    flex-basis: 100%;
+    display: block;
   }
   .nav-list {
-    display: none;
-  }
-  .nav.open .nav-list {
-    display: flex;
     flex-direction: column;
     align-items: stretch;
     gap: 0;
     margin-top: var(--space-3);
     border-top: 1px solid var(--c-line);
-    text-align: left;
   }
+  // The current page: a bar at the side. A full-width rule read as a divider above the next item.
   .nav-link {
     display: flex;
     align-items: center;
     min-height: var(--hit);
+    padding-inline-start: var(--space-3);
+    border-bottom: 0;
+    border-inline-start: 4px solid transparent;
+    &:hover,
+    &[aria-current='page'] {
+      border-inline-start-color: var(--c-accent);
+    }
   }
   .last {
     padding-top: var(--space-2);
@@ -263,9 +256,4 @@
   gap: var(--space-5);
   flex-wrap: wrap;
   margin: var(--space-3) 0 0;
-}
-
-// DI-09: a phone number never breaks at its hyphen.
-.nowrap {
-  white-space: nowrap;
 }

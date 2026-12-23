@@ -7,7 +7,11 @@ import { MatIconModule } from '@angular/material/icon';
   imports: [MatIconModule],
   template: `
     <div class="empty" role="status">
-      <mat-icon class="icon" aria-hidden="true" [fontIcon]="icon()" />
+      @if (icon(); as name) {
+        <mat-icon class="icon" aria-hidden="true" [fontIcon]="name" />
+      } @else {
+        <span class="app-band" aria-hidden="true"></span>
+      }
       <h2 class="heading">{{ heading() }}</h2>
       @if (message(); as text) {
         <p class="message">{{ text }}</p>
@@ -19,9 +23,8 @@ import { MatIconModule } from '@angular/material/icon';
     .empty {
       display: flex;
       flex-direction: column;
-      align-items: center;
-      text-align: center;
-      padding: var(--space-7) var(--space-4);
+      align-items: flex-start;
+      padding: var(--space-7) 0;
     }
     .icon {
       width: 40px;
@@ -41,12 +44,14 @@ import { MatIconModule } from '@angular/material/icon';
     .actions {
       margin-top: var(--space-4);
       display: flex;
+      max-width: 100%;
       gap: var(--space-2);
     }
   `,
 })
 export class EmptyState {
-  readonly icon = input('inbox');
+  /** Without one, the public pages show the brand's throwing lines instead. */
+  readonly icon = input<string>();
   readonly heading = input.required<string>();
   readonly message = input<string>();
 }

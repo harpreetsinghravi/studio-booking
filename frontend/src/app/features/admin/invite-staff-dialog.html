@@ -20,18 +20,22 @@
       </mat-form-field>
     </app-field>
 
-    <app-field label="Email address" controlId="invite-email">
+    <app-field
+      label="Email address"
+      controlId="invite-email"
+      hint="We email them a link to set their password. It works for 72 hours."
+    >
       <mat-form-field>
         <input
           matInput
           id="invite-email"
+          aria-describedby="invite-email-hint"
           type="email"
           autocomplete="off"
           spellcheck="false"
           [formField]="inviteForm.email"
           [errorStateMatcher]="emailMatcher"
         />
-        <mat-hint>We email them a link to set their password. It works for 72 hours.</mat-hint>
         @if (errors.inline(inviteForm.email); as message) {
           <mat-error>{{ message }}</mat-error>
         }

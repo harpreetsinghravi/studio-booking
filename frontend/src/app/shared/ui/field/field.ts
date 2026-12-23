@@ -10,7 +10,7 @@ const FIELD_DEFAULTS: MatFormFieldDefaultOptions = { appearance: 'outline', subs
 
 /**
  * Form field with a static label above the control (_shared.md G6: visible labels, no placeholder labels).
- * Project a `mat-form-field` without `mat-label`, and give its control the `id` passed as `controlId`: the native
+ * Project a `mat-form-field` without `mat-label` or `mat-hint`, and give its control the `id` passed as `controlId`: the native
  * `label[for]` names the control, while the form field keeps hint and error in its accessible description.
  *
  * Usage: <app-field label="Name" controlId="invite-name"><mat-form-field><input matInput id="invite-name" /></mat-form-field></app-field>
@@ -21,6 +21,9 @@ const FIELD_DEFAULTS: MatFormFieldDefaultOptions = { appearance: 'outline', subs
   template: `
     <label class="label" [for]="controlId()">{{ label() }}</label>
     <ng-content />
+    @if (hint(); as text) {
+      <p class="hint" [id]="controlId() + '-hint'">{{ text }}</p>
+    }
   `,
   styles: `
     :host {
@@ -34,11 +37,20 @@ const FIELD_DEFAULTS: MatFormFieldDefaultOptions = { appearance: 'outline', subs
       font: 600 0.875rem/1.25rem var(--font-body);
       color: var(--c-ink);
     }
+    // Under the error, not in place of it: Material's own hint gives way to the message just when it is needed.
+    .hint {
+      margin: var(--space-1) 0 0;
+      color: var(--mat-sys-on-surface-variant);
+      font-size: 0.875rem;
+      line-height: 1.25rem;
+    }
   `,
 })
 export class Field {
   readonly label = input.required<string>();
   readonly controlId = input.required<string>();
+  /** Stays visible under an error. The control names it: `aria-describedby="{controlId}-hint"`. */
+  readonly hint = input<string>();
   private readonly control = contentChild(MatInput, { descendants: true, read: ElementRef });
   private readonly matInput = contentChild(MatInput, { descendants: true });
 

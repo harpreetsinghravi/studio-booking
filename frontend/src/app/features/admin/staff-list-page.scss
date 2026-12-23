@@ -25,6 +25,10 @@
   overflow: hidden;
 }
 
+td.mat-mdc-cell {
+  padding-block: var(--space-3);
+}
+
 th.mat-mdc-header-cell {
   background: var(--mat-sys-surface-container);
   font-weight: 700;
@@ -181,9 +185,9 @@ td.breakable {
 // OI-B12: help under an invitation's status.
 .invite-help {
   display: block;
-  max-width: 16rem;
-  padding-block: var(--space-1);
+  margin-top: var(--space-1);
   color: var(--mat-sys-on-surface-variant);
-  font: var(--mat-sys-body-small);
+  font-size: 0.875rem;
+  line-height: 1.25rem;
   white-space: normal;
 }

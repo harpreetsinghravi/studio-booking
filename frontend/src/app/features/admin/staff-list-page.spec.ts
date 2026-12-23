@@ -69,9 +69,10 @@ describe('StaffListPage', () => {
       ['Olu Adeyemi (you)', 'owner@example.com', 'Admin', 'Active', 'Change role'],
       [
         'Mira Chen',
-        'mira@example.com',
+        // The help sits under the address, where the column has room for it (D1a-17).
+        'mira@example.com Link expired? Deactivate this account and invite them again.',
         'Teacher',
-        'InvitedLink expired? Deactivate this account and invite them again.',
+        'Invited',
         'Deactivate',
       ],
     ]);

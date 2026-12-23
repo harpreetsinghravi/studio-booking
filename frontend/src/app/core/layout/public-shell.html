@@ -11,17 +11,18 @@
       <span>{{ studio.name() }}</span>
     </a>
     @if (!state.plainHeader()) {
+      <!-- Outside the list's landmark, so that it stays on the wordmark's row while the list opens below. -->
+      <button
+        #menuButton
+        type="button"
+        class="quiet-button menu-toggle"
+        [attr.aria-expanded]="menuOpen()"
+        aria-controls="site-nav-list"
+        (click)="menuOpen.set(!menuOpen())"
+      >
+        Menu
+      </button>
       <nav aria-label="Main" class="nav" [class.open]="menuOpen()">
-        <button
-          #menuButton
-          type="button"
-          class="quiet-button menu-toggle"
-          [attr.aria-expanded]="menuOpen()"
-          aria-controls="site-nav-list"
-          (click)="menuOpen.set(!menuOpen())"
-        >
-          Menu
-        </button>
         <ul id="site-nav-list" class="nav-list">
           <li>
             <a class="nav-link" routerLink="/" [attr.aria-current]="onSchedule() ? 'page' : null">Schedule</a>
