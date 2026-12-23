@@ -1,4 +1,14 @@
-import { Component, Injector, afterNextRender, computed, inject, input, signal, viewChild } from '@angular/core';
+import {
+  Component,
+  DestroyRef,
+  Injector,
+  afterNextRender,
+  computed,
+  inject,
+  input,
+  signal,
+  viewChild,
+} from '@angular/core';
 import { FormField, email, form, required } from '@angular/forms/signals';
 import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
@@ -51,6 +61,7 @@ export class SignInPage {
   readonly #auth = inject(AuthStore);
   readonly #router = inject(Router);
   readonly #injector = inject(Injector);
+  readonly #destroyRef = inject(DestroyRef);
   readonly #studio = inject(StudioStore);
   readonly #submit = injectFormSubmit();
 
@@ -101,6 +112,8 @@ export class SignInPage {
         return this.refusal(error);
       }
     });
+    // The person went to another page while waiting: its title, focus and address are no longer this page's to change.
+    if (this.#destroyRef.destroyed) return;
     if (succeeded) {
       await this.#router.navigateByUrl(safeReturnUrl(this.return(), this.#auth.homeUrl()));
     } else {

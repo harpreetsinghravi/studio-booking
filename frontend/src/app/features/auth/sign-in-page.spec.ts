@@ -58,6 +58,27 @@ describe('SignInPage', () => {
   const summaryText = () => element.querySelector('app-error-summary')?.textContent ?? '';
   const submitButton = () => element.querySelector<HTMLButtonElement>('button[type=submit]');
 
+  it.each(['refused', 'signed in'])(
+    'does nothing to the next page when the answer comes after leaving (%s)',
+    async (answer) => {
+      const navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+      let settle = () => {};
+      auth.signIn.mockReturnValueOnce(
+        new Promise<void>((resolve, reject) => {
+          settle = () => (answer === 'refused' ? reject(new ApiError(401, problem(401))) : resolve());
+        }),
+      );
+      await fill('mira@example.com', 'secret-password');
+      await submit();
+      fixture.destroy();
+      document.title = 'Forgot your password?';
+      settle();
+      await new Promise((resolve) => setTimeout(resolve));
+      expect(document.title).toBe('Forgot your password?');
+      expect(navigate).not.toHaveBeenCalled();
+    },
+  );
+
   it('shows no errors before the user submits', async () => {
     for (const field of await loader.getAllHarnesses(MatFormFieldHarness)) {
       expect(await field.hasErrors()).toBe(false);
