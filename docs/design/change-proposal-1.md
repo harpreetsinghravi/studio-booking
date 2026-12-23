@@ -1,5 +1,7 @@
 # Change proposal 1: Studio Booking
 
+> **Answers (2026-12-22):** the owner asked the orchestrator to use its best judgement. Taken as recommended: D1 yes, D2 yes, D3 yes, D4 allow as built. The edits are made after increment 1a merges and take effect only when the owner has seen the differences and re-approved A1 and A2 and recorded CR-1.
+
 Draft, 2026-12-22, architect. Nothing here is in force. The approved files are unchanged, and every edit below waits for the owner's decision.
 
 ## 1. Summary for the owner
