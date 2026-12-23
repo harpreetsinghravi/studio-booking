@@ -967,7 +967,7 @@ slices:
     author: "a3db949447ea2cf47,aa11d409c6fb5d5d9"
     round: 1
     started: "2026-12-23T16:11:38Z"
-    closed: null
+    closed: "2026-12-23T16:58:27Z"
     skipped_kinds: []
     findings:
       - id: F-1
@@ -1048,3 +1048,9 @@ slices:
         fixer: null
         verified_by: null
         at: "2026-12-23T16:32:40Z"
+    reviewed_by:
+      - gates
+      - code
+      - security
+      - design
+      - a11y
