@@ -268,6 +268,27 @@ class StaffAccountApiIT {
     }
 
     @Test
+    @DisplayName("FR-90 a page beyond any offset the database can take is refused, not a server error")
+    void should_refuseAPageThatIsTooLarge() {
+        var olu = signedInAdmin(new UUID[1]);
+
+        var answer = olu.get(BASE + "?page=2147483647&size=100");
+
+        assertThat(answer.status()).isEqualTo(400);
+        assertThat(answer.json().get("errors").get(0).get("field").asString()).isEqualTo("page");
+        assertThat(olu.get(BASE + "?page=21474836&size=100").status()).isEqualTo(200);
+    }
+
+    @Test
+    @DisplayName("FR-15 an address stored without a dot before the rule still signs in")
+    void should_signInWithAnExistingUndottedAddress() {
+        accounts.active("olu@localhost", "Olu Adeyemi", Role.ADMIN);
+
+        assertThat(new ApiSession(client).login("olu@localhost", PASSWORD).status())
+                .isEqualTo(200);
+    }
+
+    @Test
     @DisplayName("AC-03.5 an empty name and 'mira@' save nothing, each field showing its error")
     void should_refuseInvalidFields() {
         var olu = signedInAdmin(new UUID[1]);

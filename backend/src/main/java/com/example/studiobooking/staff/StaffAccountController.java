@@ -5,6 +5,7 @@ import com.example.studiobooking.accounts.dto.StaffSort;
 import com.example.studiobooking.accounts.dto.StaffStatus;
 import com.example.studiobooking.common.error.RequestValidationException;
 import com.example.studiobooking.common.web.ETags;
+import com.example.studiobooking.common.web.PageBounds;
 import com.example.studiobooking.common.web.PageResponse;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -60,6 +61,7 @@ class StaffAccountController {
                                             }))
                     String sort,
             @RequestParam(required = false) @Nullable StaffStatus status) {
+        PageBounds.requireReachable(page, size);
         var staffSort = StaffSort.fromParam(sort)
                 .orElseThrow(() -> new RequestValidationException("sort", "invalid", "Choose a valid sort order"));
         return staff.list(page, size, staffSort, status);
