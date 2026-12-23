@@ -1,9 +1,18 @@
 import { request as playwrightRequest, type Page } from '@playwright/test';
-import { createClass, farDate, post, signedInApi, TEST_PASSWORD, uniqueTitle } from '../../support/api';
+import {
+  activeStaff,
+  createClass,
+  farDate,
+  post,
+  signedInApi,
+  TEST_PASSWORD,
+  uniqueName,
+  uniqueTitle,
+} from '../../support/api';
 import { activeCustomer } from '../../support/customers';
 import { expectNoSidewaysScroll } from '../../support/layout';
 import { linkIn, newestMailTo } from '../../support/mailpit';
-import { expect, isHandset, test } from '../../fixtures';
+import { expect, isHandset, signInAs, test } from '../../fixtures';
 
 const NEW_PASSWORD = 'kiln shelf cobalt glaze 41';
 const heading = (page: Page, name: string) => page.getByRole('heading', { level: 1, name });
@@ -107,6 +116,34 @@ test.describe('US-17 customer sign-in and sign-out', () => {
       await page.goto('/my/bookings');
       await expect(heading(page, 'Sign in')).toBeVisible();
       await expect(page).toHaveURL(/\/sign-in\?return=%2Fmy%2Fbookings$/);
+    },
+  );
+
+  // R2: a shared computer. The first tab holds a staff member's half-filled form when a customer signs in in the second.
+  test(
+    'another person signing in in another tab takes the staff page away, unsaved entries included',
+    { tag: ['@US-17', '@AC-02.5'] },
+    async ({ page, context, baseURL }) => {
+      const mira = await activeStaff(baseURL!, uniqueName('Shared', 'Zed'));
+      const ana = await activeCustomer(baseURL!);
+      await signInAs(page, mira.email);
+      await page.goto('/office/classes/new');
+      await page.getByLabel('Title').fill('Not saved yet');
+
+      const second = await context.newPage();
+      await second.goto('/office/classes');
+      await second.getByRole('button', { name: 'Sign out' }).first().click();
+      await expect(heading(second, 'Sign in')).toBeVisible();
+      await submitSignIn(second, ana.email);
+      await expect(heading(second, 'My bookings')).toBeVisible();
+
+      // Tabs of an automated browser are never hidden, so the event that coming back sends is sent here.
+      await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+      await expect(heading(page, 'My bookings')).toBeVisible();
+      await expect(page.getByRole('dialog')).toHaveCount(0);
+      await expect(page.getByText('Not saved yet')).toHaveCount(0);
+      await page.goBack();
+      await expect(page.getByLabel('Title')).toHaveCount(0);
     },
   );
 

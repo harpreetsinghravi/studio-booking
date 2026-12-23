@@ -320,7 +320,7 @@ export class ClassFormPage implements UnsavedPage {
       this.#left = true;
       release();
       // Taken away because the session ended, not left by choice: keep the entries for the next sign-in.
-      if (!this.#auth.isAuthenticated() && !this.#discarded && this.unsavedChanges()) {
+      if (!this.#auth.isAuthenticated() && this.unsavedChanges()) {
         this.#work.keep(this.#ownerId, {
           form: this.#formKey,
           model: this.model(),
@@ -343,7 +343,7 @@ export class ClassFormPage implements UnsavedPage {
   }
 
   unsavedChanges(): string | null {
-    if (this.#saved || !this.ready() || this.closed()) return null;
+    if (this.#saved || this.#discarded || !this.ready() || this.closed()) return null;
     if (JSON.stringify(this.model()) === JSON.stringify(this.#baseline())) return null;
     if (this.editing) return `your changes to ${this.loaded()?.title}`;
     return `what you’ve entered for ${this.model().title.trim() || 'this class'}`;

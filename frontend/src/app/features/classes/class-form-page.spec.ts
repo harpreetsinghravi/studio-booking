@@ -231,6 +231,9 @@ describe('ClassFormPage (SCR-12, create)', () => {
     const { fixture } = await render();
     await fill(fixture, [['class-title', 'Pinch pots']]);
     expect(fixture.componentInstance.unsavedChanges()).toBe('what you’ve entered for Pinch pots');
+    // Given up (signing out, or another person has signed in): nobody is asked about it any more.
+    TestBed.inject(UnsavedWork).page?.discard();
+    expect(fixture.componentInstance.unsavedChanges()).toBeNull();
   });
 
   it.each([

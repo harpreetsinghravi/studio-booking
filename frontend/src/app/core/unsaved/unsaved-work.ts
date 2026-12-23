@@ -7,7 +7,7 @@ export interface HasUnsavedChanges {
 
 /** A page with a form that signing out would throw away. */
 export interface UnsavedPage extends HasUnsavedChanges {
-  /** The person has agreed to lose what is entered. */
+  /** What is entered is given up: from now on `unsavedChanges` is null, so leaving asks nothing and keeps nothing. */
   discard(): void;
 }
 
