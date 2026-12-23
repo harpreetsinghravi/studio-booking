@@ -10,7 +10,7 @@ describe('ReturnClass', () => {
     vi.restoreAllMocks();
   });
 
-  it('keeps the class for as long as the confirmation link works, then forgets it', () => {
+  it('keeps the class for as long as the sign-up link works, then forgets it', () => {
     vi.useFakeTimers({ now: new Date('2027-01-04T10:00:00Z') });
     const store = TestBed.inject(ReturnClass);
     store.remember(pots);
@@ -21,7 +21,7 @@ describe('ReturnClass', () => {
     expect(localStorage.length).toBe(0);
   });
 
-  // R4: the privacy notice promises it, also to someone who never opens the confirmation page again.
+  // R4: the privacy notice promises it, also to someone who never opens the emailed link.
   it('removes an expired class when the site starts, and any class on request', () => {
     localStorage.setItem('return-class', JSON.stringify({ ...pots, until: Date.now() - 1 }));
     TestBed.runInInjectionContext(forgetExpiredClass);
