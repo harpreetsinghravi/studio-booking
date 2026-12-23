@@ -335,6 +335,26 @@ class AuthApiIT {
     }
 
     @Test
+    @DisplayName("FR-15 signing in while signed in gives a new session for the new person and ends the old one")
+    void should_replaceTheSessionOnASecondSignIn() {
+        var mira = TestAccounts.uniqueEmail("mira");
+        var olu = TestAccounts.uniqueEmail("olu");
+        accounts.active(mira, "Mira Chen", Role.TEACHER);
+        var oluId = accounts.active(olu, "Olu Adeyemi", Role.ADMIN);
+        var browser = browser();
+        assertThat(browser.login(mira, PASSWORD).status()).isEqualTo(200);
+        var first = browser.cookie("SESSION");
+
+        assertThat(browser.login(olu, PASSWORD).status()).isEqualTo(200);
+
+        assertThat(browser.cookie("SESSION")).isNotEqualTo(first);
+        assertThat(browser.get("/api/v1/auth/me").json().get("id").asString()).isEqualTo(oluId.toString());
+        var replayed = browser();
+        replayed.setCookie("SESSION", first);
+        assertThat(replayed.get("/api/v1/auth/me").status()).isEqualTo(401);
+    }
+
+    @Test
     @DisplayName(
             "NFR-11 after a session ended, signing in again still works (public endpoints see an anonymous caller)")
     void should_allowSignInAfterASessionEnded() {
