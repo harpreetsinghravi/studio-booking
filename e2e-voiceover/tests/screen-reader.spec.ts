@@ -27,16 +27,42 @@ test('the schedule: each class with date, seats and price', async ({ page, scree
   expect(said).toMatch(/Full/);
 });
 
-test('a refused sign-in is announced without looking for it', async ({ page, screenReader }) => {
+test('a refused sign-in is announced without looking for it', async ({ page, screenReader }, info) => {
   await page.goto('/sign-in');
   await page.getByRole('heading', { level: 1, name: 'Sign in' }).waitFor();
   await screenReader.navigateToWebContent();
   await page.getByRole('textbox', { name: 'Email' }).fill('mira@example.com');
   await page.locator('#sign-in-password').fill('a-wrong-password');
-  await screenReader.clearSpokenPhraseLog();
-  await page.getByRole('button', { name: 'Sign in' }).click();
-  await expect(page.getByText('There is a problem')).toBeVisible();
-  await expect
-    .poll(async () => (await screenReader.spokenPhraseLog()).join('\n'), { timeout: 20_000 })
-    .toMatch(/problem|Email or password is incorrect/i);
+  // The log holds answers to commands only; speech caused by the page itself has to be captured around the action.
+  const heard = await screenReader.capture(async () => {
+    await page.getByRole('button', { name: 'Sign in' }).click();
+    await expect(page.getByText('There is a problem')).toBeVisible();
+    await page.waitForTimeout(3000);
+  });
+  console.log(`heard after the refusal: ${JSON.stringify(heard)}`);
+  await info.attach('heard', { body: JSON.stringify(heard, null, 2), contentType: 'application/json' });
+  expect(JSON.stringify(heard)).toMatch(/There is a problem/i);
+  expect(JSON.stringify(heard)).toMatch(/Email or password is incorrect/i);
+});
+
+test('an empty sign-in form: the fields say what is wrong', async ({ page, screenReader }, info) => {
+  await page.goto('/sign-in');
+  await page.getByRole('heading', { level: 1, name: 'Sign in' }).waitFor();
+  await screenReader.navigateToWebContent();
+  const heard = [];
+  heard.push(
+    await screenReader.capture(async () => {
+      await page.getByRole('button', { name: 'Sign in' }).click();
+      await page.waitForTimeout(3000);
+    }),
+  );
+  heard.push(
+    await screenReader.capture(async () => {
+      await page.getByRole('textbox', { name: 'Email' }).focus();
+      await page.waitForTimeout(2000);
+    }),
+  );
+  console.log(`heard on an empty form: ${JSON.stringify(heard)}`);
+  await info.attach('heard', { body: JSON.stringify(heard, null, 2), contentType: 'application/json' });
+  expect(JSON.stringify(heard[1])).toMatch(/Enter your email address/i);
 });
