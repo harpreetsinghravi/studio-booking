@@ -29,6 +29,13 @@
   outline: 3px solid var(--c-focus);
 }
 
+.adult-hint {
+  margin: 0;
+  padding-inline-start: 2rem; // under the label's words, not the box
+  color: var(--c-ink-muted);
+  font-size: 0.875rem;
+}
+
 .adult-error {
   margin: 0;
   color: var(--mat-sys-error);

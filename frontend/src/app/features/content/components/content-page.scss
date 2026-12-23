@@ -57,9 +57,10 @@ app-content-page {
     top: var(--space-4);
     max-height: calc(100dvh - 2 * var(--space-4));
     overflow-y: auto;
-    ol {
+    ul {
       margin: 0;
-      padding-left: var(--space-5);
+      padding: 0;
+      list-style: none;
     }
     a {
       display: inline-block;
@@ -106,6 +107,10 @@ app-content-page {
     text-align: left;
     font-weight: 700;
   }
+  // Rows are found by the name of what is kept; the details are plain text (D7).
+  th[scope='row'] {
+    font-weight: 400;
+  }
   // A second line in a cell, as its own piece of text.
   .basis {
     display: block;
@@ -141,11 +146,11 @@ app-content-page {
       position: static;
       max-height: none;
       margin-top: var(--space-4);
-      ol {
+      ul {
         display: none;
         margin-top: var(--space-3);
       }
-      ol.open {
+      ul.open {
         display: block;
       }
     }

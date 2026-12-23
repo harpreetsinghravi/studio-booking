@@ -107,10 +107,13 @@
             id="sign-up-adult"
             [formField]="signUpForm.adult"
             [attr.aria-invalid]="errors.message(signUpForm.adult) ? 'true' : null"
-            [attr.aria-describedby]="errors.message(signUpForm.adult) ? 'sign-up-adult-error' : null"
+            [attr.aria-describedby]="
+              errors.message(signUpForm.adult) ? 'sign-up-adult-hint sign-up-adult-error' : 'sign-up-adult-hint'
+            "
           />
           <span>I’m 18 or older</span>
         </label>
+        <p class="adult-hint" id="sign-up-adult-hint">Our classes are for adults.</p>
         @if (errors.inline(signUpForm.adult); as message) {
           <p class="adult-error" id="sign-up-adult-error">{{ message }}</p>
         }

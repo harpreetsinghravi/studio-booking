@@ -30,13 +30,13 @@
         On this page
       </button>
       <p class="contents-title" aria-hidden="true">On this page</p>
-      <ol id="contents-list" [class.open]="contentsOpen()">
+      <ul id="contents-list" [class.open]="contentsOpen()">
         @for (section of sections(); track section.id) {
           <li>
             <a [href]="path() + '#' + section.id" (click)="goTo($event, section.id)">{{ section.title }}</a>
           </li>
         }
-      </ol>
+      </ul>
     </nav>
   }
 
