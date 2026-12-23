@@ -29,7 +29,8 @@
   @if (store.failed()) {
     <app-error-state
       heading="We couldn’t load the schedule"
-      [message]="errorMessage()"
+      message="Check your connection and try again."
+      [phone]="studio.details()?.phone"
       [reference]="store.errorReference()"
       (retry)="retry()"
     />
@@ -47,7 +48,7 @@
       }
     </div>
   } @else if (isEmpty()) {
-    <app-empty-state icon="event" heading="No classes scheduled yet. Check back soon.">
+    <app-empty-state heading="No classes scheduled yet. Check back soon.">
       @if (studio.details(); as details) {
         <p class="contact">
           Call <a class="nowrap" [href]="telHref(details.phone)">{{ details.phone }}</a> or write to
@@ -60,18 +61,20 @@
       <h2 class="week" [id]="'week-' + week.key">{{ week.heading }}</h2>
       <ol class="list" [attr.aria-labelledby]="'week-' + week.key">
         @for (row of week.rows; track row.item.id) {
-          <li class="row" [class.cancelled]="row.item.availability === 'CANCELLED'">
+          <li class="row" [attr.data-id]="row.item.id" [class.cancelled]="row.item.availability === 'CANCELLED'">
             <p class="date">
               <span class="visually-hidden">{{ row.spokenDate }}</span>
               <span class="day" aria-hidden="true">{{ row.day }}</span>
               <span class="month" aria-hidden="true">{{ row.weekdayMonth }}</span>
-              <span class="month" aria-hidden="true">{{ row.year }}</span>
             </p>
             <div class="what">
               <h3 class="title">
-                <a [routerLink]="['/classes', row.item.id]">{{ row.item.title }}</a>
+                <a [routerLink]="['/classes', row.item.id]" (click)="store.opened(row.item.id)">{{ row.item.title }}</a>
               </h3>
-              <p class="meta">{{ row.meta }}</p>
+              <p class="meta">
+                <span>{{ row.time }}</span><span class="separator"> · </span
+                ><span class="teacher">with {{ row.item.teacherName }}</span>
+              </p>
             </div>
             <div class="seats">
               <app-seat-indicator
@@ -87,7 +90,7 @@
             </div>
             @if (row.item.availability !== 'CANCELLED') {
               <div class="action">
-                <a matButton="outlined" [routerLink]="['/classes', row.item.id]"
+                <a matButton="outlined" [routerLink]="['/classes', row.item.id]" (click)="store.opened(row.item.id)"
                   >See class<span class="visually-hidden">: {{ row.context }}</span></a
                 >
               </div>

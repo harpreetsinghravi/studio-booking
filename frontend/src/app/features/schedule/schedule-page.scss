@@ -117,6 +117,8 @@
 
 .meta {
   margin: 0;
+  // Titles and names are typed by staff: an unbroken one must not widen the page (WCAG 1.4.10).
+  overflow-wrap: anywhere;
   color: var(--c-ink-muted);
   font-size: 0.9375rem;
 }
@@ -148,6 +150,8 @@
 
 .contact {
   margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere; // the email address at large text
 }
 
 .small-print {
@@ -155,10 +159,6 @@
   margin: var(--space-5) 0 0;
   color: var(--c-ink-muted);
   font-size: 0.9375rem;
-}
-
-.nowrap {
-  white-space: nowrap;
 }
 
 // G5: the skeleton has the rows' own grid and height.
@@ -216,6 +216,17 @@
   .date .day {
     font-size: 2.25rem;
   }
+  // The teacher on a line of their own, so that no line begins with a dot.
+  .separator {
+    display: none;
+  }
+  .teacher {
+    display: block;
+  }
+  // The row's height with a one-line title (G5).
+  .title-bar {
+    height: 4.1875rem;
+  }
   .seats,
   .seats-bar {
     grid-column: 2;
@@ -227,6 +238,13 @@
     a {
       width: 100%;
     }
+  }
+}
+
+// The narrowest handsets wrap more in the row, and less of that in the title's own line.
+@media (max-width: 360px) {
+  .title-bar {
+    height: 3.4375rem;
   }
 }
 

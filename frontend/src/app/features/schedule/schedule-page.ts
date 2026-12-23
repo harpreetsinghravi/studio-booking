@@ -31,11 +31,22 @@ export class SchedulePage {
   readonly #now = new Date();
   protected readonly weeks = computed(() => scheduleWeeks(this.store.classes(), this.#now));
   protected readonly isEmpty = computed(() => this.store.loaded() && this.store.classes().length === 0);
-  protected readonly errorMessage = computed(() => {
-    const phone = this.studio.details()?.phone;
-    const call = phone ? ` Or call the studio on ${phone}.` : '';
-    return `Check your connection and try again.${call}`;
-  });
+
+  constructor() {
+    // Back from a class: focus returns to its link. The router puts the scroll position back.
+    const { returnTo } = this.store;
+    if (returnTo) {
+      afterNextRender(() => {
+        const link = this.#link(returnTo);
+        link?.setAttribute('data-restored-focus', '');
+        link?.focus({ preventScroll: true });
+      });
+    }
+  }
+
+  #link(id: string): HTMLElement | null {
+    return this.#host.nativeElement.querySelector<HTMLElement>(`li[data-id="${id}"] .title a`);
+  }
 
   /** The retry button goes while loading: the heading stays (WCAG 2.4.3). */
   protected retry(): void {
@@ -45,8 +56,8 @@ export class SchedulePage {
 
   /** Announces what arrived and moves to the first new class (SCR-01). */
   protected async showMore(): Promise<void> {
-    const before = this.store.classes().length;
-    const added = await this.store.loadMore();
+    const newIds = await this.store.loadMore();
+    const added = newIds.length;
     if (added === 0) return;
     void this.#announcer.announce(`${added} more ${added === 1 ? 'class' : 'classes'} loaded`, 'polite');
     afterNextRender(
@@ -54,7 +65,7 @@ export class SchedulePage {
         // Only if focus is still where the press left it: on the button, or nowhere once the button has gone.
         const active = this.#document.activeElement;
         if (active !== this.#document.body && !active?.classList.contains('more-button')) return;
-        this.#host.nativeElement.querySelectorAll<HTMLElement>('.title a')[before]?.focus();
+        this.#link(newIds[0])?.focus();
       },
       { injector: this.#injector },
     );

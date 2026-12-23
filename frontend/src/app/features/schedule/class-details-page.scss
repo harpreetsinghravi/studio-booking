@@ -5,6 +5,7 @@
 
 .crumb {
   font-size: 0.9375rem;
+  overflow-wrap: anywhere;
   span[aria-hidden] {
     margin-inline: var(--space-1);
   }
@@ -57,8 +58,14 @@
   line-height: 1.5;
 }
 
-.jump {
+.jump,
+.status-top {
   display: none;
+}
+
+// Titles and names are typed by staff: an unbroken one must not widen the page (WCAG 1.4.10).
+.teacher {
+  overflow-wrap: anywhere;
 }
 
 .card {
@@ -90,6 +97,10 @@
 
 .state {
   margin-bottom: var(--space-3);
+}
+
+.card-status {
+  margin-bottom: var(--space-4);
 }
 
 .note {
@@ -124,10 +135,6 @@
 
 .more {
   margin: var(--space-3) 0 0;
-}
-
-.nowrap {
-  white-space: nowrap;
 }
 
 // The card's heading names the class where the card stands alone (handset); beside the h1 it is for screen readers.
@@ -169,6 +176,14 @@
   }
   .card {
     position: static;
+  }
+  // The card is far down on a handset: whether there is anything to book is said under the title instead.
+  .status-top {
+    display: block;
+    margin-bottom: var(--space-5);
+  }
+  .card-status {
+    display: none;
   }
   .jump {
     display: inline-flex;

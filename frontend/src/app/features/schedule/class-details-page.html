@@ -1,105 +1,123 @@
-@if (!notFound() && !failed()) {
-  <nav class="crumb" aria-label="Breadcrumb">
-    <a routerLink="/">Schedule</a>
+@if (notFound()) {
+  <app-system-message heading="Class not found" message="That class may have been removed, or the link is wrong.">
+    <a matButton="filled" routerLink="/">See the schedule</a>
+  </app-system-message>
+} @else {
+  @if (!failed()) {
+    <nav class="crumb" aria-label="Breadcrumb">
+      <a routerLink="/">Schedule</a>
+      @if (view(); as v) {
+        <span aria-hidden="true">/</span> <span aria-current="page">{{ v.item.title }}</span>
+      }
+    </nav>
+  }
+
+  <div class="layout" [class.single]="failed()" [attr.aria-busy]="resource.isLoading()">
+    <article class="article">
+      <h1 tabindex="-1">{{ heading() }}</h1>
+
+      @if (failed()) {
+        <app-error-state
+          heading=""
+          message="Check your connection and try again."
+          [phone]="studio.details()?.phone"
+          [reference]="errorReference()"
+          (retry)="retry()"
+        />
+      } @else if (view(); as v) {
+        @if (v.closed) {
+          <div class="status-top">
+            <ng-container *ngTemplateOutlet="closedNote; context: { $implicit: v }" />
+          </div>
+        } @else {
+          <a class="jump" href="#seats" (click)="jumpToCard($event)">{{ jumpLabel() }}</a>
+        }
+        @for (paragraph of v.paragraphs; track $index) {
+          <p class="paragraph" [class.lede]="$first">{{ paragraph }}</p>
+        }
+
+        <h2>Good to know</h2>
+        <ul>
+          <li>Wear clothes you do not mind getting clay on. We provide aprons.</li>
+          <li>The studio is step-free from the street, and the accessible washroom is on the same floor.</li>
+          <li>Arrive five minutes early.</li>
+        </ul>
+
+        <h2>Your teacher</h2>
+        <p class="teacher">{{ v.item.teacherName }}</p>
+      } @else {
+        <app-slow-notice />
+        <div class="text-skeleton" aria-hidden="true"><span></span><span></span><span></span></div>
+      }
+    </article>
+
     @if (view(); as v) {
-      <span aria-hidden="true">/</span> <span aria-current="page">{{ v.item.title }}</span>
+      <aside class="card" id="seats" tabindex="-1" aria-labelledby="seats-heading">
+        <h2 id="seats-heading" class="card-heading">{{ v.cardHeading }}</h2>
+        @if (v.closed) {
+          <div class="card-status">
+            <ng-container *ngTemplateOutlet="closedNote; context: { $implicit: v }" />
+          </div>
+        }
+        <dl>
+          <div>
+            <dt>When</dt>
+            <dd>{{ v.date }}<br />{{ v.time }}</dd>
+          </div>
+          @if (!v.closed) {
+            <div>
+              <dt>Seats</dt>
+              <dd>
+                <app-seat-indicator
+                  [availability]="v.item.availability"
+                  [seatsLeft]="v.item.seatsLeft"
+                  [capacity]="v.item.capacity"
+                  [showCapacity]="true"
+                />
+              </dd>
+            </div>
+          }
+          @if (v.price && !v.cancelled) {
+            <div>
+              <dt>Price</dt>
+              <dd>{{ v.price }}, paid at the studio</dd>
+            </div>
+          }
+        </dl>
+
+        @if (v.full && !v.closed) {
+          <p class="note">This class is full.</p>
+          <p class="more"><a routerLink="/">See other classes</a></p>
+        } @else if (v.bookable) {
+          @if (v.item.cancellableOnlineIfBookedNow) {
+            <p class="note ok">
+              <strong>Free to cancel</strong>
+              If you book now, you can cancel online until {{ v.cancelBy }}.
+            </p>
+          } @else {
+            <p class="note warn">
+              <strong>Can’t be cancelled online</strong>
+              This class starts in less than 24 hours, so this booking can’t be cancelled online.
+              @if (studio.details(); as details) {
+                To cancel later, call the studio on
+                <a class="nowrap" [href]="telHref(details.phone)">{{ details.phone }}</a>.
+              }
+            </p>
+          }
+        }
+      </aside>
+    } @else if (!failed()) {
+      <div class="card card-skeleton" aria-hidden="true"></div>
     }
-  </nav>
+  </div>
 }
 
-<div class="layout" [class.single]="notFound() || failed()" [attr.aria-busy]="resource.isLoading()">
-  <article class="article">
-    <h1 tabindex="-1">{{ heading() }}</h1>
-
-    @if (notFound()) {
-      <p class="lede">That class may have been removed, or the link is wrong.</p>
-      <a matButton="filled" routerLink="/">See the schedule</a>
-    } @else if (failed()) {
-      <app-error-state
-        heading="Nothing has changed"
-        message="Check your connection and try again."
-        [reference]="errorReference()"
-        (retry)="retry()"
-      />
-    } @else if (view(); as v) {
-      <a class="jump" href="#seats" (click)="jumpToCard($event)">{{ jumpLabel() }}</a>
-      @for (paragraph of v.paragraphs; track $index) {
-        <p class="paragraph" [class.lede]="$first">{{ paragraph }}</p>
-      }
-
-      <h2>Good to know</h2>
-      <ul>
-        <li>No experience needed.</li>
-        <li>Wear clothes you do not mind getting clay on. Short nails help. We provide aprons.</li>
-        <li>The studio is step-free from the street, and the accessible washroom is on the same floor.</li>
-        <li>Arrive five minutes early.</li>
-      </ul>
-
-      <h2>Your teacher</h2>
-      <p>{{ v.item.teacherName }}</p>
-    } @else {
-      <app-slow-notice />
-      <div class="text-skeleton" aria-hidden="true"><span></span><span></span><span></span></div>
-    }
-  </article>
-
-  @if (view(); as v) {
-    <aside class="card" id="seats" tabindex="-1" aria-labelledby="seats-heading">
-      <h2 id="seats-heading" class="card-heading">{{ v.shortName }}</h2>
-      @if (v.cancelled) {
-        <app-status-chip class="state" label="Cancelled" icon="close" />
-      }
-      <dl>
-        <div>
-          <dt>When</dt>
-          <dd>{{ v.date }}<br />{{ v.time }}</dd>
-        </div>
-        @if (!v.cancelled) {
-          <div>
-            <dt>Seats</dt>
-            <dd>
-              <app-seat-indicator
-                [availability]="v.item.availability"
-                [seatsLeft]="v.item.seatsLeft"
-                [capacity]="v.item.capacity"
-                [showCapacity]="true"
-              />
-            </dd>
-          </div>
-        }
-        @if (v.price) {
-          <div>
-            <dt>Price</dt>
-            <dd>{{ v.price }}, paid at the studio</dd>
-          </div>
-        }
-      </dl>
-
-      @if (v.cancelled) {
-        <p class="note">This class has been cancelled.</p>
-        <p class="more"><a routerLink="/">See other classes</a></p>
-      } @else if (v.started) {
-        <p class="note">This class has already started.</p>
-        <p class="more"><a routerLink="/">See other classes</a></p>
-      } @else if (v.bookable) {
-        @if (v.item.cancellableOnlineIfBookedNow) {
-          <p class="note ok">
-            <strong>Free to cancel</strong>
-            If you book now, you can cancel online until {{ v.cancelBy }}.
-          </p>
-        } @else {
-          <p class="note warn">
-            <strong>Can’t be cancelled online</strong>
-            This class starts in less than 24 hours, so this booking can’t be cancelled online.
-            @if (studio.details(); as details) {
-              To cancel later, call the studio on
-              <a class="nowrap" [href]="telHref(details.phone)">{{ details.phone }}</a>.
-            }
-          </p>
-        }
-      }
-    </aside>
-  } @else if (!notFound() && !failed()) {
-    <div class="card card-skeleton" aria-hidden="true"></div>
+<ng-template #closedNote let-v>
+  @if (v.cancelled) {
+    <app-status-chip class="state" label="Cancelled" icon="close" />
+    <p class="note">This class has been cancelled.</p>
+  } @else {
+    <p class="note">This class has already started.</p>
   }
-</div>
+  <p class="more"><a routerLink="/">See other classes</a></p>
+</ng-template>

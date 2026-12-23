@@ -4,6 +4,7 @@ import {
   formatDayAndMonth,
   formatStudioDate,
   formatTimeRange,
+  keepTogether,
   mondayOf,
   studioParts,
 } from '../../shared/util/studio-date';
@@ -12,11 +13,10 @@ export interface ScheduleRow {
   readonly item: ClassSummary;
   readonly day: string;
   readonly weekdayMonth: string;
-  readonly year: string;
   /** For screen readers, where the date numeral's layout would read oddly. */
   readonly spokenDate: string;
-  /** "6:30 PM – 8:30 PM EST · 2 h · with Mira Chen" */
-  readonly meta: string;
+  /** "6:30 PM – 8:30 PM EST · 2 h", with each time and the length unbreakable. */
+  readonly time: string;
   /** Names the class for the row's link: "Wheel throwing basics, Tue 12 Jan 2027, 6:30 PM EST". */
   readonly context: string;
 }
@@ -48,9 +48,8 @@ export function scheduleWeeks(classes: readonly ClassSummary[], now: Date): Sche
       item,
       day: start.day,
       weekdayMonth: `${start.weekday} ${start.month}`,
-      year: start.year,
       spokenDate: `${start.weekday} ${start.day} ${start.month} ${start.year}`,
-      meta: `${formatTimeRange(item.startAt, item.endAt)} · ${formatDuration(item.durationMinutes)} · with ${item.teacherName}`,
+      time: keepTogether(`${formatTimeRange(item.startAt, item.endAt)} · ${formatDuration(item.durationMinutes)}`),
       context: `${item.title}, ${formatStudioDate(item.startAt)}`,
     });
   }

@@ -39,9 +39,8 @@ describe('scheduleWeeks', () => {
     expect(weeks[0].rows[0]).toMatchObject({
       day: '12',
       weekdayMonth: 'Tue Jan',
-      year: '2027',
       spokenDate: 'Tue 12 Jan 2027',
-      meta: '6:30 PM – 8:30 PM EST · 2 h · with Mira Chen',
+      time: '6:30\u00a0PM – 8:30\u00a0PM\u00a0EST · 2\u00a0h',
       context: 'Class a, Tue 12 Jan 2027, 6:30 PM EST',
     });
   });

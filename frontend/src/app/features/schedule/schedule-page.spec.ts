@@ -32,7 +32,9 @@ async function render(over: { loaded?: boolean; failed?: boolean; classes?: Clas
     loadingMore: signal(false),
     moreFailed: signal(false),
     retry: vi.fn(),
-    loadMore: vi.fn().mockResolvedValue(0),
+    opened: vi.fn(),
+    returnTo: null,
+    loadMore: vi.fn().mockResolvedValue([]),
   };
   TestBed.configureTestingModule({
     providers: [
@@ -70,6 +72,14 @@ describe('SchedulePage (SCR-01)', () => {
     expect(text(rows[0].querySelector('.action a'))).toBe(
       'See class: Wheel throwing basics, Tue 15 Jan 2030, 6:30 PM EST',
     );
+  });
+
+  it('keeps the year out of the date block and in what a screen reader hears', async () => {
+    const { element } = await render({ classes: [summary({})] });
+    const date = element.querySelector('li.row .date');
+    expect([...(date?.querySelectorAll('[aria-hidden]') ?? [])].map(text)).toEqual(['15', 'Tue Jan']);
+    expect(text(date?.querySelector('.visually-hidden') ?? null)).toBe('Tue 15 Jan 2030');
+    expect(text(element.querySelector('li.row .meta'))).toBe('6:30 PM – 8:30 PM EST · 2 h · with Mira Chen');
   });
 
   it('says when nothing is scheduled, with the studio’s contacts (AC-09.5)', async () => {

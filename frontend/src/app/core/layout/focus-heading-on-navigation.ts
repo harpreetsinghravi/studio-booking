@@ -12,7 +12,14 @@ export function focusHeadingOnNavigation(): void {
     // Navigation 1 is the page load itself: focus stays at the top so the skip link is the first Tab stop.
     .events.pipe(filter((event): event is NavigationEnd => event instanceof NavigationEnd && event.id > 1))
     .subscribe(() => {
-      afterNextRender(() => document.querySelector<HTMLElement>('main h1')?.focus(), { injector });
+      // Unless the page has put focus back where it was (Back to the schedule).
+      afterNextRender(
+        () => {
+          if (document.activeElement?.hasAttribute('data-restored-focus')) return;
+          document.querySelector<HTMLElement>('main h1')?.focus();
+        },
+        { injector },
+      );
     });
   inject(DestroyRef).onDestroy(() => subscription.unsubscribe());
 }

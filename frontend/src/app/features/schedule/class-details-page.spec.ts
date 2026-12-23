@@ -71,6 +71,32 @@ describe('ClassDetailsPage (SCR-02)', () => {
     expect(TestBed.inject(Title).getTitle()).toBe('Wheel throwing basics, Tue 12 Jan | Fig Street Pottery');
   });
 
+  it('promises only what holds for every class (D1a-2)', async () => {
+    const { element } = await render(details());
+    const list = element.querySelector('article ul')?.textContent ?? '';
+    expect(list).toContain('We provide aprons.');
+    expect(list).not.toMatch(/experience|nails/i);
+  });
+
+  it.each([
+    [{ started: true }, 'This class has already started.', ['When', 'Price']],
+    [{ status: 'CANCELLED', availability: 'CANCELLED' }, 'This class has been cancelled.', ['When']],
+  ] as const)('says under the title that there is nothing to book: %o (D1a-3)', async (over, message, facts) => {
+    const { element } = await render(details(over));
+    const top = element.querySelector('article h1 + .status-top');
+    expect(top?.textContent).toContain(message);
+    expect(top?.querySelector('a[href="/"]')?.textContent).toBe('See other classes');
+    expect(element.querySelector('.jump')).toBeNull();
+    expect([...element.querySelectorAll('dt')].map((dt) => dt.textContent)).toEqual(facts);
+  });
+
+  it('gives a full class a way on', async () => {
+    const { element } = await render(details({ seatsLeft: 0, availability: 'FULL' }));
+    const card = element.querySelector('aside');
+    expect(card?.textContent).toContain('This class is full.');
+    expect(card?.querySelector('a[href="/"]')?.textContent).toBe('See other classes');
+  });
+
   it('shows no price when none is set (AC-10.2)', async () => {
     const { element, text } = await render(details({ priceUsd: null }));
     expect(text()).not.toContain('$');
@@ -98,6 +124,16 @@ describe('ClassDetailsPage (SCR-02)', () => {
     expect(element.querySelector('h1')?.textContent).toBe('Class not found');
     expect(element.querySelector('a[href="/"]')?.textContent).toBe('See the schedule');
     expect(TestBed.inject(Title).getTitle()).toBe('Class not found | Fig Street Pottery');
+  });
+
+  it('says "Class not found" for an address that cannot be an id (E-10)', async () => {
+    const { element } = await render(undefined, 400);
+    expect(element.querySelector('h1')?.textContent).toBe('Class not found');
+  });
+
+  it('shows the end date of a class that runs past midnight (E-02)', async () => {
+    const { text } = await render(details({ startAt: '2027-01-13T04:00:00Z', endAt: '2027-01-13T12:00:00Z' }));
+    expect(text()).toContain('11:00 PM – Wed 13 Jan, 7:00 AM EST');
   });
 
   it('offers a retry for any other failure', async () => {

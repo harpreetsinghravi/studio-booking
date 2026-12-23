@@ -1,4 +1,15 @@
-import { Component, DestroyRef, ElementRef, computed, effect, inject, input } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
+import {
+  Component,
+  DestroyRef,
+  ElementRef,
+  Injector,
+  afterNextRender,
+  computed,
+  effect,
+  inject,
+  input,
+} from '@angular/core';
 import { DOCUMENT } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { Meta, Title } from '@angular/platform-browser';
@@ -9,15 +20,33 @@ import { ErrorState } from '../../shared/ui/error-state/error-state';
 import { SeatIndicator } from '../../shared/ui/seat-indicator/seat-indicator';
 import { SlowNotice } from '../../shared/ui/slow-notice/slow-notice';
 import { StatusChip } from '../../shared/ui/status-chip/status-chip';
+import { SystemMessage } from '../../shared/ui/system-message/system-message';
 import { formatPrice } from '../../shared/util/class-format';
-import { formatStudioDate, formatStudioDay, formatTimeRange, studioParts } from '../../shared/util/studio-date';
+import {
+  formatStudioDate,
+  formatStudioDay,
+  formatTimeRange,
+  keepTogether,
+  studioParts,
+} from '../../shared/util/studio-date';
 import { telHref } from '../../shared/util/tel-href';
 import { ClassDetailsStore } from './class-details-store';
 
 /** SCR-02 class details, information state: no booking action until customers exist (US-10). */
 @Component({
   selector: 'app-class-details-page',
-  imports: [RouterLink, MatButtonModule, SeatIndicator, StatusChip, SlowNotice, ErrorState],
+  imports: [
+    RouterLink,
+    NgTemplateOutlet,
+    MatButtonModule,
+    SeatIndicator,
+    StatusChip,
+    SlowNotice,
+    ErrorState,
+    SystemMessage,
+  ],
+  // Only the h1 takes focus without being asked for it, so this remembers whether the person was on it.
+  host: { '(focusin)': 'headingHadFocus = isHeading($event)' },
   providers: [ClassDetailsStore],
   templateUrl: './class-details-page.html',
   styleUrl: './class-details-page.scss',
@@ -35,8 +64,10 @@ export class ClassDetailsPage {
 
   protected readonly resource = inject(ClassDetailsStore).read(this.id);
   protected readonly details = computed(() => (this.resource.hasValue() ? this.resource.value() : null));
-  /** AC-10.3: the API answers 404 for an unknown id and for an address that is no id at all. */
-  protected readonly notFound = computed(() => !!this.resource.error() && this.resource.statusCode() === 404);
+  /** AC-10.3: 404 for an unknown id; 400 for an address that cannot be an id at all (an encoded slash). */
+  protected readonly notFound = computed(
+    () => !!this.resource.error() && [400, 404].includes(this.resource.statusCode() ?? 0),
+  );
   protected readonly failed = computed(() => !this.details() && !!this.resource.error() && !this.notFound());
   protected readonly errorReference = computed(() => toProblem(this.resource.error())?.correlationId);
 
@@ -57,11 +88,15 @@ export class ClassDetailsPage {
       item,
       cancelled,
       started: item.started,
-      date: formatStudioDay(item.startAt),
-      time: formatTimeRange(item.startAt, item.endAt),
-      shortName: `${item.title}, ${day.weekday} ${day.day} ${day.month}`,
+      full,
+      /** No seats are offered any more: the page says why at the top, not only in the card. */
+      closed: cancelled || item.started,
+      date: keepTogether(formatStudioDay(item.startAt)),
+      time: keepTogether(formatTimeRange(item.startAt, item.endAt)),
+      day: `, ${day.weekday} ${day.day} ${day.month}`,
       price: item.priceUsd ? formatPrice(item.priceUsd) : null,
-      cancelBy: formatStudioDate(item.cancelByIfBookedNow),
+      cardHeading: `${item.title}${keepTogether(`, ${day.weekday} ${day.day} ${day.month}`)}`,
+      cancelBy: keepTogether(formatStudioDate(item.cancelByIfBookedNow)),
       // "If you book now" says nothing about a class that can't be booked.
       bookable: !cancelled && !item.started && !full,
       paragraphs: item.description.split(/\n\s*\n/).filter((text) => text.trim()),
@@ -73,7 +108,7 @@ export class ClassDetailsPage {
     const view = this.view();
     if (!view) return '';
     const { availability, seatsLeft } = view.item;
-    const seats = availability === 'AVAILABLE' ? `${seatsLeft} left` : availability === 'FULL' ? 'Full' : 'Cancelled';
+    const seats = availability === 'FULL' ? 'Full' : `${seatsLeft} left`;
     return `Seats and booking: ${seats}${view.price ? `, ${view.price}` : ''}`;
   });
 
@@ -88,8 +123,7 @@ export class ClassDetailsPage {
       const studio = this.studio.name();
       if (view) {
         const { item } = view;
-        const day = view.shortName.slice(item.title.length);
-        this.#title.setTitle(`${item.title}${day} | ${studio}`);
+        this.#title.setTitle(`${item.title}${view.day} | ${studio}`);
         this.#meta.updateTag({ name: 'description', content: view.paragraphs[0]?.slice(0, 160) ?? item.title });
         canonical ??= this.#document.head.appendChild(this.#document.createElement('link'));
         canonical.rel = 'canonical';
@@ -99,10 +133,30 @@ export class ClassDetailsPage {
       }
     });
 
+    // "Class not found" replaces the loading page and its h1: focus that was on it moves to the new one.
+    const injector = inject(Injector);
+    effect(() => {
+      if (!this.notFound()) return;
+      afterNextRender(
+        () => {
+          if (this.headingHadFocus && this.#document.activeElement === this.#document.body) {
+            this.#host.nativeElement.querySelector<HTMLElement>('h1')?.focus();
+          }
+        },
+        { injector },
+      );
+    });
+
     inject(DestroyRef).onDestroy(() => {
       canonical?.remove();
       if (description) this.#meta.updateTag({ name: 'description', content: description });
     });
+  }
+
+  protected headingHadFocus = false;
+
+  protected isHeading(event: Event): boolean {
+    return (event.target as HTMLElement).tagName === 'H1';
   }
 
   protected retry(): void {

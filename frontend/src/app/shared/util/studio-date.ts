@@ -70,12 +70,16 @@ export function formatStudioDay(value: string | Date): string {
   return `${p.weekday} ${p.day} ${p.month} ${p.year}`;
 }
 
-/** "6:30 PM – 8:30 PM EST"; each time keeps its own zone when the clocks change in between. */
+/**
+ * "6:30 PM – 8:30 PM EST"; each time keeps its own zone when the clocks change in between. An end on another day names
+ * it: "11:00 PM – Sat 6 Mar, 7:00 AM EST".
+ */
 export function formatTimeRange(start: string | Date, end: string | Date): string {
   const from = studioParts(start);
   const to = studioParts(end);
   const first = from.zone === to.zone ? from.clock : `${from.clock} ${from.zone}`;
-  return `${first} – ${to.clock} ${to.zone}`;
+  const day = from.dayKey === to.dayKey ? '' : `${to.weekday} ${to.day} ${to.month}, `;
+  return `${first} – ${day}${to.clock} ${to.zone}`;
 }
 
 const MONTH_DAY = new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', month: 'long' });
@@ -107,7 +111,8 @@ const WALL = new Intl.DateTimeFormat('en-CA', {
 
 function wallTime(instant: number): string {
   const p = Object.fromEntries(WALL.formatToParts(instant).map((part) => [part.type, part.value]));
-  return `${p['year']}-${p['month']}-${p['day']}T${p['hour']}:${p['minute']}`;
+  // "27" for the year 27: without the padding the text is no date, and the instant of it is NaN.
+  return `${p['year'].padStart(4, '0')}-${p['month']}-${p['day']}T${p['hour']}:${p['minute']}`;
 }
 
 /**
@@ -119,7 +124,22 @@ export function studioInstant(date: string, time: string): Date | null {
   const asUtc = Date.parse(`${wall}:00Z`);
   if (Number.isNaN(asUtc)) return null;
   // The offsets in force a day either side cover both sides of a clock change.
-  const offsets = [-DAY_MS, DAY_MS].map((shift) => Date.parse(`${wallTime(asUtc + shift)}:00Z`) - (asUtc + shift));
+  const offsets = [-DAY_MS, DAY_MS]
+    .map((shift) => Date.parse(`${wallTime(asUtc + shift)}:00Z`) - (asUtc + shift))
+    // A preview must never throw: a year the formatter can't write back has no offset.
+    .filter((offset) => Number.isFinite(offset));
   const matches = [...new Set(offsets.map((offset) => asUtc - offset))].filter((instant) => wallTime(instant) === wall);
   return matches.length === 1 ? new Date(matches[0]) : null;
+}
+
+/**
+ * The same text with non-breaking spaces inside each time ("6:30 PM EST"), day ("Fri 25 Dec") and length ("2 h"), so
+ * that a narrow line never splits one. The year may still wrap: a whole date is too wide for 320px at 200% text.
+ */
+export function keepTogether(text: string): string {
+  return text
+    .replace(/\b(Mon|Tue|Wed|Thu|Fri|Sat|Sun) (\d{1,2}) ([A-Z][a-z]{2})\b/g, '$1\u00a0$2\u00a0$3')
+    .replace(/(\d:\d\d) ([AP]M)\b/g, '$1\u00a0$2')
+    .replace(/\b([AP]M) (E[SD]T)\b/g, '$1\u00a0$2')
+    .replace(/(\d) (h|min)\b/g, '$1\u00a0$2');
 }
