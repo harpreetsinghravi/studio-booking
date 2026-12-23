@@ -1058,7 +1058,7 @@ slices:
     author: "a7c25488179620165,a38b7646f6f7693c8"
     round: 1
     started: "2026-12-23T17:55:50Z"
-    closed: null
+    closed: "2026-12-23T19:51:17Z"
     skipped_kinds: []
     findings:
       - id: F-1
@@ -1067,11 +1067,12 @@ slices:
         severity: minor
         summary: G-1 change-role E2E expects the old staff landing address
         where: "change-role.spec.ts:103"
-        status: fixed
+        status: closed
         fixer: orchestrator
-        verified_by: null
+        verified_by: a36bd2fe40d6b4e40
         at: "2026-12-23T18:02:10Z"
         fixed_at: "2026-12-23T18:02:42Z"
+        verified_at: "2026-12-23T19:51:17Z"
       - id: F-2
         round: 1
         reviewer: code
@@ -1306,121 +1307,132 @@ slices:
         severity: major
         summary: A-01 Next/Previous page drops the focus to the body
         where: class-list-page.ts
-        status: fixed
+        status: closed
         fixer: aa63ef41561ffef9d
-        verified_by: null
+        verified_by: a36bd2fe40d6b4e40
         at: "2026-12-23T18:26:37Z"
         fixed_at: "2026-12-23T18:41:25Z"
+        verified_at: "2026-12-23T19:51:17Z"
       - id: F-22
         round: 1
         reviewer: a11y
         severity: minor
         summary: A-02 Copy page scrolls sideways with a long unbroken title
         where: class-form-page
-        status: fixed
+        status: closed
         fixer: aa63ef41561ffef9d
-        verified_by: null
+        verified_by: a36bd2fe40d6b4e40
         at: "2026-12-23T18:26:37Z"
         fixed_at: "2026-12-23T18:41:25Z"
+        verified_at: "2026-12-23T19:51:17Z"
       - id: F-23
         round: 1
         reviewer: a11y
         severity: minor
         summary: "A-03 At 320x256 with 200% text the office toolbar hides the focused field (older)"
         where: office-shell
-        status: fixed
+        status: closed
         fixer: aa63ef41561ffef9d
-        verified_by: null
+        verified_by: a36bd2fe40d6b4e40
         at: "2026-12-23T18:26:37Z"
         fixed_at: "2026-12-23T18:41:25Z"
+        verified_at: "2026-12-23T19:51:17Z"
       - id: F-24
         round: 1
         reviewer: code
         severity: minor
         summary: "E-02 Page number is lost after edit, cancel or Back"
         where: class-list-page.ts
-        status: fixed
+        status: closed
         fixer: aa63ef41561ffef9d
-        verified_by: null
+        verified_by: a36bd2fe40d6b4e40
         at: "2026-12-23T18:26:37Z"
         fixed_at: "2026-12-23T18:41:25Z"
+        verified_at: "2026-12-23T19:51:17Z"
       - id: F-25
         round: 1
         reviewer: code
         severity: minor
         summary: E-04 A teacher deactivated while the form is open leaves a blank select
         where: class-form-page.ts
-        status: fixed
+        status: closed
         fixer: aa63ef41561ffef9d
-        verified_by: null
+        verified_by: a36bd2fe40d6b4e40
         at: "2026-12-23T18:26:37Z"
         fixed_at: "2026-12-23T18:41:25Z"
+        verified_at: "2026-12-23T19:51:17Z"
       - id: F-26
         round: 1
         reviewer: code
         severity: minor
         summary: "E-05 Back then 'Keep editing' rewrites the history (older)"
         where: unsaved-changes-guard.ts
-        status: fixed
+        status: closed
         fixer: aa63ef41561ffef9d
-        verified_by: null
+        verified_by: a36bd2fe40d6b4e40
         at: "2026-12-23T18:26:37Z"
         fixed_at: "2026-12-23T18:41:25Z"
+        verified_at: "2026-12-23T19:51:17Z"
       - id: F-27
         round: 1
         reviewer: code
         severity: minor
         summary: "E-06 Form hint shown on the 'class doesn't exist' page"
         where: class-form-page.html
-        status: fixed
+        status: closed
         fixer: aa63ef41561ffef9d
-        verified_by: null
+        verified_by: a36bd2fe40d6b4e40
         at: "2026-12-23T18:26:37Z"
         fixed_at: "2026-12-23T18:41:25Z"
+        verified_at: "2026-12-23T19:51:17Z"
       - id: F-28
         round: 1
         reviewer: design
         severity: minor
         summary: "N-1 Statement says axe ran on every page state; 'the newest pages included' means nothing to visitors"
         where: accessibility-page.html
-        status: fixed
+        status: closed
         fixer: orchestrator
-        verified_by: null
+        verified_by: a36bd2fe40d6b4e40
         at: "2026-12-23T18:42:26Z"
         fixed_at: "2026-12-23T18:50:47Z"
+        verified_at: "2026-12-23T19:51:17Z"
       - id: F-29
         round: 1
         reviewer: design
         severity: minor
         summary: "N-2 'Read the booking rules' is squeezed beside the contact line on phones"
         where: schedule-page
-        status: fixed
+        status: closed
         fixer: orchestrator
-        verified_by: null
+        verified_by: a36bd2fe40d6b4e40
         at: "2026-12-23T18:42:26Z"
         fixed_at: "2026-12-23T18:50:47Z"
+        verified_at: "2026-12-23T19:51:17Z"
       - id: F-30
         round: 1
         reviewer: design
         severity: minor
         summary: "N-3 A read-only class has the tab title 'Edit class'"
         where: class-form-page.ts
-        status: fixed
+        status: closed
         fixer: orchestrator
-        verified_by: null
+        verified_by: a36bd2fe40d6b4e40
         at: "2026-12-23T18:42:26Z"
         fixed_at: "2026-12-23T18:50:47Z"
+        verified_at: "2026-12-23T19:51:17Z"
       - id: F-31
         round: 1
         reviewer: design
         severity: minor
         summary: "N-4 Privacy table: log row is hard to parse"
         where: privacy-page.html
-        status: fixed
+        status: closed
         fixer: orchestrator
-        verified_by: null
+        verified_by: a36bd2fe40d6b4e40
         at: "2026-12-23T18:42:26Z"
         fixed_at: "2026-12-23T18:50:47Z"
+        verified_at: "2026-12-23T19:51:17Z"
       - id: F-32
         round: 1
         reviewer: design
@@ -1437,8 +1449,15 @@ slices:
         severity: minor
         summary: R-8 Paging to a page that has just disappeared loses the focus and announces nonsense
         where: "class-list-page.ts:181"
-        status: fixed
+        status: closed
         fixer: orchestrator
-        verified_by: null
+        verified_by: a36bd2fe40d6b4e40
         at: "2026-12-23T18:43:09Z"
         fixed_at: "2026-12-23T18:50:47Z"
+        verified_at: "2026-12-23T19:51:17Z"
+    reviewed_by:
+      - gates
+      - code
+      - security
+      - design
+      - a11y
