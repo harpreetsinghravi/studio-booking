@@ -71,6 +71,8 @@ const BUSY = 'This class was busy, so your changes weren’t saved. Your entries
 const DELETED = 'This class has been deleted. Your changes were not saved.';
 const STALE = 'Someone else changed this class while you were editing. Your changes aren’t saved yet.';
 const OWN_SAVE = 'Your earlier save did go through. Your later changes aren’t saved yet. Save again to keep them.';
+const UPDATED = 'This class was updated while you were editing. Your changes aren’t saved yet.';
+const LEADS: Record<StaleMerge['cause'], string> = { own: OWN_SAVE, other: STALE, unseen: UPDATED };
 const PUT_BACK = 'The time and length were put back.';
 /** The control that each field of the form is known by. */
 const CONTROL_IDS: Record<FieldKey, string> = {
@@ -548,17 +550,15 @@ export class ClassFormPage implements UnsavedPage {
   }
 
   /**
-   * A 412: keeps what was typed, takes in what changed meanwhile and says which is which. A class that holds what
-   * this person sent and never heard about is their own save, not somebody else's change.
+   * A 412: keeps what was typed, takes in what changed meanwhile and says which is which. What this person sent and
+   * never heard about is not put down to somebody else, field by field.
    */
   #merge(loaded: Loaded, latest: StaffClass, etag: string): void {
     const theirs = toClassModel(latest);
-    const own = this.#unconfirmed.some((sent) => sameClass(sent, theirs));
-    this.#unconfirmed.length = 0;
+    const earlier = this.#unconfirmed.splice(0);
     const locked = latest.timeLocked;
     const closed = closedReason(latest);
-    // Against their own save every entry stands: nothing in it is someone else's.
-    const merged = mergeStale(own ? theirs : loaded.baseline, this.model(), theirs, locked);
+    const merged = mergeStale(loaded.baseline, this.model(), theirs, locked, earlier);
     this.loaded.set({
       title: latest.title,
       teacherId: latest.teacherId,
@@ -574,9 +574,9 @@ export class ClassFormPage implements UnsavedPage {
       return;
     }
     this.model.set(merged.model);
-    const lead = { message: own ? OWN_SAVE : STALE };
-    const changes = own ? [] : staleNotes(merged, latest);
-    this.problems.set([lead, ...changes, ...(merged.putBack ? [{ message: PUT_BACK }] : [])]);
+    const lead = { message: LEADS[merged.cause] };
+    const putBack = merged.putBack ? [{ message: PUT_BACK }] : [];
+    this.problems.set([lead, ...staleNotes(merged, latest), ...putBack]);
   }
 
   #lockTime(loaded: Loaded): void {
@@ -657,5 +657,14 @@ function staleNotes(merged: StaleMerge, latest: StaffClass): ErrorSummaryItem[] 
       return note(key, `you both changed it.${theirs} Saving replaces it with yours.`);
     }),
     ...merged.updated.map((key) => note(key, `now ${inWords(latest, key)}, their change.`)),
+    ...merged.sentEarlier.map((key) =>
+      note(key, `now ${inWords(latest, key)}, as you sent earlier. Saving replaces it with what the form shows.`),
+    ),
+    ...merged.notHeld.map((key) =>
+      note(
+        key,
+        `you sent something else earlier, but the class has ${inWords(latest, key)} now. Saving applies what the form shows.`,
+      ),
+    ),
   ];
 }

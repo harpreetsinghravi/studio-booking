@@ -139,8 +139,14 @@ export interface StaleMerge {
   readonly updated: readonly FieldKey[];
   /** Fields both changed, differently: the person's own entry is shown. */
   readonly conflicting: readonly FieldKey[];
+  /** Fields that hold what this person sent earlier; the form shows what they have entered since. */
+  readonly sentEarlier: readonly FieldKey[];
+  /** Fields this person sent, which the class does not hold: that save never arrived, or was undone since. */
+  readonly notHeld: readonly FieldKey[];
   /** The class is time-locked by now, and a time or length the person had entered was replaced. */
   readonly putBack: boolean;
+  /** What moved the class on: this person's own save, somebody else, or nothing that shows in a field. */
+  readonly cause: 'own' | 'other' | 'unseen';
 }
 
 /** What can no longer be changed once someone is booked (FR-60). */
@@ -149,32 +155,47 @@ const LOCKABLE: readonly FieldKey[] = ['start', 'durationMinutes'];
 /**
  * The entries of a stale edit (412): what the person changed is kept, everything else takes the newer version, so that
  * saving again doesn't quietly undo someone else's change. On a time-locked class the time and length are theirs.
+ *
+ * `earlier` holds the entries sent before with no usable answer, any of which may have been saved. It is compared field
+ * by field (OI-G5): a field changed since one of them was sent counts as changed (also when it was put back), and a
+ * value the class holds that was sent is not called someone else's.
  */
 export function mergeStale(
   base: ClassFormModel,
   mine: ClassFormModel,
   theirs: ClassFormModel,
   timeLocked = false,
+  earlier: readonly ClassFormModel[] = [],
 ): StaleMerge {
   const model = structuredClone(mine);
   const updated: FieldKey[] = [];
   const conflicting: FieldKey[] = [];
+  const sentEarlier: FieldKey[] = [];
+  const notHeld: FieldKey[] = [];
   let putBack = false;
+  let someoneElse = false;
   const takeTheirs = (key: FieldKey) => Object.assign(model, { [key]: structuredClone(theirs[key]) });
   for (const key of FIELD_KEYS) {
-    const changedByThem = sent(theirs, key) !== sent(base, key);
-    const changedByMe = sent(mine, key) !== sent(base, key);
-    const differ = sent(mine, key) !== sent(theirs, key);
+    const now = sent(theirs, key);
+    const moved = now !== sent(base, key);
+    const own = moved && earlier.some((edit) => sent(edit, key) === now);
+    someoneElse ||= moved && !own;
+    const differ = sent(mine, key) !== now;
     if (timeLocked && LOCKABLE.includes(key)) {
       takeTheirs(key);
-      if (changedByThem) updated.push(key);
-      putBack ||= changedByMe && differ;
-    } else if (changedByThem && !changedByMe) {
+      if (moved && !own) updated.push(key);
+      putBack ||= differ && sent(mine, key) !== sent(base, key);
+      continue;
+    }
+    if (!differ) continue;
+    if (![base, ...earlier].some((edit) => sent(edit, key) !== sent(mine, key))) {
       takeTheirs(key);
       updated.push(key);
-    } else if (changedByThem && differ) {
-      conflicting.push(key);
-    }
+    } else if (own) sentEarlier.push(key);
+    else if (moved) conflicting.push(key);
+    else if (earlier.some((edit) => sent(edit, key) !== now)) notHeld.push(key);
   }
-  return { model, updated, conflicting, putBack };
+  const ownSave = !sameClass(theirs, base) && earlier.some((edit) => sameClass(edit, theirs));
+  const cause = ownSave ? 'own' : someoneElse ? 'other' : 'unseen';
+  return { model, updated, conflicting, sentEarlier, notHeld, putBack, cause };
 }
