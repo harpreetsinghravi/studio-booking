@@ -152,7 +152,7 @@ export class ChangeRoleDialog {
       // This page is no longer theirs: re-read who is signed in (the navigation follows) and leave.
       // The list is not re-read, which would be refused.
       await this.#auth.refresh();
-      await this.#router.navigateByUrl('/office');
+      await this.#router.navigateByUrl('/office/classes');
       this.#notifier.success('You’re now a teacher. You can no longer manage staff accounts.');
       return;
     }

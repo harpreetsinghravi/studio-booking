@@ -1,0 +1,147 @@
+<app-page-header heading="Classes" context="Upcoming, and those that started in the last 30 days.">
+  <a pageActions matButton="filled" routerLink="/office/classes/new">
+    <mat-icon aria-hidden="true" fontIcon="add" />
+    Create a class
+  </a>
+</app-page-header>
+
+<nav class="tabs" aria-label="Classes by time">
+  @for (tab of tabs(); track tab.query.period) {
+    <!-- The attribute keeps focus on the tab: the shell moves it to the heading after other navigations. -->
+    <a
+      class="tab"
+      routerLink="/office/classes"
+      data-restored-focus
+      [queryParams]="tab.query"
+      [attr.aria-current]="tab.current ? 'page' : null"
+      >{{ tab.label }}</a
+    >
+  }
+</nav>
+
+<div class="results" [attr.aria-busy]="classes.isLoading()">
+  @if (classes.error() && !classes.hasValue()) {
+    <app-error-state
+      heading="We couldn’t load the classes"
+      message="Try again."
+      [reference]="errorReference()"
+      (retry)="retry()"
+    />
+  } @else if (isFirstLoad()) {
+    <app-slow-notice />
+    <div class="skeleton" [class.skeleton-cards]="isCompact()" aria-hidden="true">
+      @if (!isCompact()) {
+        <div class="skeleton-header"></div>
+      }
+      @for (row of [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]; track row) {
+        <div class="skeleton-row"></div>
+      }
+    </div>
+  } @else if (emptyHeading(); as heading) {
+    <app-empty-state icon="event" [heading]="heading" message="Create a class so people can book it.">
+      <a matButton="outlined" routerLink="/office/classes/new">Create a class</a>
+    </app-empty-state>
+  } @else if (classes.hasValue()) {
+    @let result = classes.value();
+    @if (isCompact()) {
+      <ul #list class="cards" aria-label="Classes" tabindex="-1">
+        @for (row of rows(); track row.id) {
+          <li class="card">
+            <a class="title" [routerLink]="['/office/classes', row.id, 'edit']">{{ row.title }}</a>
+            <span>{{ row.starts }}</span>
+            @if (row.date) {
+              <span class="secondary">{{ row.date }}</span>
+            }
+            <span class="secondary">{{ row.teacher }} · {{ row.length }}</span>
+            <span>{{ row.booked }}, {{ row.waiting }}</span>
+            <span class="card-foot">
+              <app-status-chip [label]="row.status.label" [tone]="row.status.tone" [icon]="row.status.icon" />
+              <ng-container *ngTemplateOutlet="actions; context: { $implicit: row }" />
+            </span>
+          </li>
+        }
+      </ul>
+    } @else {
+      <!-- Scrolls sideways when the window has no room for all the columns, by keyboard too. -->
+      <div class="scroll" role="region" aria-label="Class table" tabindex="0">
+        <table #list mat-table [dataSource]="rows()" [trackBy]="trackById" class="table" tabindex="-1">
+          <caption class="visually-hidden">
+            {{
+              current() === 'RECENT'
+                ? 'Classes that started in the last 30 days, latest first'
+                : 'Upcoming classes, soonest first'
+            }}
+          </caption>
+          <ng-container matColumnDef="title">
+            <th mat-header-cell *matHeaderCellDef scope="col">Class</th>
+            <td mat-cell *matCellDef="let row" class="breakable">
+              <a class="title" [routerLink]="['/office/classes', row.id, 'edit']">{{ row.title }}</a>
+              <span class="secondary block">{{ row.length }}</span>
+            </td>
+          </ng-container>
+          <ng-container matColumnDef="starts">
+            <th mat-header-cell *matHeaderCellDef scope="col">Starts</th>
+            <td mat-cell *matCellDef="let row">
+              <span class="block">{{ row.starts }}</span>
+              @if (row.date) {
+                <span class="secondary block">{{ row.date }}</span>
+              }
+            </td>
+          </ng-container>
+          <ng-container matColumnDef="teacher">
+            <th mat-header-cell *matHeaderCellDef scope="col">Teacher</th>
+            <td mat-cell *matCellDef="let row" class="breakable">{{ row.teacher }}</td>
+          </ng-container>
+          <ng-container matColumnDef="booked">
+            <th mat-header-cell *matHeaderCellDef scope="col" class="number">Booked</th>
+            <td mat-cell *matCellDef="let row" class="number">{{ row.booked }}</td>
+          </ng-container>
+          <ng-container matColumnDef="waiting">
+            <th mat-header-cell *matHeaderCellDef scope="col" class="number">Waiting</th>
+            <td mat-cell *matCellDef="let row" class="number">{{ row.waiting }}</td>
+          </ng-container>
+          <ng-container matColumnDef="status">
+            <th mat-header-cell *matHeaderCellDef scope="col">Status</th>
+            <td mat-cell *matCellDef="let row">
+              <app-status-chip [label]="row.status.label" [tone]="row.status.tone" [icon]="row.status.icon" />
+            </td>
+          </ng-container>
+          <ng-container matColumnDef="actions">
+            <th mat-header-cell *matHeaderCellDef scope="col"><span class="visually-hidden">Actions</span></th>
+            <td mat-cell *matCellDef="let row">
+              <ng-container *ngTemplateOutlet="actions; context: { $implicit: row }" />
+            </td>
+          </ng-container>
+          <tr mat-header-row *matHeaderRowDef="columns"></tr>
+          <tr mat-row *matRowDef="let row; columns: columns"></tr>
+        </table>
+      </div>
+    }
+
+    @if (result.page.totalPages > 1) {
+      <mat-paginator
+        [length]="result.page.totalElements"
+        [pageIndex]="result.page.number"
+        [pageSize]="pageSize"
+        [hidePageSize]="true"
+        (page)="changePage($event)"
+        aria-label="Choose page of classes"
+      />
+    }
+  }
+</div>
+
+<ng-template #actions let-row>
+  <button matIconButton type="button" [matMenuTriggerFor]="menu" [attr.aria-label]="'Actions for ' + row.title">
+    <mat-icon aria-hidden="true" fontIcon="more_vert" />
+  </button>
+  <mat-menu #menu="matMenu">
+    @if (row.canEdit) {
+      <a mat-menu-item [routerLink]="['/office/classes', row.id, 'edit']">Edit</a>
+    }
+    <a mat-menu-item routerLink="/office/classes/new" [queryParams]="{ copyOf: row.id }">Copy</a>
+    @if (row.canDelete) {
+      <button mat-menu-item type="button" class="danger" (click)="confirmDelete(row)">Delete</button>
+    }
+  </mat-menu>
+</ng-template>

@@ -39,11 +39,16 @@ export class UnsavedWork {
     this.#kept = { ownerId, value };
   }
 
-  /** What `ownerId` had entered, once. Anyone else gets nothing, and it is dropped. */
-  take<T>(ownerId: string): T | undefined {
+  /**
+   * What `ownerId` had entered, once, to the form `isMine` recognises. Another form leaves it for the right one.
+   * Anyone else gets nothing, and it is dropped. It is also dropped on sign-out ({@link forget}).
+   */
+  take<T>(ownerId: string, isMine: (value: T) => boolean = () => true): T | undefined {
     const kept = this.#kept;
+    if (!kept) return undefined;
+    if (kept.ownerId === ownerId && !isMine(kept.value as T)) return undefined;
     this.#kept = null;
-    return kept?.ownerId === ownerId ? (kept.value as T) : undefined;
+    return kept.ownerId === ownerId ? (kept.value as T) : undefined;
   }
 
   forget(): void {

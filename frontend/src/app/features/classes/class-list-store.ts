@@ -1,0 +1,54 @@
+import { Service, Signal } from '@angular/core';
+import { listStaffClassesResource } from '../../api/@angular/common.gen';
+import { deleteClass, getStaffClass } from '../../api/sdk.gen';
+import type { ClassPeriod, StaffClass } from '../../api/types.gen';
+import { ApiError, unwrap } from '../../core/http/api-error';
+import { UnconfirmedChange, isOutcomeUnknown, readBack } from '../../core/http/outcome';
+
+export const PAGE_SIZE = 10;
+
+export interface ClassListQuery {
+  readonly period: ClassPeriod;
+  readonly page: number;
+}
+
+/** The back-office class list (SCR-11). Provided by the page, so a list never outlives it. */
+@Service({ autoProvided: false })
+export class ClassListStore {
+  /** The tab that is open. Call from an injection context. */
+  list(query: Signal<ClassListQuery>) {
+    return listStaffClassesResource(() => ({ query: { ...query(), size: PAGE_SIZE } }));
+  }
+
+  /** How many the other tab holds: its label, and whether "No classes yet" is true. */
+  count(period: Signal<ClassPeriod>) {
+    return listStaffClassesResource(() => ({ query: { period: period(), page: 0, size: 1 } }));
+  }
+
+  /** The class as it is now; `null` when there is none (any more). */
+  async read(classId: string): Promise<StaffClass | null> {
+    try {
+      const { data } = await unwrap(getStaffClass({ path: { classId } }));
+      return data;
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 404) return null;
+      throw error;
+    }
+  }
+
+  /**
+   * Deletes a class. `gone` when it was already not there. Throws ApiError when refused (422 class-has-history),
+   * {@link UnconfirmedChange} when it cannot be told: a class still there may yet be deleted by the waiting request.
+   */
+  async delete(classId: string): Promise<'deleted' | 'gone'> {
+    try {
+      await unwrap(deleteClass({ path: { classId } }));
+      return 'deleted';
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 404) return 'gone';
+      if (!isOutcomeUnknown(error)) throw error;
+      if ((await readBack(error, () => this.read(classId))) === null) return 'deleted';
+      throw new UnconfirmedChange();
+    }
+  }
+}

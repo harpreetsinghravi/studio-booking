@@ -1,0 +1,204 @@
+import { LiveAnnouncer } from '@angular/cdk/a11y';
+import { Component, DestroyRef, Injector, afterNextRender, computed, inject, signal, viewChild } from '@angular/core';
+import { MatButtonModule } from '@angular/material/button';
+import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
+import { MatProgressBarModule } from '@angular/material/progress-bar';
+import { AuthStore } from '../../core/auth/auth-store';
+import { ApiError } from '../../core/http/api-error';
+import { UnconfirmedChange } from '../../core/http/outcome';
+import { Notifier } from '../../core/notifications/notifier';
+import { ErrorSummary } from '../../shared/ui/error-summary/error-summary';
+import { ClassListStore } from './class-list-store';
+
+export interface DeleteClassData {
+  readonly classId: string;
+  readonly title: string;
+  /** The class is not there any more: take its row away and give focus a place. */
+  readonly removed: () => void;
+  /** The list may be out of date: read it again. */
+  readonly stale: () => void;
+}
+
+/**
+ * SCR-11 delete confirmation (AC-14.1). "Nobody has booked it" is only said after the class has been read, and the
+ * server decides again when it is deleted. The outcome is announced even if the dialog was closed meanwhile.
+ */
+@Component({
+  selector: 'app-delete-class-dialog',
+  imports: [MatDialogModule, MatButtonModule, MatProgressBarModule, ErrorSummary],
+  template: `
+    <h2 mat-dialog-title>Delete {{ data.title }}?</h2>
+    <mat-dialog-content>
+      @if (problems().length > 0) {
+        <app-error-summary [items]="problems()" />
+      }
+      @switch (state()) {
+        @case ('checking') {
+          <p role="status">Checking whether anyone has booked it…</p>
+        }
+        @case ('ready') {
+          <p id="delete-consequence">
+            Nobody has booked it, so nothing else is affected. It comes off the public schedule and this list.
+          </p>
+          <p class="irreversible">This can’t be undone.</p>
+        }
+      }
+      @if (busy()) {
+        <mat-progress-bar class="dialog-progress" mode="indeterminate" aria-label="Deleting" />
+      }
+    </mat-dialog-content>
+    <mat-dialog-actions align="end">
+      <button matButton type="button" mat-dialog-close cdkFocusInitial>
+        {{ busy() || state() === 'blocked' ? 'Close' : 'Keep class' }}
+      </button>
+      @if (state() === 'unread') {
+        <button matButton="filled" type="button" (click)="check()">Try again</button>
+      }
+      @if (state() === 'ready') {
+        <button
+          matButton="filled"
+          type="button"
+          class="destructive"
+          aria-describedby="delete-consequence"
+          [disabled]="busy()"
+          disabledInteractive
+          (click)="delete()"
+        >
+          {{ busy() ? 'Deleting…' : 'Delete class' }}
+        </button>
+      }
+    </mat-dialog-actions>
+  `,
+  styles: `
+    h2,
+    p {
+      overflow-wrap: anywhere;
+    }
+    p {
+      margin: 0 0 var(--space-2);
+    }
+    .irreversible {
+      margin-bottom: 0;
+      font-weight: 600;
+    }
+    .destructive:not(.mat-mdc-button-disabled) {
+      --mat-button-filled-container-color: var(--mat-sys-error);
+      --mat-button-filled-label-text-color: var(--mat-sys-on-error);
+    }
+  `,
+})
+export class DeleteClassDialog {
+  protected readonly data = inject<DeleteClassData>(MAT_DIALOG_DATA);
+  readonly #store = inject(ClassListStore);
+  readonly #ref = inject<MatDialogRef<DeleteClassDialog>>(MatDialogRef);
+  readonly #notifier = inject(Notifier);
+  readonly #auth = inject(AuthStore);
+  readonly #announcer = inject(LiveAnnouncer);
+  readonly #injector = inject(Injector);
+  #closed = false;
+
+  /** `blocked`: nothing left to press but "Close". `unread`: the class could not be read. */
+  protected readonly state = signal<'checking' | 'ready' | 'unread' | 'blocked'>('checking');
+  protected readonly busy = signal(false);
+  readonly #refusal = signal<string | null>(null);
+  protected readonly problems = computed(() => {
+    const message = this.#refusal();
+    return message ? [{ message }] : [];
+  });
+  private readonly summary = viewChild(ErrorSummary);
+
+  constructor() {
+    inject(DestroyRef).onDestroy(() => (this.#closed = true));
+    void this.check();
+  }
+
+  protected async check(): Promise<void> {
+    this.state.set('checking');
+    this.#refusal.set(null);
+    try {
+      const current = await this.#store.read(this.data.classId);
+      if (this.#closed) return;
+      if (!current) return this.#gone();
+      if (current.hasHistory) this.#block(this.#hasHistory());
+      else this.state.set('ready');
+    } catch (error) {
+      if (this.#closed) return;
+      // The signed-out or refused page takes over (error interceptor).
+      if (error instanceof ApiError && (error.status === 401 || error.status === 403)) return this.#ref.close();
+      this.#show('unread', `We couldn’t check ${this.data.title}. Nothing was deleted.`);
+    }
+  }
+
+  protected async delete(): Promise<void> {
+    if (this.busy()) return;
+    this.busy.set(true);
+    this.#refusal.set(null);
+    const announced = this.#announcer.announce('Deleting…', 'polite');
+    try {
+      const outcome = await this.#store.delete(this.data.classId);
+      if (outcome === 'gone') return this.#gone();
+      this.#notifier.success(`${this.data.title} deleted.`);
+      this.#finish();
+    } catch (error) {
+      await this.#fail(error);
+    } finally {
+      // After `announced`: the text is written with a short delay, so clearing sooner could be undone by it.
+      void announced.then(() => this.#announcer.clear());
+    }
+  }
+
+  #gone(): void {
+    this.#notifier.info(`${this.data.title} had already been deleted.`);
+    this.#finish();
+  }
+
+  #finish(): void {
+    if (this.#closed) {
+      this.data.removed();
+      return;
+    }
+    this.#ref.afterClosed().subscribe(() => this.data.removed());
+    this.#ref.close();
+  }
+
+  async #fail(error: unknown): Promise<void> {
+    let message: string;
+    let next: 'ready' | 'blocked' = 'ready';
+    if (error instanceof UnconfirmedChange) {
+      message = `We couldn’t confirm whether ${this.data.title} was deleted. Check the list before you try again.`;
+      this.data.stale();
+    } else if (error instanceof ApiError) {
+      // A CSRF refusal is not a sign-out: nothing was done, and a retry uses a new token.
+      if (error.isCsrfRefusal) await this.#auth.refreshCsrfToken();
+      else if (error.status === 401 || error.status === 403) return this.#ref.close();
+      if (error.problem?.type.endsWith('/class-has-history')) {
+        next = 'blocked';
+        message = this.#hasHistory();
+      } else {
+        message = `${this.data.title} was not deleted. Try again.`;
+      }
+    } else {
+      throw error;
+    }
+    if (this.#closed) {
+      this.#notifier.error(message);
+      return;
+    }
+    this.busy.set(false);
+    this.#show(next, message);
+  }
+
+  #hasHistory(): string {
+    return `${this.data.title} has had a booking or a waitlist entry, so it can’t be deleted.`;
+  }
+
+  #block(message: string): void {
+    this.#show('blocked', message);
+  }
+
+  #show(state: 'ready' | 'unread' | 'blocked', message: string): void {
+    this.state.set(state);
+    this.#refusal.set(message);
+    afterNextRender(() => this.summary()?.focus(), { injector: this.#injector });
+  }
+}

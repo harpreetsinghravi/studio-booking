@@ -114,7 +114,14 @@ describe('PublicShell (G1)', () => {
     const root = fixture.nativeElement as HTMLElement;
     expect([...root.querySelectorAll('.nav-link')].map((a) => a.textContent?.trim())).toEqual([
       'Schedule',
-      'Back office',
+      'Booking rules',
+      'Visit',
+      'Back to classes',
+    ]);
+    expect([...root.querySelectorAll('footer nav[aria-label="Legal"] a')].map((a) => a.getAttribute('href'))).toEqual([
+      '/privacy',
+      '/terms',
+      '/accessibility',
     ]);
     const toggle = root.querySelector<HTMLButtonElement>('.menu-toggle');
     expect(toggle?.getAttribute('aria-expanded')).toBe('false');
@@ -146,7 +153,7 @@ describe('OfficeShell (G2)', () => {
     setup({ name: 'Mira Chen', role: 'TEACHER' });
     const fixture = TestBed.createComponent(OfficeShell);
     await fixture.whenStable();
-    expect(labels(fixture.nativeElement)).toEqual(['Overview', 'Create a class', 'View schedule']);
+    expect(labels(fixture.nativeElement)).toEqual(['Classes', 'View schedule']);
   });
 
   it('shows the signed-in name and role and a Sign out button in the toolbar (DI-04)', async () => {
@@ -173,7 +180,7 @@ describe('OfficeShell (G2)', () => {
     const names = [...root.querySelectorAll('nav [role="group"]')].map(
       (group) => root.querySelector(`#${group.getAttribute('aria-labelledby')}`)?.textContent,
     );
-    expect(names).toEqual(['Back office', 'Studio', 'Public site']);
+    expect(names).toEqual(['Classes', 'Studio', 'Public site']);
   });
 
   it.each([

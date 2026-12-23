@@ -1,0 +1,164 @@
+@use '@angular/material' as mat;
+
+:host {
+  display: block;
+}
+
+.tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-4);
+  margin-bottom: var(--space-4);
+  border-bottom: 1px solid var(--mat-sys-outline-variant);
+}
+
+.tab {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--hit);
+  padding: 0 var(--space-2);
+  border-bottom: 3px solid transparent;
+  color: var(--mat-sys-on-surface-variant);
+  font-weight: 600;
+  text-decoration: none;
+  &[aria-current='page'] {
+    border-bottom-color: var(--c-accent);
+    color: var(--mat-sys-on-surface);
+  }
+  &:hover {
+    color: var(--mat-sys-on-surface);
+  }
+}
+
+.scroll {
+  overflow-x: auto;
+  border: 1px solid var(--mat-sys-outline-variant);
+  border-radius: 12px;
+}
+
+.table {
+  @include mat.table-overrides(
+    (
+      header-container-height: 48px,
+      row-item-container-height: 56px,
+      row-item-outline-color: var(--mat-sys-outline-variant),
+    )
+  );
+  width: 100%;
+}
+
+th.mat-mdc-header-cell {
+  background: var(--mat-sys-surface-container);
+  font-weight: 700;
+}
+
+th.mat-mdc-header-cell,
+td.mat-mdc-cell {
+  padding-inline: var(--space-3);
+}
+
+td.mat-mdc-cell {
+  padding-block: var(--space-2);
+}
+
+tr:last-child td.mat-mdc-cell {
+  border-bottom: 0;
+}
+
+.number {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.title {
+  display: inline-block;
+  min-height: 24px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+td.breakable {
+  overflow-wrap: anywhere;
+}
+
+.mat-column-title {
+  min-width: 10rem;
+}
+
+.block {
+  display: block;
+}
+
+.secondary {
+  color: var(--mat-sys-on-surface-variant);
+  overflow-wrap: anywhere;
+}
+
+.cards {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.card {
+  display: grid;
+  gap: var(--space-1);
+  min-width: 0;
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--mat-sys-outline-variant);
+  border-radius: 12px;
+  overflow-wrap: anywhere;
+}
+
+.card-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.table,
+.cards {
+  scroll-margin-top: var(--space-4);
+}
+
+.table:focus-visible,
+.cards:focus-visible,
+.scroll:focus-visible {
+  outline: var(--focus-width) solid var(--c-focus);
+  outline-offset: 2px;
+}
+
+// Ten rows of the loaded height, so that nothing below moves when they arrive (G5).
+.skeleton {
+  border: 1px solid var(--mat-sys-outline-variant);
+  border-radius: 12px;
+  overflow: hidden;
+}
+
+.skeleton-header {
+  height: 48px;
+  background: var(--mat-sys-surface-container);
+}
+
+.skeleton-row {
+  height: 66px;
+  box-sizing: border-box;
+  border-top: 1px solid var(--mat-sys-outline-variant);
+}
+
+.skeleton-cards {
+  display: grid;
+  gap: var(--space-3);
+  border: 0;
+  .skeleton-row {
+    height: 176px;
+    border: 1px solid var(--mat-sys-outline-variant);
+    border-radius: 12px;
+    background: var(--mat-sys-surface-container);
+  }
+}

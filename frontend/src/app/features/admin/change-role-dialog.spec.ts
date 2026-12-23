@@ -125,7 +125,7 @@ describe('ChangeRoleDialog', () => {
     await choose('Teacher');
     await save();
     expect(auth.refresh).toHaveBeenCalled();
-    expect(router.navigateByUrl).toHaveBeenCalledWith('/office');
+    expect(router.navigateByUrl).toHaveBeenCalledWith('/office/classes');
     expect(store.apply).not.toHaveBeenCalled();
   });
 

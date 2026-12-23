@@ -1,194 +1,244 @@
 <nav class="crumb" aria-label="Breadcrumb">
-  <a routerLink="/office">Overview</a> <span aria-hidden="true">/</span> <span aria-current="page">Create a class</span>
+  <a routerLink="/office/classes">Classes</a> <span aria-hidden="true">/</span>
+  @if (editing) {
+    @if (crumbTitle(); as title) {
+      <span class="crumb-title">{{ title }}</span> <span aria-hidden="true">/</span>
+    }
+    <span aria-current="page">Edit</span>
+  } @else {
+    <span aria-current="page">{{ copying ? 'Copy a class' : 'Create a class' }}</span>
+  }
 </nav>
-<app-page-header heading="Create a class" context="All fields are required unless marked optional." />
+<app-page-header
+  [heading]="editing ? 'Edit class' : 'Create a class'"
+  [context]="
+    closed()
+      ? undefined
+      : copying && crumbTitle()
+        ? 'Copied from ' + crumbTitle() + '. Add a date and start time.'
+        : 'All fields are required unless marked optional.'
+  "
+/>
 
-@if (summaryItems().length > 0) {
-  <app-error-summary [items]="summaryItems()" />
-}
+@if (!ready()) {
+  @if (notFound()) {
+    <p>This class doesn’t exist, or it has been deleted.</p>
+    <a matButton="outlined" routerLink="/office/classes">Back to classes</a>
+  } @else if (source.error()) {
+    <app-error-state heading="We couldn’t load this class" message="Try again." (retry)="reloadClass()" />
+  } @else {
+    <app-slow-notice />
+    <div class="skeleton" aria-busy="true" aria-label="Loading the class"><span></span><span></span><span></span></div>
+  }
+} @else {
+  @if (closed(); as reason) {
+    <p class="banner">{{ reason }}</p>
+  }
+  @if (summaryItems().length > 0) {
+    <app-error-summary [items]="summaryItems()" />
+  }
 
-<form novalidate (submit)="create($event)">
-  <section class="group" aria-labelledby="about-heading">
-    <h2 id="about-heading">About the class</h2>
-    <app-field label="Title" controlId="class-title" hint="3 to 80 characters. Shown on the public schedule.">
-      <mat-form-field>
-        <input
-          matInput
-          id="class-title"
-          aria-describedby="class-title-hint"
-          autocomplete="off"
-          [formField]="classForm.title"
-          [errorStateMatcher]="matchers.title"
-        />
-        @if (errors.inline(classForm.title); as message) {
-          <mat-error>{{ message }}</mat-error>
-        }
-      </mat-form-field>
-    </app-field>
-
-    <app-field
-      label="Description"
-      controlId="class-description"
-      hint="What people will make, and what to wear or bring. 10 to 1,000 characters."
-    >
-      <mat-form-field>
-        <textarea
-          matInput
-          id="class-description"
-          aria-describedby="class-description-hint"
-          rows="6"
-          [formField]="classForm.description"
-          [errorStateMatcher]="matchers.description"
-        ></textarea>
-        @if (errors.inline(classForm.description); as message) {
-          <mat-error>{{ message }}</mat-error>
-        }
-      </mat-form-field>
-    </app-field>
-
-    <div class="columns">
-      <app-field label="Teacher" controlId="class-teacher" hint="Only active staff are listed.">
-        <mat-form-field>
-          <select
-            matNativeControl
-            id="class-teacher"
-            aria-describedby="class-teacher-hint"
-            [formField]="classForm.teacherId"
-            [errorStateMatcher]="matchers.teacher"
-          >
-            <option value="">{{ teachers.isLoading() ? 'Loading teachers…' : 'Choose a teacher' }}</option>
-            @for (teacher of teacherOptions(); track teacher.id) {
-              <option [value]="teacher.id">{{ teacher.name }}</option>
-            }
-          </select>
-          @if (errors.inline(classForm.teacherId); as message) {
-            <mat-error>{{ message }}</mat-error>
-          }
-        </mat-form-field>
-      </app-field>
-    </div>
-    @if (teachers.error() && !teachers.isLoading()) {
-      <div class="load-error" role="alert">
-        <p>We couldn’t load the teachers. Nothing you entered is lost.</p>
-        <button matButton="outlined" type="button" (click)="reloadTeachers()">Try again</button>
-      </div>
-    }
-  </section>
-
-  <section class="group" aria-labelledby="when-heading">
-    <h2 id="when-heading">When</h2>
-    <div class="columns">
-      <app-field label="Date" controlId="class-date">
+  <form novalidate (submit)="save($event)">
+    <section class="group" aria-labelledby="about-heading">
+      <h2 id="about-heading">About the class</h2>
+      <app-field label="Title" controlId="class-title" hint="3 to 80 characters. Shown on the public schedule.">
         <mat-form-field>
           <input
             matInput
-            id="class-date"
-            type="date"
-            [formField]="classForm.start.date"
-            [errorStateMatcher]="matchers.date"
-          />
-          @if (needsDateButton) {
-            <button matIconButton matSuffix type="button" aria-label="Open calendar" (click)="openDatePicker($event)">
-              <mat-icon aria-hidden="true" fontIcon="calendar_today" />
-            </button>
-          }
-          @if (errors.inline(classForm.start.date); as message) {
-            <mat-error>{{ message }}</mat-error>
-          }
-        </mat-form-field>
-      </app-field>
-
-      <app-field label="Start time (New York)" controlId="class-time" hint="Studio time, in 5-minute steps.">
-        <mat-form-field>
-          <input
-            matInput
-            id="class-time"
-            aria-describedby="class-time-hint"
-            type="time"
-            [formField]="classForm.start.time"
-            [errorStateMatcher]="matchers.time"
-          />
-          @if (timeError(); as message) {
-            <mat-error>Error: {{ message }}</mat-error>
-          }
-        </mat-form-field>
-      </app-field>
-
-      <app-field label="Length" controlId="class-duration" hint="30 minutes to 8 hours.">
-        <mat-form-field>
-          <select
-            matNativeControl
-            id="class-duration"
-            aria-describedby="class-duration-hint"
-            [formField]="classForm.durationMinutes"
-            [errorStateMatcher]="matchers.duration"
-          >
-            <option value="">Choose a length</option>
-            @for (duration of durations; track duration.value) {
-              <option [value]="duration.value">{{ duration.label }}</option>
-            }
-          </select>
-          @if (errors.inline(classForm.durationMinutes); as message) {
-            <mat-error>{{ message }}</mat-error>
-          }
-        </mat-form-field>
-      </app-field>
-    </div>
-    @if (preview(); as text) {
-      <p class="preview">{{ text }}</p>
-    }
-  </section>
-
-  <section class="group" aria-labelledby="seats-heading">
-    <h2 id="seats-heading">Seats and price</h2>
-    <div class="columns">
-      <app-field label="Capacity" controlId="class-capacity" hint="1 to 30 seats.">
-        <mat-form-field>
-          <input
-            matInput
-            id="class-capacity"
-            aria-describedby="class-capacity-hint"
-            inputmode="numeric"
+            id="class-title"
+            aria-describedby="class-title-hint"
             autocomplete="off"
-            [formField]="classForm.capacity"
-            [errorStateMatcher]="matchers.capacity"
+            [formField]="classForm.title"
+            [errorStateMatcher]="matchers.title"
           />
-          @if (errors.inline(classForm.capacity); as message) {
+          @if (errors.inline(classForm.title); as message) {
             <mat-error>{{ message }}</mat-error>
           }
         </mat-form-field>
       </app-field>
 
       <app-field
-        label="Price, paid at the studio (optional)"
-        controlId="class-price"
-        hint="US dollars. Leave empty to show no price."
+        label="Description"
+        controlId="class-description"
+        [hint]="
+          editing
+            ? 'What people will make, and what to wear or bring. 10 to 1,000 characters. Changes are not emailed to people who have booked.'
+            : 'What people will make, and what to wear or bring. 10 to 1,000 characters.'
+        "
       >
         <mat-form-field>
-          <input
+          <textarea
             matInput
-            id="class-price"
-            aria-describedby="class-price-hint"
-            inputmode="decimal"
-            autocomplete="off"
-            [formField]="classForm.price"
-            [errorStateMatcher]="matchers.price"
-          />
-          @if (errors.inline(classForm.price); as message) {
+            id="class-description"
+            aria-describedby="class-description-hint"
+            rows="6"
+            [formField]="classForm.description"
+            [errorStateMatcher]="matchers.description"
+          ></textarea>
+          @if (errors.inline(classForm.description); as message) {
             <mat-error>{{ message }}</mat-error>
           }
         </mat-form-field>
       </app-field>
-    </div>
-  </section>
 
-  <div class="actions">
-    @if (classForm().submitting()) {
-      <mat-progress-bar class="progress" mode="indeterminate" aria-label="Saving the class" />
-    }
-    <button matButton="outlined" type="button" (click)="cancel()">Cancel</button>
-    <button matButton="filled" type="submit" [disabled]="classForm().submitting()" disabledInteractive>
-      {{ classForm().submitting() ? 'Saving…' : 'Create class' }}
-    </button>
-  </div>
-</form>
+      <div class="columns">
+        <app-field label="Teacher" controlId="class-teacher" hint="Only active staff are listed.">
+          <mat-form-field>
+            <select
+              matNativeControl
+              id="class-teacher"
+              aria-describedby="class-teacher-hint"
+              [formField]="classForm.teacherId"
+              [errorStateMatcher]="matchers.teacher"
+            >
+              <option value="">{{ teachers.isLoading() ? 'Loading teachers…' : 'Choose a teacher' }}</option>
+              @if (unlistedTeacher(); as teacher) {
+                <option [value]="teacher.id">{{ teacher.label }}</option>
+              }
+              @for (teacher of teacherOptions(); track teacher.id) {
+                <option [value]="teacher.id">{{ teacher.name }}</option>
+              }
+            </select>
+            @if (errors.inline(classForm.teacherId); as message) {
+              <mat-error>{{ message }}</mat-error>
+            }
+          </mat-form-field>
+        </app-field>
+      </div>
+      @if (teachers.error() && !teachers.isLoading()) {
+        <div class="load-error" role="alert">
+          <p>We couldn’t load the teachers. Nothing you entered is lost.</p>
+          <button matButton="outlined" type="button" (click)="reloadTeachers()">Try again</button>
+        </div>
+      }
+    </section>
+
+    <section class="group" aria-labelledby="when-heading">
+      <h2 id="when-heading">When</h2>
+      @if (timeLocked() && !closed()) {
+        <p class="banner" id="time-lock">
+          The start time and length are locked. People are booked or waiting on this class. To change the time, cancel
+          the class and create a new one.
+        </p>
+      }
+      <div class="columns">
+        <app-field label="Date" controlId="class-date">
+          <mat-form-field>
+            <input
+              matInput
+              id="class-date"
+              type="date"
+              [attr.aria-describedby]="timeLocked() ? 'time-lock' : null"
+              [formField]="classForm.start.date"
+              [errorStateMatcher]="matchers.date"
+            />
+            @if (needsDateButton && !timeLocked() && !closed()) {
+              <button matIconButton matSuffix type="button" aria-label="Open calendar" (click)="openDatePicker($event)">
+                <mat-icon aria-hidden="true" fontIcon="calendar_today" />
+              </button>
+            }
+            @if (errors.inline(classForm.start.date); as message) {
+              <mat-error>{{ message }}</mat-error>
+            }
+          </mat-form-field>
+        </app-field>
+
+        <app-field label="Start time (New York)" controlId="class-time" hint="Studio time, in 5-minute steps.">
+          <mat-form-field>
+            <input
+              matInput
+              id="class-time"
+              [attr.aria-describedby]="timeLocked() ? 'class-time-hint time-lock' : 'class-time-hint'"
+              type="time"
+              [formField]="classForm.start.time"
+              [errorStateMatcher]="matchers.time"
+            />
+            @if (timeError(); as message) {
+              <mat-error>Error: {{ message }}</mat-error>
+            }
+          </mat-form-field>
+        </app-field>
+
+        <app-field label="Length" controlId="class-duration" hint="30 minutes to 8 hours.">
+          <mat-form-field>
+            <select
+              matNativeControl
+              id="class-duration"
+              [attr.aria-describedby]="timeLocked() ? 'class-duration-hint time-lock' : 'class-duration-hint'"
+              [formField]="classForm.durationMinutes"
+              [errorStateMatcher]="matchers.duration"
+            >
+              <option value="">Choose a length</option>
+              @for (duration of durations; track duration.value) {
+                <option [value]="duration.value">{{ duration.label }}</option>
+              }
+            </select>
+            @if (errors.inline(classForm.durationMinutes); as message) {
+              <mat-error>{{ message }}</mat-error>
+            }
+          </mat-form-field>
+        </app-field>
+      </div>
+      @if (preview(); as text) {
+        <p class="preview">{{ text }}</p>
+      }
+    </section>
+
+    <section class="group" aria-labelledby="seats-heading">
+      <h2 id="seats-heading">Seats and price</h2>
+      <div class="columns">
+        <app-field label="Capacity" controlId="class-capacity" hint="1 to 30 seats.">
+          <mat-form-field>
+            <input
+              matInput
+              id="class-capacity"
+              aria-describedby="class-capacity-hint"
+              inputmode="numeric"
+              autocomplete="off"
+              [formField]="classForm.capacity"
+              [errorStateMatcher]="matchers.capacity"
+            />
+            @if (errors.inline(classForm.capacity); as message) {
+              <mat-error>{{ message }}</mat-error>
+            }
+          </mat-form-field>
+        </app-field>
+
+        <app-field
+          label="Price, paid at the studio (optional)"
+          controlId="class-price"
+          hint="US dollars. Leave empty to show no price."
+        >
+          <mat-form-field>
+            <input
+              matInput
+              id="class-price"
+              aria-describedby="class-price-hint"
+              inputmode="decimal"
+              autocomplete="off"
+              [formField]="classForm.price"
+              [errorStateMatcher]="matchers.price"
+            />
+            @if (errors.inline(classForm.price); as message) {
+              <mat-error>{{ message }}</mat-error>
+            }
+          </mat-form-field>
+        </app-field>
+      </div>
+    </section>
+
+    <div class="actions">
+      @if (classForm().submitting()) {
+        <mat-progress-bar class="progress" mode="indeterminate" aria-label="Saving the class" />
+      }
+      <button matButton="outlined" type="button" (click)="cancel()">
+        {{ closed() ? 'Back to classes' : 'Cancel' }}
+      </button>
+      @if (!closed()) {
+        <button matButton="filled" type="submit" [disabled]="classForm().submitting()" disabledInteractive>
+          {{ classForm().submitting() ? 'Saving…' : editing ? 'Save changes' : 'Create class' }}
+        </button>
+      }
+    </div>
+  </form>
+}

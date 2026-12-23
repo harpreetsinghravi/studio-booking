@@ -39,7 +39,7 @@ describe('AuthStore', () => {
     expect(store.hasRole('ADMIN')).toBe(true);
     expect(store.hasRole('TEACHER')).toBe(false);
     expect(store.isStaff()).toBe(true);
-    expect(store.homeUrl()).toBe('/office');
+    expect(store.homeUrl()).toBe('/office/classes');
   });
 
   it('treats a teacher as staff and a customer as not staff', async () => {
