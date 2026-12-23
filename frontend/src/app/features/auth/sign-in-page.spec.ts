@@ -106,6 +106,19 @@ describe('SignInPage', () => {
     expect(await emailField.getTextErrors()).toEqual(['Error: Enter an email address like name@example.com']);
   });
 
+  it('takes a customer to their own page when the return path is in the back office', async () => {
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+    auth.isStaff.set(false);
+    auth.homeUrl.set('/my/bookings');
+    fixture.componentRef.setInput('return', '/office/staff');
+    auth.signIn.mockResolvedValue(undefined);
+    await fill('ana@example.com', 'a long enough passphrase');
+    await submit();
+    auth.isStaff.set(true);
+    auth.homeUrl.set('/office');
+    expect(navigate).toHaveBeenCalledWith('/my/bookings');
+  });
+
   it('signs in and goes to the safe return path', async () => {
     const navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
     fixture.componentRef.setInput('return', '/office/staff');

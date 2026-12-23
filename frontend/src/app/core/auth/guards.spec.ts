@@ -32,6 +32,23 @@ describe('safeReturnUrl', () => {
     '/signed-out',
   ])('refuses %j as a return path', (value) => expect(safeReturnUrl(value, '/home')).toBe('/home'));
 
+  // Encoded forms: whatever is let through, the router keeps on this site.
+  it.each([
+    '/%2F%2Fevil.example',
+    '/%5Cevil.example',
+    '/.//evil.example',
+    '/@evil.example',
+    '/https://evil.example',
+    '/%',
+  ])('never leaves this site for %j', async (value) => {
+    const target = safeReturnUrl(value, '/home');
+    TestBed.configureTestingModule({ providers: [provideRouter([{ path: '**', children: [] }])] });
+    const router = TestBed.inject(Router);
+    await router.navigateByUrl(target).catch(() => undefined);
+    expect(new URL(router.url, 'https://studio.example').host).toBe('studio.example');
+    expect(target.startsWith('//')).toBe(false);
+  });
+
   it('uses the given fallback', () => {
     expect(safeReturnUrl('//x', '/office')).toBe('/office');
   });
