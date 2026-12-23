@@ -65,4 +65,9 @@
   <p class="new-here">
     New here? <a class="quiet-link" routerLink="/sign-up" [queryParams]="returnQuery()">Create an account</a>
   </p>
+  <!-- For everyone, so that it tells nothing about an address (AC-16.6, AC-18.3). -->
+  <p class="just-signed-up">
+    Just signed up? Use the link in our email to choose a password. No email?
+    <a routerLink="/forgot-password">Ask for a new link</a>.
+  </p>
 </section>

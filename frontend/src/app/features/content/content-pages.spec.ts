@@ -143,7 +143,7 @@ describe('content pages (SCR-10)', () => {
     const text = element.querySelector('#retention')?.parentElement?.textContent?.replace(/\s+/g, ' ') ?? '';
     for (const period of [
       '24 months after the class, then anonymized',
-      'never confirmed: deleted 7 days after sign-up',
+      'no password was ever chosen: deleted 7 days after the latest sign-up',
       'deleted after 24 months without a sign-in or booking, after an email that warns you 30 days before',
       'server logs, email records and backups: 30 days',
       'Automatic deletion isn’t switched on yet. It starts before the site opens to real customers.',

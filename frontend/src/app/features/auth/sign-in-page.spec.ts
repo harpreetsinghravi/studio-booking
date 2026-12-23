@@ -83,6 +83,14 @@ describe('SignInPage', () => {
     },
   );
 
+  it('tells everyone how to finish a sign-up (AC-16.6, AC-18.3)', () => {
+    const line = element.querySelector('.just-signed-up');
+    expect(line?.textContent?.replace(/\s+/g, ' ').trim()).toBe(
+      'Just signed up? Use the link in our email to choose a password. No email? Ask for a new link.',
+    );
+    expect(line?.querySelector('a')?.getAttribute('href')).toBe('/forgot-password');
+  });
+
   it('shows no errors before the user submits', async () => {
     for (const field of await loader.getAllHarnesses(MatFormFieldHarness)) {
       expect(await field.hasErrors()).toBe(false);
