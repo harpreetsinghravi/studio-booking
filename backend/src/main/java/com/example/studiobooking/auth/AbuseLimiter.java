@@ -1,5 +1,6 @@
 package com.example.studiobooking.auth;
 
+import com.example.studiobooking.accounts.PasswordSetByLink;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
@@ -23,12 +24,14 @@ import org.jspecify.annotations.Nullable;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.event.TransactionalEventListener;
 
 /**
  * In-memory sliding-window limits for sign-in and reset requests (ADR-007, NFR-12, FR-17):
  * <ul>
  *   <li>per email: the 5th consecutive failure within 15 minutes blocks that address for 15 minutes, even for the
- *       right password; a success resets the count. Known and unknown addresses behave identically (FR-16);
+ *       right password; a success resets the count. Known and unknown addresses behave identically (FR-16). A
+ *       password set through an emailed link ends the block and forgets the failures ({@link #forgetFailures});
  *   <li>per IP address: at most {@code ipLimit} (30) sign-in attempts per 15 minutes, successful ones included;
  *   <li>per email: at most 5 password-reset requests per hour lead to an email, known address or not.
  * </ul>
@@ -68,10 +71,12 @@ class AbuseLimiter {
     final class Attempt implements Reservation, AutoCloseable {
 
         private final String key;
+        private final int generation;
         private boolean settled;
 
-        private Attempt(String key) {
+        private Attempt(String key, int generation) {
             this.key = key;
+            this.generation = generation;
         }
 
         void succeeded() {
@@ -81,6 +86,10 @@ class AbuseLimiter {
         /** Counts the failure. The 5th within the window starts the block. */
         void failed() {
             settle(state -> {
+                // The password was set while this one was being checked: it is not a failure any more.
+                if (state.generation != generation) {
+                    return;
+                }
                 var now = clock.instant();
                 state.prune(now);
                 state.failures.add(now);
@@ -124,6 +133,9 @@ class AbuseLimiter {
         private final ArrayDeque<Instant> failures = new ArrayDeque<>();
         private @Nullable Instant blockedUntil;
         private int inFlight;
+        /** How often the failures were forgotten while this state lived. */
+        private int generation;
+
         private Instant touched;
 
         private EmailState(Instant now) {
@@ -202,7 +214,7 @@ class AbuseLimiter {
                 if (state.failures.size() + state.inFlight < MAX_EMAIL_FAILURES) {
                     state.inFlight++;
                     state.touched = now;
-                    return new Attempt(key);
+                    return new Attempt(key, state.generation);
                 }
                 // Recorded failures alone never reach five (the fifth starts the block), so checks are in progress.
                 if (waitNanos <= 0) {
@@ -218,6 +230,37 @@ class AbuseLimiter {
         } finally {
             lock.unlock();
         }
+    }
+
+    /**
+     * A password set through an emailed link ends the address's block and forgets its failures, including those of
+     * checks that are still running (FR-17). Those keep their places, so no more than five run at once. The per-IP
+     * count and the hourly reset requests stay.
+     */
+    void forgetFailures(String email) {
+        var key = emailKey(email);
+        lock.lock();
+        try {
+            var state = emails.get(key);
+            if (state == null) {
+                return;
+            }
+            state.failures.clear();
+            state.blockedUntil = null;
+            state.generation++;
+            if (state.inFlight == 0) {
+                emails.remove(key);
+            }
+            settledSignal.signalAll();
+        } finally {
+            lock.unlock();
+        }
+    }
+
+    /** After commit only: a password change that is rolled back lifts nothing. */
+    @TransactionalEventListener
+    void onPasswordSetByLink(PasswordSetByLink event) {
+        forgetFailures(event.email());
     }
 
     /**

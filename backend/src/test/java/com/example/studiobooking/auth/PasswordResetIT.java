@@ -1,7 +1,10 @@
 package com.example.studiobooking.auth;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doAnswer;
 
+import com.example.studiobooking.accounts.PasswordSetByLink;
 import com.example.studiobooking.accounts.Role;
 import com.example.studiobooking.support.ApiSession;
 import com.example.studiobooking.support.HttpIntegrationTest;
@@ -24,8 +27,11 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.security.core.Authentication;
 import org.springframework.test.context.TestPropertySource;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.web.servlet.client.RestTestClient;
 import org.springframework.transaction.support.TransactionTemplate;
 
@@ -38,6 +44,7 @@ class PasswordResetIT {
     private static final String SETS = "/api/v1/auth/password-sets";
     private static final String CHECKS = "/api/v1/auth/link-checks";
     private static final String NEW_PASSWORD = "kiln-glaze-22xq";
+    private static final String SLOW_GUESS = "slow wrong guess, long enough";
     private static final Instant NINE = Instant.parse("2027-01-12T09:00:00Z");
 
     @Autowired
@@ -60,6 +67,12 @@ class PasswordResetIT {
 
     @Autowired
     PasswordResetRequests requests;
+
+    @Autowired
+    ApplicationEventPublisher events;
+
+    @MockitoSpyBean
+    AccountAuthenticationProvider provider;
 
     @BeforeEach
     void setUp() {
@@ -348,6 +361,149 @@ class PasswordResetIT {
         assertThat(answers).extracting(ApiSession.Answer::status).containsOnly(202);
         assertThat(resetMails(email)).isEqualTo(5);
         assertThat(openResetLinks()).isEqualTo(1);
+    }
+
+    private ApiSession.Answer signIn(String email, String password) {
+        return new ApiSession(client).login(email, password);
+    }
+
+    private void lockOut(String email) {
+        for (int i = 0; i < 5; i++) {
+            assertThat(signIn(email, "wrong password, long enough").status()).isEqualTo(401);
+        }
+        assertLocked(email);
+    }
+
+    private void assertLocked(String email) {
+        assertThat(signIn(email, TestAccounts.PASSWORD).status()).isEqualTo(423);
+    }
+
+    @Test
+    @DisplayName("FR-17 a completed reset ends the lock at once, whatever case the address was typed in")
+    void should_liftTheLockWhenThePasswordIsReset() throws Exception {
+        var email = activeAccount("locked-out");
+        var other = activeAccount("other");
+        lockOut(email.toUpperCase(java.util.Locale.ROOT));
+        lockOut(other);
+
+        var token = requestLink(email);
+        assertThat(signIn(email, TestAccounts.PASSWORD).status())
+                .as("asking for a link lifts nothing")
+                .isEqualTo(423);
+        assertThat(set(token, "q".repeat(14)).status()).isEqualTo(400);
+        assertThat(signIn(email, TestAccounts.PASSWORD).status())
+                .as("a refused password lifts nothing")
+                .isEqualTo(423);
+        assertThat(set(token, NEW_PASSWORD).status()).isEqualTo(204);
+
+        assertThat(signIn(email, NEW_PASSWORD).status()).isEqualTo(200);
+        assertLocked(other);
+    }
+
+    @Test
+    @DisplayName("FR-17 a used link lifts nothing")
+    void should_keepTheLockWhenTheLinkIsRefused() throws Exception {
+        var email = activeAccount("used");
+        var token = requestLink(email);
+        assertThat(set(token, NEW_PASSWORD).status()).isEqualTo(204);
+        lockOut(email);
+
+        assertThat(set(token, "slip-cast-77-bowls").status()).isEqualTo(422);
+
+        assertLocked(email);
+    }
+
+    @Test
+    @DisplayName("FR-17 five new failures after a reset lock the address again")
+    void should_lockAgainAfterAReset() throws Exception {
+        var email = activeAccount("again");
+        lockOut(email);
+        assertThat(set(requestLink(email), NEW_PASSWORD).status()).isEqualTo(204);
+
+        lockOut(email);
+    }
+
+    @Test
+    @DisplayName("FR-17 FR-75 a staff set-password link lifts the lock too")
+    void should_liftTheLockThroughAStaffLink() {
+        var admin = activeAccount("admin");
+        jdbcRole(admin, Role.ADMIN);
+        var olu = new ApiSession(client);
+        assertThat(olu.login(admin, TestAccounts.PASSWORD).status()).isEqualTo(200);
+        var invited = TestAccounts.uniqueEmail("invited");
+        lockOut(invited);
+        assertThat(olu.post(
+                                "/api/v1/admin/staff-accounts",
+                                Map.of("name", "Jo Park", "email", invited, "role", "TEACHER"))
+                        .status())
+                .isEqualTo(201);
+        assertThat(signIn(invited, NEW_PASSWORD).status()).isEqualTo(423);
+
+        assertThat(set(outbox.latestToken(invited), NEW_PASSWORD).status()).isEqualTo(204);
+
+        assertThat(signIn(invited, NEW_PASSWORD).status()).isEqualTo(200);
+    }
+
+    private void jdbcRole(String email, Role role) {
+        tx.executeWithoutResult(status -> jdbc.sql("update accounts set role = :role where email = :email")
+                .param("role", role.name())
+                .param("email", email)
+                .update());
+    }
+
+    @Test
+    @DisplayName("FR-17 a wrong password still being checked when the password is set doesn't count afterwards")
+    void should_notCountACheckThatStartedBeforeTheReset() throws Exception {
+        var email = activeAccount("inflight");
+        for (int i = 0; i < 4; i++) {
+            assertThat(signIn(email, "wrong password, long enough").status()).isEqualTo(401);
+        }
+        var token = requestLink(email);
+        var checking = new CountDownLatch(1);
+        var finish = new CountDownLatch(1);
+        doAnswer(call -> {
+                    Authentication attempt = call.getArgument(0);
+                    if (SLOW_GUESS.equals(attempt.getCredentials())) {
+                        checking.countDown();
+                        await(finish);
+                    }
+                    return call.callRealMethod();
+                })
+                .when(provider)
+                .authenticate(any());
+        try (var pool = Executors.newSingleThreadExecutor()) {
+            var guess = pool.submit(() -> signIn(email, SLOW_GUESS));
+            assertThat(checking.await(10, TimeUnit.SECONDS)).isTrue();
+
+            assertThat(set(token, NEW_PASSWORD).status()).isEqualTo(204);
+            finish.countDown();
+
+            assertThat(guess.get(10, TimeUnit.SECONDS).status()).isEqualTo(401);
+        }
+        for (int i = 0; i < 4; i++) {
+            assertThat(signIn(email, "wrong password, long enough").status()).isEqualTo(401);
+        }
+        assertThat(signIn(email, NEW_PASSWORD).status())
+                .as("four failures since the reset: the earlier guess is not the fifth")
+                .isEqualTo(200);
+    }
+
+    @Test
+    @DisplayName("FR-17 NFR-16 the lock ends only when the change commits, and the event prints no address")
+    void should_keepTheLockWhenTheChangeRollsBack() {
+        var email = activeAccount("rolled-back");
+        lockOut(email);
+        var event = new PasswordSetByLink(email);
+
+        tx.executeWithoutResult(status -> {
+            events.publishEvent(event);
+            status.setRollbackOnly();
+        });
+        assertLocked(email);
+        tx.executeWithoutResult(status -> events.publishEvent(event));
+
+        assertThat(signIn(email, TestAccounts.PASSWORD).status()).isEqualTo(200);
+        assertThat(event.toString()).doesNotContain("@");
     }
 
     private static List<ApiSession.Answer> together(
