@@ -21,12 +21,12 @@ const studio = {
   timeZone: 'America/New_York',
 };
 
-function setup(user: { name: string; role: 'ADMIN' | 'TEACHER' } | null) {
+function setup(user: { name: string; role: 'ADMIN' | 'TEACHER' | 'CUSTOMER' } | null) {
   const auth = {
     user: signal(user),
     isAuthenticated: signal(user !== null),
-    isStaff: signal(user !== null),
-    isCustomer: signal(false),
+    isStaff: signal(user !== null && user.role !== 'CUSTOMER'),
+    isCustomer: signal(user?.role === 'CUSTOMER'),
     isUnconfirmed: signal(false),
     hasRole: (role: string) => user?.role === role,
     signOut: vi.fn().mockResolvedValue(undefined),
@@ -96,6 +96,21 @@ describe('PublicShell (G1)', () => {
     await fixture.whenStable();
     expect(auth.signOut).toHaveBeenCalled();
     expect(navigate).toHaveBeenCalledWith('/sign-in');
+  });
+
+  // D6: below 860px the open "Menu" holds the name and a plain button, not a menu inside a menu. CSS shows one of the two.
+  it('gives a customer a menu under the name, and in the handset list the name with a Sign out button', async () => {
+    const auth = setup({ name: 'Ana Ruiz', role: 'CUSTOMER' });
+    vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+    const fixture = TestBed.createComponent(PublicShell);
+    await fixture.whenStable();
+    const root = fixture.nativeElement as HTMLElement;
+    expect(root.querySelector('app-account-menu .wide')?.textContent).toContain('Ana Ruiz');
+    const narrow = root.querySelector('app-account-menu .narrow') as HTMLElement;
+    expect(narrow.querySelector('p')?.textContent).toBe('Signed in as Ana Ruiz');
+    narrow.querySelector('button')?.click();
+    await fixture.whenStable();
+    expect(auth.signOut).toHaveBeenCalled();
   });
 
   it('hides the navigation for a staff set-password link (plain header, SCR-07)', async () => {

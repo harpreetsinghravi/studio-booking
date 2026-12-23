@@ -1,6 +1,6 @@
 .banner {
   border-block: 1px solid var(--c-line);
-  border-inline-start: 6px solid var(--c-focus);
+  box-shadow: inset 6px 0 var(--c-focus); // not a border: the text keeps the page's own edge (D9)
   background: var(--c-surface);
 }
 

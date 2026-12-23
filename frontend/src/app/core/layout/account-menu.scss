@@ -19,11 +19,24 @@
   border-block-start: 6px solid currentcolor;
 }
 
+.narrow {
+  display: none;
+}
+
 @media (max-width: 859.98px) {
-  .quiet-button {
-    width: 100%;
+  .wide {
+    display: none;
   }
-  .name {
-    max-width: none;
+  .narrow {
+    display: block;
+    .quiet-button {
+      width: 100%;
+      text-align: center;
+    }
+  }
+  .who {
+    margin: 0 0 var(--space-2);
+    padding-inline-start: var(--space-4);
+    overflow-wrap: anywhere;
   }
 }

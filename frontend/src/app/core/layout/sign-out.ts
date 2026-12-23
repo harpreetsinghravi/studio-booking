@@ -5,7 +5,8 @@ import { firstValueFrom } from 'rxjs';
 import { AuthStore } from '../auth/auth-store';
 import { ReturnClass } from '../auth/return-class';
 import { Notifier } from '../notifications/notifier';
-import { UnsavedWork, askToLeave } from '../unsaved/unsaved-work';
+import { askToLeave } from '../unsaved/ask-to-leave';
+import { UnsavedWork } from '../unsaved/unsaved-work';
 
 export const SIGN_OUT_FAILED = 'We couldn’t sign you out. You’re still signed in. Try again.';
 

@@ -332,3 +332,22 @@ mat-error {
     display: none;
   }
 }
+
+// The customer's account menu (D6): Direction A's slip and ink outline, in the navigation's type. Global, because
+// Material puts the panel at the end of the page.
+.account-panel.mat-mdc-menu-panel {
+  @include mat.menu-overrides(
+    (
+      container-color: var(--c-surface),
+      container-shape: var(--radius-m),
+      container-elevation-shadow: none,
+      item-label-text-color: var(--c-ink),
+      item-label-text-font: var(--font-body),
+      item-label-text-size: 1rem,
+      item-label-text-weight: 600,
+    )
+  );
+  min-width: 12rem;
+  margin-top: var(--space-1);
+  border: 2px solid var(--c-ink);
+}
