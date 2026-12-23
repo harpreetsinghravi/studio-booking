@@ -62,7 +62,7 @@ describe('SignInPage', () => {
     'does nothing to the next page when the answer comes after leaving (%s)',
     async (answer) => {
       const navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
-      let settle = () => {};
+      let settle = (): void => undefined;
       auth.signIn.mockReturnValueOnce(
         new Promise<void>((resolve, reject) => {
           settle = () => (answer === 'refused' ? reject(new ApiError(401, problem(401))) : resolve());
