@@ -8,7 +8,7 @@ Reasons and options: `docs/design/change-proposal-2.md`. Change request: `docs/c
 | FR-09 | Sign-up takes no password; an Unconfirmed account never holds a password or a session | 2a |
 | FR-11 | Only the address of an Active customer or of staff is refused; an Unconfirmed address signs up again, and its details and link are replaced | 2a |
 | FR-12, RULE-19 | Setting a password through the link makes the account Active; opening the link changes nothing. From exactly 24 hours the link has expired | 2a |
-| FR-12, 18+ field rule, ASSUMPTION-01, NFR-23 | Setting that password also confirms being 18 or older; the page says so, with the terms and privacy links, and that time is stored | 2a |
+| FR-12, 18+ field rule, ASSUMPTION-01, NFR-23 | Setting that password also confirms being 18 or older, agreeing to the terms and having read the privacy notice; the page says so, with both links, and that time is stored | 2a |
 | FR-13 | A used sign-up link says that the account is ready and offers to sign in; only expired and replaced links offer a new one | 2a |
 | FR-24 | An email change may take the address of an Unconfirmed account, which is removed when the change is confirmed | 4b |
 | FR-73, FR-76, email address rule | A staff or first-admin invitation removes an Unconfirmed customer account with that address | 2a |
@@ -20,7 +20,8 @@ Reasons and options: `docs/design/change-proposal-2.md`. Change request: `docs/c
 | FR-22 | Now tested with US-16 instead of US-15 (the rule is the same) | 2a |
 | FR-30 | Someone who hasn't finished signing up is asked to sign in and told how to get the link; there is no refusal for a signed-in Unconfirmed customer any more | 2a (sign-in page), 2b, 3a |
 | FR-89, RULE-17, ASSUMPTION-20 | The 7 days count from the latest sign-up | 4b |
-| NFR-12, ASSUMPTION-30 | Confirmation emails: 5 per mailbox per hour, sign-ups included; the part from "+" to "@" is ignored for counting | 2a |
+| NFR-12, ASSUMPTION-30 | Confirmation emails: 5 per address per hour, sign-ups included; the "+" variants of a mailbox share one further count of 5. A refused address takes no place, a failed request gives it back; the hour ends at exactly 60:00 | 2a |
+| NFR-12, FR-24 | Emails that confirm a change of address have the same limits, counted apart from sign-ups | 4b |
 | NFR-18 | The screen reader check is named as it is done: NVDA run by a tool, with its limits | as built |
 | Permissions | "Confirm email / resend link" becomes two rows: choose the first password by link, ask for a new link with an old one | 2a |
 | ASSUMPTION-03 | Name and email at sign-up; the password through the emailed link | 2a |
@@ -31,7 +32,7 @@ Reasons and options: `docs/design/change-proposal-2.md`. Change request: `docs/c
 | AC-34.6 | New: an unfinished sign-up doesn't block an email change | 4b |
 | AC-15.1, AC-15.3 | No password in the sign-up examples | 2a |
 | AC-15.4 | Ana's account is Active | 2a |
-| AC-15.6 | New: signing up again with an unconfirmed address | 2a |
+| AC-15.6 | New: signing up again with an unconfirmed address, and what happens at the hourly limit (59:59 and 60:00) | 2a |
 | AC-16.1 to AC-16.4 | A password is chosen through the link; the messages follow | 2a |
 | AC-16.5 | New: a stranger's sign-up gives no access, also when a mail scanner opens the link | 2a |
 | AC-16.6 | New: a password reset request sends a new sign-up link | 2a |
@@ -39,6 +40,7 @@ Reasons and options: `docs/design/change-proposal-2.md`. Change request: `docs/c
 | AC-39.4 | Eve "last signed up", because the 7 days count from the latest sign-up | 4b |
 | AC-40.2 | While automatic deletion is off, the privacy notice says so; the 7 days count from the latest sign-up | as built; the 7 days in 2a |
 | SCR-05, SCR-07 | SCR-05 is for a new email address only; sign-up links open SCR-07 | 2a, 4b |
+| SCR-06, SCR-07 | SCR-06 tells everyone that it also sends a new sign-up link; SCR-07 shows the address the password is for, for a working link only | 2a |
 | SCR-10 | "Visit" and "Booking rules" use its layout | as built |
 
 ## CR-1, 2026-12-23 (awaiting approval; A1 of 2026-12-21 before it)

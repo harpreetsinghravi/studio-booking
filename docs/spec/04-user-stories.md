@@ -369,7 +369,7 @@ AC-14.3  Given "Pinch pots" has never had a booking or waitlist entry and Ana is
 
 ## Slice 2: booking and cancellation
 
-## US-15 [Must] As ROLE-visitor, I want to sign up for a customer account, so that I can book classes. Traces: FR-09, FR-10, FR-11, FR-14, RULE-19, NFR-23, ASSUMPTION-01, ASSUMPTION-03
+## US-15 [Must] As ROLE-visitor, I want to sign up for a customer account, so that I can book classes. Traces: FR-09, FR-10, FR-11, FR-14, RULE-19, NFR-12, NFR-23, ASSUMPTION-01, ASSUMPTION-03
 
 **Rules → examples**
 - Name, email, optional phone, 18+ confirmation; account starts Unconfirmed, without a password; the address of a confirmed account is refused; signing up again with an unconfirmed address replaces the first sign-up.
@@ -393,10 +393,14 @@ AC-15.4  Given Ana has an Active account with ana@example.com
 AC-15.5  Given a visitor opens sign-up
          When they read the form
          Then a link to the privacy notice and the terms of booking is shown before the submit button
-AC-15.6  Given someone signed up with eve@example.com and never used the link, and fewer than 5 confirmation emails went to that mailbox in the last hour
+AC-15.6  Given someone signed up with eve@example.com at 10:00:00 and never used the link
          When Eve signs up with the same address
          Then she sees the same result as for a new sign-up and one account exists, with the details she entered
          And she receives a new link and the earlier link no longer works
+         When 5 confirmation emails have gone to eve@example.com since 10:00:00 and someone signs up with it at 10:59:59
+         Then they see the same result, but nothing is stored or sent and the last link still works
+         But the same sign-up at 11:00:00 is stored and a new link is sent
+         And sign-ups with eve+1@example.com to eve+5@example.com never stop a sign-up with eve@example.com
 ```
 
 ## US-16 [Must] As ROLE-customer, I want to confirm my email address, so that I can book and receive messages about my bookings. Traces: FR-12, FR-13, FR-14, FR-16, FR-17, FR-20, FR-22, RULE-19, NFR-23
@@ -405,7 +409,7 @@ AC-15.6  Given someone signed up with eve@example.com and never used the link, a
 ```gherkin
 AC-16.1  Given Eve's confirmation link was sent 23 hours and 59 minutes ago
          When she opens it
-         Then the page says before the button "By setting a password you confirm that you are 18 or older", with links to the terms of booking and the privacy notice
+         Then the page says before the button "By setting a password you confirm that you are 18 or older, agree to the Terms of booking and have read the Privacy notice.", with links to both
          When she chooses a valid password
          Then her account is Active, that moment is stored as her 18+ confirmation, and she is told that her account is ready
          And she can sign in with that password

@@ -4,15 +4,17 @@
 ## Wireframe
 ```
 Set your password            (staff invite and sign-up: "Welcome. Choose a password to finish setting up your account."; sign-up adds "Didn't sign up? Close this page. Nothing happens until a password is set.")
+ Email               ana@example.com             (the account's address, read-only)
  New password*       [                ] [Show]   15 to 64 characters. A few unrelated words is fine.
  Confirm password*   [                ]
- (sign-up links only) By setting a password you confirm that you are 18 or older. Read the Terms of booking and the Privacy notice. (links, new tab)
+ (sign-up links only) By setting a password you confirm that you are 18 or older, agree to the Terms of booking and have read the Privacy notice. (links, new tab)
  [ Set password ]
 ```
 The sign-up line is plain text directly before the button, part of the form for screen readers (`aria-describedby` on the button), with no second box to tick (AC-16.1).
 ## Fields
 | Field | Validation |
 |---|---|
+| Email (`type="text"`, `readonly`, `autocomplete="username"`; all kinds of link) | None: it isn't sent with the form. It shows whom the password is for and lets a password manager save it with the user name. The address comes from the link check and only for a valid link (`LinkCheckResponse.email`), so every other state on this page shows none: whoever has no working link learns nothing (ADR-004). It looks like text, not like a field to fill in, but keeps its label; it never gets the focus by itself. A long address wraps or scrolls inside the field at 320 px and never widens the page |
 | New password (`new-password`) | "Use at least 15 characters" (AC-06.6); "Use 64 characters or fewer"; "That password is too common. Try a few unrelated words." (AC-03.3) |
 | Confirm | "The passwords don't match" |
 ## Actions

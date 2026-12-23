@@ -7,7 +7,9 @@ Reset your password
 Enter the email address you signed up with. We'll send a link that works for 60 minutes.
  Email [                        ]
  [ Send the link ]        Back to sign in
+ Just signed up? Enter your address and we'll send a new link to choose your password.
 ```
+The "Just signed up?" line is always there, for everyone, so it reveals nothing about an address (change proposal 2).
 ## Fields
 Email (text with `inputmode="email"`, `autocomplete="email"`, as built), required: "Enter your email address".
 ## Actions

@@ -22,7 +22,7 @@ info:
     400) and returns no id, setPasswordWithLink also finishes a sign-up, an Unconfirmed customer can't sign
     in, confirmEmail is for email changes only, resendEmailConfirmation needs a token, email-not-confirmed
     is gone. inviteStaff accepts the address of an Unconfirmed customer account. Additive: listStaffClasses
-    filters by teacherId, StaffClassListItem gains priceUsd.
+    filters by teacherId, StaffClassListItem gains priceUsd, LinkCheckResponse gains email.
 servers:
   - url: /api/v1
 security:
@@ -136,9 +136,11 @@ paths:
         (setPasswordWithLink, FR-12). An address in any letter case that belongs to an Active customer or to
         staff answers 409 email-in-use with the FR-11 message (ASSUMPTION-19 accepts that this reveals
         registration). An address that is itself Unconfirmed answers 201 like a new one: the details are
-        replaced and a new link is sent. At most 5 confirmation emails per mailbox per hour (NFR-12); over
-        the limit nothing is stored or sent and the answer is the same. Does not start a session. Location is
-        the profile, readable after sign-in.
+        replaced and a new link is sent. The address is judged first; only a new or unconfirmed one counts
+        towards the limit of 5 confirmation emails per address per hour, with one shared count of 5 for all
+        "+" variants of a mailbox (NFR-12, ADR-007). A sign-up that fails doesn't count. Over the limit
+        nothing is stored or sent and the answer is the same 201; 429 is the per-IP limit only. Does not
+        start a session. Location is the profile, readable after sign-in.
       security: []
       x-roles: [VISITOR]
       x-ownership: none
@@ -177,7 +179,9 @@ paths:
       description: >-
         The token travels in the link's URL fragment and is posted here, so it never appears in a URL that
         reaches a server log (ADR-004). Unknown tokens answer state INVALID, never 404. Every CONFIRM_EMAIL
-        link of an account that is already Active answers USED (AC-16.4). Checking changes nothing.
+        link of an account that is already Active answers USED (AC-16.4). A VALID link that sets a password
+        also returns the account's email, which its holder can already take over; no other answer names an
+        address. Checking changes nothing.
       security: []
       x-roles: [VISITOR, CUSTOMER, TEACHER, ADMIN]
       x-ownership: holder of the token
@@ -250,8 +254,9 @@ paths:
       summary: Send a new confirmation link and invalidate earlier ones
       description: >-
         For the holder of an expired or superseded confirmation token. Always answers 202 with the same body;
-        at most 5 confirmation emails per mailbox per hour, sign-ups included (NFR-12); excess requests send
-        nothing. Without a token, sign up again or ask for a password reset.
+        at most 5 confirmation emails per address per hour, sign-ups included, with one shared count of 5 for
+        all "+" variants of a mailbox (NFR-12); excess requests send nothing and the last link keeps working.
+        Without a token, sign up again or ask for a password reset.
       security: []
       x-roles: [VISITOR, CUSTOMER]
       x-ownership: the account of the posted token
@@ -306,8 +311,9 @@ paths:
       summary: Set a password through a sign-up link, a reset link or a staff set-password link
       description: >-
         CONFIRM_EMAIL sets the first password of an Unconfirmed customer and makes the account Active
-        (FR-12; counts as activity, RULE-17). It also confirms that the holder is 18 or older, as the page says
-        before the button, and stores that time (AC-16.1). RESET_PASSWORD replaces the password, consumes the
+        (FR-12; counts as activity, RULE-17). It also confirms that the holder is 18 or older, agrees to the
+        terms of booking and has read the privacy notice, as the page says before the button, and stores that
+        time (AC-16.1). RESET_PASSWORD replaces the password, consumes the
         link, cancels a pending email change and ends all of the account's sessions (FR-21). SET_PASSWORD activates an
         Invited staff account (FR-75). Password rules per FR-22 (15 to 64
         characters, blocklist). Success also ends a sign-in block on the account's address and clears its
@@ -495,9 +501,12 @@ paths:
       description: >-
         An address that an Active customer or a staff account has answers 409 email-in-use. One that only an
         Unconfirmed account has is accepted, and that account stays until the change is confirmed (AC-34.6).
+        At most 5 of these emails per new address per hour, with one shared count of 5 for all "+" variants
+        of a mailbox, counted apart from sign-ups (NFR-12, ADR-007). Over the limit the answer is the same
+        202, nothing is stored or sent and the last link keeps working; 429 is the per-IP limit only.
       x-roles: [CUSTOMER]
       x-ownership: principal's own account
-      x-requirements: [FR-24]
+      x-requirements: [FR-24, NFR-12]
       requestBody:
         required: true
         content:
@@ -1779,6 +1788,12 @@ components:
         expiresAt:
           type: string
           format: date-time
+        email:
+          type: string
+          format: email
+          description: >-
+            The account the password is for. Present only when state is VALID and purpose is CONFIRM_EMAIL,
+            RESET_PASSWORD or SET_PASSWORD; never for an expired, used, superseded or invalid link
     EmailConfirmationResponse:
       type: object
       required: [outcome, purpose]

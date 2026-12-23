@@ -21,9 +21,13 @@ Building customer accounts (increment 2a) showed a security gap in the approved 
 
 **Two rules that come with D1**
 - **An unfinished sign-up never blocks an address.** You can still invite a teacher, and a customer can still change to an address, that a stranger signed up with; the unfinished sign-up is deleted.
-- **Whoever chooses the password confirms being 18 or older.** The page says so before the button, because a stranger may have ticked the box on the form.
+- **Whoever chooses the password confirms being 18 or older and agrees to the terms.** The page says so before the button, because a stranger may have filled in the form.
 
-**Cost.** About **1.1 factory sessions**, one review pass included (0.6 to 2.1; judgement, not calibrated ⚠️). The project goes from about 19.9 to about 21.0 expected sessions, inside the 16–22 you accepted. The price and the hosting cost stay $0. No new service or technology.
+**Small risks stay.** The main one: if a customer mistypes their address, the owner of that mailbox can see the name and phone number they typed. All four are in section 2, "What remains".
+
+**Not seen yet.** You decide on text: nobody has seen the new pages as pictures. They will be checked, on desktop and phone, before they are merged.
+
+**Cost.** About **1.2 factory sessions**, one review pass included (0.6 to 2.2; judgement, not calibrated ⚠️). The project goes from about 19.9 to about 21.1 expected sessions, inside the 16–22 you accepted. The price and the hosting cost stay $0. No new service or technology.
 
 **Approvals:** **CR-2**, then **A1** and **A2**. D1 also needs **X-db-destructive** for a small database change (section 2, "Database"): it loses nothing except the passwords of unconfirmed test accounts.
 
@@ -85,7 +89,7 @@ Building customer accounts (increment 2a) showed a security gap in the approved 
 | Finding | Where it goes |
 |---|---|
 | R7: the page confirms without a click | **This proposal.** AC-16.1 and SCR-05 say that opening the link confirms. B removes that page for sign-up, so 2a needs no separate patch. SCR-05 for email changes (4b) gets a button |
-| R6: one mailbox can be flooded through `ana+1@`, `ana+2@` | **This proposal.** NFR-12 counts resends per address, not first sign-ups and not per mailbox. New rule under "Email flooding" |
+| R6: one mailbox can be flooded through `ana+1@`, `ana+2@` | **This proposal.** NFR-12 counts resends per address, not first sign-ups, and has no shared count for "+" variants. New rule under "Email flooding" |
 | R6: an IPv6 client can move within its /64 network | **Plain fix, in 2a.** NFR-12 wants 30 attempts per connection. For IPv6 the limiter uses the first 64 bits as the key, for every per-IP limit. No criterion changes. One home or office then shares a limit, as it already does behind one IPv4 address. ADR-007 records it. The same applies to the nginx limit at go-live (A4) |
 | ADR-007 names no sign-up limit | **Plain correction.** The contract already lists 429 for `signUp`; the built limit (30 per IP per 15 minutes) is written into ADR-007 |
 
@@ -94,7 +98,7 @@ Building customer accounts (increment 2a) showed a security gap in the approved 
 | Situation | Behaviour |
 |---|---|
 | Sign up | Name, email, optional phone, 18+. Unconfirmed account **without a password**. Answer 201, no session |
-| Open the link | Nothing changes yet. The page asks for a password (twice, as for staff) and says before the button that setting it confirms being 18 or older, with the terms and privacy links. Saving it uses the link, stores the time of that confirmation and makes the account Active, in one transaction |
+| Open the link | Nothing changes yet. The page shows the address it is for, asks for a password (twice, as for staff) and says before the button that setting it confirms being 18 or older, agreeing to the terms and having read the privacy notice, with both links. Saving it uses the link, stores the time of that confirmation and makes the account Active, in one transaction |
 | Then | "Your account is ready." and Sign in, which returns to the class (FR-19). No automatic sign-in [S5] |
 | The 24-hour link | Stays: 24 hours, single use, a newer one replaces it |
 | Link expired or replaced | "Send a new link", as today, using the old link as proof |
@@ -106,13 +110,21 @@ Building customer accounts (increment 2a) showed a security gap in the approved 
 | Email change to an unconfirmed address (4b) | Accepted. The unfinished sign-up is deleted when the change is confirmed, not before |
 | A confirmed address signs up again | Unchanged: "An account with this email already exists..." (ASSUMPTION-19) |
 
-**Enumeration.** No new signal. A new address and an unconfirmed one get the same answer; only a confirmed account or a staff account answers 409, as approved. The answer loses the account's `id`: nobody needs it, and it holds the creation time, which would show that a sign-up was already pending.
+**Enumeration.** No new signal. A new address and an unconfirmed one get the same answer; only a confirmed account or a staff account answers 409, as approved. The answer loses the account's `id`: nobody needs it, and it holds the creation time, which would show that a sign-up was already pending. The password page names the address only for a working link. Its holder got the link at that address and can already set the password, so they learn nothing new; without a working link, no address is shown (ADR-004 point 3).
 
-**Email flooding (R6).** Every confirmation email counts, the first one included: at most 5 per mailbox per hour. For counting only, the part from a `+` to the `@` is ignored, so `ana+1@` and `ana+2@` count together; they stay separate accounts. Over the limit the answer is the same, nothing is stored or sent, and the last link keeps working. Password resets keep their own limit of 5 per address. Not covered: other alias styles, such as dots in Gmail addresses.
+**Email flooding (R6).** Every confirmation email counts, the first one included. There are two counts, so a mailbox gets at most 10 an hour:
+- **5 per hour for the exact address.**
+- **5 per hour shared by all "+" variants of a mailbox,** such as `ana+1@` and `ana+2@`; they stay separate accounts. They can't use up the count of `ana@`.
+
+The address is judged first: a confirmed one gets its 409 whatever the counts say. Only a new or unconfirmed one takes a place, and a failed sign-up gives it back. Over the limit the answer is the same, nothing is stored or sent, and the last link keeps working. The hour ends at exactly 60 minutes. `accounts` judges the address and asks `auth` for a place through a port, because it may not depend on `auth` (ADR-007). Password resets keep their own limit of 5 per address. Emails that confirm a new address (4b) get the same two limits in counts of their own; in a shared count they could block a sign-up. Not covered: other alias styles, such as dots in Gmail addresses.
 
 **NFR-20 (schedule to confirmed booking in 5 minutes).** Sign-up form → email → password → sign in → class. The number of pages is the same as today. The extra typing is estimated at 10 to 20 seconds ⚠️; the UAT script measures it.
 
-**What remains (accepted, recorded in architecture §9.3).** If someone completes a link they didn't ask for, the account can carry the name and phone number a stranger typed. They hold the only password, and can correct both in My account (4a). Staff could call a wrong number until then. And a stranger can use up a mailbox's 5 confirmation emails, so its owner may wait up to an hour for a new link; the last link sent keeps working for its 24 hours.
+**What remains (accepted by approving this proposal, recorded in architecture §9.3)**
+1. **A stranger's details.** An account can start with a name and phone number that a stranger typed. That can happen to someone who never signed up and follows the link. It can also happen to someone who did: if a stranger signs up again with Ana's address, her link says "replaced, use the most recent email", and the newest link belongs to the stranger's details. Ana holds the only password and can correct both in My account (4a). Staff could call a wrong number until then.
+2. **A mistyped address.** If Eve types someone else's address by mistake, the owner of that mailbox gets the link. They can set a password, and then see the name and phone number Eve typed. "Go back and correct it" starts a second sign-up and doesn't cancel the first: nothing proves that the same person is correcting it, so a cancel button would let anyone cancel other people's sign-ups. The link dies after 24 hours. The holder can ask for a new one until the unfinished account is deleted, 7 days after its latest sign-up (built in 4b, before the site goes online). If they did set a password, it is their account, and it stays until they close it or it is deleted for inactivity.
+3. **Blocked emails.** A stranger can use up the 5 confirmation emails of an address, and can do so again every hour. Its owner then gets no new link for up to an hour at a time. The last link sent to that address is less than an hour old and works for its 24 hours, so the owner can still finish.
+4. **Addresses with a "+".** Someone who signs up with an address like `ana+pottery@` can be kept out for as long as a stranger keeps using up the shared count, without having a working link. The plain address still works.
 
 **A second gap found on the way (4b, not built yet).** ADR-004 cancels open reset links when an email change is confirmed, but not the reverse. Someone with a stolen session could ask to change the address to their own; the customer resets the password; the stranger then confirms the change and owns the account. The study calls this the "unexpired email change" attack [S2]. **Rule added:** setting or changing a password cancels a pending email change.
 
@@ -127,7 +139,7 @@ alter table accounts add constraint ck_accounts_password_presence check (
 ```
 Only local test databases exist. Unconfirmed test accounts lose their password and use "Forgot your password?". The factory's database rules ask for the X-db-destructive approval for any DROP or bulk UPDATE, so it is requested. Without that approval, the same behaviour is possible by storing the hash of a random value nobody knows; the database would then no longer guarantee the rule.
 
-**The "Exact edits" below are the first version.** Section 10 lists what was corrected or added while applying them and after the spec critic. Where they differ, section 10 and the edited files win.
+**The "Exact edits" below are the first version.** Section 10 lists what was corrected or added while applying them and after the two critics. Where they differ, section 10 and the edited files win.
 
 ### Exact edits: specification
 
@@ -619,17 +631,17 @@ New bullet after line 521 (4b):
 
 - **Backend:**
   - The migration above. `Account.unconfirmedCustomer` takes no password; new `Account.signUpAgain(name, phone, now)` and `Account.activateCustomer(hash, now)`; `phone` and `adultConfirmedAt` become updatable; `maySignIn` is true for Active accounts only. `AccountCredentials` already compares a dummy hash when there is none.
-  - `CustomerSignUps`: lock the row of the address; none → create; Unconfirmed → replace and issue a link; otherwise 409. If two first sign-ups race, the loser of the unique index runs once more in a new transaction and then replaces.
+  - `CustomerSignUps`: judge the address without a lock; taken → 409; Unconfirmed → lock that row, then replace and issue a link; none → create (ADR-004 point 9). If two first sign-ups race, the loser of the unique index runs once more in a new transaction and then replaces.
   - `PasswordLinks`: CONFIRM_EMAIL activates; `isDead` and `check` learn the "already Active → USED" rule; the event that ends a sign-in lock is published as for the other links.
   - `PasswordResets`: an Unconfirmed customer gets the sign-up link. It stays on the background thread, so timing reveals nothing.
-  - `AbuseLimiter`: the mailbox key for confirmation emails. The limit is configurable, because the E2E helpers sign up many `name+id@example.com` addresses; the gate stack raises it, as it does for the other limits.
+  - `AbuseLimiter`: the two counts for confirmation emails, behind the port `ConfirmationEmailLimit` that `accounts` declares (ADR-007). The limit is configurable, because the E2E helpers sign up many `name+id@example.com` addresses; the gate stack raises it, as it does for the other limits.
   - `EmailRenderer.confirmEmail`: link to `/set-password`, and "Someone used this address to sign up at {studio}. Choose a password to finish: … This link works for 24 hours and can be used once. If it wasn't you, ignore this email: nobody can use the account without this link." It doesn't mention deletion until 4b.
 - **Frontend:** `sign-up-page`, `set-password-page` and `-store`, `sign-in-page`; generated client; privacy notice checked against the new flow.
 - **Helpers:** `e2e/support/customers.ts`, `TestAccounts`, `screen-reader/tests/accounts.spec.ts`, `lighthouserc.json` (`/confirm-email` out).
 
 ### Tests
 - `SignUpIT`: AC-15.1 (no hash stored), a `password` property answers 400, AC-15.4 for Active customer and staff, AC-15.6; 8 sign-ups at once give one account and one usable link.
-- NFR-12: the sixth confirmation email within an hour isn't sent, across sign-up, repeat, resend and `+` variants; the answer is the same and nothing is stored; `ana+1@` and `ana+2@` are still two accounts.
+- NFR-12: the sixth confirmation email at 59:59 after the first isn't sent, across sign-up, repeat, resend and reset request; at 60:00 it is. The answer is the same and nothing is stored. The "+" variants share one count and never block the plain address; `ana+1@` and `ana+2@` are still two accounts. The full list, with the parallel test at the limit, is in dev-plan.md §6 (2a).
 - `EmailConfirmationIT` becomes the test of AC-16.1 to 16.4 through `password-sets` (24 h − 1 s, 24 h, 24 h + 1 s); a refused password doesn't use up the link.
 - **AC-16.5** in `CustomerSignInIT`, and one E2E run: a second browser loads the link with JavaScript on and does nothing, as a scanner would. The account stays Unconfirmed and the link still works. The stranger is refused before and after Ana sets her password.
 - **AC-16.6** in `PasswordResetIT`; the answer and its timing path are the same for unknown, Unconfirmed and Active addresses.
@@ -804,7 +816,7 @@ These are all the places: a search of `docs/` finds no other approved text that 
 **Steps**
 1. The edits and `docs/client/changes/CR-2.md` are on the branch `design/change-proposal-2`. The contract lint, the scope check and the critics run on them before the owner is asked.
 2. Meanwhile the findings of the 2a review that don't depend on this proposal are fixed on the 2a branch.
-3. The owner answers D1 to D6, seeing the finished documents and their differences, and records CR-2, A1, A2 and X-db-destructive.
+3. The owner answers D1 to D6, seeing the finished documents and their differences, and records CR-2, A1, A2 and X-db-destructive. **The new pages have not been seen as pictures yet:** the owner judges them from their descriptions, and the existing pictures of 2a show the old flow. Desktop and phone pictures of every new state are a condition of the design review in step 5, so nothing is merged before they are checked (dev-plan.md §6, 2a-fix, step 4).
 4. The document change goes into the 2a branch, the client is regenerated, and 2a-fix is built there.
 5. 2a and 2a-fix pass the review loop as a whole and are merged in one pull request. Then 2b starts.
 
@@ -826,10 +838,11 @@ Factory sessions, same method as the dev-plan (E = (O + 4M + P) / 6). All figure
 | One review pass for 2a-fix | 0.05 | 0.10 | 0.20 | 0.11 | 2a-fix |
 | Added after the spec critic: staff and first-admin invitations take over an unconfirmed address, with the races; the 18+ line | 0.08 | 0.12 | 0.28 | 0.14 | 2a-fix |
 | Added after the spec critic: email change takes over an unconfirmed address | 0.02 | 0.03 | 0.07 | 0.04 | 4b |
-| **Total** | **0.57** | **1.00** | **2.05** | **1.10** | |
+| Added after the design critic: two email counts behind a port, the address on the password page, pictures of every new state; the limit for email-change messages | 0.03 | 0.06 | 0.14 | 0.07 | 2a-fix (the last part in 4b) |
+| **Total** | **0.60** | **1.06** | **2.19** | **1.17** | |
 
-- **D1 alone,** with its documents and its review: about 0.9.
-- **2a-fix** is about 0.6 plus its review. **2c** goes from 0.88 to about 1.0, the limit for one increment. If it runs over, D2 moves to 3c.
+- **D1 alone,** with its documents and its review: about 1.0.
+- **2a-fix** is about 0.7 plus its review. **2c** goes from 0.88 to about 1.0, the limit for one increment. If it runs over, D2 moves to 3c.
 - 2b and 3a get slightly smaller (no unconfirmed state). Not counted. The plain IPv6 fix belongs to 2a's review loop.
 - No milestone moves. Hosting stays $0.
 
@@ -869,6 +882,21 @@ Where this section differs from the "Exact edits" above, it wins.
 
 Criteria: 189 before this proposal, **196** after it (AC-01.5, 03.8, 15.6, 16.5, 16.6, 34.5, 34.6). Must criteria: 167 before, **172** after.
 
+**After the design critic** (`.factory/reports/design-critic-cp2.md`). No criterion was added or removed; AC-15.6 and AC-16.1 were reworded.
+
+| Point | Change |
+|---|---|
+| One count per mailbox let a stranger lock `ana@` out through `ana+1@` to `ana+5@`, without any working link | Two counts of 5 per hour: the exact address, and all "+" variants together. NFR-12, ASSUMPTION-30, AC-15.6, ADR-007, contract, tests; the remaining risks 3 and 4 say that a block can be repeated every hour |
+| The risk about a stranger's details was incomplete | "What remains", CR-2 and architecture §9.3 now also name the person who did sign up, and the mistyped address. The latter is accepted openly |
+| Nobody has seen the new pages | Said on page 1, in §7 step 3 and in CR-2; pictures of every new state are a condition in dev-plan.md §6 |
+| Locking the holder of an address before knowing its status could deadlock (two admins inviting each other's address) and let anonymous sign-ups lock Active accounts | The status is read without a lock; only an Unconfirmed row is locked, on condition that it still is one. ADR-004 point 9, with the first-admin step as the named exception and a new test |
+| The order of the limit and the address check was open | The address is judged first; only a new or unconfirmed one takes a place; a failed sign-up gives it back. `accounts` asks `auth` through the port `ConfirmationEmailLimit` (ADR-007, architecture §3.1) |
+| No limit was named for email-change messages | The same two limits, tested in 4b. **Different from the critic's advice in one point:** they have their own counts. In a shared count, five change requests for `ana@` would block Ana's sign-up without a working link, the very fault corrected above |
+| The line on the password page left out the agreement to the terms | "By setting a password you confirm that you are 18 or older, agree to the Terms of booking and have read the Privacy notice." FR-12, AC-16.1, SCR-07 |
+| "Ask for a new link" led to a page about resetting a password | SCR-06 has a line for people who just signed up, shown to everyone |
+| The password page didn't say which address it is for | `LinkCheckResponse.email`, for a valid password link only, shown in a read-only field with `autocomplete="username"`. Checked: every other link state answers without an address (ADR-004 point 3) |
+| The hourly limit had no stated boundary | 59:59 nothing is sent, 60:00 it is: NFR-12, AC-15.6, dev-plan.md §6 and §9, with a parallel test at the limit |
+
 **Found while applying the edits** (the lists above missed these)
 
 | File | Change |
@@ -876,7 +904,7 @@ Criteria: 189 before this proposal, **196** after it (AC-01.5, 03.8, 15.6, 16.5,
 | Specification | Stories columns and traces of FR-14, FR-20, FR-22 and FR-30; RULE-17, AC-39.4, ASSUMPTION-19, 20 and 30 and their lines in the SRS follow the new rules; RULE-19 fixes the boundary (at exactly 24 hours the link has expired). The SRS counted 37 permission rows; there were 38 and are now 39 |
 | `openapi.yaml` | `login` no longer names Unconfirmed customers. `EmailConfirmationResponse.outcome` loses `ALREADY_CONFIRMED`, which nothing returns any more |
 | `architecture.md`, `data-model.md` | FR-22 no longer points to sign-up; "Destructive changes: none planned" names the migration |
-| ADR-002, ADR-003, ADR-004, ADR-007 | The 7 days count from `adult_confirmed_at`; the session filter ends every session of an account that isn't Active; a sign-up over the mailbox limit answers 201 |
+| ADR-002, ADR-003, ADR-004, ADR-007 | The 7 days count from `adult_confirmed_at`; the session filter ends every session of an account that isn't Active; a sign-up over the limit for confirmation emails answers 201 |
 | Pages | SCR-14 showed unconfirmed customers as disabled results, against FR-71: removed. SCR-09 tells the person that a waiting email change was cancelled. SCR-03 has no filled button after sign-up |
 
 ## Sources

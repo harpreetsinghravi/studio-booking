@@ -187,7 +187,7 @@ Every assumption, with its impact (high: data model or core workflow; medium: a 
 | ASSUMPTION-27 | No second factor for staff | medium |
 | ASSUMPTION-28 | Staff deactivation is permanent | low |
 | ASSUMPTION-29 | Class list shows upcoming + last 30 days | low |
-| ASSUMPTION-30 | Reset requests limited to 5 per address per hour, confirmation emails to 5 per mailbox per hour, sign-ups included (CR-2) | low |
+| ASSUMPTION-30 | Reset requests limited to 5 per address per hour, confirmation emails to 5 per address per hour, sign-ups included, with one shared count of 5 for a mailbox's "+" variants (CR-2) | low |
 | ASSUMPTION-31 | Studio replies to accessibility reports in 5 business days and to other privacy requests in one month (P3) | low |
 | ASSUMPTION-32 | No fee for late cancellation or no-show; terms say so (P3) | low |
 | ASSUMPTION-33 | Email outbox entries deleted 30 days after sent or final failure (P3) | low |
