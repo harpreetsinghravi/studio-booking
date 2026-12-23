@@ -37,7 +37,15 @@ export type MyItemScope = 'UPCOMING' | 'PAST';
 
 export type MyItemKind = 'BOOKING' | 'WAITLIST_ENTRY';
 
+/**
+ * An address to look up (sign-in, password reset)
+ */
 export type Email = string;
+
+/**
+ * An address to store. Its domain must contain a dot, with at least 2 characters after the last one. ASCII characters only, before and after the @; an internationalised domain is accepted in its ASCII form (xn--) and never converted. Refused with code email
+ */
+export type NewEmail = string;
 
 export type PersonName = string;
 
@@ -73,7 +81,7 @@ export type CurrentUser = {
 
 export type SignUpRequest = {
     name: PersonName;
-    email: Email;
+    email: NewEmail;
     password: NewPassword;
     phone?: Phone | null;
     /**
@@ -150,13 +158,19 @@ export type ClassSummary = {
      * True while the class is Full, Scheduled and before its promotion cut-off (FR-03)
      */
     waitlistOpen: boolean;
+    /**
+     * For information, paid at the studio; null when the class has no price (FR-05, AC-10.2)
+     */
+    priceUsd?: MoneyUsd | null;
+    /**
+     * start minus 2 hours (RULE-08); the waitlist closes then
+     */
+    promotionCutoff: string;
 };
 
 export type ClassDetails = ClassSummary & {
     description: string;
-    priceUsd?: MoneyUsd | null;
     started: boolean;
-    promotionCutoff: string;
     /**
      * start minus 24 hours (FR-05, RULE-04)
      */
@@ -208,7 +222,7 @@ export type UpdateMyProfileRequest = {
 };
 
 export type EmailChangeRequest = {
-    newEmail: Email;
+    newEmail: NewEmail;
 };
 
 export type CloseAccountRequest = {
@@ -490,7 +504,7 @@ export type PageStaffAccount = {
 
 export type InviteStaffRequest = {
     name: PersonName;
-    email: Email;
+    email: NewEmail;
     role: StaffRole;
 };
 
@@ -509,7 +523,7 @@ export type FieldError = {
 
 export type ProblemDetail = {
     /**
-     * Stable URI (app.problems.base-uri + slug). Generic: bad-request, validation, unauthenticated, session-ended, forbidden, csrf-token, not-found, stale-version, if-match-required, rate-limited, busy, internal-error. Auth: invalid-credentials, sign-in-locked, email-in-use, link-expired, link-used, link-superseded, link-invalid, wrong-password, email-not-confirmed. Booking: class-full, already-booked, already-waiting, seats-available, waitlist-closed, class-started, class-cancelled, too-late-to-cancel, entry-not-waiting, booking-not-confirmed, customer-not-active. Classes: time-locked, capacity-below-booked, class-has-history, attendance-window-not-open, attendance-window-closed. Staff: self-deactivation, last-admin, teaches-upcoming-classes.
+     * Stable URI (app.problems.base-uri + slug). Generic: bad-request, validation, unauthenticated, session-ended, forbidden, csrf-token, not-found, stale-version, if-match-required, rate-limited, busy, conflict, internal-error. Auth: invalid-credentials, sign-in-locked, email-in-use, link-expired, link-used, link-superseded, link-invalid, wrong-password, email-not-confirmed. Booking: class-full, already-booked, already-waiting, seats-available, waitlist-closed, class-started, class-cancelled, too-late-to-cancel, entry-not-waiting, booking-not-confirmed, customer-not-active. Classes: time-locked, capacity-below-booked, class-has-history, attendance-window-not-open, attendance-window-closed. Staff: self-deactivation, last-admin, teaches-upcoming-classes, role-change-not-allowed.
      */
     type: string;
     title: string;
@@ -563,6 +577,9 @@ export type EntryId = string;
 
 export type StaffId = string;
 
+/**
+ * Zero-based. A page whose offset (page times size) exceeds 2147483647 answers 400
+ */
 export type Page = number;
 
 export type Size = number;
@@ -581,7 +598,7 @@ export type GetCsrfTokenData = {
 
 export type GetCsrfTokenErrors = {
     /**
-     * 429 rate-limited (per-IP limits, NFR-12)
+     * 429 rate-limited: a per-IP limit (NFR-12), or, for login only, a sign-in that waited 10 seconds for one of its address's five places (Retry-After 1, ADR-007)
      */
     429: ProblemDetail;
 };
@@ -622,9 +639,13 @@ export type LoginErrors = {
      */
     423: ProblemDetail;
     /**
-     * 429 rate-limited (per-IP limits, NFR-12)
+     * 429 rate-limited: a per-IP limit (NFR-12), or, for login only, a sign-in that waited 10 seconds for one of its address's five places (Retry-After 1, ADR-007)
      */
     429: ProblemDetail;
+    /**
+     * 503 busy; other requests held a record this one needs for too long (ADR-001). Nothing was saved; retry shortly
+     */
+    503: ProblemDetail;
 };
 
 export type LoginError = LoginErrors[keyof LoginErrors];
@@ -709,9 +730,13 @@ export type SignUpErrors = {
      */
     409: ProblemDetail;
     /**
-     * 429 rate-limited (per-IP limits, NFR-12)
+     * 429 rate-limited: a per-IP limit (NFR-12), or, for login only, a sign-in that waited 10 seconds for one of its address's five places (Retry-After 1, ADR-007)
      */
     429: ProblemDetail;
+    /**
+     * 503 busy; other requests held a record this one needs for too long (ADR-001). Nothing was saved; retry shortly
+     */
+    503: ProblemDetail;
 };
 
 export type SignUpError = SignUpErrors[keyof SignUpErrors];
@@ -742,7 +767,7 @@ export type CheckLinkErrors = {
      */
     403: ProblemDetail;
     /**
-     * 429 rate-limited (per-IP limits, NFR-12)
+     * 429 rate-limited: a per-IP limit (NFR-12), or, for login only, a sign-in that waited 10 seconds for one of its address's five places (Retry-After 1, ADR-007)
      */
     429: ProblemDetail;
 };
@@ -783,9 +808,13 @@ export type ConfirmEmailErrors = {
      */
     422: ProblemDetail;
     /**
-     * 429 rate-limited (per-IP limits, NFR-12)
+     * 429 rate-limited: a per-IP limit (NFR-12), or, for login only, a sign-in that waited 10 seconds for one of its address's five places (Retry-After 1, ADR-007)
      */
     429: ProblemDetail;
+    /**
+     * 503 busy; other requests held a record this one needs for too long (ADR-001). Nothing was saved; retry shortly
+     */
+    503: ProblemDetail;
 };
 
 export type ConfirmEmailError = ConfirmEmailErrors[keyof ConfirmEmailErrors];
@@ -816,9 +845,13 @@ export type ResendEmailConfirmationErrors = {
      */
     403: ProblemDetail;
     /**
-     * 429 rate-limited (per-IP limits, NFR-12)
+     * 429 rate-limited: a per-IP limit (NFR-12), or, for login only, a sign-in that waited 10 seconds for one of its address's five places (Retry-After 1, ADR-007)
      */
     429: ProblemDetail;
+    /**
+     * 503 busy; other requests held a record this one needs for too long (ADR-001). Nothing was saved; retry shortly
+     */
+    503: ProblemDetail;
 };
 
 export type ResendEmailConfirmationError = ResendEmailConfirmationErrors[keyof ResendEmailConfirmationErrors];
@@ -847,7 +880,7 @@ export type RequestPasswordResetErrors = {
      */
     403: ProblemDetail;
     /**
-     * 429 rate-limited (per-IP limits, NFR-12)
+     * 429 rate-limited: a per-IP limit (NFR-12), or, for login only, a sign-in that waited 10 seconds for one of its address's five places (Retry-After 1, ADR-007)
      */
     429: ProblemDetail;
 };
@@ -882,9 +915,13 @@ export type SetPasswordWithLinkErrors = {
      */
     422: ProblemDetail;
     /**
-     * 429 rate-limited (per-IP limits, NFR-12)
+     * 429 rate-limited: a per-IP limit (NFR-12), or, for login only, a sign-in that waited 10 seconds for one of its address's five places (Retry-After 1, ADR-007)
      */
     429: ProblemDetail;
+    /**
+     * 503 busy; other requests held a record this one needs for too long (ADR-001). Nothing was saved; retry shortly
+     */
+    503: ProblemDetail;
 };
 
 export type SetPasswordWithLinkError = SetPasswordWithLinkErrors[keyof SetPasswordWithLinkErrors];
@@ -922,6 +959,10 @@ export type ChangePasswordErrors = {
      * 422 business rule refused the change (slug in type; see Problem)
      */
     422: ProblemDetail;
+    /**
+     * 503 busy; other requests held a record this one needs for too long (ADR-001). Nothing was saved; retry shortly
+     */
+    503: ProblemDetail;
 };
 
 export type ChangePasswordError = ChangePasswordErrors[keyof ChangePasswordErrors];
@@ -944,7 +985,7 @@ export type GetStudioData = {
 
 export type GetStudioErrors = {
     /**
-     * 429 rate-limited (per-IP limits, NFR-12)
+     * 429 rate-limited: a per-IP limit (NFR-12), or, for login only, a sign-in that waited 10 seconds for one of its address's five places (Retry-After 1, ADR-007)
      */
     429: ProblemDetail;
 };
@@ -964,6 +1005,9 @@ export type ListScheduleData = {
     body?: never;
     path?: never;
     query?: {
+        /**
+         * Zero-based. A page whose offset (page times size) exceeds 2147483647 answers 400
+         */
         page?: number;
         size?: number;
     };
@@ -1078,6 +1122,10 @@ export type UpdateMyProfileErrors = {
      * 428 if-match-required
      */
     428: ProblemDetail;
+    /**
+     * 503 busy; other requests held a record this one needs for too long (ADR-001). Nothing was saved; retry shortly
+     */
+    503: ProblemDetail;
 };
 
 export type UpdateMyProfileError = UpdateMyProfileErrors[keyof UpdateMyProfileErrors];
@@ -1116,9 +1164,13 @@ export type RequestEmailChangeErrors = {
      */
     409: ProblemDetail;
     /**
-     * 429 rate-limited (per-IP limits, NFR-12)
+     * 429 rate-limited: a per-IP limit (NFR-12), or, for login only, a sign-in that waited 10 seconds for one of its address's five places (Retry-After 1, ADR-007)
      */
     429: ProblemDetail;
+    /**
+     * 503 busy; other requests held a record this one needs for too long (ADR-001). Nothing was saved; retry shortly
+     */
+    503: ProblemDetail;
 };
 
 export type RequestEmailChangeError = RequestEmailChangeErrors[keyof RequestEmailChangeErrors];
@@ -1184,7 +1236,7 @@ export type CloseMyAccountErrors = {
      */
     422: ProblemDetail;
     /**
-     * 503 busy; the class was locked by other requests for too long (ADR-001); retry shortly
+     * 503 busy; other requests held a record this one needs for too long (ADR-001). Nothing was saved; retry shortly
      */
     503: ProblemDetail;
 };
@@ -1205,6 +1257,9 @@ export type ListMyBookingItemsData = {
     path?: never;
     query: {
         scope: MyItemScope;
+        /**
+         * Zero-based. A page whose offset (page times size) exceeds 2147483647 answers 400
+         */
         page?: number;
         size?: number;
     };
@@ -1305,7 +1360,7 @@ export type CreateMyBookingErrors = {
      */
     422: ProblemDetail;
     /**
-     * 503 busy; the class was locked by other requests for too long (ADR-001); retry shortly
+     * 503 busy; other requests held a record this one needs for too long (ADR-001). Nothing was saved; retry shortly
      */
     503: ProblemDetail;
 };
@@ -1383,7 +1438,7 @@ export type CancelMyBookingErrors = {
      */
     422: ProblemDetail;
     /**
-     * 503 busy; the class was locked by other requests for too long (ADR-001); retry shortly
+     * 503 busy; other requests held a record this one needs for too long (ADR-001). Nothing was saved; retry shortly
      */
     503: ProblemDetail;
 };
@@ -1432,7 +1487,7 @@ export type JoinWaitlistErrors = {
      */
     422: ProblemDetail;
     /**
-     * 503 busy; the class was locked by other requests for too long (ADR-001); retry shortly
+     * 503 busy; other requests held a record this one needs for too long (ADR-001). Nothing was saved; retry shortly
      */
     503: ProblemDetail;
 };
@@ -1510,7 +1565,7 @@ export type LeaveWaitlistErrors = {
      */
     422: ProblemDetail;
     /**
-     * 503 busy; the class was locked by other requests for too long (ADR-001); retry shortly
+     * 503 busy; other requests held a record this one needs for too long (ADR-001). Nothing was saved; retry shortly
      */
     503: ProblemDetail;
 };
@@ -1531,6 +1586,9 @@ export type ListStaffClassesData = {
     path?: never;
     query: {
         period: ClassPeriod;
+        /**
+         * Zero-based. A page whose offset (page times size) exceeds 2147483647 answers 400
+         */
         page?: number;
         size?: number;
     };
@@ -1583,6 +1641,10 @@ export type CreateClassErrors = {
      * 403 forbidden (role not allowed, FR-81; no data is returned), csrf-token (missing or invalid CSRF token), or email-not-confirmed (Unconfirmed customer booking or joining, FR-30)
      */
     403: ProblemDetail;
+    /**
+     * 503 busy; other requests held a record this one needs for too long (ADR-001). Nothing was saved; retry shortly
+     */
+    503: ProblemDetail;
 };
 
 export type CreateClassError = CreateClassErrors[keyof CreateClassErrors];
@@ -1623,7 +1685,7 @@ export type DeleteClassErrors = {
      */
     422: ProblemDetail;
     /**
-     * 503 busy; the class was locked by other requests for too long (ADR-001); retry shortly
+     * 503 busy; other requests held a record this one needs for too long (ADR-001). Nothing was saved; retry shortly
      */
     503: ProblemDetail;
 };
@@ -1719,7 +1781,7 @@ export type UpdateClassErrors = {
      */
     428: ProblemDetail;
     /**
-     * 503 busy; the class was locked by other requests for too long (ADR-001); retry shortly
+     * 503 busy; other requests held a record this one needs for too long (ADR-001). Nothing was saved; retry shortly
      */
     503: ProblemDetail;
 };
@@ -1762,7 +1824,7 @@ export type CancelClassErrors = {
      */
     422: ProblemDetail;
     /**
-     * 503 busy; the class was locked by other requests for too long (ADR-001); retry shortly
+     * 503 busy; other requests held a record this one needs for too long (ADR-001). Nothing was saved; retry shortly
      */
     503: ProblemDetail;
 };
@@ -1819,6 +1881,9 @@ export type GetClassWaitlistData = {
         classId: string;
     };
     query?: {
+        /**
+         * Zero-based. A page whose offset (page times size) exceeds 2147483647 answers 400
+         */
         page?: number;
         size?: number;
     };
@@ -1890,7 +1955,7 @@ export type BookForCustomerErrors = {
      */
     422: ProblemDetail;
     /**
-     * 503 busy; the class was locked by other requests for too long (ADR-001); retry shortly
+     * 503 busy; other requests held a record this one needs for too long (ADR-001). Nothing was saved; retry shortly
      */
     503: ProblemDetail;
 };
@@ -1941,7 +2006,7 @@ export type AddToWaitlistForCustomerErrors = {
      */
     422: ProblemDetail;
     /**
-     * 503 busy; the class was locked by other requests for too long (ADR-001); retry shortly
+     * 503 busy; other requests held a record this one needs for too long (ADR-001). Nothing was saved; retry shortly
      */
     503: ProblemDetail;
 };
@@ -1984,7 +2049,7 @@ export type CancelBookingForCustomerErrors = {
      */
     422: ProblemDetail;
     /**
-     * 503 busy; the class was locked by other requests for too long (ADR-001); retry shortly
+     * 503 busy; other requests held a record this one needs for too long (ADR-001). Nothing was saved; retry shortly
      */
     503: ProblemDetail;
 };
@@ -2030,6 +2095,10 @@ export type MarkAttendanceErrors = {
      * 422 business rule refused the change (slug in type; see Problem)
      */
     422: ProblemDetail;
+    /**
+     * 503 busy; other requests held a record this one needs for too long (ADR-001). Nothing was saved; retry shortly
+     */
+    503: ProblemDetail;
 };
 
 export type MarkAttendanceError = MarkAttendanceErrors[keyof MarkAttendanceErrors];
@@ -2111,6 +2180,9 @@ export type ListStaffAccountsData = {
     body?: never;
     path?: never;
     query?: {
+        /**
+         * Zero-based. A page whose offset (page times size) exceeds 2147483647 answers 400
+         */
         page?: number;
         size?: number;
         sort?: 'name,asc' | 'name,desc' | 'createdAt,desc' | 'createdAt,asc';
@@ -2169,6 +2241,10 @@ export type InviteStaffErrors = {
      * 409 state conflict (email-in-use, class-full, already-booked, already-waiting, seats-available)
      */
     409: ProblemDetail;
+    /**
+     * 503 busy; other requests held a record this one needs for too long (ADR-001). Nothing was saved; retry shortly
+     */
+    503: ProblemDetail;
 };
 
 export type InviteStaffError = InviteStaffErrors[keyof InviteStaffErrors];
@@ -2261,6 +2337,10 @@ export type ChangeStaffRoleErrors = {
      * 428 if-match-required
      */
     428: ProblemDetail;
+    /**
+     * 503 busy; other requests held a record this one needs for too long (ADR-001). Nothing was saved; retry shortly
+     */
+    503: ProblemDetail;
 };
 
 export type ChangeStaffRoleError = ChangeStaffRoleErrors[keyof ChangeStaffRoleErrors];
@@ -2300,6 +2380,10 @@ export type DeactivateStaffErrors = {
      * 422 business rule refused the change (slug in type; see Problem)
      */
     422: ProblemDetail;
+    /**
+     * 503 busy; other requests held a record this one needs for too long (ADR-001). Nothing was saved; retry shortly
+     */
+    503: ProblemDetail;
 };
 
 export type DeactivateStaffError = DeactivateStaffErrors[keyof DeactivateStaffErrors];
