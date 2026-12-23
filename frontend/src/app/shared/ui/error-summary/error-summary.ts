@@ -80,6 +80,9 @@ export type { ErrorSummaryItem };
       vertical-align: top; /* keeps the list marker level with the first line */
       min-block-size: 24px; /* WCAG 2.2 SC 2.5.8 target size */
       padding-block: 2px;
+      /* An address in a message is one long word: at 320px with large text it has to break. */
+      max-width: 100%;
+      overflow-wrap: anywhere;
       color: inherit;
       font-weight: 600;
     }

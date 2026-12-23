@@ -13,6 +13,7 @@ export type Confirmation =
   | 'superseded'
   | 'used'
   | 'invalid'
+  | 'staff'
   | 'too-many'
   | 'unavailable';
 
@@ -54,6 +55,8 @@ export class ConfirmEmailStore {
       if (!(error instanceof ApiError)) throw error;
       const slug = error.problem?.type.split('/').pop() ?? '';
       next = LINK_PROBLEMS[slug] ?? (error.status === 400 ? 'invalid' : 'unavailable');
+      // The server takes no confirmation from a signed-in staff member.
+      if (error.status === 403 && !error.isCsrfRefusal) next = 'staff';
       if (error.status === 429) {
         next = 'too-many';
         this.#wait.set(tryAgainIn(error.retryAfter));

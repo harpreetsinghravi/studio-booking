@@ -31,6 +31,7 @@ const HEADINGS: Record<Confirmation, string> = {
   superseded: 'This link no longer works',
   used: 'This link no longer works',
   invalid: 'We can’t use this link',
+  staff: 'This link is for a customer account',
   'too-many': 'We couldn’t check your link',
   unavailable: 'We couldn’t check your link',
 };
@@ -44,6 +45,7 @@ const BODIES: Partial<Record<Confirmation, string>> = {
   used: 'It can only be used once.',
   invalid: 'It may be incomplete. Open the link in the email again, or ask for a new one.',
   unavailable: 'Try again.',
+  staff: 'You’re signed in with a staff account. Sign out, then open the link in the email again.',
 };
 
 /** SCR-05 confirm email (US-16), for whoever holds the emailed link. */

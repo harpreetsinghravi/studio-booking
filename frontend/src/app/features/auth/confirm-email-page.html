@@ -17,10 +17,9 @@
       }
       @case ('confirmed') {
         @if (auth.isAuthenticated()) {
+          <a matButton="filled" routerLink="/">See the schedule</a>
           @if (from) {
-            <a matButton="filled" [routerLink]="from.path">Back to {{ from.title }}</a>
-          } @else {
-            <a matButton="filled" routerLink="/">See the schedule</a>
+            <a class="quiet-link" [routerLink]="from.path">Back to {{ from.title }}</a>
           }
         } @else {
           <a matButton="filled" routerLink="/sign-in" [queryParams]="signInQuery">Sign in</a>

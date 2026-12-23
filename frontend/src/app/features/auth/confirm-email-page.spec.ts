@@ -161,6 +161,15 @@ describe('ConfirmEmailPage (SCR-05)', () => {
     expect(element.textContent).toContain('We’ve sent a new link to eve@example.com.');
   });
 
+  it('tells a signed-in staff member why the link does nothing, without the refusal page', async () => {
+    await open(`/confirm-email#token=${TOKEN}`, { ...eve, role: 'TEACHER', status: 'ACTIVE' });
+    await refuse('forbidden', 403);
+    // The interceptor would otherwise re-read the session and leave for the 403 page.
+    backend.expectNone('/api/v1/auth/me');
+    expect(heading().textContent?.trim()).toBe('This link is for a customer account');
+    expect(TestBed.inject(Router).url).toBe('/confirm-email');
+  });
+
   it.each([0, 503])('offers to try again after a %i and keeps the focus on the heading', async (status) => {
     await open(`/confirm-email#token=${TOKEN}`);
     const first = use();

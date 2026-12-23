@@ -295,6 +295,8 @@ mat-error {
   font-size: 0.875rem;
   line-height: 1.25rem;
   color: var(--mat-sys-error);
+  // A message can hold one long word (name@example.com), which has to break at 320px with large text.
+  overflow-wrap: anywhere;
 }
 
 // M4 follow-up (tokens.md §6): a disabled button keeps a 3:1 border (--c-border-input is 4.2:1 on paper). By class, as
