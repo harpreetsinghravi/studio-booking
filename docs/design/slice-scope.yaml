@@ -8,7 +8,7 @@ increments:
         operations: [createClass, listTeachers, listSchedule, getClassDetails] }
   1b: { stories: [US-11, US-12, US-07, US-13, US-14], acs: [AC-11.1, AC-11.2, AC-11.3, AC-11.4, AC-12.2, AC-12.3, AC-12.4, AC-12.5, AC-07.1, AC-07.2, AC-13.1, AC-13.2, AC-13.3, AC-14.1, AC-14.3, AC-02.1, AC-02.5],
         operations: [listStaffClasses, getStaffClass, updateClass, deleteClass] }
-  2a: { stories: [US-40, US-15, US-16, US-17], acs: [AC-40.1, AC-40.2, AC-40.3, AC-40.4, AC-15.1, AC-15.2, AC-15.3, AC-15.4, AC-15.5, AC-16.1, AC-16.2, AC-16.3, AC-16.4, AC-17.1, AC-17.2, AC-17.3, AC-06.7, AC-15.6, AC-16.5, AC-16.6],
+  2a: { stories: [US-40, US-15, US-16, US-17], acs: [AC-40.1, AC-40.2, AC-40.3, AC-40.4, AC-15.1, AC-15.2, AC-15.3, AC-15.4, AC-15.5, AC-16.1, AC-16.2, AC-16.3, AC-16.4, AC-17.1, AC-17.2, AC-17.3, AC-06.7, AC-15.6, AC-16.5, AC-16.6, AC-01.5, AC-03.8],
         operations: [signUp, resendEmailConfirmation] }
   2b: { stories: [US-18, US-19], acs: [AC-18.1, AC-18.2, AC-18.3, AC-18.4, AC-18.5, AC-18.6, AC-18.7, AC-18.8, AC-18.9, AC-19.1, AC-12.1],
         operations: [createMyBooking, getMyClassState] }
@@ -22,5 +22,5 @@ increments:
         operations: [getClassWaitlist, markAttendance, searchCustomers, bookForCustomer, addToWaitlistForCustomer] }
   4a: { stories: [US-37, US-36, US-25], acs: [AC-37.1, AC-37.2, AC-37.3, AC-37.4, AC-37.5, AC-36.1, AC-36.2, AC-36.3, AC-25.1, AC-25.2, AC-25.3],
         operations: [closeMyAccount, downloadMyData, getMyProfile, updateMyProfile] }
-  4b: { stories: [US-38, US-39, US-34, US-35], acs: [AC-38.1, AC-38.2, AC-38.3, AC-39.1, AC-39.2, AC-39.3, AC-39.4, AC-39.5, AC-39.6, AC-34.1, AC-34.2, AC-34.3, AC-34.4, AC-35.1, AC-35.2, AC-35.3],
+  4b: { stories: [US-38, US-39, US-34, US-35], acs: [AC-38.1, AC-38.2, AC-38.3, AC-39.1, AC-39.2, AC-39.3, AC-39.4, AC-39.5, AC-39.6, AC-34.1, AC-34.2, AC-34.3, AC-34.4, AC-34.5, AC-34.6, AC-35.1, AC-35.2, AC-35.3],
         operations: [requestEmailChange, changePassword, confirmEmail] }

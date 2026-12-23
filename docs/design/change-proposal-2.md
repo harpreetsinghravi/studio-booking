@@ -1,6 +1,6 @@
 # Change proposal 2: Studio Booking
 
-Draft, 2026-12-23, architect. Nothing here is in force. The approved files are unchanged, and every edit below waits for the owner's decision.
+2026-12-23, architect. The edits are ready on the branch `design/change-proposal-2` and take effect after your approval. Nothing here is in force yet.
 
 ## 1. Summary for the owner
 
@@ -19,11 +19,15 @@ Building customer accounts (increment 2a) showed a security gap in the approved 
 | D5 | "Small groups of up to eight" becomes "Small groups", because a class can have 30 seats? | **Yes** | One sentence on the home page. Each class shows its own number of seats |
 | D6 | Confirm three things already built: two tabs in the class list, the pages "Visit" and "Booking rules", and that signing up doesn't sign you in? | **Yes, all three** | Nothing changes on screen |
 
-**Cost.** About **0.9 factory sessions**, one review pass included (0.5 to 1.7; judgement, not calibrated ⚠️). The project goes from about 19.9 to about 20.8 expected sessions, inside the 16–22 you accepted. The price and the hosting cost stay $0. No new service or technology.
+**Two rules that come with D1**
+- **An unfinished sign-up never blocks an address.** You can still invite a teacher, and a customer can still change to an address, that a stranger signed up with; the unfinished sign-up is deleted.
+- **Whoever chooses the password confirms being 18 or older.** The page says so before the button, because a stranger may have ticked the box on the form.
+
+**Cost.** About **1.1 factory sessions**, one review pass included (0.6 to 2.1; judgement, not calibrated ⚠️). The project goes from about 19.9 to about 21.0 expected sessions, inside the 16–22 you accepted. The price and the hosting cost stay $0. No new service or technology.
 
 **Approvals:** **CR-2**, then **A1** and **A2**. D1 also needs **X-db-destructive** for a small database change (section 2, "Database"): it loses nothing except the passwords of unconfirmed test accounts.
 
-**When.** 2a can be merged first. The fix follows at once on a short branch (2a-fix), before booking (2b) starts. The site must not go online without it.
+**When.** The fix is built on the 2a branch, and both are merged together after your approvals. 2a waits for them, and booking (2b) starts after that. The site must not go online without the fix.
 
 **To answer:** "accept all recommendations", or name the ones you want different.
 
@@ -60,7 +64,7 @@ Building customer accounts (increment 2a) showed a security gap in the approved 
 |---|---|---|---|---|---|
 | A. Leave it; rely on the email's warning | Open | Open | No | As today | None |
 | A2. Leave it, but add a "Confirm" button | **Open:** people press it | Closed, unless it presses buttons | No | One click more | Small |
-| **B. No password at sign-up; choose it through the link (recommended)** | **Closed.** No password exists before the mailbox is proven | **Closed.** Opening changes nothing; a new password must be typed | **Yes,** by signing up again or asking for a reset | Same pages as today. The password is typed twice on one page, and no longer on the form | About 0.5 session |
+| **B. No password at sign-up; choose it through the link (recommended)** | **Closed.** No password exists before the mailbox is proven | **Closed.** Opening changes nothing; a new password must be typed | **Yes,** by signing up again or asking for a reset; a staff invitation or an email change takes the address over | Same pages as today. The password is typed twice on one page, and no longer on the form | About 0.5 session |
 | C. Keep the password at sign-up and ask for it again on the confirm page | Closed: the owner doesn't know it | Closed, same reason | Not by itself: the owner of a hijacked address also needs B's page | Shortest: confirming could also sign in | About as much as B, with two ways to do one thing |
 | D. A new sign-up replaces an unconfirmed one, nothing else | Open. The last one to sign up wins, and that can be the stranger | Open | Yes | As today | Small. **Part of B** |
 | E. "I didn't sign up" link in the email | Closed only if the person reads it and acts | **Worse:** the scanner opens both links | Yes, after a click | As today | Small |
@@ -90,7 +94,7 @@ Building customer accounts (increment 2a) showed a security gap in the approved 
 | Situation | Behaviour |
 |---|---|
 | Sign up | Name, email, optional phone, 18+. Unconfirmed account **without a password**. Answer 201, no session |
-| Open the link | Nothing changes yet. The page asks for a password (twice, as for staff). Saving it uses the link and makes the account Active, in one transaction |
+| Open the link | Nothing changes yet. The page asks for a password (twice, as for staff) and says before the button that setting it confirms being 18 or older, with the terms and privacy links. Saving it uses the link, stores the time of that confirmation and makes the account Active, in one transaction |
 | Then | "Your account is ready." and Sign in, which returns to the class (FR-19). No automatic sign-in [S5] |
 | The 24-hour link | Stays: 24 hours, single use, a newer one replaces it |
 | Link expired or replaced | "Send a new link", as today, using the old link as proof |
@@ -98,6 +102,8 @@ Building customer accounts (increment 2a) showed a security gap in the approved 
 | Sign up again with an unconfirmed address | Same answer as the first time. Name, phone and 18+ time are replaced, the old link stops working, a new one is sent, and the 7 days start again |
 | Password reset for an unconfirmed address | The same neutral message. The person gets a new sign-up link (24 hours) instead of nothing |
 | Sign in while unconfirmed | "Email or password is incorrect", with the usual timing. The page tells everyone "Just signed up? Use the link in our email to choose a password." |
+| Staff invitation or first admin with an unconfirmed address | The unfinished sign-up is deleted and its link stops working; the invitation goes out as usual. If its password was set first, the invitation is refused as today |
+| Email change to an unconfirmed address (4b) | Accepted. The unfinished sign-up is deleted when the change is confirmed, not before |
 | A confirmed address signs up again | Unchanged: "An account with this email already exists..." (ASSUMPTION-19) |
 
 **Enumeration.** No new signal. A new address and an unconfirmed one get the same answer; only a confirmed account or a staff account answers 409, as approved. The answer loses the account's `id`: nobody needs it, and it holds the creation time, which would show that a sign-up was already pending.
@@ -106,7 +112,7 @@ Building customer accounts (increment 2a) showed a security gap in the approved 
 
 **NFR-20 (schedule to confirmed booking in 5 minutes).** Sign-up form → email → password → sign in → class. The number of pages is the same as today. The extra typing is estimated at 10 to 20 seconds ⚠️; the UAT script measures it.
 
-**What remains (accepted, recorded in architecture §9.3).** If someone completes a link they didn't ask for, the account can carry the name and phone number a stranger typed. They hold the only password, and can correct both in My account (4a). Staff could call a wrong number until then.
+**What remains (accepted, recorded in architecture §9.3).** If someone completes a link they didn't ask for, the account can carry the name and phone number a stranger typed. They hold the only password, and can correct both in My account (4a). Staff could call a wrong number until then. And a stranger can use up a mailbox's 5 confirmation emails, so its owner may wait up to an hour for a new link; the last link sent keeps working for its 24 hours.
 
 **A second gap found on the way (4b, not built yet).** ADR-004 cancels open reset links when an email change is confirmed, but not the reverse. Someone with a stolen session could ask to change the address to their own; the customer resets the password; the stranger then confirms the change and owns the account. The study calls this the "unexpired email change" attack [S2]. **Rule added:** setting or changing a password cancels a pending email change.
 
@@ -120,6 +126,8 @@ alter table accounts add constraint ck_accounts_password_presence check (
     (password_hash is null) = (status in ('UNCONFIRMED', 'INVITED', 'DEACTIVATED')));
 ```
 Only local test databases exist. Unconfirmed test accounts lose their password and use "Forgot your password?". The factory's database rules ask for the X-db-destructive approval for any DROP or bulk UPDATE, so it is requested. Without that approval, the same behaviour is possible by storing the hash of a random value nobody knows; the database would then no longer guarantee the rule.
+
+**The "Exact edits" below are the first version.** Section 10 lists what was corrected or added while applying them and after the spec critic. Where they differ, section 10 and the edited files win.
 
 ### Exact edits: specification
 
@@ -584,13 +592,14 @@ Centred card ≤ 560 px; the outcome is stated in text only; the heading is uniq
 
 New after line 53:
 ```
-**Change proposal 2 (with CR-2):** about +0.9 session (0.5 to 1.7; judgement ⚠️), one review pass included (change-proposal-2.md §8). So about 19.9 becomes about 20.8 expected sessions, inside the 16–22 accepted at A2. The work is placed in 2a-fix, 2c and 4b.
+**Change proposal 2 (with CR-2):** about +1.1 sessions (0.6 to 2.1; judgement ⚠️), one review pass included (change-proposal-2.md §8). So about 19.9 becomes about 21.0 expected sessions, inside the 16–22 accepted at A2. The work is placed in 2a-fix, 2c and 4b.
 ```
 New section after line 346:
 ```
-### 2a-fix: change proposal 2 (≈ 0.5 session, plus ≈ 0.1 for its review pass)
-A short branch between 2a and 2b, started only after CR-2, A1, A2 and X-db-destructive are recorded. `increment` stays `2a`. The contract edit and its code merge in the same PR. 2b doesn't start before it is merged. Code and tests: change-proposal-2.md §2 (D1) and §6 (D5).
+### 2a-fix: change proposal 2, in the same pull request as 2a (≈ 0.6 session, plus ≈ 0.1 for its review pass)
+Built on the 2a branch, started only after CR-2, A1, A2 and X-db-destructive are recorded. `increment` stays `2a`. 2a, the contract edit and its code merge in one pull request; 2b starts after it. Code and tests: change-proposal-2.md §2 (D1), §6 (D5) and §10.
 ```
+The full section, with the reason for one pull request and the table of 2a's review findings, is in dev-plan.md §6.
 New bullet after line 521 (4b):
 ```
 - Change proposal 2: setting or changing a password supersedes open CHANGE_EMAIL links (FR-21, FR-25). Test: a change asked for before a reset answers 422 link-superseded afterwards, and the address stays.
@@ -790,19 +799,18 @@ These are all the places: a search of `docs/` finds no other approved text that 
 | D5 | Site text | Listed | No | No | |
 | D6 | Corrections; two pages beyond the screen list | Listed | No | Yes | |
 
-**No item touches the out-of-scope list** of the proposal (§2) or SRS §7. **Legal register:** no change. D1 supports L-34 (security of processing), and D4 keeps the notice truthful.
+**No item touches the out-of-scope list** of the proposal (§2) or SRS §7. **Legal register:** no new obligation. L-02, L-09 and L-28 name the 18+ confirmation and the privacy link on the password page, L-32 the deletion rule, L-34 the new sign-up. D4 keeps the notice truthful.
 
 **Steps**
-1. The owner answers D1 to D6.
-2. The orchestrator writes `docs/client/changes/CR-2.md`; the owner records `/factory-approve studio-booking CR-2` and `X-db-destructive`.
-3. 2a finishes its review loop, with the plain fixes for R6, and is merged under the approvals in force.
-4. The edits are made in one commit on a branch, with `open-issues.md`. The contract is linted, the client regenerated, and the spec and design critics check the difference.
-5. The owner re-approves A1 and A2, each shown with its difference.
-6. 2a-fix is built, reviewed and merged. Then 2b starts.
+1. The edits and `docs/client/changes/CR-2.md` are on the branch `design/change-proposal-2`. The contract lint, the scope check and the critics run on them before the owner is asked.
+2. Meanwhile the findings of the 2a review that don't depend on this proposal are fixed on the 2a branch.
+3. The owner answers D1 to D6, seeing the finished documents and their differences, and records CR-2, A1, A2 and X-db-destructive.
+4. The document change goes into the 2a branch, the client is regenerated, and 2a-fix is built there.
+5. 2a and 2a-fix pass the review loop as a whole and are merged in one pull request. Then 2b starts.
 
-**Can 2a be merged before the answer?** Yes. It does what the approved design says, runs only locally with test data and a local mailbox (so no scanner sees its emails), and most of it is kept. Two conditions: 2b doesn't start before 2a-fix, because AC-18.3 and the banner would be built on the old rule; and the product owner accepts US-15 and US-16 with this open point noted. R7 then stays open in the 2a review with a reference to this proposal, not as "fixed".
+**Can 2a be merged before the answer?** It could, because it does what the approved design in force says. It isn't recommended: the main version would hold the gap for a while, and work would go into a page and a banner that the fix removes. It is the way out only if you refuse D1 or the answer takes long (dev-plan.md §6).
 
-**The approval check has a gap** (as in change proposal 1, §5): A1 doesn't cover `02-requirements.md`, and A2 doesn't cover the ADRs. The difference shown at step 5 must include both.
+**The approval check has a gap** (as in change proposal 1, §5): A1 doesn't cover `02-requirements.md`, and A2 doesn't cover the ADRs. The difference shown at step 3 must include both.
 
 ## 8. Estimate
 
@@ -816,10 +824,12 @@ Factory sessions, same method as the dev-plan (E = (O + 4M + P) / 6). All figure
 | D4 (removing the note later) | 0.01 | 0.02 | 0.05 | 0.02 | 4b |
 | D5 | 0.01 | 0.03 | 0.05 | 0.03 | 2a-fix |
 | One review pass for 2a-fix | 0.05 | 0.10 | 0.20 | 0.11 | 2a-fix |
-| **Total** | **0.47** | **0.85** | **1.70** | **0.93** | |
+| Added after the spec critic: staff and first-admin invitations take over an unconfirmed address, with the races; the 18+ line | 0.08 | 0.12 | 0.28 | 0.14 | 2a-fix |
+| Added after the spec critic: email change takes over an unconfirmed address | 0.02 | 0.03 | 0.07 | 0.04 | 4b |
+| **Total** | **0.57** | **1.00** | **2.05** | **1.10** | |
 
-- **D1 alone,** with its documents and its review: about 0.7.
-- **2a-fix** is about 0.5 plus its review. **2c** goes from 0.88 to about 1.0, the limit for one increment. If it runs over, D2 moves to 3c.
+- **D1 alone,** with its documents and its review: about 0.9.
+- **2a-fix** is about 0.6 plus its review. **2c** goes from 0.88 to about 1.0, the limit for one increment. If it runs over, D2 moves to 3c.
 - 2b and 3a get slightly smaller (no unconfirmed state). Not counted. The plain IPv6 fix belongs to 2a's review loop.
 - No milestone moves. Hosting stays $0.
 
@@ -842,6 +852,32 @@ Factory sessions, same method as the dev-plan (E = (O + 4M + P) / 6). All figure
 | No "Sign up" link in the footer, which `navigation.md` §2 asks for | The document is right; a build point for the 2a review |
 | Hiding that an address is registered (ASVS 6.3.8) | You accepted it (ASSUMPTION-19). After D1 it would be a small step: answer 201 and email the account holder. Worth asking again before going online |
 | Signing in automatically after choosing a password | OWASP advises against it [S5]; one more way to get a session |
+
+## 10. Corrected and added after the first version
+Where this section differs from the "Exact edits" above, it wins.
+
+**After the spec critic** (`.factory/reports/spec-critic-cp2.md`)
+
+| Point | Change |
+|---|---|
+| An unfinished sign-up still blocked a staff invitation, the first admin and an email change, for good if a stranger kept signing up | It gives way everywhere, by one rule in one place (ADR-004 point 9, races included). FR-24, FR-73, FR-76; new AC-01.5, AC-03.8 (2a-fix) and AC-34.6 (4b); contract text of `inviteStaff`, `requestEmailChange`, `confirmEmail` |
+| The person who finishes a sign-up they didn't ask for never confirmed being 18 | SCR-07 says before the button that setting the password confirms it, with the terms and privacy links; that time is stored in `adult_confirmed_at`. FR-12, AC-16.1, NFR-23, L-02, L-09, L-28. The box on the form stays: it turns a minor away before anything is stored |
+| The rule that a new password cancels an email change had no criterion | New AC-34.5 (4b) |
+| FR-13 contradicted AC-16.4 | A used link says that the account is ready; only expired and replaced links offer a new one |
+| The merge order was out of date | One pull request for 2a and 2a-fix (sections 1, 2, 7) |
+| Smaller points | FR-09, FR-11, FR-14 and AC-15.6 name the limit of NFR-12; AC-16.5 names the lock of FR-17; FR-17 and US-16 are linked; AC-40.2 counts from the latest sign-up; SCR-07 offers "sign up again" for an unknown link. `traceability.md` is generated: the first gate of 2a-fix renews it |
+
+Criteria: 189 before this proposal, **196** after it (AC-01.5, 03.8, 15.6, 16.5, 16.6, 34.5, 34.6). Must criteria: 167 before, **172** after.
+
+**Found while applying the edits** (the lists above missed these)
+
+| File | Change |
+|---|---|
+| Specification | Stories columns and traces of FR-14, FR-20, FR-22 and FR-30; RULE-17, AC-39.4, ASSUMPTION-19, 20 and 30 and their lines in the SRS follow the new rules; RULE-19 fixes the boundary (at exactly 24 hours the link has expired). The SRS counted 37 permission rows; there were 38 and are now 39 |
+| `openapi.yaml` | `login` no longer names Unconfirmed customers. `EmailConfirmationResponse.outcome` loses `ALREADY_CONFIRMED`, which nothing returns any more |
+| `architecture.md`, `data-model.md` | FR-22 no longer points to sign-up; "Destructive changes: none planned" names the migration |
+| ADR-002, ADR-003, ADR-004, ADR-007 | The 7 days count from `adult_confirmed_at`; the session filter ends every session of an account that isn't Active; a sign-up over the mailbox limit answers 201 |
+| Pages | SCR-14 showed unconfirmed customers as disabled results, against FR-71: removed. SCR-09 tells the person that a waiting email change was cancelled. SCR-03 has no filled button after sign-up |
 
 ## Sources
 All accessed 2026-12-23, read through a fetch tool that returns extracts.

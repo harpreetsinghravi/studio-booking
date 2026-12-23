@@ -98,10 +98,10 @@ Cross-module foreign keys (documented per modular-design.md §2): `classes.teach
 | role | text | no | `ck_accounts_role` in (`CUSTOMER`,`TEACHER`,`ADMIN`); `trg_accounts_role_kind` forbids changing between CUSTOMER and a staff role | INTERNAL | |
 | status | text | no | `ck_accounts_status`: CUSTOMER → (`UNCONFIRMED`,`ACTIVE`); TEACHER/ADMIN → (`INVITED`,`ACTIVE`,`DEACTIVATED`) | INTERNAL | Warned = ACTIVE with `deletion_due_at` set |
 | name | varchar(100) | no | `ck_accounts_name_length` `char_length(btrim(name)) between 1 and 100` | PII-contact | Kept for deactivated staff (FR-77) |
-| email | text | yes | `uq_accounts_email` unique; `ck_accounts_email_lower` (email = lower(email)); `ck_accounts_email_length` ≤ 254; `ck_accounts_email_presence` (email is null) = (status = 'DEACTIVATED') | PII-contact | Unique across customers and staff (FR-11, FR-76) |
+| email | text | yes | `uq_accounts_email` unique; `ck_accounts_email_lower` (email = lower(email)); `ck_accounts_email_length` ≤ 254; `ck_accounts_email_presence` (email is null) = (status = 'DEACTIVATED') | PII-contact | Unique across customers and staff (FR-11, FR-76). An Unconfirmed row gives way: a sign-up replaces its details; an invitation or a confirmed email change deletes it (ADR-004 point 9) |
 | phone | varchar(20) | yes | `ck_accounts_phone` null or (role = 'CUSTOMER' and phone ~ `'^[0-9 +()-]{7,20}$'`) | PII-contact | Customers only, optional |
 | password_hash | text | yes | `ck_accounts_password_presence`: null exactly when status in (`UNCONFIRMED`,`INVITED`,`DEACTIVATED`) | SECRET | Delegating encoder, bcrypt `{bcrypt}` prefix (template; NFR-10) |
-| adult_confirmed_at | timestamptz | yes | `ck_accounts_adult` (role = 'CUSTOMER') = (adult_confirmed_at is not null) | PII-behavioural | 18+ checkbox time of the latest sign-up (FR-09, FR-11); the 7 days of FR-89 count from it |
+| adult_confirmed_at | timestamptz | yes | `ck_accounts_adult` (role = 'CUSTOMER') = (adult_confirmed_at is not null) | PII-behavioural | Time of the 18+ confirmation. While Unconfirmed: the checkbox of the latest sign-up (FR-09, FR-11), and the 7 days of FR-89 count from it. Then the moment the holder set the password through the sign-up link (FR-12), equal to `email_confirmed_at` |
 | email_confirmed_at | timestamptz | yes | `ck_accounts_confirmed` customers: (status = 'ACTIVE') = (email_confirmed_at is not null) | PII-behavioural | Activity (RULE-17) |
 | last_sign_in_at | timestamptz | yes | | PII-behavioural | Activity (RULE-17) |
 | last_booking_at | timestamptz | yes | | PII-behavioural | Latest booking created for the account by anyone (RULE-17, ASSUMPTION-36) |
@@ -293,7 +293,7 @@ Location `backend/src/main/resources/db/migration/`, names `V<yyyyMMddHHmm>__<de
 ## Retention and deletion
 | Data | Where | Kept | Deleted or anonymised by | Source |
 |---|---|---|---|---|
-| Customer identity (name, email, phone, password hash) | `accounts` | While the account exists | Account closure: row deleted (FR-84, ADR-006); inactivity closure 30 days after warning (FR-88); unconfirmed 7 days after the latest sign-up (FR-89) | RULE-17..19 |
+| Customer identity (name, email, phone, password hash) | `accounts` | While the account exists | Account closure: row deleted (FR-84, ADR-006); inactivity closure 30 days after warning (FR-88); unconfirmed 7 days after the latest sign-up (FR-89), or at once when its address goes to a staff member or a confirmed email change (FR-24, FR-73, FR-76) | RULE-17..19 |
 | Bookings, waitlist entries, attendance marks with identity | `bookings`, `waitlist_entries`, `attendance_marks` | 24 calendar months after class start | Daily run: `customer_id = NULL` and customer actor ids nulled; counts kept (FR-86) | RULE-17 |
 | The same at account closure | as above | — | Anonymised in the closure transaction (FR-84) | RULE-18 |
 | Staff email and password | `accounts` | Until deactivation | Nulled at deactivation; name kept (FR-77) | Q-09 |

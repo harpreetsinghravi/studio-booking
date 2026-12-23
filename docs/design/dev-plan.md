@@ -2,7 +2,7 @@
 
 Vertical slices in the product-owner's backlog order (agile-delivery). Slice 0 = foundation (pack template, adaptation, branding, CI); slice 1 = walking skeleton. Architect, P7, 2026-12-21.
 
-**Inputs:** `docs/spec/backlog.md` (order, sizes, A1 re-estimate of 17.7 sessions), `docs/spec/04-user-stories.md` (40 stories, 192 ACs), `architecture.md` (§3 modules, §5 concurrency, §11 FR map, §14 open issues), `data-model.md` (migration plan), `api/openapi.yaml` (46 operations), ADR-001..007, `ux/navigation.md` and `ux/pages/SCR-01..17`, pack `stacks/angular-spring-postgres` (`stack.yaml`, template, `core/scripts/apply-pack.mjs`, `scripts/gate.sh`, `scripts/lib/traceability.mjs`, `ContractConformanceIT`), all read 2026-12-21.
+**Inputs:** `docs/spec/backlog.md` (order, sizes, A1 re-estimate of 17.7 sessions), `docs/spec/04-user-stories.md` (40 stories, 196 ACs), `architecture.md` (§3 modules, §5 concurrency, §11 FR map, §14 open issues), `data-model.md` (migration plan), `api/openapi.yaml` (46 operations), ADR-001..007, `ux/navigation.md` and `ux/pages/SCR-01..17`, pack `stacks/angular-spring-postgres` (`stack.yaml`, template, `core/scripts/apply-pack.mjs`, `scripts/gate.sh`, `scripts/lib/traceability.mjs`, `ContractConformanceIT`), all read 2026-12-21.
 
 **Direction-independent.** The client chooses art direction A, B or C at A2. No slice depends on the choice: every screen's structure, states, routes and tests come from the page specs. The direction only changes the token set and the art-directed CSS of SCR-01, SCR-02 and SCR-08, which slice 0 loads from `ux/tokens.md` for the chosen direction. The back office uses the same Material 3 mapping whatever the choice.
 
@@ -14,10 +14,10 @@ Vertical slices in the product-owner's backlog order (agile-delivery). Slice 0 =
 |---|---|---|---|---|---|---|---|
 | **0** Foundation | The pack runs as Studio Booking. Staff can be invited, sign in and out, reset passwords and be deactivated. Emails are caught by Mailpit. CI and gates are green | 6 (5 Must, 1 Should): US-01, 02, 03, 06, 04, 05 | 27 | 13 | 5 V + 1 R | Shells, SCR-04, 06, 07, 15, 17 | L, split 0a + 0b (1.42) |
 | **1** Walking skeleton (M3) | Staff create a class, and it shows on the public schedule and details page with seats left and the cancel-by time | 8 (6 Must, 2 Should): US-08, 09, 10, 11, 12, 07, 13, 14 | 36 | 8 | 1 V | SCR-01, 02 (info), 10, 11, 12 | L, split 1a + 1b (1.92) |
-| **2** Booking and cancellation | Customers sign up, choose a password through the emailed link, sign in, book (never overbooked), see and cancel bookings. Staff see the roster and cancel for a customer | 10 (all Must): US-40, 15, 16, 17, 18, 19, 20, 21, 22, 23 | 46 | 9 | 2 V + R v1 | SCR-02 (booking), 03, 04 (customer), 07 (sign-up), 08, 10 (content), 13 (bookings) | L, split 2a + 2b + 2c (2.63) |
+| **2** Booking and cancellation | Customers sign up, choose a password through the emailed link, sign in, book (never overbooked), see and cancel bookings. Staff see the roster and cancel for a customer | 10 (all Must): US-40, 15, 16, 17, 18, 19, 20, 21, 22, 23 | 48 | 9 | 2 V + R v1 | SCR-02 (booking), 03, 04 (customer), 07 (sign-up), 08, 10 (content), 13 (bookings) | L, split 2a + 2b + 2c (2.63) |
 | **3** Waitlist, class changes, attendance (M4) | Full classes have a fair waitlist with automatic promotion and a cut-off. Staff change capacity, cancel classes, see waitlists, mark attendance and book for customers | 9 (8 Must, 1 Should): US-26, 28, 27, 29, 30, 31, 32, 33, 24 | 56 | 9 | 3 V + R v2 | SCR-01/02/08 (waitlist), 11/12/13 (cancel, capacity, waitlist, attendance), 14 | L, split 3a + 3b + 3c (2.71) |
-| **4** Account and privacy | Customers correct, download and close their data. Retention runs daily (anonymise, warn, delete). Email and password change | 7 (5 Must, 2 Should): US-37, 36, 25, 38, 39, 34, 35 | 27 | 7 | 1 V | SCR-05, 09, 16 | L, split 4a + 4b (1.38) |
-| **Total** | | **40** (34 Must, 6 Should) | **192** | **46** | **12 V + 3 R** (R__booking_invariants twice) | 17 | **10.06** |
+| **4** Account and privacy | Customers correct, download and close their data. Retention runs daily (anonymise, warn, delete). Email and password change | 7 (5 Must, 2 Should): US-37, 36, 25, 38, 39, 34, 35 | 29 | 7 | 1 V | SCR-05, 09, 16 | L, split 4a + 4b (1.38) |
+| **Total** | | **40** (34 Must, 6 Should) | **196** | **46** | **12 V + 3 R** (R__booking_invariants twice) | 17 | **10.06** |
 
 The estimates are the A1-approved work-package figures (backlog.md, WP4..WP7a). Splitting them into increments (§2) is ⚠️ judgement, weighted by story units plus each increment's foundation work. Release review, UAT and deploy-prep (WP8–WP10) follow slice 4 and are not slices. **The 10.06 sessions do not cover all of the per-increment review overhead of §2; §1.1 adds it.**
 
@@ -52,7 +52,7 @@ Against A1: +1.4 sessions (+8%) expected; the expected value stays inside A1's 1
 
 **Change proposal 1 (2026-12-22, with CR-1):** about +0.8 session (0.4 to 1.5; judgement ⚠️): 0.69 for the work (change-proposal-1.md §6) and 0.11 for the extra review pass of 1a-fix (§1.1: 0.05 / 0.10 / 0.20). So about 19.1 becomes about 19.9 expected sessions, inside the 16–22 accepted at A2. The table in §1 keeps the A1 figures. The work is placed in 1a-fix (§5), 1b, 2a, 2c, 3a, 3c, 4a and 4b.
 
-**Change proposal 2 (2026-12-23, with CR-2):** about +0.9 session (0.5 to 1.7; judgement ⚠️), one review pass included (change-proposal-2.md §8). So about 19.9 becomes about 20.8 expected sessions, inside the 16–22 accepted at A2. The table in §1 keeps the A1 session figures. The work is placed in 2a-fix (§6), 2c and 4b. Finishing 2a and 2a-fix as one pull request saves some review and gate work; the saving is not measured and not subtracted.
+**Change proposal 2 (2026-12-23, with CR-2):** about +1.1 sessions (0.6 to 2.1; judgement ⚠️), one review pass included (change-proposal-2.md §8). So about 19.9 becomes about 21.0 expected sessions, inside the 16–22 accepted at A2. The table in §1 keeps the A1 session figures. The work is placed in 2a-fix (§6), 2c and 4b. Finishing 2a and 2a-fix as one pull request saves some review and gate work; the saving is not measured and not subtracted.
 
 ## 2. How the plan is run
 **Flow (agile-delivery):**
@@ -70,10 +70,11 @@ Against A1: +1.4 sessions (+8%) expected; the expected value stays inside A1's 1
 
 The slices stay the backlog's slices, milestones and product-owner review units. The order is the backlog order, with no re-ordering. The only dependency handling is the **carried ACs** below.
 
-**Carried ACs (unavoidable technical dependencies).** A story is built in exactly one slice. Thirteen ACs need a capability from a later increment. Each such AC is tagged and tested where that capability lands, and is accepted at that slice's review:
+**Carried ACs (unavoidable technical dependencies).** A story is built in exactly one slice. Fifteen ACs need a capability from a later increment. Each such AC is tagged and tested where that capability lands, and is accepted at that slice's review:
 
 | AC | Story (built in) | Needs | Tagged and accepted in |
 |---|---|---|---|
+| AC-01.5, AC-03.8 (an unfinished customer sign-up blocks no invitation; added by CR-2) | US-01, US-03 (0a) | customer sign-up | 2a |
 | AC-02.1 (lands on the back-office class list) | US-02 (0a) | SCR-11 class list | 1b |
 | AC-02.5 (customer refused the class list, no roster data) | US-02 (0a) | `GET /staff/classes` | 1b |
 | AC-04.1 (past classes still show "Mira Chen") | US-04 (0b) | classes | 1a |
@@ -324,7 +325,7 @@ A short branch of its own between 1a and 1b, started only after CR-1, A1 and A2 
 ### 2a: legal content, sign-up, confirmation, customer sign-in (≈ 0.87 session)
 This section describes the finished increment, 2a-fix (below) included.
 **Stories:** US-40, US-15, US-16, US-17.
-**ACs:** AC-40.1..40.4, AC-15.1..15.5, AC-16.1..16.4, AC-17.1..17.3, plus AC-06.7 (17). CR-2 adds AC-15.6, AC-16.5 and AC-16.6 in 2a-fix (20).
+**ACs:** AC-40.1..40.4, AC-15.1..15.5, AC-16.1..16.4, AC-17.1..17.3, plus AC-06.7 (17). CR-2 adds AC-15.6, AC-16.5, AC-16.6 and the carried AC-01.5 and AC-03.8 in 2a-fix (22).
 **Endpoints (2 after CR-2):** `signUp`, `resendEmailConfirmation`. `confirmEmail` was built here for sign-up and moves to 4b. `login`, `checkLink` and `setPasswordWithLink` (gains CONFIRM_EMAIL) are reused.
 **Migrations:** `V…__unconfirmed_accounts_have_no_password.sql` (2a-fix, X-db-destructive).
 **Screens:**
@@ -347,52 +348,57 @@ This section describes the finished increment, 2a-fix (below) included.
 - D3: `signUp` uses the address constraint of 1a-fix.
 - K2: 503 `busy` also on `signUp` and `resendEmailConfirmation` (`confirmEmail` in 4b).
 
-### 2a-fix: change proposal 2, in the same pull request as 2a (≈ 0.5 session, plus ≈ 0.1 for its review pass)
+### 2a-fix: change proposal 2, in the same pull request as 2a (≈ 0.6 session, plus ≈ 0.1 for its review pass)
 **Choice: 2a is not merged on its own.** 2a-fix is built on the 2a branch, and both reach `main` in one pull request. `increment` stays `2a`.
 
 | | Merge 2a, then 2a-fix (as first proposed) | One pull request (chosen) |
 |---|---|---|
 | Work thrown away | R1, design 3 and design 5 would be fixed, tested and reviewed on the confirm page and banner that 2a-fix removes; their missing screens would be captured, and visual baselines and a screen reader run made, for pages that go | None of that |
 | Full gate, review and merge rounds | Two | One, on the final code |
-| Scope file | Once the approved documents are merged, 2a's gate would ask for AC-15.6, AC-16.5 and AC-16.6, which only 2a-fix builds. So 2a would have to be merged before the documents | No such order: documents, contract and code arrive together |
+| Scope file | Once the approved documents are merged, 2a's gate would ask for AC-01.5, AC-03.8, AC-15.6, AC-16.5 and AC-16.6, which only 2a-fix builds. So 2a would have to be merged before the documents | No such order: documents, contract and code arrive together |
 | `main` | Holds the sign-up with the security gap for a while | Never holds it |
 | Against | — | A larger pull request, and 2a waits for the owner's approvals |
 
 **Order**
-1. The independent review findings are fixed on the 2a branch at once ("fix now" below). They need no approval.
+1. The independent review findings are fixed on the 2a branch at once (most are done, see the table). They need no approval.
 2. CR-2, A1, A2 and X-db-destructive are recorded. Before that, no code of 2a-fix is written.
-3. This document change and the regenerated client go into the 2a branch, then the code and tests of change-proposal-2.md §2 (D1) and §6 (D5), and the findings marked "changes with 2a-fix".
-4. **Review loop, no step skipped:** the full 2a gate; code, security and design review of the 2a-fix difference *and* of what it touches in 2a (sign-up, set password, sign-in, password reset, limits), against every open finding; the exploratory check of sign-up and the emailed link is run again on the new flow; fixes by another agent; re-review until clean. The first reviews cover only the code that stays unchanged.
-5. The product owner accepts US-15, US-16, US-17 and US-40; one merge; then 2b starts.
+3. This document change and the regenerated client go into the 2a branch, then the code and tests of change-proposal-2.md §2 (D1), §6 (D5) and §10, and the findings marked "changes with 2a-fix".
+4. **Review loop, no step skipped:** the full 2a gate, whose first run regenerates `docs/spec/traceability.md` (the copy on this branch is the old one; it is never edited by hand); code, security and design review of the 2a-fix difference *and* of what it touches in 2a (sign-up, set password, sign-in, password reset, staff invitation, first admin, limits), against every open finding; the exploratory check of sign-up and the emailed link is run again on the new flow; fixes by another agent; re-review until clean. The first reviews cover only the code that stays unchanged.
+5. The product owner accepts US-15, US-16, US-17 and US-40, with the carried AC-01.5 and AC-03.8; one merge; then 2b starts.
 
 **If the owner refuses D1 or the approvals take long:** 2a can still be merged alone under the approvals in force, before the document change is merged. Then R1, design 3 and design 5 are fixed as well, and 2b waits for the answer.
 
-**Open findings of the 2a review** (`.factory/reports/review-2a-code-security.md`: R1 to R9; `review-2a-design.md`: 1 to 9; no exploratory report existed on 2026-12-23, its findings are sorted the same way)
+**Added after the spec critic (ADR-004 points 8 and 9):**
+- `AddressClaims` in `accounts`: the one place that locks and judges the holder of an address. Sign-up, `inviteStaff` and `FirstAdminInvitation` use it now, email change in 4b. A command that loses the unique index runs once more, then answers 503 `busy`.
+- The set-password page for sign-up links shows the 18+ line with the terms and privacy links; `adult_confirmed_at` takes the time of the password.
+- Tests: AC-03.8 and AC-01.5 (the old link then answers INVALID, no unsent email to it is left, no customer row stays); an Active customer still gives 409, and as first admin an error without the address. `AddressClaimConcurrencyIT`: invitation against use of the link, against a first and against a repeated sign-up, and two invitations, each order forced with a held lock and then unordered × 15: exactly one holder of the address, never a 500, never an Active customer removed. AC-16.1: the line and links in the page spec and E2E, not shown for reset and staff links, the stored time in `EmailConfirmationIT`.
+
+**Findings of the 2a review** (`.factory/reports/review-2a-code-security.md`: R1 to R9; `review-2a-design.md`: 1 to 9; no exploratory report existed on 2026-12-23, its findings are sorted the same way). "Fixed" means on the 2a branch, commits 0f2dfce to 396ef28; the re-review of step 4 confirms it.
 
 | Finding | Class | What to do |
 |---|---|---|
 | R1 expired session reported as "already confirmed" | falls away with 2a-fix | The banner and the resend by session go |
-| R2 back-office data stays on screen after the person changes | independent: fix now | |
-| R3 signing up while signed in from another tab gives a refusal page | independent: fix now | |
-| R4 class path kept in the browser longer than the privacy notice says | changes with 2a-fix | The reader moves from the confirm page to SCR-07. Delete the entry when used, on sign-out and, if expired, at app start; the notice's sentence is then true |
-| R5 privacy table lacks rate-limit counters and sessions | independent: fix now | Name the counters by address, mailbox and connection |
+| R2 back-office data stays on screen after the person changes | independent: fixed | |
+| R3 signing up while signed in from another tab gives a refusal page | independent: fixed | |
+| R4 class path kept in the browser longer than the privacy notice says | independent: fixed | The entry goes on sign-out and, once expired, at app start. 2a-fix only moves its reader from the confirm page to SCR-07 |
+| R5 privacy table lacks rate-limit counters and sessions | independent: fixed | 2a-fix checks the row against the new count per mailbox |
 | R6a one mailbox flooded through `+` addresses | changes with 2a-fix | The mailbox limit of NFR-12 |
-| R6b IPv6 client moves within its /64 | independent: fix now | ADR-007 records the rule |
+| R6b IPv6 client moves within its /64 | independent: fixed | ADR-007 records the rule |
 | R7 the page confirms without a click | falls away with 2a-fix | Sign-up links open a form; SCR-05 gets a button in 4b |
-| R8 an address accepted at sign-up is refused at sign-in | independent: fix now | |
-| R9 no security events are logged | independent: fix now | Sign-in failures, locks and 429s. 2a-fix adds sign-ups and passwords set by link; no address in the log (NFR-16) |
+| R8 an address accepted at sign-up is refused at sign-in | independent: fixed | |
+| R9 no security events are logged | independent: fixed | 2a-fix logs its own events the same way: password set by a sign-up link, sign-up over the limit, unconfirmed account removed; no address in the log (NFR-16) |
 | Design 1 "Check your email" doesn't say what to do | changes with 2a-fix | SCR-03 has the new text and no filled button |
 | Design 2 screens nobody has seen | independent: fix now | Terms, accessibility, booking rules, privacy at 390, address in use, sign-in errors and lock |
 | Design 2, the link and sign-up part | changes with 2a-fix | Capture the states of SCR-07 and the new SCR-03 instead of the confirm page |
 | Design 3 order of the buttons on "Confirmed" | falls away with 2a-fix | SCR-07 has one button, "Sign in", back to the class |
 | Design 4 sign-up intro until booking opens | changes with 2a-fix | "Online booking isn't open yet. Create a free account now and you'll be ready when it opens. We'll email you a link to choose your password." 2b restores the approved text (OI-G2) |
 | Design 5 banner text | falls away with 2a-fix | |
-| Design 6 account menu looks like a library default | independent: fix now | |
-| Design 7 privacy page details | independent: fix now | |
-| Design 8 reason for the age box | independent: fix now | In SCR-03 |
-| Design 9 alignment to the page grid | independent: fix now | The header; the banner part falls away |
+| Design 6 account menu looks like a library default | independent: fixed | |
+| Design 7 privacy page details | independent: fixed | |
+| Design 8 reason for the age box | independent: fixed | In SCR-03 |
+| Design 9 alignment to the page grid | independent: fixed | The header; the banner part falls away |
 | Reviewer's untested cases: customer with `?return=/office/…`, encoded return paths | independent: fix now | |
-| Reviewer's untested cases: sign-up against a staff invitation, use against resend of a link | changes with 2a-fix | Raced through `signUp` and `password-sets` |
+| Reviewer's untested cases: sign-up against a staff invitation, use against resend of a link | changes with 2a-fix | `AddressClaimConcurrencyIT`; resend and `password-sets` raced |
 
 ### 2b: book a seat, last seat to exactly one (≈ 0.90 session) **HR** (threat T-1, NFR-03, NFR-05)
 **Stories:** US-18, US-19.
@@ -546,7 +552,7 @@ This section describes the finished increment, 2a-fix (below) included.
 
 ### 4b: retention daily run, email and password change (≈ 0.78 session)
 **Stories:** US-38, US-39, US-34 (Should), US-35 (Should).
-**ACs:** AC-38.1..38.3, AC-39.1..39.6, AC-34.1..34.4, AC-35.1..35.3 (16).
+**ACs:** AC-38.1..38.3, AC-39.1..39.6, AC-34.1..34.6, AC-35.1..35.3 (18).
 **Endpoints (3):** `requestEmailChange`, `changePassword`, `confirmEmail` (CHANGE_EMAIL, with SCR-05 and its button).
 **Migrations:** none.
 **Jobs:** `daily-run` at 03:00 studio time, with the start-up slot check. It runs all 8 steps of ADR-002: anonymise, clear stale warnings, close, warn, delete unconfirmed, purge the outbox (NFR-28), purge tokens, export and prune the closure log.
@@ -572,7 +578,8 @@ This section describes the finished increment, 2a-fix (below) included.
 - K2: 503 `busy` also on `changePassword`, `requestEmailChange` and `confirmEmail`.
 
 **Change proposal 2:**
-- Setting or changing a password supersedes open CHANGE_EMAIL links (FR-21, FR-25). Test: a change asked for before a reset, and before a password change, answers 422 `link-superseded` afterwards, and the address stays.
+- AC-34.5: setting or changing a password supersedes open CHANGE_EMAIL links (FR-21, FR-25). Test: a change asked for before a reset, and before a password change, answers 422 `link-superseded` afterwards, and the address stays.
+- AC-34.6: `requestEmailChange` and `confirmEmail` use `AddressClaims` (ADR-004 point 9). `AddressClaimConcurrencyIT` gains confirming a change against use of the sign-up link, a repeated sign-up, a staff invitation and another customer's change to the same address: one holder, the loser gets 409 and keeps the old address.
 - Loading SCR-05 changes nothing; only its button uses the link. Test: a second browser opens the link and does nothing, the address stays.
 - When the daily run works, remove "Automatic deletion isn't switched on yet" (two places) from the privacy notice, with its test and date (AC-40.2), and add to the sign-up email that an unused sign-up is deleted after 7 days. Deletion working is a condition for going online (A4).
 
@@ -585,7 +592,7 @@ This section describes the finished increment, 2a-fix (below) included.
 6. The customer downloads and closes their account.
 7. The daily run on a moved clock (shown from an IT report, not live).
 
-Evidence: gate report, traceability matrix (170 of 170 Must ACs), screenshots and Mailpit captures.
+Evidence: gate report, traceability matrix (172 of 172 Must ACs), screenshots and Mailpit captures.
 
 **After slice 4 (not slices):**
 - G8 with the full 10× data set and k6 scenarios for every write. `perf/seed.sql` is grown in each increment that adds a table.
@@ -599,14 +606,14 @@ Evidence: gate report, traceability matrix (170 of 170 Must ACs), screenshots an
 | 0b | `LastAdminConcurrencyIT` (RULE-20) | 60 min reset link (AC-06.3/06.4) |
 | 1a | — | DST gap and overlap (AC-08.7/08.8); start ≥ now (AC-08.2); schedule at start (AC-09.3/09.4); cancel-by incl. DST (`StudioTimeTest`) |
 | 1b | `ClassEditETagIT` (412) | 30 calendar days (AC-11.2); edit at start (AC-12.4) |
-| 2a | `ConfirmTokenSingleUseConcurrencyIT` (through `password-sets`); 8 sign-ups at once with one address → one account, one usable link; a repeated sign-up racing the use of the link | 24 h sign-up link (AC-16.1/16.2); 5 confirmation emails per mailbox per hour (NFR-12) |
+| 2a | `ConfirmTokenSingleUseConcurrencyIT` (through `password-sets`); 8 sign-ups at once with one address → one account, one usable link; a repeated sign-up racing the use of the link; `AddressClaimConcurrencyIT` (staff invitation against sign-up and use of the link) | 24 h sign-up link (AC-16.1/16.2); 5 confirmation emails per mailbox per hour (NFR-12) |
 | 2b | **`LastSeatConcurrencyIT` × 50** (NFR-03); double submit (NFR-05); `ClassEditVsBookingConcurrencyIT`; `DeleteVsBookingConcurrencyIT` | Booking at start (AC-18.5); FR-32 flag at cancel-by (AC-18.4); `waitlistOpen` at cut-off |
 | 2c | `CustomerVsStaffCancelConcurrencyIT`; idempotent repeat cancel | Cancel-by 10:00:00 / 10:00:01 (AC-21.2/21.3); DST cancel-by display (AC-20.5); staff cancel at start (AC-23.2) |
 | 3a | **`PromotionVsBookingConcurrencyIT`** (AC-28.2); **`MixedOperationsConcurrencyIT` v1 × 20** (NFR-04); `MultiSeatPromotionIT` single-seat case (1 freed, 3 waiting → 1 promoted) | Join at cut-off (AC-26.4/26.5); DST cut-off (AC-26.9); promotion at cut-off (AC-28.8); promoted cancel-by at the 24 h mark (AC-28.3..28.5) |
 | 3b | `CapacityVsBookingConcurrencyIT`; **`MultiSeatPromotionIT`: 2 freed seats, 3 waiting → exactly 2 promoted** (ADR-001 §7); class cancel vs book/join; cut-off cancel vs job; **Mixed v2 × 20** (clock past cut-off, class cancel) | Job lag ≤ 5 min (AC-29.1, AC-28.9, NFR-09); booking after cut-off while Waiting (AC-29.4); class cancel at start (AC-31.3) |
 | 3c | `AttendanceMarkConcurrencyIT`; Mixed + staff operations | Attendance window start and end incl. DST (AC-33.3..33.5, 33.8) |
 | 4a | `ClosureVsBookingConcurrencyIT` (staff and self-booking cases); **Mixed v3** (closure) | Future vs past bookings at the closure instant |
-| 4b | `InactivityClosureVsSignInIT` | 24 months (AC-38.1..38.3); 23 months + 30 days (AC-39.1, 39.2, 39.6); 7 days (AC-39.4); catch-up slot (NFR-09) |
+| 4b | `InactivityClosureVsSignInIT`; `AddressClaimConcurrencyIT` with email change | 24 months (AC-38.1..38.3); 23 months + 30 days (AC-39.1, 39.2, 39.6); 7 days (AC-39.4); catch-up slot (NFR-09) |
 
 ## 10. Architecture open issues → where each is resolved
 | # (architecture §14) | Resolution | Increment |
@@ -637,13 +644,13 @@ Evidence: gate report, traceability matrix (170 of 170 Must ACs), screenshots an
 | End of every slice | Product-owner slice review (accept or reject with AC references), including carried ACs | Gate report, `traceability.md`, screenshots |
 | **D1 after slice 1 (M3)** | Walking skeleton with the owner (§5) | Screenshots desktop and mobile, gate report |
 | M4 after slice 3 | Slice review; owner demo optional | Same |
-| **D2 after slice 4** | Full journey and UAT rehearsal with the owner (§8) | Gate report, traceability 170/170 Must, Mailpit captures |
+| **D2 after slice 4** | Full journey and UAT rehearsal with the owner (§8) | Gate report, traceability 172/172 Must, Mailpit captures |
 
 Exploratory QA sessions: 0a, 2b, 2c, 3a, 3b, 4a (the increments that carry the four high-rated threats S-1, T-1, I-1, E-1, plus jobs and erasure).
 
 ## 13. Completeness checks
 - **Stories:** 40 of 40 in exactly one slice (0: 6, 1: 8, 2: 10, 3: 9, 4: 7). All 34 Must stories are assigned; the 6 Shoulds sit in the backlog's slices.
-- **ACs:** 192 assigned (0a 15, 0b 12, 1a 19, 1b 17, 2a 20, 2b 11, 2c 15, 3a 24, 3b 14, 3c 18, 4a 11, 4b 16), of which 13 are carried (§2). Must ACs: 170.
+- **ACs:** 196 assigned (0a 15, 0b 12, 1a 19, 1b 17, 2a 22, 2b 11, 2c 15, 3a 24, 3b 14, 3c 18, 4a 11, 4b 18), of which 15 are carried (§2). Must ACs: 172.
 - **Endpoints:** 46 of 46 operations assigned (0a 10, 0b 3, 1a 4, 1b 4, 2a 2, 2b 2, 2c 5, 3a 3, 3b 1, 3c 5, 4a 4, 4b 3).
 - **Migrations:** every row of the data-model plan is assigned: 0a (template trgm, accounts, account_tokens, email_outbox, job_runs, `R__accounts_guards`), 1a (classes), 2a-fix (unconfirmed accounts have no password), 2b (bookings, `R__booking_invariants` v1), 3a (waitlist_entries, bookings promoted-from, `R__booking_invariants` v2), 3c (attendance_marks), 4a (account_closures).
   - ⚠️ data-model.md lists attendance marks under slice 3 without fixing its position; 3c is where US-33 lands.

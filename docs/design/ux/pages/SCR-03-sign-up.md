@@ -40,4 +40,4 @@ Single column max 480 px; full width on handset; 44 px fields.
 ## Accessibility
 Labels visible; error summary first in tab order after submit; checkbox label includes the full sentence; `autocomplete` tokens satisfy WCAG 1.3.5; no CAPTCHA (3.3.8 Accessible Authentication: no cognitive test).
 ## Open issues
-None.
+None. Settled (change proposal 2): the 18+ box stays, although SCR-07 confirms the age again. It turns a minor away before a name and address are stored (AC-15.2, L-02); SCR-07 covers the case that someone else filled in this form.

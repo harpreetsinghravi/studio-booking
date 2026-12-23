@@ -8,6 +8,11 @@ Reasons and options: `docs/design/change-proposal-2.md`. Change request: `docs/c
 | FR-09 | Sign-up takes no password; an Unconfirmed account never holds a password or a session | 2a |
 | FR-11 | Only the address of an Active customer or of staff is refused; an Unconfirmed address signs up again, and its details and link are replaced | 2a |
 | FR-12, RULE-19 | Setting a password through the link makes the account Active; opening the link changes nothing. From exactly 24 hours the link has expired | 2a |
+| FR-12, 18+ field rule, ASSUMPTION-01, NFR-23 | Setting that password also confirms being 18 or older; the page says so, with the terms and privacy links, and that time is stored | 2a |
+| FR-13 | A used sign-up link says that the account is ready and offers to sign in; only expired and replaced links offer a new one | 2a |
+| FR-24 | An email change may take the address of an Unconfirmed account, which is removed when the change is confirmed | 4b |
+| FR-73, FR-76, email address rule | A staff or first-admin invitation removes an Unconfirmed customer account with that address | 2a |
+| FR-09, FR-11, FR-14 | They now name the limit of NFR-12 | 2a |
 | FR-14, FR-20 | A new sign-up link also comes from signing up again and from a password reset request | 2a |
 | FR-15 | Only Active customers and Active staff can sign in | 2a |
 | FR-17 | A password set through a sign-up link also ends the 15-minute refusal | 2a |
@@ -20,6 +25,10 @@ Reasons and options: `docs/design/change-proposal-2.md`. Change request: `docs/c
 | Permissions | "Confirm email / resend link" becomes two rows: choose the first password by link, ask for a new link with an old one | 2a |
 | ASSUMPTION-03 | Name and email at sign-up; the password through the emailed link | 2a |
 | ASSUMPTION-19 | Names confirmed customer accounts and staff accounts | 2a |
+| AC-01.5, AC-03.8 | New: an unfinished customer sign-up blocks neither the first admin nor a staff invitation | 2a |
+| AC-03.4, AC-34.3 | The account in the example is Active | 2a, 4b |
+| AC-34.5 | New: a new password cancels a pending email change | 4b |
+| AC-34.6 | New: an unfinished sign-up doesn't block an email change | 4b |
 | AC-15.1, AC-15.3 | No password in the sign-up examples | 2a |
 | AC-15.4 | Ana's account is Active | 2a |
 | AC-15.6 | New: signing up again with an unconfirmed address | 2a |
@@ -28,7 +37,7 @@ Reasons and options: `docs/design/change-proposal-2.md`. Change request: `docs/c
 | AC-16.6 | New: a password reset request sends a new sign-up link | 2a |
 | AC-18.3, AC-26.7 | Asked to sign in, with the way to a new link; no booking or waitlist place | 2b, 3a |
 | AC-39.4 | Eve "last signed up", because the 7 days count from the latest sign-up | 4b |
-| AC-40.2 | While automatic deletion is off, the privacy notice says so | as built |
+| AC-40.2 | While automatic deletion is off, the privacy notice says so; the 7 days count from the latest sign-up | as built; the 7 days in 2a |
 | SCR-05, SCR-07 | SCR-05 is for a new email address only; sign-up links open SCR-07 | 2a, 4b |
 | SCR-10 | "Visit" and "Booking rules" use its layout | as built |
 

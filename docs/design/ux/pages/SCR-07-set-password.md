@@ -6,8 +6,10 @@
 Set your password            (staff invite and sign-up: "Welcome. Choose a password to finish setting up your account."; sign-up adds "Didn't sign up? Close this page. Nothing happens until a password is set.")
  New password*       [                ] [Show]   15 to 64 characters. A few unrelated words is fine.
  Confirm password*   [                ]
+ (sign-up links only) By setting a password you confirm that you are 18 or older. Read the Terms of booking and the Privacy notice. (links, new tab)
  [ Set password ]
 ```
+The sign-up line is plain text directly before the button, part of the form for screen readers (`aria-describedby` on the button), with no second box to tick (AC-16.1).
 ## Fields
 | Field | Validation |
 |---|---|
@@ -20,7 +22,7 @@ Set password → customer: "Your password is changed. Your other sessions were s
 - **Expired (AC-06.4, AC-01.3):** customer: "This link has expired. Reset links work for 60 minutes." [Ask for a new link] (SCR-06). Sign-up (AC-16.2): "This link has expired. Sign-up links work for 24 hours." [Send a new link] (result inline as a status message: "We've sent a new link to the address the old one went to. It works for 24 hours."; the same over the hourly limit, NFR-12; only the per-connection limit says "Too many requests. Try again in {n} minutes.", as SCR-06). Staff invite, first admin included: "This link has expired. Ask the studio owner or the person who runs the system for a new one." (AC-01.3; the link check doesn't say which of the two it is).
 - **Used (AC-06.5):** "This link no longer works. It can only be used once. If you've already set your password, sign in." [Ask for a new link] [Go to sign in]. Sign-up (AC-16.4): "Your account is ready. You've already chosen a password." [Sign in], with the link "Forgot your password?".
 - **Replaced:** "This link has been replaced. A newer link was sent to you. Use the most recent email." Sign-up (AC-16.3) adds [Send a new link].
-- **Not valid** (also every link of a deactivated account): "This link isn't valid. Check that you opened the whole link from the email. Still stuck? Call the studio on (212) 555-0147."
+- **Not valid** (also every link of a deactivated account, and a sign-up link whose unfinished sign-up was deleted or gave way to another account): "This link isn't valid. Check that you opened the whole link from the email. If you were signing up, sign up again (link to SCR-03). Still stuck? Call the studio on (212) 555-0147."
 - **Link check failed:** "We couldn't check your link. Nothing was changed. Try again in a moment." [Try again].
 - **Error:** summary + inline; server: "We couldn't save your password. Nothing was changed. Try again." Shown only when the link is known to be unused.
 - **Answer lost** (no answer or a server error after "Set password"): the page checks the link again. Used: "Your password may already be changed. Try signing in. If that doesn't work, ask for a new link." [Sign in] [Ask for a new link]; staff links say "ask the studio owner for a new link" and have no second action. Still unused: the error above. Check fails too: "We couldn't confirm whether your password was saved. Try signing in. If that doesn't work, try again."

@@ -39,6 +39,10 @@ AC-01.3  Given the first admin's set-password link was sent 72 hours and 1 minut
 AC-01.4  Given the first admin is still Invited and their link has expired
          When the app restarts
          Then a new set-password link is sent to owner@example.com and still only one admin account exists
+AC-01.5  Given no Active admin exists, and someone signed up as a customer with owner@example.com and never used the link
+         When the app starts
+         Then an Invited admin for owner@example.com exists and receives a set-password link valid for 72 hours
+         And the customer sign-up is gone and its link no longer works
 ```
 
 ## US-02 [Must] As ROLE-teacher or ROLE-admin, I want to sign in to and out of the back office, so that only studio staff manage classes. Traces: FR-15, FR-16, FR-17, FR-18, FR-81, NFR-12
@@ -89,7 +93,7 @@ AC-03.2  Given Mira has an unexpired set-password link
 AC-03.3  Given Mira has an unexpired set-password link
          When she sets the password "password1234567"
          Then it is refused because it is a common password
-AC-03.4  Given Ana has a customer account with ana@example.com
+AC-03.4  Given Ana has an Active customer account with ana@example.com
          When Olu creates a staff account for ANA@example.com
          Then it is refused with "This email address is already in use"
 AC-03.5  Given Olu is creating a staff account
@@ -101,6 +105,11 @@ AC-03.6  Given Mira is signed in as teacher
 AC-03.7  Given Olu is the only staff member
          When he opens the staff list
          Then it lists only Olu and offers "Invite a staff member"
+AC-03.8  Given someone signed up as a customer with mira@example.com and has not used the link
+         When Olu creates a staff account for mira@example.com
+         Then the account appears in the staff list with status Invited and Mira receives a set-password email valid for 72 hours
+         And the customer sign-up is gone and its link no longer works
+         But if a password was set through that link before the invitation is stored, the invitation is refused as in AC-03.4
 ```
 
 ## US-04 [Must] As ROLE-admin, I want to deactivate a staff account, so that people who leave lose access. Traces: FR-77, FR-78, RULE-20, Q-08, Q-09
@@ -384,19 +393,21 @@ AC-15.4  Given Ana has an Active account with ana@example.com
 AC-15.5  Given a visitor opens sign-up
          When they read the form
          Then a link to the privacy notice and the terms of booking is shown before the submit button
-AC-15.6  Given someone signed up with eve@example.com and never used the link
+AC-15.6  Given someone signed up with eve@example.com and never used the link, and fewer than 5 confirmation emails went to that mailbox in the last hour
          When Eve signs up with the same address
          Then she sees the same result as for a new sign-up and one account exists, with the details she entered
          And she receives a new link and the earlier link no longer works
 ```
 
-## US-16 [Must] As ROLE-customer, I want to confirm my email address, so that I can book and receive messages about my bookings. Traces: FR-12, FR-13, FR-14, FR-16, FR-20, FR-22, RULE-19
+## US-16 [Must] As ROLE-customer, I want to confirm my email address, so that I can book and receive messages about my bookings. Traces: FR-12, FR-13, FR-14, FR-16, FR-17, FR-20, FR-22, RULE-19, NFR-23
 
 **Acceptance criteria**
 ```gherkin
 AC-16.1  Given Eve's confirmation link was sent 23 hours and 59 minutes ago
-         When she opens it and chooses a valid password
-         Then her account is Active and she is told that her account is ready
+         When she opens it
+         Then the page says before the button "By setting a password you confirm that you are 18 or older", with links to the terms of booking and the privacy notice
+         When she chooses a valid password
+         Then her account is Active, that moment is stored as her 18+ confirmation, and she is told that her account is ready
          And she can sign in with that password
 AC-16.2  Given Eve's confirmation link was sent 24 hours and 1 minute ago
          When she opens it
@@ -411,7 +422,7 @@ AC-16.4  Given Eve has already chosen a password through her link
 AC-16.5  Given a stranger signed up with ana@example.com, for which no account existed
          When the link is opened, by Ana or by a mail scanner, and no password is set
          Then the account stays Unconfirmed
-         And every sign-in for ana@example.com is refused with "Email or password is incorrect"
+         And every sign-in for ana@example.com is refused, with "Email or password is incorrect" until FR-17 locks the address
          When Ana then chooses a password through the link
          Then only that password signs in
 AC-16.6  Given Eve signed up and has not used her link
@@ -602,7 +613,7 @@ AC-40.1  Given a visitor opens the privacy notice
          And it shows its effective date
 AC-40.2  Given a visitor opens the privacy notice
          When they read the retention section
-         Then it gives 24 months for booking, waitlist and attendance records, 7 days for unconfirmed accounts, deletion after 24 months without sign-in or booking following a 30-day warning, 30 days for logs, email records and backups
+         Then it gives 24 months for booking, waitlist and attendance records, 7 days after the latest sign-up for unconfirmed accounts, deletion after 24 months without sign-in or booking following a 30-day warning, 30 days for logs, email records and backups
          And while automatic deletion is not switched on, it says so and that it starts before the site opens to real customers
 AC-40.3  Given a visitor opens the terms of booking
          When they read them
@@ -864,7 +875,7 @@ AC-25.3  Given Ben is signed in
          Then he gets "Not found" and Ana's details are unchanged
 ```
 
-## US-34 [Should] As ROLE-customer, I want to change my email address, so that studio messages reach my current inbox. Traces: FR-24
+## US-34 [Should] As ROLE-customer, I want to change my email address, so that studio messages reach my current inbox. Traces: FR-24, FR-21, FR-25
 
 **Acceptance criteria**
 ```gherkin
@@ -874,12 +885,21 @@ AC-34.1  Given Ana is signed in
 AC-34.2  Given Ana opens that confirmation link within 24 hours
          When the link is used
          Then she signs in with ana.ruiz@example.com from then on
-AC-34.3  Given Ben has ben@example.com
+AC-34.3  Given Ben has an Active account with ben@example.com
          When Ana changes her email to ben@example.com
          Then it is refused with "This email address is already in use"
 AC-34.4  Given Ben is signed in
          When he submits an email change for Ana's account
          Then he gets "Not found", Ana's email is unchanged and no confirmation link is sent
+AC-34.5  Given Ana asked to change her email to ana.ruiz@example.com less than 24 hours ago and has not confirmed it
+         When her password is set through a reset link, or changed while she is signed in
+         Then the email-change link no longer works and her address is still ana@example.com
+AC-34.6  Given someone signed up as a customer with ana.ruiz@example.com and has not used the link
+         When Ana changes her email to ana.ruiz@example.com
+         Then a confirmation link is sent to that address and the other sign-up stays until Ana confirms
+         When she confirms the change
+         Then the address is Ana's, and the other sign-up is gone and its link no longer works
+         But if a password was set through the sign-up link first, her confirmation is refused with "This email address is already in use" and she keeps ana@example.com
 ```
 
 ## US-35 [Should] As ROLE-customer or staff member, I want to change my password, so that I can replace a weak or shared one. Traces: FR-25, FR-22

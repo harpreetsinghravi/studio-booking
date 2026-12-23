@@ -21,7 +21,8 @@ info:
     0.3.0 (change proposal 2, CR-2) BREAKING for older clients: signUp takes no password (sending one answers
     400) and returns no id, setPasswordWithLink also finishes a sign-up, an Unconfirmed customer can't sign
     in, confirmEmail is for email changes only, resendEmailConfirmation needs a token, email-not-confirmed
-    is gone. Additive: listStaffClasses filters by teacherId, StaffClassListItem gains priceUsd.
+    is gone. inviteStaff accepts the address of an Unconfirmed customer account. Additive: listStaffClasses
+    filters by teacherId, StaffClassListItem gains priceUsd.
 servers:
   - url: /api/v1
 security:
@@ -207,7 +208,10 @@ paths:
       summary: Use an email-change link
       description: >-
         CHANGE_EMAIL replaces the email address (FR-24, Should). Expired, used or superseded links answer 422
-        with type link-expired, link-used or link-superseded. A sign-up link (CONFIRM_EMAIL) answers 422
+        with type link-expired, link-used or link-superseded; a password set or changed since then supersedes
+        the link (AC-34.5). An Unconfirmed account with the new address is removed in the same transaction; an
+        Active customer or staff account with it answers 409 email-in-use and changes nothing (AC-34.6). A
+        sign-up link (CONFIRM_EMAIL) answers 422
         link-invalid here: it needs a password and goes to setPasswordWithLink (FR-12). The web app calls this
         only when the person presses the button, never on page load.
       security: []
@@ -302,8 +306,9 @@ paths:
       summary: Set a password through a sign-up link, a reset link or a staff set-password link
       description: >-
         CONFIRM_EMAIL sets the first password of an Unconfirmed customer and makes the account Active
-        (FR-12; counts as activity, RULE-17). RESET_PASSWORD replaces the password, consumes the link, cancels
-        a pending email change and ends all of the account's sessions (FR-21). SET_PASSWORD activates an
+        (FR-12; counts as activity, RULE-17). It also confirms that the holder is 18 or older, as the page says
+        before the button, and stores that time (AC-16.1). RESET_PASSWORD replaces the password, consumes the
+        link, cancels a pending email change and ends all of the account's sessions (FR-21). SET_PASSWORD activates an
         Invited staff account (FR-75). Password rules per FR-22 (15 to 64
         characters, blocklist). Success also ends a sign-in block on the account's address and clears its
         failed attempts (FR-17). Invalid links answer 422 link-expired, link-used, link-superseded or
@@ -487,6 +492,9 @@ paths:
       tags: [me]
       operationId: requestEmailChange
       summary: Send a confirmation link to a new email address (old address kept until it is used)
+      description: >-
+        An address that an Active customer or a staff account has answers 409 email-in-use. One that only an
+        Unconfirmed account has is accepted, and that account stays until the change is confirmed (AC-34.6).
       x-roles: [CUSTOMER]
       x-ownership: principal's own account
       x-requirements: [FR-24]
@@ -1322,7 +1330,10 @@ paths:
       tags: [admin]
       operationId: inviteStaff
       summary: Invite a staff member (status Invited, 72-hour set-password link emailed)
-      description: An email already used by any account, in any letter case, answers 409 email-in-use (FR-76).
+      description: >-
+        An email that an Active customer or a staff account has, in any letter case, answers 409 email-in-use
+        (FR-76). An Unconfirmed customer account with it is removed, with its links, in the same transaction
+        (AC-03.8); the account's status is read under its row lock.
       x-roles: [ADMIN]
       x-ownership: none
       x-requirements: [FR-74, FR-76, FR-81]

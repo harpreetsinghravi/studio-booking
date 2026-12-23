@@ -70,7 +70,7 @@ This is the project's single glossary (ubiquitous language). It supersedes the d
 | Attendance mark | Staff record of Attended or No-show for one Confirmed booking, settable from T until T + 7 days (RULE-12) | Booking status |
 | Attendance window | T to the same local studio time 7 calendar days later, both ends included (RULE-12) | |
 | No-show | A Confirmed customer marked as not attending; no automatic consequence and no fee (ASSUMPTION-12, ASSUMPTION-32) | Late cancellation |
-| Customer account status | Unconfirmed (signed up, no password chosen yet through the emailed link; can't sign in) · Active · Warned (Active with a pending deletion date after 23 months without activity; any activity clears it, FR-96) · Closed (identity erased) · Deleted (Unconfirmed account removed 7 days after its latest sign-up) | Staff account status |
+| Customer account status | Unconfirmed (signed up, no password chosen yet through the emailed link; can't sign in) · Active · Warned (Active with a pending deletion date after 23 months without activity; any activity clears it, FR-96) · Closed (identity erased) · Deleted (Unconfirmed account removed 7 days after its latest sign-up, or when its address goes to a staff member or to another customer's confirmed email change) | Staff account status |
 | Activity (customer account) | The email confirmation, a sign-in by the customer, or a booking created for the account by anyone (customer, staff, promotion), dated when the booking is made (RULE-17, ASSUMPTION-36) | A class taking place |
 | Staff account status | Invited (set-password link sent) · Active · Deactivated (permanent; email and password erased, name kept) | |
 | Confirmation link / reset link / set-password link | Single-use emailed links valid 24 hours / 60 minutes / 72 hours; a new link supersedes older ones (ASSUMPTION-21) | |
@@ -158,7 +158,7 @@ Every assumption, with its impact (high: data model or core workflow; medium: a 
 | PA-08 | No deadline; owner answers as questions arrive | — |
 | PA-09 | "UAT on staging" = production-like local environment ⚠️ | — |
 | PA-10 | Owner time ~6–10 hours ⚠️ | — |
-| ASSUMPTION-01 | Adult = 18+; checkbox, no date of birth | low |
+| ASSUMPTION-01 | Adult = 18+; checkbox at sign-up, confirmed again when the password is set (CR-2), no date of birth | low |
 | ASSUMPTION-02 | Email + password sign-in; no social login | medium |
 | ASSUMPTION-03 | Name, email, optional phone; email confirmed by choosing a password through the emailed link, before the first sign-in (CR-2) | medium |
 | ASSUMPTION-04 | Staff accounts can't book; one email = one account | low |
@@ -230,7 +230,7 @@ Stateful entities and their transitions (who may trigger each, side effects): cl
 | Compatibility | NFR-19 | Browsers and widths in §2.3 | Playwright browser projects |
 | Flexibility | NFR-21 | One `docker compose up`, env vars only, no paid or external service | Deploy-prep rehearsal |
 | Maintainability | NFR-22 | 0 module-boundary violations; backend line coverage ≥ 70% overall and ≥ 80% per service class; frontend statements and lines ≥ 70%, branches and functions ≥ 60%, ≥ 80% lines per store/service file (pack #1 gate contract) | G2, G3, G4 |
-| Compliance | NFR-23 | Privacy notice linked on sign-up before an account exists; legal pages marked draft until a lawyer reviews them; drafts written in slice 2 (US-40), re-checked at P13 | E2E in slice 2; legal compliance checklist re-check (P13) |
+| Compliance | NFR-23 | Privacy notice linked on sign-up before an account exists and again before a password is set; legal pages marked draft until a lawyer reviews them; drafts written in slice 2 (US-40), re-checked at P13 | E2E in slice 2; legal compliance checklist re-check (P13) |
 | Safety | NFR-25 | Not applicable: no physical equipment, no health or safety instructions beyond class descriptions | Stated |
 
 ### 4.1 Data retention
@@ -311,7 +311,7 @@ Non-blocking items for A1:
 | 6 | PA-09 (local UAT environment) and PA-10 (owner time) remain ⚠️ | Orchestrator | UAT plan |
 
 ## 9. Traceability summary
-QA owns the full matrix (`traceability.md`, from slice 0). Counts (after CR-2): 11 BR · 96 FR (87 Must, 9 Should) · 29 NFR · 20 RULE · 4 ROLE · 40 US (34 Must, 6 Should) · 192 AC · 17 SCR · 36 ASSUMPTION + 10 PA · 48 legal register rows.
+QA owns the full matrix (`traceability.md`, from slice 0). Counts (after CR-2): 11 BR · 96 FR (87 Must, 9 Should) · 29 NFR · 20 RULE · 4 ROLE · 40 US (34 Must, 6 Should) · 196 AC · 17 SCR · 36 ASSUMPTION + 10 PA · 48 legal register rows.
 
 **BR → FR** (every BR has at least one FR):
 | BR | FRs |
