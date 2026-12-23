@@ -68,3 +68,15 @@ interventions:
     phase: building
     category: design-change
     summary: "Change proposal 1: owner delegated the four decisions (\"Make your best judgement and continue\", 2026-12-22); recommended answers taken: D1-D4 yes. A1, A2 and CR-1 approvals still needed from the owner after seeing the edits"
+  - at: "2026-12-23T14:27:15Z"
+    phase: building
+    category: approval
+    summary: "CR-1 approve: Client confirmation: written statement by the owner in the client role, 2026-12-23: \"As the studio owner, I accept CR-1\" (pilot convention, stakeholders.md)."
+  - at: "2026-12-23T14:27:43Z"
+    phase: building
+    category: approval
+    summary: "A1 approve: Re-approval after CR-1 (change proposal 1). Stack and hosting unchanged, $0 a month."
+  - at: "2026-12-23T14:28:20Z"
+    phase: building
+    category: approval
+    summary: "A2 approve: Re-approval after CR-1 (change proposal 1). Direction A unchanged (client choice of 2026-12-21 stands). About 19.9 sessions, inside 16-22; $0."
