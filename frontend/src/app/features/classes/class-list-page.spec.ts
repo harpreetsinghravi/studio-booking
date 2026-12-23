@@ -3,12 +3,13 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, TestRequest, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { MatDialog } from '@angular/material/dialog';
-import { provideRouter, withComponentInputBinding } from '@angular/router';
+import { Router, provideRouter, withComponentInputBinding } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { of } from 'rxjs';
 import { client } from '../../api/client.gen';
 import { provideHeyApiClient } from '../../api/client/client.gen';
 import type { StaffClassListItem } from '../../api/types.gen';
+import { AuthStore } from '../../core/auth/auth-store';
 import { Notifier } from '../../core/notifications/notifier';
 import { ClassListPage } from './class-list-page';
 
@@ -42,6 +43,7 @@ async function setup({ url = '/office/classes', handset = false } = {}) {
       provideHeyApiClient(client),
       provideRouter([{ path: 'office/classes', component: ClassListPage }], withComponentInputBinding()),
       { provide: Notifier, useValue: notifier },
+      { provide: AuthStore, useValue: { user: () => ({ id: 'u1' }) } },
       { provide: BreakpointObserver, useValue: { observe: () => of({ matches: handset }) } },
     ],
   });
@@ -96,6 +98,10 @@ describe('ClassListPage (SCR-11)', () => {
     expect(tabs()).toEqual(['Upcoming (2)', 'Last 30 days (4)']);
     const rows = [...root.querySelectorAll('tr[mat-row]')].map((row) => row.textContent?.replace(/\s+/g, ' '));
     expect(rows[0]).toContain('8 / 8 booked');
+    // SR-03: a screen reader is given words, not a slash.
+    const booked = root.querySelector('tr[mat-row] .booked');
+    expect(booked?.querySelector('[aria-hidden="true"]')?.textContent).toBe('8 / 8 booked');
+    expect(booked?.querySelector('.visually-hidden')?.textContent).toBe('8 of 8 booked');
     expect(rows[0]).toContain('2 waiting');
     expect(rows[0]).toContain('Full');
     expect(rows[1]).toContain('Scheduled');
@@ -176,9 +182,105 @@ describe('ClassListPage (SCR-11)', () => {
     await load([item()]);
     expect(root.querySelector('table')).toBeNull();
     // SR-01: each fact is a block of its own for a screen reader.
-    expect([...(root.querySelector('.card') as Element).querySelectorAll('p')].map((p) => p.textContent)).toContain(
-      '8 / 8 booked, 2 waiting',
+    const facts = [...(root.querySelector('.card') as Element).querySelectorAll('p')].map((p) => p.textContent?.trim());
+    expect(facts.some((text) => text?.includes('8 of 8 booked') && text.endsWith(', 2 waiting'))).toBe(true);
+  });
+
+  // R-5/E-03: a calendar day, not 24 hours, across both clock changes.
+  it.each([
+    ['2027-03-14T04:30:00Z', '2027-03-14T14:00:00Z', '2027-03-15T14:00:00Z'],
+    ['2027-11-07T04:30:00Z', '2027-11-08T15:00:00Z', '2027-11-09T15:00:00Z'],
+  ])('says "Tomorrow" for the next calendar day at %s', async (now, tomorrow, after) => {
+    vi.setSystemTime(new Date(now));
+    const { root, load } = await setup();
+    await load([item({ startAt: tomorrow }), item({ id: 'k2', startAt: after })]);
+    const rows = [...root.querySelectorAll('tr[mat-row]')].map((row) => row.textContent ?? '');
+    expect(rows[0]).toContain('Tomorrow');
+    expect(rows[1]).not.toContain('Tomorrow');
+  });
+
+  it('marks full and ended classes with a filled circle and a tick, not a warning', async () => {
+    const { root, load } = await setup();
+    await load([item(), item({ id: 'k2', started: true })]);
+    const icons = [...root.querySelectorAll('tr[mat-row] app-status-chip mat-icon')];
+    expect(icons.map((icon) => icon.getAttribute('data-mat-icon-name') ?? icon.getAttribute('fonticon'))).toEqual([
+      'circle',
+      'check',
+    ]);
+    expect(icons[0].classList).toContain('filled');
+  });
+
+  it('says what creating a class does when there are none', async () => {
+    const { root, load } = await setup();
+    await load([]);
+    expect(root.querySelector('app-empty-state')?.textContent).toContain(
+      'Create a class to put it on the public schedule.',
     );
+  });
+
+  const pageRows = (number: number) =>
+    pageOf(
+      Array.from({ length: 10 }, (_, i) => item({ id: `p${number}-${i}`, title: `Class ${number * 10 + i + 1}` })),
+      27,
+      number,
+    );
+  const press = (root: HTMLElement, direction: 'next' | 'previous') => {
+    const button = root.querySelector<HTMLButtonElement>(`button.mat-mdc-paginator-navigation-${direction}`);
+    button?.focus();
+    button?.click();
+  };
+
+  // A-01.
+  it('puts focus on the first class of the page that was asked for, and says which page it is', async () => {
+    const { root, list, settle, notifier } = await setup();
+    (await list('UPCOMING')).flush(pageRows(0));
+    await settle();
+    press(root, 'next');
+    await settle();
+    (await list('UPCOMING')).flush(pageRows(1));
+    await settle();
+    await vi.waitFor(() => expect(document.activeElement?.textContent?.trim()).toBe('Class 11'));
+    expect(notifier.announce).toHaveBeenLastCalledWith('Page 2 of 3: classes 11 to 20 of 27');
+
+    press(root, 'previous');
+    await settle();
+    (await list('UPCOMING')).flush(pageRows(0));
+    await settle();
+    await vi.waitFor(() => expect(document.activeElement?.textContent?.trim()).toBe('Class 1'));
+    expect(notifier.announce).toHaveBeenLastCalledWith('Page 1 of 3: classes 1 to 10 of 27');
+  });
+
+  it('gives the heading focus when the page asked for cannot be loaded, and forgets the request then', async () => {
+    const { root, list, settle, notifier } = await setup();
+    (await list('UPCOMING')).flush(pageRows(0));
+    await settle();
+    press(root, 'next');
+    await settle();
+    (await list('UPCOMING')).flush(null, { status: 500, statusText: 'x' });
+    await settle();
+    await vi.waitFor(() => expect(document.activeElement?.tagName).toBe('H1'));
+    root.querySelector<HTMLButtonElement>('app-error-state button')?.click();
+    (await list('UPCOMING')).flush(pageRows(1));
+    await settle();
+    expect(document.activeElement?.tagName).toBe('H1');
+    expect(notifier.announce).not.toHaveBeenCalledWith(expect.stringContaining('Page 2'));
+  });
+
+  // E-02.
+  it('keeps the page in the address, and opens the page that the address names', async () => {
+    const { root, list, settle } = await setup({ url: '/office/classes?page=2' });
+    const first = await list('UPCOMING');
+    expect(queryOf(first.request.urlWithParams).get('page')).toBe('1');
+    first.flush(pageRows(1));
+    await settle();
+    press(root, 'next');
+    await settle();
+    expect(TestBed.inject(Router).url).toBe('/office/classes?page=3');
+  });
+
+  it.each(['0', '-1', 'x', '1.5', '1e20'])('takes page=%s for the first page', async (page) => {
+    const { list } = await setup({ url: `/office/classes?page=${page}` });
+    expect(queryOf((await list('UPCOMING')).request.urlWithParams).get('page')).toBe('0');
   });
 
   async function openDelete() {
@@ -209,9 +311,21 @@ describe('ClassListPage (SCR-11)', () => {
     const { root, send, settle, list, notifier } = await openDelete();
     (await send()).flush(null, { status: 204, statusText: 'No Content' });
     await settle();
-    expect(notifier.success).toHaveBeenCalledWith('Wheel throwing basics deleted.');
-    await vi.waitFor(() => expect(root.textContent).not.toContain('Wheel throwing basics'));
+    // SR-04: focus lands on the result itself, so it is said before anything else; no second message.
+    await vi.waitFor(() => expect(document.activeElement?.textContent?.trim()).toBe('Wheel throwing basics deleted.'));
+    expect(notifier.success).not.toHaveBeenCalled();
+    await vi.waitFor(() => expect(root.querySelector('table')?.textContent).not.toContain('Wheel throwing basics'));
     expect(await list('UPCOMING')).toBeDefined();
+  });
+
+  it('forgets the result line when the tab changes', async () => {
+    const { root, send, settle, harness } = await openDelete();
+    (await send()).flush(null, { status: 204, statusText: 'No Content' });
+    await settle();
+    await vi.waitFor(() => expect(root.querySelector('.outcome')).not.toBeNull());
+    await harness.navigateByUrl('/office/classes?period=recent');
+    await settle();
+    expect(root.querySelector('.outcome')).toBeNull();
   });
 
   it('does nothing to the next page when the answer comes after leaving', async () => {

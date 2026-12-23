@@ -65,18 +65,18 @@ describe('DeleteClassDialog', () => {
     element.querySelector<HTMLButtonElement>('button.destructive')?.click();
     await press();
     expect(store.delete).toHaveBeenCalledTimes(1);
-    expect(notifier.success).toHaveBeenCalledWith('Pinch pots deleted.');
-    expect(ref.close).toHaveBeenCalled();
-    expect(data.removed).toHaveBeenCalled();
+    expect(ref.close).toHaveBeenCalledWith('removed');
+    // The page says it (SR-04), so the dialog shows no message of its own.
+    expect(data.removed).toHaveBeenCalledWith('Pinch pots deleted.');
+    expect(notifier.success).not.toHaveBeenCalled();
   });
 
   it('says so when it was already gone', async () => {
     const { store, notifier, data, press } = await setup();
     store.delete.mockResolvedValue('gone');
     await press();
-    expect(notifier.info).toHaveBeenCalledWith('Pinch pots had already been deleted.');
+    expect(data.removed).toHaveBeenCalledWith('Pinch pots had already been deleted.');
     expect(notifier.success).not.toHaveBeenCalled();
-    expect(data.removed).toHaveBeenCalled();
   });
 
   it('turns into a refusal when somebody booked meanwhile', async () => {

@@ -16,7 +16,9 @@ const DEFAULT_ICONS: Record<StatusTone, string> = {
   selector: 'app-status-chip',
   imports: [MatIconModule],
   host: { '[class]': '"chip tone-" + tone()' },
-  template: `<mat-icon class="icon" aria-hidden="true" [fontIcon]="resolvedIcon()" /><span>{{ label() }}</span>`,
+  template: `<mat-icon class="icon" [class.filled]="filled()" aria-hidden="true" [fontIcon]="resolvedIcon()" /><span>{{
+      label()
+    }}</span>`,
   styles: `
     :host {
       display: inline-flex;
@@ -35,6 +37,9 @@ const DEFAULT_ICONS: Record<StatusTone, string> = {
       width: 16px;
       height: 16px;
       font-size: 16px;
+    }
+    .icon.filled {
+      font-variation-settings: 'FILL' 1;
     }
     :host(.tone-neutral) {
       background: var(--status-neutral-bg);
@@ -62,5 +67,7 @@ export class StatusChip {
   readonly label = input.required<string>();
   readonly tone = input<StatusTone>('neutral');
   readonly icon = input<string>();
+  /** The icon's solid form. */
+  readonly filled = input(false);
   protected readonly resolvedIcon = computed(() => this.icon() ?? DEFAULT_ICONS[this.tone()]);
 }

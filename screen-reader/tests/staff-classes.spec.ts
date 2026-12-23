@@ -55,7 +55,8 @@ test(
     await listening.open('/office/classes', 'Classes');
     const said = await listening.readTo(/Actions for Pinch pots/);
     expect(said).toMatch(/Wheel throwing basics/);
-    expect(said).toMatch(/8 \/ 8 booked/);
+    expect(said).toMatch(/8 of 8 booked/);
+    expect(said).not.toMatch(/8 (\/|slash) 8/);
     expect(said).toMatch(/2 waiting/);
     expect(said).toMatch(/Mira Chen/);
   },
@@ -76,7 +77,10 @@ test(
         .getByRole('button', { name: /^Delete/ })
         .click(),
     );
-    expect(result).toMatch(/deleted/i);
+    // SR-04: the result comes before anything of the list is read.
+    expect(result).toMatch(/Pinch pots deleted/);
+    const list = result.search(/Wheel throwing basics|column 1/);
+    if (list >= 0) expect(result.indexOf('Pinch pots deleted')).toBeLessThan(list);
   },
 );
 

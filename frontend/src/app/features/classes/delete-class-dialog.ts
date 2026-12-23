@@ -13,8 +13,8 @@ import { ClassListStore } from './class-list-store';
 export interface DeleteClassData {
   readonly classId: string;
   readonly title: string;
-  /** The class is not there any more: take its row away and give focus a place. */
-  readonly removed: () => void;
+  /** The class is not there any more: take its row away, say `result` and give focus a place. */
+  readonly removed: (result: string) => void;
   /** The list may be out of date: read it again. */
   readonly stale: () => void;
 }
@@ -137,8 +137,7 @@ export class DeleteClassDialog {
     try {
       const outcome = await this.#store.delete(this.data.classId);
       if (outcome === 'gone') return this.#gone();
-      this.#notifier.success(`${this.data.title} deleted.`);
-      this.#finish();
+      this.#finish(`${this.data.title} deleted.`);
     } catch (error) {
       await this.#fail(error);
     } finally {
@@ -148,17 +147,18 @@ export class DeleteClassDialog {
   }
 
   #gone(): void {
-    this.#notifier.info(`${this.data.title} had already been deleted.`);
-    this.#finish();
+    this.#finish(`${this.data.title} had already been deleted.`);
   }
 
-  #finish(): void {
+  /** The list says the result: a message of the dialog's own would be said after whatever takes focus (SR-04). */
+  #finish(result: string): void {
     if (this.#closed) {
-      this.data.removed();
+      this.data.removed(result);
       return;
     }
-    this.#ref.afterClosed().subscribe(() => this.data.removed());
-    this.#ref.close();
+    this.#ref.afterClosed().subscribe(() => this.data.removed(result));
+    // 'removed': the button that opened the dialog is going, so focus is not sent back to it.
+    this.#ref.close('removed');
   }
 
   async #fail(error: unknown): Promise<void> {
