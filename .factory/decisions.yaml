@@ -241,3 +241,15 @@ decisions:
     answer: null
     agree: null
     resolved_at: null
+  - id: ACC-1b
+    category: acceptance
+    question: "Accept increment 1b and slice 1?"
+    agent: product-owner
+    prediction: accept with conditions
+    confidence: 0.88
+    reversibility: easy
+    impact: low
+    predicted_at: "2026-12-23T19:32:07Z"
+    answer: null
+    agree: null
+    resolved_at: null

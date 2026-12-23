@@ -29,3 +29,11 @@
 - Root causes: a regex checked for time but not for stack depth; a page that went on after the person had left it (also in the pack, PD-26).
 - Worked well: a small increment with one theme; fixes with tests shown failing first; reviews and factory work side by side.
 - Improvement: lint every test file before committing it; a form page's tests include leaving while the request is open.
+
+## 1b (2026-12-23)
+- Gate: first run failed one outdated E2E address; then green, last in four browsers. The orchestrator's own title fix broke three unit tests; repeated with and without it, the cause was the fix, not machine load.
+- Review: 2 rounds, 33 findings (5 major, 0 blockers): booking wording against the new pages, an accessibility statement that claimed too much, focus lost when paging, missing list filters not recorded, an old test address.
+- New: a real screen reader (NVDA, by tool). Its first run found an error summary that never said the error, passed by axe and two reviews, in the factory template too.
+- Root causes: text that describes the finished app shown in the unfinished one; claims written before the check; controls that vanish while their page loads.
+- Worked well: a fresh developer for the fixes; proving the summary fix on NVDA against the old version before building it in.
+- Improvement: a statement about checks is written after them, from the reports; every control that disappears on use has a test for where the focus goes.
