@@ -120,7 +120,7 @@ class EmailOutboxRecoveryIT {
     @DisplayName("NFR-08 a row this version cannot read fails on its own; the rest of the batch is sent")
     void should_isolateAnUnreadableRow() {
         // Allowed by the database CHECK, unknown to this version of the application.
-        update("update email_outbox set template = 'CONFIRM_EMAIL'", first);
+        update("update email_outbox set template = 'BOOKING_CONFIRMED'", first);
 
         assertThat(sender.sendDue()).isEqualTo(2);
 

@@ -38,6 +38,9 @@ class LinkControllerTest {
     @MockitoBean
     PasswordLinks links;
 
+    @MockitoBean
+    EmailConfirmations confirmations;
+
     private static String json(String token, String password) {
         return "{\"token\":\"" + token + "\",\"newPassword\":\"" + password + "\"}";
     }
@@ -168,5 +171,29 @@ class LinkControllerTest {
         org.assertj.core.api.Assertions.assertThat(
                         PasswordLinks.linkProblem(LinkState.INVALID).type())
                 .isEqualTo("link-invalid");
+    }
+
+    @Test
+    @DisplayName("AC-16.1 a confirmation answers its outcome to a visitor or a customer; staff and no-CSRF are refused")
+    void should_confirmEmail() throws Exception {
+        var url = "/api/v1/auth/email-confirmations";
+        var body = "{\"token\":\"" + TOKEN + "\"}";
+        when(confirmations.confirm(TOKEN)).thenReturn(EmailConfirmationResponse.confirmed());
+
+        mvc.perform(post(url)
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.outcome").value("CONFIRMED"))
+                .andExpect(jsonPath("$.purpose").value("CONFIRM_EMAIL"));
+        mvc.perform(post(url)
+                        .with(csrf())
+                        .with(com.example.studiobooking.support.TestPrincipals.teacher())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body))
+                .andExpect(status().isForbidden());
+        mvc.perform(post(url).contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isForbidden());
     }
 }
