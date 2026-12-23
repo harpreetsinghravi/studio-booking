@@ -12,6 +12,7 @@ import org.slf4j.MDC;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.MessageSourceResolvable;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.dao.PessimisticLockingFailureException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
@@ -41,6 +42,8 @@ import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExcep
 public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
 
     private static final Logger log = LoggerFactory.getLogger(ApiExceptionHandler.class);
+
+    private static final String BUSY_RETRY_AFTER_SECONDS = "2";
 
     private final ProblemProperties problems;
 
@@ -93,6 +96,22 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
     @ExceptionHandler(ObjectOptimisticLockingFailureException.class)
     ResponseEntity<ProblemDetail> handleOptimisticLock() {
         return handleProblem(new PreconditionFailedException());
+    }
+
+    /**
+     * Another request held a row for longer than {@code lock_timeout} (or PostgreSQL broke a deadlock): the
+     * transaction is rolled back, so nothing was saved. Not rerun here (ADR-001 §3): three waits would hold the
+     * request for 9 s.
+     */
+    @ExceptionHandler(PessimisticLockingFailureException.class)
+    ResponseEntity<ProblemDetail> handleBusy() {
+        log.warn("Gave up waiting for a locked record: 503 busy");
+        return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
+                .header(HttpHeaders.RETRY_AFTER, BUSY_RETRY_AFTER_SECONDS)
+                .body(problem(
+                        HttpStatus.SERVICE_UNAVAILABLE,
+                        "busy",
+                        "We’re busy just now and nothing was saved. Try again in a few seconds."));
     }
 
     @ExceptionHandler(DataIntegrityViolationException.class)
