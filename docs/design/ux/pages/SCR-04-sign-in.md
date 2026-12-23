@@ -26,7 +26,8 @@ If reached from a class: note above the form "Sign in to book Wheel throwing bas
 | Create an account | SCR-03 |
 ## States
 - **Loading:** "Signing in…" disabled button.
-- **Lock-out (AC-02.3):** error "Too many failed attempts. Try again after 9:19 AM EST." (time of unlock, with zone), form stays enabled for email edits but submit disabled until then; no countdown that updates (avoids noisy announcements).
+- **Lock-out (AC-02.3):** error "Too many failed attempts. Try again after 9:19 AM EST, or reset your password to sign in sooner." (time of unlock, with zone; "reset your password" links to SCR-06; the same for known and unknown addresses), form stays enabled for email edits but submit disabled until then; no countdown that updates (avoids noisy announcements).
+- **Too many requests:** "Too many attempts from your connection. Try again in a few minutes." If other sign-ins for the same address are still being checked: "We're still checking another sign-in for this address. Try again in a moment."
 - **Error:** summary; server down: "We couldn't sign you in right now. Try again in a moment."
 - **Return path safety:** `return` must be a same-site relative path, otherwise ignored (open-redirect).
 - **Session ended elsewhere/expired:** banner "You were signed out. Sign in again to continue."

@@ -43,7 +43,7 @@ AC-01.4  Given the first admin is still Invited and their link has expired
 ## US-02 [Must] As ROLE-teacher or ROLE-admin, I want to sign in to and out of the back office, so that only studio staff manage classes. Traces: FR-15, FR-16, FR-17, FR-18, FR-81, NFR-12
 
 **Rules → examples**
-- Generic failure message; 5 failures in 15 minutes lock the address for 15 minutes.
+- Generic failure message; 5 failures in 15 minutes lock the address for 15 minutes. Setting a password through an emailed link ends the lock (AC-06.7).
   - Mira mistypes her password 5 times at 09:00–09:04 → the sixth attempt at 09:05 is refused until 09:19.
 
 **Acceptance criteria**
@@ -118,7 +118,7 @@ AC-04.2  Given Mira's account was deactivated
          Then it holds no email address or password
 AC-04.3  Given Mira teaches "Pinch pots" on Sat 16 Jan 2027, which has not started
          When Olu tries to deactivate Mira
-         Then it is refused with "Mira teaches 1 upcoming class. Reassign or cancel it first."
+         Then it is refused with "Mira Chen teaches 1 upcoming class. Reassign or cancel it first."
 AC-04.4  Given Olu is the only Active admin
          When Olu tries to deactivate his own account
          Then it is refused with the reason
@@ -142,7 +142,7 @@ AC-05.3  Given Mira is signed in as teacher
          Then access is refused
 ```
 
-## US-06 [Must] As a customer or staff member (ROLE-customer, ROLE-teacher, ROLE-admin), I want to reset a forgotten password by email, so that I can get back in without calling anyone. Traces: FR-20, FR-21, FR-22, NFR-12
+## US-06 [Must] As a customer or staff member (ROLE-customer, ROLE-teacher, ROLE-admin), I want to reset a forgotten password by email, so that I can get back in without calling anyone. Traces: FR-17, FR-20, FR-21, FR-22, NFR-12
 
 **Rules → examples**
 - Same message whether or not the address exists; link single-use, valid 60 minutes; resetting ends all sessions.
@@ -169,6 +169,9 @@ AC-06.5  Given Ana has already used her reset link
 AC-06.6  Given Ana has a valid reset link
          When she enters a 14-character password
          Then it is refused with "Use at least 15 characters"
+AC-06.7  Given sign-in for Ana's email is refused after 5 failed attempts
+         When she sets a new valid password through her reset link
+         Then she can sign in with the new password at once
 ```
 
 ---
@@ -217,7 +220,7 @@ AC-08.6  Given Ana is signed in as a customer
          Then it is refused and no class is created
 AC-08.7  Given Mira is creating a class
          When she enters the start Sun 14 Mar 2027 at 2:30 AM, a time skipped when clocks go forward
-         Then nothing is saved and the start shows "This time doesn't exist on Sun 14 Mar 2027 because clocks go forward at 2:00 AM. Choose another time."
+         Then nothing is saved and the start shows "This time doesn’t exist on Sun 14 Mar 2027 because clocks go forward at 2:00 AM. Choose another time."
 AC-08.8  Given Mira is creating a class
          When she enters the start Sun 7 Nov 2027 at 1:30 AM, a time that happens twice when clocks go back
          Then nothing is saved and the start shows "This time happens twice on Sun 7 Nov 2027 because clocks go back at 2:00 AM. Choose another time."
@@ -234,7 +237,7 @@ AC-08.8  Given Mira is creating a class
 AC-09.1  Given "Wheel throwing basics" has 5 Confirmed bookings and "Pinch pots" has none
          When a visitor opens the schedule
          Then "Wheel throwing basics" is listed before "Pinch pots"
-         And it shows "Tue 12 Jan 2027, 6:30 PM EST", "2 h", "Mira Chen" and "3 seats left"
+         And it shows "Tue 12 Jan, 6:30 PM EST", "2 h", "Mira Chen" and "3 seats left", and its text for screen readers includes the year 2027
          And "Pinch pots" shows "6 seats left"
 AC-09.2  Given "Pinch pots" has 6 Confirmed bookings out of 6
          When a visitor opens the schedule

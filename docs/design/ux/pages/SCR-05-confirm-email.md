@@ -1,5 +1,5 @@
 # SCR-05 Confirm email
-**Pattern:** Auth (result page). **Route:** `/confirm-email?token=…`. **Roles:** link holder (visitor or customer). **Stories:** US-16 (AC-16.1..16.4), US-18 (AC-18.3), US-26 (AC-26.7), US-34 (email change). Shell: G1.
+**Pattern:** Auth (result page). **Route:** `/confirm-email#token=…`. **Roles:** link holder (visitor or customer). **Stories:** US-16 (AC-16.1..16.4), US-18 (AC-18.3), US-26 (AC-26.7), US-34 (email change). Shell: G1.
 
 ## Wireframe
 ```

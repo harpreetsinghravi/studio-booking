@@ -12,9 +12,9 @@ Public site (SCR-01, 02, 03, 04, 05, 06, 07, 10)
 /privacy, /terms, /accessibility   Legal pages (SCR-10)
 /sign-up                    Sign up (SCR-03)
 /sign-in                    Sign in (SCR-04)
-/confirm-email?token=       Confirm email (SCR-05)
+/confirm-email#token=       Confirm email (SCR-05)
 /forgot-password            Forgot password (SCR-06)
-/set-password?token=        Set password (SCR-07), used by customers and staff
+/set-password#token=        Set password (SCR-07), used by customers and staff
 Customer area (sign-in required)
 /my/bookings                My bookings (SCR-08)
 /my/account                 My account (SCR-09)

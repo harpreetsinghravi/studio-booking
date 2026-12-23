@@ -13,7 +13,7 @@ Email (`type="email"`, `autocomplete="email"`), required: "Enter your email addr
 ## Actions
 | Label | Result |
 |---|---|
-| Send the link | Always the same result (AC-06.1/06.2): panel "If an account exists for this address, we've sent a link" with "It works for 60 minutes. Check your spam folder if it doesn't arrive." and [Back to sign in]. Staff accounts use the same screen. Rate limit message: "Too many requests. Try again in 15 minutes." |
+| Send the link | Always the same result (AC-06.1/06.2): panel "If an account exists for this address, we've sent a link" with "It works for 60 minutes. Check your spam folder if it doesn't arrive.", then "Still nothing? Check the address and try again, or call the studio on (212) 555-0147." ("try again" returns to the form with the address kept) and [Back to sign in]. Staff accounts use the same screen. Rate limit message (per connection only): "Too many requests. Try again in {n} minutes.", with the server's wait or 15 if it gives none. More than 5 requests for one address in an hour get the normal confirmation and send no email (FR-20, NFR-12). |
 ## States
 Loading: "Sending…". Error (server): "We couldn't send the link. Try again in a moment." Populated/confirmation as above (`role="status"`, focus to the message).
 ## A11y

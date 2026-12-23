@@ -2,7 +2,7 @@
 
 Vertical slices in the product-owner's backlog order (agile-delivery). Slice 0 = foundation (pack template, adaptation, branding, CI); slice 1 = walking skeleton. Architect, P7, 2026-12-21.
 
-**Inputs:** `docs/spec/backlog.md` (order, sizes, A1 re-estimate of 17.7 sessions), `docs/spec/04-user-stories.md` (40 stories, 188 ACs), `architecture.md` (§3 modules, §5 concurrency, §11 FR map, §14 open issues), `data-model.md` (migration plan), `api/openapi.yaml` (46 operations), ADR-001..007, `ux/navigation.md` and `ux/pages/SCR-01..17`, pack `stacks/angular-spring-postgres` (`stack.yaml`, template, `core/scripts/apply-pack.mjs`, `scripts/gate.sh`, `scripts/lib/traceability.mjs`, `ContractConformanceIT`), all read 2026-12-21.
+**Inputs:** `docs/spec/backlog.md` (order, sizes, A1 re-estimate of 17.7 sessions), `docs/spec/04-user-stories.md` (40 stories, 189 ACs), `architecture.md` (§3 modules, §5 concurrency, §11 FR map, §14 open issues), `data-model.md` (migration plan), `api/openapi.yaml` (46 operations), ADR-001..007, `ux/navigation.md` and `ux/pages/SCR-01..17`, pack `stacks/angular-spring-postgres` (`stack.yaml`, template, `core/scripts/apply-pack.mjs`, `scripts/gate.sh`, `scripts/lib/traceability.mjs`, `ContractConformanceIT`), all read 2026-12-21.
 
 **Direction-independent.** The client chooses art direction A, B or C at A2. No slice depends on the choice: every screen's structure, states, routes and tests come from the page specs. The direction only changes the token set and the art-directed CSS of SCR-01, SCR-02 and SCR-08, which slice 0 loads from `ux/tokens.md` for the chosen direction. The back office uses the same Material 3 mapping whatever the choice.
 
@@ -14,10 +14,10 @@ Vertical slices in the product-owner's backlog order (agile-delivery). Slice 0 =
 |---|---|---|---|---|---|---|---|
 | **0** Foundation | The pack runs as Studio Booking. Staff can be invited, sign in and out, reset passwords and be deactivated. Emails are caught by Mailpit. CI and gates are green | 6 (5 Must, 1 Should): US-01, 02, 03, 06, 04, 05 | 27 | 13 | 5 V + 1 R | Shells, SCR-04, 06, 07, 15, 17 | L, split 0a + 0b (1.42) |
 | **1** Walking skeleton (M3) | Staff create a class, and it shows on the public schedule and details page with seats left and the cancel-by time | 8 (6 Must, 2 Should): US-08, 09, 10, 11, 12, 07, 13, 14 | 36 | 8 | 1 V | SCR-01, 02 (info), 10, 11, 12 | L, split 1a + 1b (1.92) |
-| **2** Booking and cancellation | Customers sign up, confirm, sign in, book (never overbooked), see and cancel bookings. Staff see the roster and cancel for a customer | 10 (all Must): US-40, 15, 16, 17, 18, 19, 20, 21, 22, 23 | 42 | 10 | 1 V + R v1 | SCR-02 (booking), 03, 04 (customer), 05, 08, 10 (content), 13 (bookings) | L, split 2a + 2b + 2c (2.63) |
+| **2** Booking and cancellation | Customers sign up, confirm, sign in, book (never overbooked), see and cancel bookings. Staff see the roster and cancel for a customer | 10 (all Must): US-40, 15, 16, 17, 18, 19, 20, 21, 22, 23 | 43 | 10 | 1 V + R v1 | SCR-02 (booking), 03, 04 (customer), 05, 08, 10 (content), 13 (bookings) | L, split 2a + 2b + 2c (2.63) |
 | **3** Waitlist, class changes, attendance (M4) | Full classes have a fair waitlist with automatic promotion and a cut-off. Staff change capacity, cancel classes, see waitlists, mark attendance and book for customers | 9 (8 Must, 1 Should): US-26, 28, 27, 29, 30, 31, 32, 33, 24 | 56 | 9 | 3 V + R v2 | SCR-01/02/08 (waitlist), 11/12/13 (cancel, capacity, waitlist, attendance), 14 | L, split 3a + 3b + 3c (2.71) |
 | **4** Account and privacy | Customers correct, download and close their data. Retention runs daily (anonymise, warn, delete). Email and password change | 7 (5 Must, 2 Should): US-37, 36, 25, 38, 39, 34, 35 | 27 | 6 | 1 V | SCR-09, 16 | L, split 4a + 4b (1.38) |
-| **Total** | | **40** (34 Must, 6 Should) | **188** | **46** | **11 V + 3 R** (R__booking_invariants twice) | 17 | **10.06** |
+| **Total** | | **40** (34 Must, 6 Should) | **189** | **46** | **11 V + 3 R** (R__booking_invariants twice) | 17 | **10.06** |
 
 The estimates are the A1-approved work-package figures (backlog.md, WP4..WP7a). Splitting them into increments (§2) is ⚠️ judgement, weighted by story units plus each increment's foundation work. Release review, UAT and deploy-prep (WP8–WP10) follow slice 4 and are not slices. **The 10.06 sessions do not cover all of the per-increment review overhead of §2; §1.1 adds it.**
 
@@ -50,6 +50,8 @@ Per-increment figures are ⚠️ judgement (no calibrated factory data yet). σ 
 
 Against A1: +1.4 sessions (+8%) expected; the expected value stays inside A1's 15–20 range, but the top of the range rises from 20 to 22 and the worst case from 26 to 28. The price stays $0. Levers for the owner: drop the Should stories (about −1.3 sessions, backlog.md), which brings the expected total back to about 17.8. Running the loop once per slice instead of per increment would save most of WP-R, but increments would then be merged to `main` before any independent review, against the owner's per-feature review rule (§2 "Review loop"); it is **not recommended**.
 
+**Change proposal 1 (2026-12-22, with CR-1):** about +0.7 session (0.4 to 1.3; judgement ⚠️, change-proposal-1.md §6), so about 19.1 becomes about 19.8 expected sessions, inside the 16–22 accepted at A2. The table in §1 keeps the A1 figures. The work is placed in 1a-fix (§5), 1b, 2a, 3a, 3c, 4a and 4b, each under "Change proposal 1".
+
 ## 2. How the plan is run
 **Flow (agile-delivery):**
 - WIP 1, worked in the order of §1.
@@ -66,7 +68,7 @@ Against A1: +1.4 sessions (+8%) expected; the expected value stays inside A1's 1
 
 The slices stay the backlog's slices, milestones and product-owner review units. The order is the backlog order, with no re-ordering. The only dependency handling is the **carried ACs** below.
 
-**Carried ACs (unavoidable technical dependencies).** A story is built in exactly one slice. Twelve ACs have a "Then" clause that needs a capability from a later increment. Each such AC is tagged and tested where that capability lands, and is accepted at that slice's review:
+**Carried ACs (unavoidable technical dependencies).** A story is built in exactly one slice. Thirteen ACs need a capability from a later increment. Each such AC is tagged and tested where that capability lands, and is accepted at that slice's review:
 
 | AC | Story (built in) | Needs | Tagged and accepted in |
 |---|---|---|---|
@@ -74,6 +76,7 @@ The slices stay the backlog's slices, milestones and product-owner review units.
 | AC-02.5 (customer refused the class list, no roster data) | US-02 (0a) | `GET /staff/classes` | 1b |
 | AC-04.1 (past classes still show "Mira Chen") | US-04 (0b) | classes | 1a |
 | AC-04.3 (refused: teaches an upcoming class) | US-04 (0b) | classes (`TeachingSchedule`) | 1a |
+| AC-06.7 (a completed reset ends the sign-in lock; added by CR-1) | US-06 (0b) | the lock change of CR-1 and customer accounts | 2a |
 | AC-09.2 ("Full" **and an option to join the waitlist**) | US-09 (1a) | waitlist join | 3a |
 | AC-12.1 (edit with 5 bookings, **no email to the 5 customers**) | US-12 (1b) | real bookings and customers | 2b |
 | AC-14.2 (delete refused, **offered to cancel the class**) | US-14 (1b) | class cancellation | 3b |
@@ -272,6 +275,18 @@ node core/scripts/apply-pack.mjs /Users/harpreetsingh/workspaces/factory-apps/st
 - AC-04.1: a past class still shows the teacher's name (`MutableClock` moved past the start).
 - k6: the `perf/` scenario for schedule and details reads is added, and `perf/seed.sql` holds classes.
 
+### 1a-fix: change proposal 1 on what is already built (≈ 0.3 session)
+A short branch of its own between 1a and 1b, started only after CR-1, A1 and A2 are recorded. It is not a new increment: `increment` stays `1a`, so the gate scope is that of 1a, and it goes through the same review loop. No migration.
+
+| Item (change-proposal-1.md) | Code | Tests |
+|---|---|---|
+| D1 price and cut-off time on schedule rows | `ClassSummary` gains `priceUsd` and `promotionCutoff` (`ScheduleRow`, `ClassRepository.upcoming`, `ClassViews.summary`); client regenerated; SCR-01 shows the price. The waitlist line follows in 3a | `ClassScheduleIT` (price set, price absent, cut-off value; still 3 statements); `ContractConformanceIT`; schedule page specs (price, no price, Cancelled); visual baselines and axe states |
+| D4 sign-in while signed in | None: works as built | Remove the `NOT_REFUSED` exception from `AuthorizationNegativeIT`; a second sign-in gives a new session for the new person |
+| K2 503 `busy` on writes that wait for a locked row | One handler in `ApiExceptionHandler` for `PessimisticLockingFailureException`: `login`, `setPasswordWithLink`, `createClass`, `inviteStaff`, `changeStaffRole`, `deactivateStaff`. No rerun (ADR-001 §3) | `AccountLockingIT` and the same for `createClass`: 503, `busy`, `Retry-After`; a sign-in that ends in 503 counts as no failure. ⚠️ Confirms that a PostgreSQL lock timeout arrives as that type |
+| K11 page numbers that are too large | The check in `ClassController` moves to a shared place and also covers `listStaffAccounts` | The staff-list test comes first ⚠️ |
+| AC-08.7 apostrophe | "doesn’t" in the server message (`StudioTime`) | The message's tests; its exception in `ServerCopyTest` is removed |
+| AC-04.3 full name | The server message (`TeachesUpcomingClassesException`) still uses the first name; the dialog already uses the full name | `StaffAccountServiceTest`, `ClassScheduleIT` |
+
 ### 1b: class list, edit, legal pages, copy, delete (≈ 0.97 session)
 **Stories:** US-11, US-12, US-07, US-13 (Should), US-14 (Should).
 **ACs:** AC-11.1..11.4, AC-12.2..12.5, AC-07.1, 07.2, AC-13.1..13.3, AC-14.1, 14.3, plus the carried AC-02.1 and AC-02.5 (17). AC-12.1 is carried to 2b and AC-14.2 to 3b.
@@ -290,6 +305,9 @@ node core/scripts/apply-pack.mjs /Users/harpreetsingh/workspaces/factory-apps/st
 - AC-12.3 and AC-11.1: counter fixtures.
 - `ClassEditETagIT`: two concurrent edits → one 200, one 412.
 - AC-14.1: with `has_history = false`.
+**Change proposal 1:**
+- D3, dotted domains (CR-1): one shared constraint in `common/validation` with code `email`, used by `InviteStaffRequest`; the same check in the invite dialog. `FirstAdminInvitation` logs an error without the address and invites nobody. Tests: unit table of addresses, `StaffAccountControllerTest`, `FirstAdminInvitationIT`, dialog spec; sign-in with an existing undotted address still works.
+- K7: the refusal to deactivate a teacher links to `/office/classes` ("See classes"). Tests: dialog spec; the AC-04.3 E2E follows the link.
 
 **Demo D1 (M3), after 1b:** a staff member signs in, creates "Wheel throwing basics" (Tue 12 Jan 2027 18:30), and opens the public schedule and details page in the chosen direction. Show the DST refusal (14 Mar 2:30 AM), the cancel-by line, the class list, edit and copy, and the legal pages. Evidence: gate report and screenshots (desktop and mobile). Owner feedback goes to the backlog, not into slice 1.
 
@@ -297,9 +315,9 @@ node core/scripts/apply-pack.mjs /Users/harpreetsingh/workspaces/factory-apps/st
 **Goal:** a visitor signs up, confirms their email, signs in back to the class, and books a seat that can never be overbooked. They see the booking with its cancel-by time and can cancel up to 24 hours before. Staff see the roster and cancel for a customer who phones.
 **Dependencies:** slice 1. UX conflict C-1 (token in the fragment) settled. OI-5 confirmed by the ux-designer.
 
-### 2a: legal content, sign-up, confirmation, customer sign-in (≈ 0.85 session)
+### 2a: legal content, sign-up, confirmation, customer sign-in (≈ 0.85 session; about 1.0 with CR-1, so it may need a split)
 **Stories:** US-40, US-15, US-16, US-17.
-**ACs:** AC-40.1..40.4, AC-15.1..15.5, AC-16.1..16.4, AC-17.1..17.3 (16).
+**ACs:** AC-40.1..40.4, AC-15.1..15.5, AC-16.1..16.4, AC-17.1..17.3, plus AC-06.7 (17).
 **Endpoints (3):** `signUp`, `confirmEmail` (CONFIRM_EMAIL), `resendEmailConfirmation`. `login`, `checkLink` and `setPasswordWithLink` are reused.
 **Migrations:** none (customers use `accounts`).
 **Screens:**
@@ -318,6 +336,10 @@ node core/scripts/apply-pack.mjs /Users/harpreetsingh/workspaces/factory-apps/st
 - Open-redirect test for `return` (absolute and protocol-relative URLs are rejected).
 - Resend limit of 5 per hour per address (NFR-12).
 - AC-15.4: case-insensitive duplicate.
+**Change proposal 1:**
+- D2, a completed reset ends the sign-in lock (CR-1, FR-17, ADR-007): `PasswordLinks.setPassword` publishes `PasswordSetByLink`, and `auth` hears it after commit (`@TransactionalEventListener`), so a rolled-back change lifts nothing. The event's `toString` holds no address (NFR-16). `AbuseLimiter` gets a method that clears failures and block but keeps checks in progress. The lock message on SCR-04 offers the reset. Tests: `AbuseLimiterTest` (clears both, keeps checks in progress, five new failures lock again); `PasswordResetIT` for AC-06.7, plus: a refused reset or a request for a link lifts nothing, another address stays locked, the per-IP count stays; one E2E run from lock to sign-in.
+- D3: `signUp` uses the dotted-domain constraint of 1b.
+- K2: 503 `busy` also on `signUp`, `confirmEmail` and `resendEmailConfirmation`.
 
 ### 2b: book a seat, last seat to exactly one (≈ 0.90 session) **HR** (threat T-1, NFR-03, NFR-05)
 **Stories:** US-18, US-19.
@@ -329,7 +351,7 @@ node core/scripts/apply-pack.mjs /Users/harpreetsingh/workspaces/factory-apps/st
 **Backend:**
 - `booking` module (implements `ClassSeatHooks`; the no-op steps aside).
 - `ClassLocks.lockForSeatChange`; `TransactionRetry` (40P01, 55P03, 40001 → 503 `busy`).
-- ArchUnit rule: only `booking` locks seats.
+- ArchUnit rule: only `booking` and `classes` use the class lock (in place since 1a).
 - The conditional activity UPDATE on `accounts` (FR-30, FR-96) runs **before** the booking INSERT; 0 rows refuses without inserting (architecture §5, ADR-001 §2).
 - `ClassLocks.lockForSeatChange` returns the `ClassSeatSnapshot` from a `FOR UPDATE` projection query, and seat decisions use snapshot − `SeatLedger`, never the managed entity's counters (ADR-001 §7). `SeatLedgerTest` starts here.
 - Counter fixtures from slice 1 are replaced by real bookings (§2).
@@ -364,7 +386,7 @@ node core/scripts/apply-pack.mjs /Users/harpreetsingh/workspaces/factory-apps/st
 - AC-14.2 can now be set up with a real cancelled booking; its test still lands in 3b.
 **Exploratory charter:** "Explore cancelling around the 24-hour line and across the 14 Mar 2027 DST change, and change ids in URLs and bodies, to discover wrong deadlines or other people's data."
 
-**Slice 2 review:** the product-owner accepts US-40, 15, 16, 17, 18, 21, 22, 23, plus the carried AC-12.1 (completing US-12). US-19 and US-20 complete in slice 3.
+**Slice 2 review:** the product-owner accepts US-40, 15, 16, 17, 18, 21, 22, 23, plus the carried AC-12.1 (completing US-12) and AC-06.7 (added to US-06 by CR-1). US-19 and US-20 complete in slice 3.
 
 ## 7. Slice 3: waitlist, class changes and attendance (milestone M4)
 **Goal:** a full class has a fair waitlist. Freed seats go automatically to the first person waiting until 2 hours before the start, and the waitlist then closes with a message. Staff can raise or lower capacity safely, cancel a class (everyone is told), see the waitlist, mark attendance, and book or waitlist a customer who phones.
@@ -377,7 +399,7 @@ node core/scripts/apply-pack.mjs /Users/harpreetsingh/workspaces/factory-apps/st
 **Migrations:** `V…__create_waitlist_entries.sql` (+ `waitlist_queue_no_seq`), `V…__add_bookings_promoted_from_entry.sql` (additive), `R__booking_invariants.sql` v2 (waitlist triggers plus both "never booked and waiting" triggers).
 **Screens:**
 - SCR-02: join, "You're number n", leave; seats available → book instead; closed.
-- SCR-01: the waitlist entry point (AC-09.2).
+- SCR-01: the waitlist entry point (AC-09.2), with "Waitlist open until …" on Full rows from `promotionCutoff` (change proposal 1, D1).
 - SCR-08: waitlist items and positions; promoted bookings.
 - SCR-02 offer after "just filled up" (AC-19.2/19.3).
 **Emails:** SEAT_PROMOTED.
@@ -434,6 +456,7 @@ node core/scripts/apply-pack.mjs /Users/harpreetsingh/workspaces/factory-apps/st
 - Staff booking under the same lock (AC-24.4).
 - BOLA and role negatives (AC-24.6, 32.3, 33.6).
 - `MixedOperationsConcurrencyIT` gains staff booking and staff waitlist operations.
+**Change proposal 1:** K2: `markAttendance` answers 503 `busy` when the booking row stays locked.
 
 **Milestone M4 checkpoint (after 3c):** a slice review with evidence and screenshots. A full owner demo is optional; D2 follows slice 4.
 
@@ -460,6 +483,7 @@ node core/scripts/apply-pack.mjs /Users/harpreetsingh/workspaces/factory-apps/st
 - **`MixedOperationsConcurrencyIT` v3:** account closure added (architecture §10 NFR-04).
 - `ClosureLogReplayIT`: restore an older dump, replay, and the closed accounts are gone with no email sent.
 - The data export matches the privacy notice's data map (AC-36.1).
+**Change proposal 1:** K2: `updateMyProfile` answers 503 `busy` when the account row stays locked.
 **Exploratory charter:** "Explore closing accounts that hold bookings, waitlist places and past attendance, then look at rosters, exports and sign-up, to discover leftover personal data."
 
 ### 4b: retention daily run, email and password change (≈ 0.78 session)
@@ -484,6 +508,9 @@ node core/scripts/apply-pack.mjs /Users/harpreetsingh/workspaces/factory-apps/st
 - NFR-09: a missed 03:00 slot runs within 60 s of start-up.
 - AC-35.1: other sessions end, the current one continues (epoch re-issue).
 - AC-34.2: sign-in with the new email.
+**Change proposal 1:**
+- D3: `requestEmailChange` uses the dotted-domain constraint of 1b (CR-1).
+- K2: 503 `busy` also on `changePassword` and `requestEmailChange`.
 
 **Demo D2 (after slice 4, before P11):** the full journey, rehearsing the UAT script (NFR-20):
 1. A visitor books within 5 minutes.
@@ -494,7 +521,7 @@ node core/scripts/apply-pack.mjs /Users/harpreetsingh/workspaces/factory-apps/st
 6. The customer downloads and closes their account.
 7. The daily run on a moved clock (shown from an IT report, not live).
 
-Evidence: gate report, traceability matrix (166 of 166 Must ACs), screenshots and Mailpit captures.
+Evidence: gate report, traceability matrix (167 of 167 Must ACs), screenshots and Mailpit captures.
 
 **After slice 4 (not slices):**
 - G8 with the full 10× data set and k6 scenarios for every write. `perf/seed.sql` is grown in each increment that adds a table.
@@ -546,13 +573,13 @@ Evidence: gate report, traceability matrix (166 of 166 Must ACs), screenshots an
 | End of every slice | Product-owner slice review (accept or reject with AC references), including carried ACs | Gate report, `traceability.md`, screenshots |
 | **D1 after slice 1 (M3)** | Walking skeleton with the owner (§5) | Screenshots desktop and mobile, gate report |
 | M4 after slice 3 | Slice review; owner demo optional | Same |
-| **D2 after slice 4** | Full journey and UAT rehearsal with the owner (§8) | Gate report, traceability 166/166 Must, Mailpit captures |
+| **D2 after slice 4** | Full journey and UAT rehearsal with the owner (§8) | Gate report, traceability 167/167 Must, Mailpit captures |
 
 Exploratory QA sessions: 0a, 2b, 2c, 3a, 3b, 4a (the increments that carry the four high-rated threats S-1, T-1, I-1, E-1, plus jobs and erasure).
 
 ## 13. Completeness checks
 - **Stories:** 40 of 40 in exactly one slice (0: 6, 1: 8, 2: 10, 3: 9, 4: 7). All 34 Must stories are assigned; the 6 Shoulds sit in the backlog's slices.
-- **ACs:** 188 assigned (0a 15, 0b 12, 1a 19, 1b 17, 2a 16, 2b 11, 2c 15, 3a 24, 3b 14, 3c 18, 4a 11, 4b 16), of which 12 are carried (§2). Must ACs: 166.
+- **ACs:** 189 assigned (0a 15, 0b 12, 1a 19, 1b 17, 2a 17, 2b 11, 2c 15, 3a 24, 3b 14, 3c 18, 4a 11, 4b 16), of which 13 are carried (§2). Must ACs: 167.
 - **Endpoints:** 46 of 46 operations assigned (0a 10, 0b 3, 1a 4, 1b 4, 2a 3, 2b 2, 2c 5, 3a 3, 3b 1, 3c 5, 4a 4, 4b 2).
 - **Migrations:** every row of the data-model plan is assigned: 0a (template trgm, accounts, account_tokens, email_outbox, job_runs, `R__accounts_guards`), 1a (classes), 2b (bookings, `R__booking_invariants` v1), 3a (waitlist_entries, bookings promoted-from, `R__booking_invariants` v2), 3c (attendance_marks), 4a (account_closures).
   - ⚠️ data-model.md lists attendance marks under slice 3 without fixing its position; 3c is where US-33 lands.
