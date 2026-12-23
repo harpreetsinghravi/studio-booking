@@ -108,3 +108,11 @@ The page specs are frozen at A2; the build shows the wording below until they ar
 | OI-E1 | QA E-01, CR-1 | Chromium turns an accented domain into its `xn--` form inside the email field, so the invite dialog accepts `ana@bücher.example` there and sends the ASCII form; Firefox and WebKit refuse it. What is stored is ASCII, as the contract requires | **In 2a, before customer sign-up:** accept both forms everywhere or refuse the raw text in Chromium too, and test that an address typed in one browser signs in from another ⚠️ (untested). Then the criterion's wording |
 | OI-E2 | QA E-03 | In an email field, spaces typed before the address move the caret to the start in Chromium and WebKit (`  x@example.com` becomes `@example.comx`) | Fix in the email inputs (sign-in, forgot password, invite dialog each have their own) before customer sign-up (2a) |
 | OI-E3 | Design D1af-1 | On an empty schedule the "Times are New York time" note sits about 350 px below the message, because the kept height lies between them | With 1b: put the note directly under the message, keep the height below it, and show the note only once the answer is in. The E2E test "an empty schedule takes the loading rows' place" pins the present layout: replace it with a layout-shift measurement, don't delete it |
+
+## Defaults applied at the start of 1b (owner's standing instruction, for the next approval)
+
+| ID | Question | Default applied |
+|---|---|---|
+| OI-F1 | SCR-11's question (called OI-7 there): "Upcoming" and "Last 30 days" as two tabs? | Yes |
+| OI-F2 | Q-UX-3: a "Visit" page | Yes, in the SCR-10 layout, sample content from `docs/content/` |
+| OI-F3 | Q-UX-4: a "Booking rules" page | Yes, in the SCR-10 layout |
