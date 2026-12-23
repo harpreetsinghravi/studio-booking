@@ -52,6 +52,7 @@
 .address,
 .resent {
   overflow-wrap: anywhere;
+  hyphens: manual; // never a hyphen that is not part of the address
 }
 
 // Stays in the page while empty, so that what arrives in it is announced.

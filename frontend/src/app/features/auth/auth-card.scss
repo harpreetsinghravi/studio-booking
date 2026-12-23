@@ -48,3 +48,10 @@
   text-underline-offset: 3px;
   cursor: pointer;
 }
+
+// Narrow screens with large text (WCAG 1.4.4, 1.4.10): a long word breaks at a hyphen, not anywhere.
+@media (max-width: 360px) {
+  .card {
+    hyphens: auto;
+  }
+}
