@@ -109,4 +109,23 @@ class EmailRendererTest {
                 .contains("Ana &lt;b&gt;Ruiz&lt;/b&gt;")
                 .doesNotContain("<b>");
     }
+
+    @Test
+    @DisplayName("AC-15.1 the confirmation email carries the link, the 24-hour lifetime and the footer, and no name")
+    void should_renderConfirmEmail() {
+        var mail = renderer.render(
+                EmailTemplate.CONFIRM_EMAIL,
+                Map.of(
+                        "link", "https://studio.example/confirm-email#token=abc",
+                        "validHours", "24",
+                        "name", "Visit http://evil.example"));
+
+        assertThat(mail.subject()).startsWith("Confirm your email address for ");
+        assertThat(mail.text())
+                .contains("https://studio.example/confirm-email#token=abc", "24 hours", renderer.footerText())
+                .doesNotContain("evil");
+        assertThat(mail.html())
+                .contains("href=\"https://studio.example/confirm-email#token=abc\"", renderer.footerHtml())
+                .doesNotContain("evil");
+    }
 }

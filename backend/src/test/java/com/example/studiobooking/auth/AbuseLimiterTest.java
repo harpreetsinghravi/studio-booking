@@ -340,4 +340,15 @@ class AbuseLimiterTest {
         small.evictExpired();
         assertThat(small.trackedKeys()).isZero();
     }
+
+    @Test
+    @DisplayName("NFR-12 confirmation requests have their own five an hour, apart from reset requests")
+    void should_countConfirmationRequestsApart() {
+        for (int i = 0; i < 5; i++) {
+            assertThat(limiter.acquireConfirmationRequest("Eve@example.com")).isPresent();
+        }
+
+        assertThat(limiter.acquireConfirmationRequest("eve@example.com")).isEmpty();
+        assertThat(limiter.acquireResetRequest("eve@example.com")).isPresent();
+    }
 }

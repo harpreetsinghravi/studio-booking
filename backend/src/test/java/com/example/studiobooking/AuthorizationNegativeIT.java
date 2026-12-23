@@ -42,7 +42,8 @@ class AuthorizationNegativeIT {
     private static final Path CONTRACT = Path.of("..", "docs", "design", "api", "openapi.yaml");
     private static final String SECRET_TITLE = "Invitation-only raku firing";
     private static final String VISITOR = "VISITOR";
-    private static final List<String> ACTORS = List.of(VISITOR, "CUSTOMER", "TEACHER", "ADMIN");
+    private static final String UNCONFIRMED = "UNCONFIRMED_CUSTOMER";
+    private static final List<String> ACTORS = List.of(VISITOR, "CUSTOMER", UNCONFIRMED, "TEACHER", "ADMIN");
 
     private record Op(String id, String method, String path, Set<String> roles, String ownership) {}
 
@@ -102,8 +103,8 @@ class AuthorizationNegativeIT {
         var session = new ApiSession(client).fetchCsrf();
         if (!VISITOR.equals(actor)) {
             var email = TestAccounts.uniqueEmail(actor.toLowerCase(java.util.Locale.ROOT));
-            if ("CUSTOMER".equals(actor)) {
-                accounts.customer(email, "Ana Ruiz", true);
+            if ("CUSTOMER".equals(actor) || UNCONFIRMED.equals(actor)) {
+                accounts.customer(email, "Ana Ruiz", "CUSTOMER".equals(actor));
             } else {
                 accounts.active(email, "Mira Chen", Role.valueOf(actor));
             }
@@ -123,7 +124,7 @@ class AuthorizationNegativeIT {
                 continue;
             }
             for (var actor : ACTORS) {
-                if (!op.roles().contains(actor)) {
+                if (!op.roles().contains(UNCONFIRMED.equals(actor) ? "CUSTOMER" : actor)) {
                     tests.add(dynamicTest(op.id() + " refuses " + actor, () -> assertRefused(op, actor, staffId)));
                 }
             }
@@ -201,7 +202,9 @@ class AuthorizationNegativeIT {
                 Map.entry("listStaffClasses", this::everyStaffMemberSeesEveryClassAndNoNames),
                 Map.entry("getStaffClass", this::anotherTeachersClassCanBeRead),
                 Map.entry("updateClass", this::anotherTeachersClassCanBeEdited),
-                Map.entry("deleteClass", this::anotherTeachersClassCanBeDeleted));
+                Map.entry("deleteClass", this::anotherTeachersClassCanBeDeleted),
+                Map.entry("confirmEmail", this::anUnheldTokenConfirmsNothing),
+                Map.entry("resendEmailConfirmation", this::resendReachesOnlyTheCallersOwnAccount));
         var implemented = implemented();
         var tests = new ArrayList<DynamicTest>();
         for (var op : contract()) {
@@ -252,6 +255,40 @@ class AuthorizationNegativeIT {
 
         assertThat(answer.status()).isEqualTo(422);
         assertThat(answer.json().get("type").asString()).endsWith("/link-invalid");
+    }
+
+    private void anUnheldTokenConfirmsNothing() {
+        var email = TestAccounts.uniqueEmail("eve");
+        var id = accounts.customer(email, "Eve Novak", false);
+
+        var answer = signedIn(VISITOR).post("/api/v1/auth/email-confirmations", Map.of("token", "A".repeat(43)));
+
+        assertThat(answer.status()).isEqualTo(422);
+        assertThat(answer.json().get("type").asString()).endsWith("/link-invalid");
+        assertThat(accounts.statusOf(id)).isEqualTo("UNCONFIRMED");
+    }
+
+    private void resendReachesOnlyTheCallersOwnAccount() {
+        var other = TestAccounts.uniqueEmail("other");
+        accounts.customer(other, "Uma Lee", false);
+        var mine = TestAccounts.uniqueEmail("mine");
+        accounts.customer(mine, "Eve Novak", false);
+        var session = new ApiSession(client);
+        session.login(mine, TestAccounts.PASSWORD);
+
+        assertThat(session.exchange("POST", "/api/v1/auth/email-confirmations/resend?accountId=" + other, null)
+                        .status())
+                .isEqualTo(202);
+
+        assertThat(mailsTo(mine)).isEqualTo(1);
+        assertThat(mailsTo(other)).isZero();
+    }
+
+    private long mailsTo(String email) {
+        return tx.execute(status -> jdbc.sql("select count(*) from email_outbox where recipient_email = :email")
+                .param("email", email)
+                .query(Long.class)
+                .single());
     }
 
     private void customersAreNeverListed() {

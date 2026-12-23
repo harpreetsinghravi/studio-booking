@@ -210,6 +210,44 @@ class LogPiiIT {
     }
 
     @Test
+    @DisplayName("NFR-16 sign-up, confirmation, resend and customer sign-in log no name, email, phone or token")
+    void should_logNoPersonalDataInCustomerFlows() {
+        var email = TestAccounts.uniqueEmail("eve.novak");
+        var form = Map.of(
+                "name",
+                "Eve Novak",
+                "email",
+                email,
+                "password",
+                PASSWORD,
+                "phone",
+                "212 555 0188",
+                "adultConfirmed",
+                true);
+        var visitor = new ApiSession(client).fetchCsrf();
+        visitor.post("/api/v1/auth/sign-up", form);
+        visitor.post("/api/v1/auth/sign-up", form);
+        visitor.post(
+                "/api/v1/auth/sign-up",
+                Map.of("name", "Eve Novak", "email", "eve.novak@bad", "password", "short pass 212"));
+        var eve = new ApiSession(client);
+        eve.login(email, PASSWORD);
+        var first = outbox.latestToken(email);
+        eve.exchange("POST", "/api/v1/auth/email-confirmations/resend", null);
+        var second = outbox.latestToken(email);
+        visitor.post("/api/v1/auth/email-confirmations", Map.of("token", first));
+        visitor.post("/api/v1/auth/email-confirmations", Map.of("token", second));
+
+        var logged = everythingLogged();
+
+        for (var secret :
+                new String[] {email, "eve.novak", "Eve Novak", "212 555 0188", PASSWORD, "short pass 212", first, second
+                }) {
+            assertThat(logged).as("log text must not contain %s", secret).doesNotContain(secret);
+        }
+    }
+
+    @Test
     @DisplayName(
             "NFR-16 reset requests, a reset, a role change and a deactivation log no email, name, password or token")
     void should_logNoPersonalDataInResetAndStaffChanges() {
