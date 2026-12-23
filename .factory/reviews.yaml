@@ -963,3 +963,34 @@ slices:
       - security
       - design
       - a11y
+  - slice: 1a-fix
+    author: "a3db949447ea2cf47,aa11d409c6fb5d5d9"
+    round: 1
+    started: "2026-12-23T16:11:38Z"
+    closed: null
+    skipped_kinds: []
+    findings:
+      - id: F-1
+        round: 1
+        reviewer: security
+        severity: minor
+        summary: "R-1 An address of about 8 kB overflows the regex stack: 500 instead of 400"
+        where: "NewEmail.java:22"
+        status: closed
+        fixer: orchestrator
+        verified_by: a84131ce9fc7b4f26
+        at: "2026-12-23T16:14:44Z"
+        fixed_at: "2026-12-23T16:17:50Z"
+        verified_at: "2026-12-23T16:18:47Z"
+      - id: F-2
+        round: 1
+        reviewer: code
+        severity: minor
+        summary: R-2 Sign-in read-back tests claim a lost answer but only use 503
+        where: "auth-store.spec.ts:80"
+        status: closed
+        fixer: orchestrator
+        verified_by: a84131ce9fc7b4f26
+        at: "2026-12-23T16:14:44Z"
+        fixed_at: "2026-12-23T16:17:50Z"
+        verified_at: "2026-12-23T16:18:47Z"
