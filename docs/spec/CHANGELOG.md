@@ -1,5 +1,37 @@
 # Changes to the approved specification
 
+## CR-2, 2026-12-23 (awaiting approval; CR-1 before it)
+Reasons and options: `docs/design/change-proposal-2.md`. Change request: `docs/client/changes/CR-2.md`.
+
+| Id | Change | Built in |
+|---|---|---|
+| FR-09 | Sign-up takes no password; an Unconfirmed account never holds a password or a session | 2a |
+| FR-11 | Only the address of an Active customer or of staff is refused; an Unconfirmed address signs up again, and its details and link are replaced | 2a |
+| FR-12, RULE-19 | Setting a password through the link makes the account Active; opening the link changes nothing. From exactly 24 hours the link has expired | 2a |
+| FR-14, FR-20 | A new sign-up link also comes from signing up again and from a password reset request | 2a |
+| FR-15 | Only Active customers and Active staff can sign in | 2a |
+| FR-17 | A password set through a sign-up link also ends the 15-minute refusal | 2a |
+| FR-21, FR-25 | Setting or changing a password cancels a pending email change | 4b |
+| FR-22 | Now tested with US-16 instead of US-15 (the rule is the same) | 2a |
+| FR-30 | Someone who hasn't finished signing up is asked to sign in and told how to get the link; there is no refusal for a signed-in Unconfirmed customer any more | 2a (sign-in page), 2b, 3a |
+| FR-89, RULE-17, ASSUMPTION-20 | The 7 days count from the latest sign-up | 4b |
+| NFR-12, ASSUMPTION-30 | Confirmation emails: 5 per mailbox per hour, sign-ups included; the part from "+" to "@" is ignored for counting | 2a |
+| NFR-18 | The screen reader check is named as it is done: NVDA run by a tool, with its limits | as built |
+| Permissions | "Confirm email / resend link" becomes two rows: choose the first password by link, ask for a new link with an old one | 2a |
+| ASSUMPTION-03 | Name and email at sign-up; the password through the emailed link | 2a |
+| ASSUMPTION-19 | Names confirmed customer accounts and staff accounts | 2a |
+| AC-15.1, AC-15.3 | No password in the sign-up examples | 2a |
+| AC-15.4 | Ana's account is Active | 2a |
+| AC-15.6 | New: signing up again with an unconfirmed address | 2a |
+| AC-16.1 to AC-16.4 | A password is chosen through the link; the messages follow | 2a |
+| AC-16.5 | New: a stranger's sign-up gives no access, also when a mail scanner opens the link | 2a |
+| AC-16.6 | New: a password reset request sends a new sign-up link | 2a |
+| AC-18.3, AC-26.7 | Asked to sign in, with the way to a new link; no booking or waitlist place | 2b, 3a |
+| AC-39.4 | Eve "last signed up", because the 7 days count from the latest sign-up | 4b |
+| AC-40.2 | While automatic deletion is off, the privacy notice says so | as built |
+| SCR-05, SCR-07 | SCR-05 is for a new email address only; sign-up links open SCR-07 | 2a, 4b |
+| SCR-10 | "Visit" and "Booking rules" use its layout | as built |
+
 ## CR-1, 2026-12-23 (awaiting approval; A1 of 2026-12-21 before it)
 Reasons and options: `docs/design/change-proposal-1.md`. Change request: `docs/client/changes/CR-1.md`.
 

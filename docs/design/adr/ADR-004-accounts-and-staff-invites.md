@@ -9,7 +9,7 @@
 - This app needs:
   - one email per account across customers and staff (FR-11, FR-76);
   - roles CUSTOMER, TEACHER and ADMIN, one per person;
-  - customers who sign themselves up and confirm their email (Unconfirmed → Active);
+  - customers who sign themselves up and choose a password through the emailed link (Unconfirmed → Active; changed by CR-2);
   - staff who are invited with a 72-hour set-password link, never an admin-set password (FR-74);
   - a first admin invited from configuration on each start while no Active admin exists (FR-73);
   - permanent deactivation that erases email and password (FR-77);
@@ -27,15 +27,17 @@
 3. **Link tokens** (`account_tokens`) for the purposes `CONFIRM_EMAIL` (24 h), `RESET_PASSWORD` (60 min), `SET_PASSWORD` (72 h) and `CHANGE_EMAIL` (24 h, Should):
    - 32 random bytes from `SecureRandom`, sent base64url in the **URL fragment** (`/set-password#token=…`), so the token never reaches a server log or a `Referer`. Only the SHA-256 hash is stored.
    - Single-use (`consumed_at`). Issuing a new token sets `superseded_at` on that account's open tokens of the same purpose. Confirming `CHANGE_EMAIL` also supersedes the account's open `RESET_PASSWORD` links, so a link in the old mailbox can no longer set the password or end a sign-in lock on the new address (change proposal 1; built in 4b).
-   - `POST /auth/link-checks` tells the SPA whether a link is valid, expired, used or superseded before the form is shown (AC-01.3, AC-06.4, AC-06.5, AC-16.2..16.4).
+   - Setting a password by link and changing it while signed in both supersede the account's open `CHANGE_EMAIL` links, so a change that a stranger started can't be confirmed afterwards (change proposal 2; built in 4b).
+   - `POST /auth/link-checks` tells the SPA whether a link is valid, expired, used or superseded before the form is shown (AC-01.3, AC-06.4, AC-06.5, AC-16.2..16.4). It changes nothing.
 4. **First admin (FR-73)** replaces the template's `BootstrapAdmin`. `APP_ADMIN_EMAIL` only; the password variable is removed. On `ApplicationReadyEvent`, if no Active admin exists: create an Invited ADMIN for that email, or reuse it if it exists as Invited, then issue a fresh SET_PASSWORD link. If the email belongs to a customer or an Active or Deactivated staff account, log an error with no PII and do nothing, because that is an operator mistake and must not escalate an account. E2E and k6 get their admin by reading the set-password email from Mailpit's API (ADR-005), so no password is ever held in the environment.
 5. **Per-request account check (session epoch).** The principal stores `accountId`, `sessionEpoch` and `authenticatedAt`. An `AccountSessionFilter` after the security context filter loads the account by id on every authenticated request (one primary-key lookup) and logs out with 401 `session-ended` if:
-   - the account is gone, deactivated or Invited;
+   - the account is gone or not Active (CR-2: an Unconfirmed customer holds no session either);
    - `accounts.session_epoch` ≠ the principal's epoch;
    - `now − authenticatedAt > 12 h` (NFR-11 absolute limit).
    Otherwise it **rebuilds the authorities from the current role** (FR-79 "from the next request"). Ending all sessions is `session_epoch = session_epoch + 1`. For a password change (FR-25) the current session is re-issued with the new epoch, so only the *other* sessions end. The idle timeout is `server.servlet.session.timeout: 60m`.
 6. **Authorities:** CUSTOMER → `ROLE_CUSTOMER`; TEACHER → `ROLE_TEACHER`, `ROLE_STAFF`; ADMIN → `ROLE_ADMIN`, `ROLE_STAFF`. URL rules: `/api/v1/me/**` CUSTOMER, `/api/v1/staff/**` STAFF, `/api/v1/admin/**` ADMIN. Service methods repeat the rule with `@PreAuthorize`, and `/me` queries are always scoped to the principal (FR-35).
-7. **Sign-in eligibility (FR-15):** Active or Unconfirmed customers and Active staff. All other cases, unknown emails included, give the same `invalid-credentials` answer after a dummy hash comparison (template behaviour). Lockout and IP limits are covered by ADR-007.
+7. **Sign-in eligibility (FR-15):** Active customers and Active staff. All other cases, unknown emails included, give the same `invalid-credentials` answer after a dummy hash comparison (template behaviour). Lockout and IP limits are covered by ADR-007.
+8. **No credential before the mailbox is proven (CR-2).** An Unconfirmed account has no password hash; a CHECK enforces it. The `CONFIRM_EMAIL` link opens the set-password form, and `password-sets` stores the hash and activates the account in one transaction. No emailed link takes effect on page load, because mail scanners may open it. A new sign-up for an Unconfirmed address replaces its details and link under the account row lock. Rejected: keeping the password from sign-up and asking for it again on the confirm page (still stores a stranger's password, and the owner needs this flow anyway); a "Confirm" button alone (people press it); a "this wasn't me" link (depends on the person reading it). Source: OWASP Email Validation and Verification Cheat Sheet, "Prevent Account Pre-Hijacking".
 
 ## Consequences
 - Positive: cross-type email uniqueness, role/status validity and "staff never becomes customer" are database facts. Deactivation, closure, reset and role changes take effect on the very next request, with no session registry.

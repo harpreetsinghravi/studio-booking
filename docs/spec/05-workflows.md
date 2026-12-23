@@ -109,8 +109,9 @@ stateDiagram-v2
 ```mermaid
 stateDiagram-v2
     [*] --> Unconfirmed: visitor signs up (FR-09)
-    Unconfirmed --> Active: email link used within 24 h (FR-12)
-    Unconfirmed --> Deleted: 7 days after sign-up (FR-89)
+    Unconfirmed --> Unconfirmed: same address signs up again, details and link replaced (FR-11)
+    Unconfirmed --> Active: password chosen through the email link within 24 h (FR-12)
+    Unconfirmed --> Deleted: 7 days after the latest sign-up (FR-89)
     Active --> Warned: 23 months since last activity (FR-87)
     Warned --> Active: activity, i.e. sign-in or a booking created for the account (FR-96)
     Warned --> Closed: 30 days after warning (FR-88)
@@ -122,9 +123,9 @@ stateDiagram-v2
 
 | Transition | Who | Preconditions | Side effects |
 |---|---|---|---|
-| → Unconfirmed | Visitor | Field rules; email unused; 18+ confirmed | Confirmation email (24 h link) |
-| Unconfirmed → Active | Link holder | Link unused, not superseded, ≤ 24 h old | Can book and join waitlists |
-| Unconfirmed → Deleted | System (daily) | 7 days since sign-up | Record removed |
+| → Unconfirmed | Visitor | Field rules; email unused or itself Unconfirmed (then replaced, FR-11); 18+ confirmed | Email with a 24 h link to choose a password; earlier links superseded |
+| Unconfirmed → Active | Link holder | Link unused, not superseded, < 24 h old; password rules | Can sign in, book and join waitlists |
+| Unconfirmed → Deleted | System (daily) | 7 days since the latest sign-up | Record removed |
 | Active → Warned | System (daily) | 23 calendar months since the last activity | Warning email with the deletion date (warning + 30 days) |
 | Warned → Active | Customer (signs in or books), Teacher/Admin (books for the customer), System (promotes the customer's Waiting entry) | Activity before the deletion date | Deletion date cleared; bookings kept (FR-96) |
 | Warned → Closed | System (daily) | 30 days since warning, no activity | As account closure, without the password step; account-closed email (FR-85) |
