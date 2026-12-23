@@ -1,5 +1,6 @@
 package com.example.studiobooking.classes;
 
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
@@ -14,4 +15,5 @@ record ScheduleRow(
         int capacity,
         int confirmedCount,
         ClassStatus status,
-        @Nullable Instant waitlistClosedAt) {}
+        @Nullable Instant waitlistClosedAt,
+        @Nullable BigDecimal priceUsd) {}
