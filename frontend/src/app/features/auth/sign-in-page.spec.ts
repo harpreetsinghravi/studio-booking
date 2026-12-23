@@ -118,38 +118,49 @@ describe('SignInPage', () => {
     expect(navigate).not.toHaveBeenCalled();
   });
 
-  it('shows when sign-in can be tried again, in studio time, and holds the button (AC-02.3)', async () => {
-    auth.signIn.mockRejectedValue(new ApiError(423, problem(423, { retryAt: '2027-01-12T14:19:00Z' })));
+  const locked = (retryAt?: string) => new ApiError(423, problem(423, retryAt ? { retryAt } : {}));
+  const lockedUntil = (time: string) =>
+    `Too many failed attempts. Try again after ${time}, or reset your password to sign in sooner.`;
+  const summaryLine = () => element.querySelector('app-error-summary li')?.textContent?.replace(/\s+/g, ' ').trim();
+
+  it('shows when sign-in can be tried again, in studio time, and offers the reset (AC-02.3)', async () => {
+    auth.signIn.mockRejectedValue(locked('2027-01-12T14:19:00Z'));
     await fill('mira@example.com', 'the right password!!');
     await submit();
-    expect(summaryText()).toContain('Too many failed attempts. Try again after 9:19 AM EST.');
-    // The lock ended long ago in wall-clock terms, so only the same-address rule can be checked offline:
-    expect(auth.signIn).toHaveBeenCalledTimes(1);
+    expect(summaryLine()).toBe(lockedUntil('9:19 AM EST'));
+    const reset = element.querySelector<HTMLAnchorElement>('app-error-summary li a');
+    expect(reset?.textContent).toBe('reset your password');
+    expect(reset?.getAttribute('href')).toBe('/forgot-password');
+    expect(reset?.getAttribute('target')).toBeNull();
   });
 
-  /** Disabled to the user, still focusable (A-03): aria-disabled, not the disabled attribute. */
-  const isDisabled = () => submitButton()?.getAttribute('aria-disabled') === 'true';
-
-  it('keeps submit disabled for the locked address until the lock ends, and lifts it for another address', async () => {
-    const retryAt = new Date(Date.now() + 600).toISOString();
-    auth.signIn.mockRejectedValue(new ApiError(423, problem(423, { retryAt })));
-    await fill('Mira@example.com', 'the right password!!');
+  it('keeps submit enabled during a lock: the server decides, and a refusal shows the current time', async () => {
+    auth.signIn
+      .mockRejectedValueOnce(locked('2027-01-12T14:19:00Z'))
+      .mockRejectedValueOnce(locked('2027-01-12T14:34:00Z'))
+      .mockResolvedValueOnce(undefined);
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+    await fill('mira@example.com', 'the right password!!');
     await submit();
-    expect(isDisabled()).toBe(true);
-    submitButton()?.click(); // focusable, but a press sends nothing
-    expect(auth.signIn).toHaveBeenCalledTimes(1);
+    expect(submitButton()?.getAttribute('aria-disabled')).not.toBe('true');
+    expect(submitButton()?.disabled).toBe(false);
 
-    const [emailInput] = await loader.getAllHarnesses(MatInputHarness);
-    await emailInput.setValue('olu@example.com');
-    await fixture.whenStable();
-    expect(isDisabled()).toBe(false);
+    await submit();
+    expect(summaryLine()).toBe(lockedUntil('9:34 AM EST'));
 
-    await emailInput.setValue(' mira@example.com ');
-    await fixture.whenStable();
-    expect(isDisabled()).toBe(true);
+    // The lock was ended meanwhile (a reset in another tab): the same form signs in.
+    await submit();
+    expect(auth.signIn).toHaveBeenCalledTimes(3);
+    expect(navigate).toHaveBeenCalledWith('/office');
+  });
 
-    // The timer lifts the lock at retryAt without any countdown.
-    await vi.waitFor(() => expect(isDisabled()).toBe(false), { timeout: 3000 });
+  it('still offers the reset when the server names no time', async () => {
+    auth.signIn.mockRejectedValue(locked());
+    await fill('mira@example.com', 'the right password!!');
+    await submit();
+    expect(summaryLine()).toBe(
+      'Too many failed attempts. Try again in 15 minutes, or reset your password to sign in sooner.',
+    );
   });
 
   it('says so when the connection is rate limited', async () => {
@@ -202,19 +213,6 @@ describe('SignInPage', () => {
 
     it('while the sign-in is being sent', async () => {
       auth.signIn.mockReturnValue(new Promise(() => undefined));
-      await fill('owner@example.com', 'a long enough passphrase');
-      await submit();
-      expect(submitButton()?.getAttribute('aria-disabled')).toBe('true');
-
-      const password = await pressEnterInPassword();
-
-      expect(document.activeElement).toBe(password);
-      expect(auth.signIn).toHaveBeenCalledTimes(1);
-    });
-
-    it('while the address is locked', async () => {
-      const retryAt = new Date(Date.now() + 60_000).toISOString();
-      auth.signIn.mockRejectedValue(new ApiError(423, problem(423, { retryAt })));
       await fill('owner@example.com', 'a long enough passphrase');
       await submit();
       expect(submitButton()?.getAttribute('aria-disabled')).toBe('true');

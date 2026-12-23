@@ -81,10 +81,19 @@ test.describe('US-02 sign in and out', () => {
 
         // The browser runs in UTC (playwright.config.ts); the time shown is the studio's (EST or EDT).
         await expect(page.getByRole('alert')).toContainText(
-          /Too many failed attempts\. Try again after \d{1,2}:\d{2} (AM|PM) E[SD]T\./,
+          /Too many failed attempts\. Try again after \d{1,2}:\d{2} (AM|PM) E[SD]T, or reset your password to sign in sooner\./,
         );
-        await expect(page.getByRole('button', { name: 'Sign in', exact: true })).toBeDisabled();
+        // The server decides: the lock may have been ended meanwhile, so the button stays usable.
+        const submit = page.getByRole('button', { name: 'Sign in', exact: true });
+        await expect(submit).toBeEnabled();
         await expectAccessible();
+        const again = page.waitForResponse('**/api/v1/auth/login');
+        await submit.click();
+        expect((await again).status()).toBe(423);
+        await expect(page.getByRole('alert')).toBeFocused();
+
+        await page.getByRole('link', { name: 'reset your password' }).click();
+        await expect(page.getByRole('heading', { level: 1, name: 'Reset your password' })).toBeFocused();
       },
     );
   });

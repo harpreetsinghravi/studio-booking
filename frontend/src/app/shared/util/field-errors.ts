@@ -14,9 +14,14 @@ export interface ErrorSummaryItem {
   /** id of the input to focus, or undefined for form-level errors. */
   readonly targetId?: string;
   readonly message: string;
-  /** A link that belongs to the message, set right after it, and `after` closes the sentence. A new tab. */
-  readonly link?: { readonly href: string; readonly text: string; readonly after?: string };
+  /** A link that belongs to the message, set right after it; `after` closes the sentence. */
+  readonly link?: ErrorSummaryLink;
 }
+
+/** `href` opens in a new tab, so that the form is left as it is; `route` is a page of this app, in the same tab. */
+export type ErrorSummaryLink = { readonly text: string; readonly after?: string } & (
+  { readonly href: string; readonly route?: never } | { readonly route: string; readonly href?: never }
+);
 
 /**
  * Error display timing (ux-expertise forms-and-errors §2, NN/g + Baymard):
