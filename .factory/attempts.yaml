@@ -162,3 +162,9 @@ attempts:
     gate: browsers
     result: pass
     agent: orchestrator
+  - at: "2026-12-23T18:02:10Z"
+    phase: building
+    slice: 1b
+    gate: slice
+    result: fail
+    agent: orchestrator
