@@ -1,3 +1,5 @@
+import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { LiveAnnouncer } from '@angular/cdk/a11y';
 import { HarnessLoader } from '@angular/cdk/testing';
 import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
@@ -24,7 +26,7 @@ describe('SignInPage', () => {
   let loader: HarnessLoader;
   let element: HTMLElement;
   let fixture: ReturnType<typeof TestBed.createComponent<SignInPage>>;
-  const auth = { signIn: vi.fn(), homeUrl: signal('/office') };
+  const auth = { signIn: vi.fn(), homeUrl: signal('/office'), isStaff: signal(true) };
 
   beforeEach(async () => {
     vi.clearAllMocks();
@@ -32,6 +34,8 @@ describe('SignInPage', () => {
       imports: [SignInPage],
       providers: [
         provideRouter([]),
+        provideHttpClient(),
+        provideHttpClientTesting(),
         provideAppInitializer(focusClickedControls),
         { provide: AuthStore, useValue: auth },
         { provide: StudioStore, useValue: { name: signal('Fig Street Pottery') } },
@@ -99,9 +103,7 @@ describe('SignInPage', () => {
     await emailInput.setValue('not-an-email');
     await emailInput.blur();
     const [emailField] = await loader.getAllHarnesses(MatFormFieldHarness);
-    expect(await emailField.getTextErrors()).toEqual([
-      'Error: Enter an email address in the correct format, like name@example.com',
-    ]);
+    expect(await emailField.getTextErrors()).toEqual(['Error: Enter an email address like name@example.com']);
   });
 
   it('signs in and goes to the safe return path', async () => {

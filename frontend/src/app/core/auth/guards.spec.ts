@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { ActivatedRouteSnapshot, Router, RouterStateSnapshot, UrlTree, provideRouter } from '@angular/router';
 import { AuthStore } from './auth-store';
-import { authGuard, guestGuard, roleGuard, safeReturnUrl, staffGuard } from './guards';
+import { authGuard, customerGuard, guestGuard, roleGuard, safeReturnUrl, staffGuard } from './guards';
 
 describe('safeReturnUrl', () => {
   it.each([
@@ -17,6 +17,20 @@ describe('safeReturnUrl', () => {
   ])('maps %s to %s', (input, expected) => {
     expect(safeReturnUrl(input)).toBe(expected);
   });
+
+  // The open-redirect cases of US-17: only a path of this app comes back.
+  it.each([
+    'https://evil.example/',
+    'javascript:alert(1)',
+    '//evil.example/classes/1',
+    '/\\evil.example',
+    '/\t/evil.example',
+    '/\n/evil.example',
+    'classes/1',
+    '/sign-up',
+    '/confirm-email#token=x',
+    '/signed-out',
+  ])('refuses %j as a return path', (value) => expect(safeReturnUrl(value, '/home')).toBe('/home'));
 
   it('uses the given fallback', () => {
     expect(safeReturnUrl('//x', '/office')).toBe('/office');
@@ -51,6 +65,15 @@ describe('guards', () => {
   it('refuses a customer the back office with the 403 page (AC-02.5)', () => {
     auth.isAuthenticated = () => true;
     expect(url(run(() => staffGuard({} as ActivatedRouteSnapshot, {} as RouterStateSnapshot)))).toBe('/forbidden');
+  });
+
+  it('has no customer area for staff', () => {
+    expect(run(() => customerGuard({} as ActivatedRouteSnapshot, {} as RouterStateSnapshot))).toBe(true);
+    auth.isStaff = () => true;
+    auth.homeUrl = () => '/office/classes';
+    expect(url(run(() => customerGuard({} as ActivatedRouteSnapshot, {} as RouterStateSnapshot)))).toBe(
+      '/office/classes',
+    );
   });
 
   it('lets staff into the back office', () => {

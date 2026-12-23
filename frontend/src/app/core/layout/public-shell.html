@@ -36,10 +36,19 @@
           @if (auth.isStaff()) {
             <li><a class="nav-link" routerLink="/office/classes">Back to classes</a></li>
           }
+          @if (auth.isCustomer()) {
+            <li>
+              <a class="nav-link" routerLink="/my/bookings" routerLinkActive ariaCurrentWhenActive="page"
+                >My bookings</a
+              >
+            </li>
+          }
           <li class="last">
-            @if (auth.isAuthenticated()) {
+            @if (auth.isCustomer()) {
+              <app-account-menu [name]="auth.user()?.name ?? ''" (signOut)="signOut()" />
+            } @else if (auth.isAuthenticated()) {
               <button type="button" class="quiet-button" (click)="signOut()">Sign out</button>
-            } @else {
+            } @else if (!onSignUp()) {
               <a class="quiet-button" routerLink="/sign-in" routerLinkActive="current" ariaCurrentWhenActive="page"
                 >Sign in</a
               >
@@ -50,6 +59,10 @@
     }
   </div>
 </header>
+
+@if (!onConfirmEmail() && !state.plainHeader()) {
+  <app-confirm-banner />
+}
 
 <main id="main" class="main" tabindex="-1">
   <router-outlet />

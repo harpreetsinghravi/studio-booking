@@ -31,10 +31,20 @@ export type { ErrorSummaryItem };
             {{ item.message }}
           }
           @if (item.link; as link) {
+            &ngsp;
             @if (link.route) {
-              <a class="inline" [routerLink]="link.route">{{ link.text }}</a>{{ link.after }}
+              <a class="inline" [routerLink]="link.route" [queryParams]="link.query ?? null">{{ link.text }}</a>{{
+                link.after
+              }}
             } @else {
               <a class="inline" [href]="link.href" target="_blank" rel="noopener">{{ link.text }}</a>{{ link.after }}
+            }
+          }
+          @if (item.more; as more) {
+            @if (more.route) {
+              <a class="inline" [routerLink]="more.route" [queryParams]="more.query ?? null">{{ more.text }}</a>{{
+                more.after
+              }}
             }
           }
         </li>

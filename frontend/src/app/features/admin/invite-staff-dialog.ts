@@ -1,5 +1,5 @@
 import { Component, DestroyRef, Injector, afterNextRender, computed, inject, signal, viewChild } from '@angular/core';
-import { FormField, email, form, maxLength, required, validate } from '@angular/forms/signals';
+import { FormField, form, required, validate } from '@angular/forms/signals';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
@@ -12,14 +12,14 @@ import { ApiError } from '../../core/http/api-error';
 import { UnconfirmedChange } from '../../core/http/outcome';
 import { Notifier } from '../../core/notifications/notifier';
 import { ErrorSummary } from '../../shared/ui/error-summary/error-summary';
+import { EmailInput } from '../../shared/ui/email-input/email-input';
 import { Field } from '../../shared/ui/field/field';
+import { EMAIL_FORMAT, emailAddress } from '../../shared/util/email-rules';
 import { FieldErrors } from '../../shared/util/field-errors';
 import { injectFormSubmit } from '../../shared/util/form-submit';
-import { NEW_EMAIL } from '../../shared/util/new-email';
 import { textLength } from '../../shared/util/text-length';
 import { StaffStore } from './staff-store';
 
-const EMAIL_FORMAT = 'Enter an email address like name@example.com';
 const EMAIL_IN_USE = 'This email address is already in use';
 
 /**
@@ -38,6 +38,7 @@ const EMAIL_IN_USE = 'This email address is already in use';
     MatProgressBarModule,
     ErrorSummary,
     Field,
+    EmailInput,
   ],
   templateUrl: './invite-staff-dialog.html',
   styleUrl: './role-field.scss',
@@ -62,13 +63,7 @@ export class InviteStaffDialog {
     validate(path.name, ({ value }) =>
       textLength(value()) > 100 ? { kind: 'max-length', message: 'Use 100 characters or fewer' } : null,
     );
-    required(path.email, { message: EMAIL_FORMAT });
-    email(path.email, { message: EMAIL_FORMAT });
-    validate(path.email, ({ value }) => {
-      const address = value().trim();
-      return address && !NEW_EMAIL.test(address) ? { kind: 'email', message: EMAIL_FORMAT } : null;
-    });
-    maxLength(path.email, 254, { message: 'Use 254 characters or fewer' });
+    emailAddress(path.email, 'store', EMAIL_FORMAT);
   });
 
   protected readonly submitAttempted = signal(false);

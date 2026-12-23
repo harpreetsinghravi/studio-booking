@@ -1,0 +1,37 @@
+.banner {
+  border-block: 1px solid var(--c-line);
+  border-inline-start: 6px solid var(--c-focus);
+  background: var(--c-surface);
+}
+
+.wrap {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+  width: 100%;
+  max-width: var(--page-max);
+  margin: 0 auto;
+  padding: var(--space-3) var(--space-5);
+  box-sizing: border-box;
+}
+
+.text,
+.result {
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: break-word;
+}
+
+.result {
+  flex-basis: 100%;
+  overflow-wrap: anywhere;
+  &:empty {
+    // Stays in the page, so that what arrives in it is announced.
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}

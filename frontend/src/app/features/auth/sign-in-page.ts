@@ -9,7 +9,7 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
-import { FormField, email, form, required } from '@angular/forms/signals';
+import { FormField, form, required } from '@angular/forms/signals';
 import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
@@ -21,10 +21,13 @@ import { safeReturnUrl } from '../../core/auth/guards';
 import { ApiError } from '../../core/http/api-error';
 import { StudioStore } from '../../core/studio/studio-store';
 import { ErrorSummary } from '../../shared/ui/error-summary/error-summary';
+import { EmailInput } from '../../shared/ui/email-input/email-input';
 import { Field } from '../../shared/ui/field/field';
+import { emailAddress } from '../../shared/util/email-rules';
 import { type ErrorSummaryItem, FieldErrors } from '../../shared/util/field-errors';
 import { injectFormSubmit } from '../../shared/util/form-submit';
 import { formatStudioDate } from '../../shared/util/studio-date';
+import { ReturnClassStore } from './return-class-store';
 
 /** Wording of the problem types the form shows itself (AC-02.2, AC-02.3, SCR-04). */
 export const SIGN_IN_MESSAGES = {
@@ -53,7 +56,9 @@ const SHORT_WAIT_SECONDS = 5;
     MatProgressBarModule,
     ErrorSummary,
     Field,
+    EmailInput,
   ],
+  providers: [ReturnClassStore],
   templateUrl: './sign-in-page.html',
   styleUrls: ['./auth-card.scss', './sign-in-page.scss'],
 })
@@ -68,11 +73,16 @@ export class SignInPage {
   /** Same-site path to return to after signing in (`?return=`, withComponentInputBinding). */
   readonly return = input<string>();
 
+  readonly #returnPath = computed(() => safeReturnUrl(this.return(), '') || undefined);
+  readonly #class = inject(ReturnClassStore).read(this.#returnPath);
+  protected readonly returnQuery = computed((): Record<string, string> => {
+    const path = this.#returnPath();
+    return path ? { return: path } : {};
+  });
   protected readonly studioName = this.#studio.name;
   protected readonly model = signal({ email: '', password: '' });
   protected readonly signInForm = form(this.model, (path) => {
-    required(path.email, { message: 'Enter your email address' });
-    email(path.email, { message: 'Enter an email address in the correct format, like name@example.com' });
+    emailAddress(path.email, 'lookup', 'Enter your email address');
     required(path.password, { message: 'Enter your password' });
   });
 
@@ -98,7 +108,12 @@ export class SignInPage {
   });
   private readonly summary = viewChild(ErrorSummary);
 
-  protected readonly notice = computed(() => (this.return() ? 'Sign in to continue.' : null));
+  /** A class is named, with what signing in can't do yet (OI-G2): the button that sent them here says no more. */
+  protected readonly notice = computed(() => {
+    const from = this.#class();
+    if (from) return `Sign in to go back to ${from.title}. Online booking isn’t open yet.`;
+    return this.#returnPath() ? 'Sign in to continue.' : null;
+  });
 
   protected async signIn(event: Event): Promise<void> {
     event.preventDefault();
@@ -106,7 +121,8 @@ export class SignInPage {
     this.submitAttempted.set(true);
     const succeeded = await this.#submit(this.model, this.signInForm, 'Signing in…', async (fields) => {
       try {
-        await this.#auth.signIn(fields().value());
+        const { email, password } = fields().value();
+        await this.#auth.signIn({ email: email.trim(), password });
         return undefined;
       } catch (error) {
         return this.refusal(error);
@@ -115,7 +131,10 @@ export class SignInPage {
     // The person went to another page while waiting: its title, focus and address are no longer this page's to change.
     if (this.#destroyRef.destroyed) return;
     if (succeeded) {
-      await this.#router.navigateByUrl(safeReturnUrl(this.return(), this.#auth.homeUrl()));
+      const home = this.#auth.homeUrl();
+      const target = safeReturnUrl(this.return(), home);
+      // A customer has no back office: sending them there would only refuse them.
+      await this.#router.navigateByUrl(!this.#auth.isStaff() && target.startsWith('/office') ? home : target);
     } else {
       document.title = `Error: Sign in | ${this.studioName()}`;
       afterNextRender(() => this.summary()?.focus(), { injector: this.#injector });

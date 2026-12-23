@@ -1,0 +1,145 @@
+<section class="card" aria-labelledby="sign-up-title">
+  <h1 #heading id="sign-up-title" class="title" tabindex="-1">
+    {{ sentTo() ? 'Check your email' : 'Create an account' }}
+  </h1>
+
+  @if (sentTo(); as address) {
+    <p class="lead address">We’ve sent a link to {{ address }}. It works for 24 hours.</p>
+    <p>Nothing arrived? Check your spam folder, or sign in and ask for a new link.</p>
+    <div class="next">
+      <a matButton="filled" routerLink="/sign-in" [queryParams]="returnQuery()">Sign in</a>
+      <a class="quiet-link" routerLink="/">See the schedule</a>
+    </div>
+  } @else {
+    <p class="lead">You need an account to book. It’s free. You’ll confirm your email next.</p>
+    <p>Online booking isn’t open yet.</p>
+
+    @if (summaryItems().length > 0) {
+      <app-error-summary [items]="summaryItems()" />
+    }
+
+    <form novalidate (submit)="create($event)">
+      <app-field label="Name" controlId="sign-up-name">
+        <mat-form-field>
+          <input
+            matInput
+            id="sign-up-name"
+            autocomplete="name"
+            [formField]="signUpForm.name"
+            [errorStateMatcher]="matchers.name"
+          />
+          @if (errors.inline(signUpForm.name); as message) {
+            <mat-error>{{ message }}</mat-error>
+          }
+        </mat-form-field>
+      </app-field>
+
+      <app-field label="Email address" controlId="sign-up-email">
+        <mat-form-field>
+          <input
+            matInput
+            appEmailInput
+            id="sign-up-email"
+            autocomplete="email"
+            [formField]="signUpForm.email"
+            [errorStateMatcher]="matchers.email"
+          />
+          @if (emailError(); as message) {
+            <mat-error>{{ message }}</mat-error>
+          }
+        </mat-form-field>
+      </app-field>
+
+      <app-field label="Password" controlId="sign-up-password" hint="15 to 64 characters. A phrase works well.">
+        <mat-form-field>
+          <input
+            matInput
+            id="sign-up-password"
+            aria-describedby="sign-up-password-hint"
+            [type]="hidePassword() ? 'password' : 'text'"
+            autocomplete="new-password"
+            autocapitalize="none"
+            spellcheck="false"
+            [formField]="signUpForm.password"
+            [errorStateMatcher]="matchers.password"
+          />
+          <button
+            matIconSuffix
+            matIconButton
+            type="button"
+            (click)="hidePassword.set(!hidePassword())"
+            aria-label="Show password"
+            [attr.aria-pressed]="!hidePassword()"
+          >
+            <mat-icon aria-hidden="true" [fontIcon]="hidePassword() ? 'visibility' : 'visibility_off'" />
+          </button>
+          @if (errors.inline(signUpForm.password); as message) {
+            <mat-error>{{ message }}</mat-error>
+          }
+        </mat-form-field>
+      </app-field>
+
+      <app-field
+        label="Phone (optional)"
+        controlId="sign-up-phone"
+        hint="Only used if the studio needs to reach you about a class."
+      >
+        <mat-form-field>
+          <input
+            matInput
+            id="sign-up-phone"
+            aria-describedby="sign-up-phone-hint"
+            type="tel"
+            autocomplete="tel"
+            [formField]="signUpForm.phone"
+            [errorStateMatcher]="matchers.phone"
+          />
+          @if (errors.inline(signUpForm.phone); as message) {
+            <mat-error>{{ message }}</mat-error>
+          }
+        </mat-form-field>
+      </app-field>
+
+      <div class="adult" [class.invalid]="errors.message(signUpForm.adult)">
+        <label class="adult-label">
+          <input
+            type="checkbox"
+            id="sign-up-adult"
+            [formField]="signUpForm.adult"
+            [attr.aria-invalid]="errors.message(signUpForm.adult) ? 'true' : null"
+            [attr.aria-describedby]="errors.message(signUpForm.adult) ? 'sign-up-adult-error' : null"
+          />
+          <span>I’m 18 or older</span>
+        </label>
+        @if (errors.inline(signUpForm.adult); as message) {
+          <p class="adult-error" id="sign-up-adult-error">{{ message }}</p>
+        }
+      </div>
+
+      <!-- AC-15.5: before the button. A new tab, so that reading them does not cost what was typed. -->
+      <p class="legal">
+        By creating an account you agree to the
+        <a href="/terms" target="_blank" rel="noopener">Terms of booking</a> and have read the
+        <a href="/privacy" target="_blank" rel="noopener">Privacy notice</a>. Both open in a new tab.
+      </p>
+
+      <button
+        matButton="filled"
+        type="submit"
+        class="submit"
+        [disabled]="signUpForm().submitting()"
+        disabledInteractive
+      >
+        {{ signUpForm().submitting() ? 'Creating account…' : 'Create account' }}
+      </button>
+      @if (signUpForm().submitting()) {
+        <mat-progress-bar mode="indeterminate" aria-label="Creating your account" />
+      }
+    </form>
+
+    <p class="other">
+      Already have an account?
+      <a class="quiet-link" routerLink="/sign-in" [queryParams]="returnQuery()">Sign in</a>
+    </p>
+  }
+</section>

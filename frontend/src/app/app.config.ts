@@ -12,6 +12,7 @@ import { client } from './api/client.gen';
 import { provideHeyApiClient } from './api/client/client.gen';
 import { routes } from './app.routes';
 import { AuthStore } from './core/auth/auth-store';
+import { watchSessionOnReturn } from './core/auth/session-return';
 import { correlationIdInterceptor } from './core/http/correlation-id-interceptor';
 import { csrfInterceptor } from './core/http/csrf-interceptor';
 import { errorInterceptor } from './core/http/error-interceptor';
@@ -43,5 +44,6 @@ export const appConfig: ApplicationConfig = {
     }),
     provideAppInitializer(focusClickedControls),
     provideAppInitializer(() => inject(AuthStore).init()),
+    provideAppInitializer(watchSessionOnReturn),
   ],
 };

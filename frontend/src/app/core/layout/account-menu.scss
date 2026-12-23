@@ -1,0 +1,29 @@
+// A long name wraps inside its button instead of widening the header.
+.quiet-button {
+  gap: var(--space-2);
+  max-width: 100%;
+  padding-block: var(--space-1);
+  line-height: 1.25;
+  text-align: start;
+}
+
+.name {
+  min-width: 0;
+  max-width: 16rem;
+  overflow-wrap: anywhere;
+}
+
+.caret {
+  flex: none;
+  border-inline: 5px solid transparent;
+  border-block-start: 6px solid currentcolor;
+}
+
+@media (max-width: 859.98px) {
+  .quiet-button {
+    width: 100%;
+  }
+  .name {
+    max-width: none;
+  }
+}

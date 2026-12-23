@@ -1,5 +1,5 @@
 import { Component, ElementRef, Injector, afterNextRender, computed, inject, signal, viewChild } from '@angular/core';
-import { FormField, email, form, maxLength, required } from '@angular/forms/signals';
+import { FormField, form } from '@angular/forms/signals';
 import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
@@ -11,13 +11,15 @@ import { ApiError } from '../../core/http/api-error';
 import { injectSignOut } from '../../core/layout/sign-out';
 import { StudioStore } from '../../core/studio/studio-store';
 import { ErrorSummary } from '../../shared/ui/error-summary/error-summary';
+import { EmailInput } from '../../shared/ui/email-input/email-input';
 import { Field } from '../../shared/ui/field/field';
+import { emailAddress } from '../../shared/util/email-rules';
+import { tryAgainIn } from '../../shared/util/wait-minutes';
 import { FieldErrors } from '../../shared/util/field-errors';
 import { injectFormSubmit } from '../../shared/util/form-submit';
 import { telHref } from '../../shared/util/tel-href';
 import { ForgotPasswordStore } from './forgot-password-store';
 
-const EMAIL_FORMAT = 'Enter an email address in the correct format, like name@example.com';
 const FAILED = 'We couldn’t send the link. Try again in a moment.';
 
 /** SCR-06 forgot password, for customers and staff. */
@@ -32,6 +34,7 @@ const FAILED = 'We couldn’t send the link. Try again in a moment.';
     MatProgressBarModule,
     ErrorSummary,
     Field,
+    EmailInput,
   ],
   templateUrl: './forgot-password-page.html',
   styleUrls: ['./auth-card.scss', './forgot-password-page.scss'],
@@ -50,9 +53,7 @@ export class ForgotPasswordPage {
 
   protected readonly model = signal({ email: '' });
   protected readonly resetForm = form(this.model, (path) => {
-    required(path.email, { message: 'Enter your email address' });
-    email(path.email, { message: EMAIL_FORMAT });
-    maxLength(path.email, 254, { message: 'Use 254 characters or fewer' });
+    emailAddress(path.email, 'lookup', 'Enter your email address');
   });
 
   protected readonly sent = signal(false);
@@ -100,6 +101,5 @@ export class ForgotPasswordPage {
 /** 429: the server's own wait when it sends one, otherwise the wording of SCR-06. */
 function refusal(error: unknown): string {
   if (!(error instanceof ApiError) || error.status !== 429) return FAILED;
-  const minutes = error.retryAfter === undefined ? 15 : Math.max(1, Math.ceil(error.retryAfter / 60));
-  return `Too many requests. Try again in ${minutes} ${minutes === 1 ? 'minute' : 'minutes'}.`;
+  return `Too many requests. ${tryAgainIn(error.retryAfter)}`;
 }

@@ -15,9 +15,8 @@
         <input
           matInput
           id="sign-in-email"
-          type="email"
+          appEmailInput
           autocomplete="username"
-          spellcheck="false"
           [formField]="signInForm.email"
           [errorStateMatcher]="emailMatcher"
         />
@@ -62,4 +61,8 @@
       <mat-progress-bar mode="indeterminate" aria-label="Signing in" />
     }
   </form>
+
+  <p class="new-here">
+    New here? <a class="quiet-link" routerLink="/sign-up" [queryParams]="returnQuery()">Create an account</a>
+  </p>
 </section>

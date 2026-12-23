@@ -113,6 +113,20 @@
               </p>
             </div>
           }
+          @if (!auth.isAuthenticated()) {
+            <!-- "Sign in to book" (SCR-02) returns with booking in 2b: until then the button promises only signing in. -->
+            <p class="account-note">You can sign in or create an account now, and book here once booking opens.</p>
+            <p class="account-action">
+              <a matButton="filled" routerLink="/sign-in" [queryParams]="{ return: '/classes/' + v.item.id }"
+                >Sign in</a
+              >
+            </p>
+            <p class="more">
+              <a routerLink="/sign-up" [queryParams]="{ return: '/classes/' + v.item.id }"
+                >New here? Create an account</a
+              >
+            </p>
+          }
         }
       </aside>
     } @else if (!failed()) {

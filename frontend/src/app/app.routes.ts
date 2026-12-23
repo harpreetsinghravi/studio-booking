@@ -1,7 +1,7 @@
 import { inject } from '@angular/core';
 import { Routes } from '@angular/router';
 import { AuthStore } from './core/auth/auth-store';
-import { authGuard, guestGuard, roleGuard, staffGuard } from './core/auth/guards';
+import { authGuard, customerGuard, guestGuard, roleGuard, staffGuard } from './core/auth/guards';
 
 /** Routes follow docs/design/ux/navigation.md §1 (back office under /office, `?return=` after sign-in). */
 export const routes: Routes = [
@@ -68,6 +68,25 @@ export const routes: Routes = [
         title: 'Sign in',
         canActivate: [guestGuard],
         loadComponent: () => import('./features/auth/sign-in-page').then((m) => m.SignInPage),
+      },
+      {
+        path: 'sign-up',
+        title: 'Create an account',
+        canActivate: [guestGuard],
+        loadComponent: () => import('./features/auth/sign-up-page').then((m) => m.SignUpPage),
+      },
+      {
+        // The link token travels in the URL fragment (#token=…) and is taken out of the address at once (SCR-05).
+        path: 'confirm-email',
+        title: 'Confirm your email',
+        loadComponent: () => import('./features/auth/confirm-email-page').then((m) => m.ConfirmEmailPage),
+      },
+      {
+        // SCR-08 arrives in increment 2c; until then the page says that there is nothing to list.
+        path: 'my/bookings',
+        title: 'My bookings',
+        canActivate: [authGuard, customerGuard],
+        loadComponent: () => import('./features/bookings/my-bookings-page').then((m) => m.MyBookingsPage),
       },
       {
         // Not guest-only: a dead link on the set-password page leads here, whoever is signed in.

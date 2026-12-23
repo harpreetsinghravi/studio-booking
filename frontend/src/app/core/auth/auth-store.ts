@@ -7,7 +7,9 @@ import { isOutcomeUnknown } from '../http/outcome';
 /** Session state of the signed-in user (session cookie + CSRF, ADR-006). */
 @Service()
 export class AuthStore {
-  readonly #user = signal<CurrentUser | null>(null);
+  readonly #user = signal<CurrentUser | null>(null, { equal: sameUser });
+  /** Counts what this tab has done to the session, so that a re-read that comes late changes nothing. */
+  #changes = 0;
 
   readonly #outage = signal<'offline' | 'error' | null>(null);
 
@@ -20,8 +22,14 @@ export class AuthStore {
     const role = this.#user()?.role;
     return role === 'TEACHER' || role === 'ADMIN';
   });
-  /** Where this person lands after signing in (navigation.md §2). */
-  readonly homeUrl = computed(() => (this.isStaff() ? '/office/classes' : '/'));
+  readonly isCustomer = computed(() => this.#user()?.role === 'CUSTOMER');
+  /** A customer who has not confirmed their email address yet (RULE-19). */
+  readonly isUnconfirmed = computed(() => this.isCustomer() && this.#user()?.status === 'UNCONFIRMED');
+  /** Where this person lands after signing in (navigation.md §2, SCR-04). */
+  readonly homeUrl = computed(() => {
+    if (this.isStaff()) return '/office/classes';
+    return this.isCustomer() ? '/my/bookings' : '/';
+  });
 
   hasRole(role: Role): boolean {
     return this.#user()?.role === role;
@@ -45,13 +53,17 @@ export class AuthStore {
     }
   }
 
-  /** Re-reads who is signed in, e.g. after a refusal that suggests the session changed in another tab. */
+  /**
+   * Re-reads who is signed in, e.g. after a refusal that suggests the session changed in another tab, or when this tab
+   * comes back. An answer that arrives after this tab signed in or out meanwhile is dropped.
+   */
   async refresh(): Promise<void> {
+    const before = this.#changes;
     try {
       const { data } = await unwrap(getCurrentUser());
-      this.#user.set(data);
+      if (before === this.#changes) this.#user.set(data);
     } catch (error) {
-      if (error instanceof ApiError && error.status === 401) this.#user.set(null);
+      if (before === this.#changes && error instanceof ApiError && error.status === 401) this.#user.set(null);
     }
   }
 
@@ -62,12 +74,12 @@ export class AuthStore {
   async signIn(credentials: LoginRequest): Promise<void> {
     try {
       const { data } = await unwrap(login({ body: credentials }));
-      this.#user.set(data);
+      this.#set(data);
     } catch (error) {
       if (!isOutcomeUnknown(error)) throw error;
       const found = await unwrap(getCurrentUser()).catch(() => null);
       if (found?.data.email.toLowerCase() !== credentials.email.trim().toLowerCase()) throw error;
-      this.#user.set(found.data);
+      this.#set(found.data);
     }
     // The token rotates on authentication. Signed in already, so a failure here must not read as a failed sign-in.
     await this.refreshCsrfToken();
@@ -86,7 +98,7 @@ export class AuthStore {
         throw error;
       }
     }
-    this.#user.set(null);
+    this.#set(null);
     await this.refreshCsrfToken();
   }
 
@@ -97,6 +109,15 @@ export class AuthStore {
 
   /** Local reset after the server reports the session has ended. */
   clear(): void {
-    this.#user.set(null);
+    this.#set(null);
   }
+
+  #set(user: CurrentUser | null): void {
+    this.#changes++;
+    this.#user.set(user);
+  }
+}
+
+function sameUser(a: CurrentUser | null, b: CurrentUser | null): boolean {
+  return JSON.stringify(a) === JSON.stringify(b);
 }

@@ -14,7 +14,7 @@ const SELF_HANDLED = ['/api/v1/auth/login', '/api/v1/auth/logout', '/api/v1/auth
  * second, global message is shown. 401 and 403 are still handled here.
  */
 const OWN_FAILURE =
-  /^\/api\/v1\/(auth\/(password-resets|password-sets|link-checks)|admin\/staff-accounts(\/[^/]+\/(role|deactivate))?|staff\/classes(\/[^/]+)?)$/;
+  /^\/api\/v1\/(auth\/(password-resets|password-sets|link-checks|sign-up|email-confirmations(\/resend)?)|admin\/staff-accounts(\/[^/]+\/(role|deactivate))?|staff\/classes(\/[^/]+)?)$/;
 
 /**
  * Cross-cutting HTTP error handling:
