@@ -1,0 +1,11 @@
+# Approval record. Created only by the human via /factory-approve. Do not edit.
+current:
+  gate: X-db-destructive
+  decision: approve
+  notes: "One migration only (change-proposal-2.md section 2, Database): V...__unconfirmed_accounts_have_no_password.sql; erases passwords of UNCONFIRMED accounts in local test databases; $0. Any other data-losing change needs its own approval."
+  decided_at: "2026-12-23T22:03:36Z"
+  decided_by: human via /factory-approve
+  git_head: 07f473f10e50a928fd678e93ab6b96f5375b1dc4
+  artifacts: []
+  missing_artifacts: []
+history: []

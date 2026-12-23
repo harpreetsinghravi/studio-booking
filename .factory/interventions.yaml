@@ -96,3 +96,7 @@ interventions:
     phase: building
     category: approval
     summary: "A2 approve: Re-approval after CR-2 (change proposal 2). Direction A unchanged (client choice of 2026-12-21 stands). About 21.1 sessions, inside 16-22; $0. New pages not seen as pictures yet: captures are a merge condition."
+  - at: "2026-12-23T22:03:36Z"
+    phase: building
+    category: approval
+    summary: "X-db-destructive approve: One migration only (change-proposal-2.md section 2, Database): V...__unconfirmed_accounts_have_no_password.sql; erases passwords of UNCONFIRMED accounts in local test databases; $0. Any other data-losing change needs its own approval."
