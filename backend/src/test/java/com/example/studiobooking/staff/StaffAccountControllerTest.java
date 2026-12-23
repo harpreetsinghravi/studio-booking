@@ -193,6 +193,19 @@ class StaffAccountControllerTest {
         verifyNoInteractions(staff);
     }
 
+    @Test
+    @DisplayName("CR-1 a very long dotted address is refused like any other, not with a server error")
+    void should_refuseAVeryLongAddress() throws Exception {
+        mvc.perform(post(BASE)
+                        .with(TestPrincipals.admin())
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(invitation("a@" + "a.".repeat(20_000) + "com")))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors[?(@.code=='email')].field").value("email"));
+        verifyNoInteractions(staff);
+    }
+
     @ParameterizedTest
     @ValueSource(
             strings = {

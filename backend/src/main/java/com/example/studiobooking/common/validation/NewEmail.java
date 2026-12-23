@@ -16,10 +16,13 @@ import java.lang.annotation.Target;
  * least 2 characters after the last one, and ASCII only. An internationalised domain is accepted in its {@code xn--}
  * form and never converted. Not for addresses that are only looked up (sign-in, password reset): those already
  * stored keep working. An empty value is left to {@code @NotBlank}, so a field gets one message.
+ *
+ * <p>The length is checked before the pattern: Java's regex engine recurses once per domain label, so an address of
+ * several thousand labels would overflow the stack ({@code @Size} doesn't stop the other constraints from running).
  */
 @Documented
 @Email
-@Pattern(regexp = "(?:" + NewEmail.PATTERN + ")?")
+@Pattern(regexp = "(?=.{0,254}\\z)(?:" + NewEmail.PATTERN + ")?")
 @ReportAsSingleViolation
 @Constraint(validatedBy = {})
 @Target({ElementType.FIELD, ElementType.PARAMETER, ElementType.RECORD_COMPONENT})
