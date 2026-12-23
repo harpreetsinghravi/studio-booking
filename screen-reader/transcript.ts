@@ -7,6 +7,8 @@ interface Reader {
 }
 
 const MAX_STEPS = 200;
+/** The same phrase this often in a row: probably the end of the page. Fewer can be content ("Book, button" in a list). */
+const END_REPEATS = 6;
 
 /** Each attempt has its own file: a passing retry must not erase what the failed one heard. */
 export function transcriptFile(project: string, title: string, retry: number): string {
@@ -25,8 +27,8 @@ export async function readUntil(reader: Reader, last: RegExp, transcript: string
     said.push(phrase);
     transcript.push(phrase);
     if (last.test(phrase)) return said.join('\n');
-    if (said.length >= 3 && said.slice(-3).every((each) => each === phrase))
-      throw new Error(`"${last}" was never said: the end of the page was reached:\n${said.join('\n')}`);
+    if (said.length >= END_REPEATS && said.slice(-END_REPEATS).every((each) => each === phrase))
+      throw new Error(`"${last}" was never said: probably the end of the page was reached:\n${said.join('\n')}`);
     if (said.length > maxSteps) throw new Error(`"${last}" was never said:\n${said.join('\n')}`);
     await reader.next();
   }

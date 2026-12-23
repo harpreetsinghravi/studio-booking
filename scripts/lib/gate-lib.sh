@@ -70,7 +70,16 @@ skip() {
 }
 
 first_failure() {
-  grep -m1 -nE 'server returned error|HTTP/[0-9.]+ (429|5[0-9][0-9])|\[ERROR\] (Tests run:.*FAIL|Failed tests:|.*\.java:\[)|FAIL |✘|×|Error:|ERROR in|error TS|CRITICAL|HIGH:|leaks found|Finding:' "$1" 2>/dev/null |
+  local download='server returned error|HTTP/[0-9.]+ (429|5[0-9][0-9])' container='container .* (is unhealthy|exited \([0-9]+\))'
+  local pattern='\[ERROR\] (Tests run:.*FAIL|Failed tests:|.*\.java:\[)|FAIL |✘|×|Error:|ERROR in|error TS|CRITICAL|HIGH:|leaks found|Finding:'
+  # A download error that a retry got past is not the cause: when a container failed and the image build did not, name
+  # the container.
+  if grep -qE "$container" "$1" 2>/dev/null && ! grep -q 'failed to solve' "$1"; then
+    pattern="$container"
+  else
+    pattern="$download|$pattern"
+  fi
+  grep -m1 -nE "$pattern" "$1" 2>/dev/null |
     sed -e 's/\x1b\[[0-9;]*m//g' | cut -c1-300 || true
 }
 
