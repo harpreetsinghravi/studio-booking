@@ -1,0 +1,42 @@
+<app-content-page heading="Booking rules" path="/booking-rules" [sections]="sections">
+  <p><strong>Online booking isn’t open yet.</strong> This is how it will work.</p>
+
+  <section>
+    <h2 id="book" tabindex="-1">How to book</h2>
+    <p>
+      Pick a class on the <a routerLink="/">schedule</a> and book one seat. Booking is free; you pay the class price at
+      the studio.
+    </p>
+  </section>
+
+  <section>
+    <h2 id="cancel" tabindex="-1">Cancelling in time</h2>
+    <p>
+      You can cancel online until 24 hours before the class starts. For Pinch pots on Sat 16 Jan 2027 at 10:00 AM EST,
+      that is Fri 15 Jan 2027 at 10:00 AM EST.
+    </p>
+    <p>
+      24 hours means 24 real hours. In the weeks when the clocks change, the latest time to cancel shows one hour
+      earlier or later on the clock than the class starts.
+    </p>
+    @if (studio.details(); as details) {
+      <p>
+        Too late to cancel online? Call
+        <a class="nowrap" [href]="telHref(details.phone)">{{ details.phone }}</a>. There is no fee.
+      </p>
+    }
+  </section>
+
+  <section>
+    <h2 id="full" tabindex="-1">When a class is full</h2>
+    <p>
+      You can join the waitlist. When a seat comes free, the first person waiting gets it automatically and is emailed.
+      The waitlist closes 2 hours before the class starts.
+    </p>
+  </section>
+
+  <section>
+    <h2 id="arrive" tabindex="-1">On the day</h2>
+    <p>Arrive five minutes early. Wear clothes you don’t mind getting clay on; we provide aprons.</p>
+  </section>
+</app-content-page>

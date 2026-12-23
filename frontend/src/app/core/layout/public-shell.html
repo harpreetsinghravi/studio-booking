@@ -27,8 +27,14 @@
           <li>
             <a class="nav-link" routerLink="/" [attr.aria-current]="onSchedule() ? 'page' : null">Schedule</a>
           </li>
+          <li>
+            <a class="nav-link" routerLink="/booking-rules" routerLinkActive ariaCurrentWhenActive="page"
+              >Booking rules</a
+            >
+          </li>
+          <li><a class="nav-link" routerLink="/visit" routerLinkActive ariaCurrentWhenActive="page">Visit</a></li>
           @if (auth.isStaff()) {
-            <li><a class="nav-link" routerLink="/office">Back office</a></li>
+            <li><a class="nav-link" routerLink="/office/classes">Back to classes</a></li>
           }
           <li class="last">
             @if (auth.isAuthenticated()) {
@@ -63,5 +69,12 @@
         <a [href]="'mailto:' + details.email">{{ details.email }}</a>
       </p>
     }
+    <nav aria-label="Legal">
+      <ul class="legal">
+        <li><a routerLink="/privacy">Privacy notice</a></li>
+        <li><a routerLink="/terms">Terms of booking</a></li>
+        <li><a routerLink="/accessibility">Accessibility statement</a></li>
+      </ul>
+    </nav>
   </div>
 </footer>
