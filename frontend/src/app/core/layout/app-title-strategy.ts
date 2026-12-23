@@ -13,9 +13,17 @@ export class AppTitleStrategy extends TitleStrategy {
   readonly #studio = inject(StudioStore);
 
   override updateTitle(snapshot: RouterStateSnapshot): void {
-    const page = this.buildTitle(snapshot);
+    this.#set(this.buildTitle(snapshot), snapshot.url.split(/[?#]/)[0].startsWith('/office'));
+  }
+
+  /** For a back-office page that turns out to be something else than its route says. */
+  setOfficeTitle(page: string): void {
+    this.#set(page, true);
+  }
+
+  #set(page: string | undefined, office: boolean): void {
     const studio = this.#studio.name();
-    const site = snapshot.url.split(/[?#]/)[0].startsWith('/office') ? `${studio} back office` : studio;
+    const site = office ? `${studio} back office` : studio;
     this.#title.setTitle(page ? `${page} | ${site}` : site);
   }
 }

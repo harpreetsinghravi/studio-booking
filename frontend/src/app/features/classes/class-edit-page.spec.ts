@@ -434,6 +434,7 @@ describe('ClassFormPage (SCR-12, edit)', () => {
     expect(first.summary()).toEqual([message]);
     // UX3: nothing to edit, so nothing that helps with editing.
     expect(first.root.querySelector('h1')?.textContent).toBe('Class details');
+    await vi.waitFor(() => expect(document.title).toMatch(/^Class details \| .* back office$/));
     expect(first.root.querySelector('.hint')).toBeNull();
     expect(first.control('title').getAttribute('aria-describedby')).toBeFalsy();
   });

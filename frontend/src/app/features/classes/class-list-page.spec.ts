@@ -250,6 +250,22 @@ describe('ClassListPage (SCR-11)', () => {
     expect(notifier.announce).toHaveBeenLastCalledWith('Page 1 of 3: classes 1 to 10 of 27');
   });
 
+  // R-8: the class that filled page 3 has started or been deleted meanwhile.
+  it('goes to the last page, with focus and its position said, when the page asked for has just gone', async () => {
+    const { root, list, settle, notifier } = await setup({ url: '/office/classes?page=2' });
+    (await list('UPCOMING')).flush(pageRows(1));
+    await settle();
+    press(root, 'next');
+    await settle();
+    (await list('UPCOMING')).flush(pageOf([], 20, 2));
+    await settle();
+    (await list('UPCOMING')).flush({ ...pageRows(1), page: pageOf([], 20, 1).page });
+    await settle();
+    await vi.waitFor(() => expect(document.activeElement?.textContent?.trim()).toBe('Class 11'));
+    expect(notifier.announce).toHaveBeenCalledWith('Page 2 of 2: classes 11 to 20 of 20');
+    expect(notifier.announce).not.toHaveBeenCalledWith(expect.stringContaining('Page 3'));
+  });
+
   it('gives the heading focus when the page asked for cannot be loaded, and forgets the request then', async () => {
     const { root, list, settle, notifier } = await setup();
     (await list('UPCOMING')).flush(pageRows(0));

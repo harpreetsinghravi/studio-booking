@@ -186,6 +186,12 @@ export class ClassListPage {
         this.#pagedTo = null;
         untracked(() => this.#afterRender(() => this.#focusHeading()));
       } else if (arrived && arrived.number === this.#pagedTo) {
+        if (this.classes.value()?.content.length === 0) {
+          // That page has just gone. Below, the last one that exists is asked for: focus and position wait for it.
+          this.#pagedTo = arrived.number > 0 ? Math.max(0, arrived.totalPages - 1) : null;
+          if (this.#pagedTo === null) untracked(() => this.#afterRender(() => this.#focusHeading()));
+          return;
+        }
         this.#pagedTo = null;
         const first = arrived.number * arrived.size + 1;
         const last = Math.min(first + arrived.size - 1, arrived.totalElements);

@@ -22,6 +22,7 @@ import type { StaffClass } from '../../api/types.gen';
 import { AuthStore } from '../../core/auth/auth-store';
 import { ApiError } from '../../core/http/api-error';
 import { UnconfirmedChange, isBusy } from '../../core/http/outcome';
+import { AppTitleStrategy } from '../../core/layout/app-title-strategy';
 import { Notifier } from '../../core/notifications/notifier';
 import { UnsavedPage, UnsavedWork } from '../../core/unsaved/unsaved-work';
 import { ErrorState } from '../../shared/ui/error-state/error-state';
@@ -291,6 +292,9 @@ export class ClassFormPage implements UnsavedPage {
     if (this.#kept) this.#store.resume(this.#kept.attempts);
     const sourceId = this.#editId ?? this.#copyId;
     if (sourceId) this.#store.open(sourceId);
+    effect(() => {
+      if (this.closed()) untracked(() => this.#injector.get(AppTitleStrategy).setOfficeTitle('Class details'));
+    });
     // Once: a later read of the class never overwrites what is being typed.
     effect(() => {
       if (!sourceId || !this.source.hasValue() || this.loaded()) return;
