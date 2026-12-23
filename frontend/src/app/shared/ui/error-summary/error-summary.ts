@@ -27,11 +27,13 @@ export type { ErrorSummaryItem };
         <li>
           @if (item.targetId) {
             <a [href]="'#' + item.targetId" (click)="focusField($event, item.targetId)">{{ item.message }}</a>
+            @if (item.link) {
+              &ngsp;
+            }
           } @else {
             {{ item.message }}
           }
           @if (item.link; as link) {
-            &ngsp;
             @if (link.route) {
               <a class="inline" [routerLink]="link.route" [queryParams]="link.query ?? null">{{ link.text }}</a>{{
                 link.after
