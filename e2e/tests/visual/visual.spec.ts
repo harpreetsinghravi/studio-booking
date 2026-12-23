@@ -84,14 +84,51 @@ test.describe('visual', { tag: ['@visual'] }, () => {
     });
   });
 
+  test('privacy notice', async ({ page }) => {
+    await page.goto('/privacy');
+    await expect(page.getByRole('heading', { level: 1, name: 'Privacy notice' })).toBeVisible();
+    await expect(page.getByRole('contentinfo')).toContainText('Fig Street Pottery');
+    await expect(page.getByRole('main')).toContainText('hello@example.com');
+    await expect(page).toHaveScreenshot('privacy.png', { fullPage: true });
+  });
+
   test.describe('signed in', () => {
     test.use({ storageState: ADMIN_STATE });
 
-    test('back-office overview', async ({ page }) => {
-      await page.goto('/office');
-      await expect(page.getByRole('heading', { level: 1, name: 'Overview' })).toBeVisible();
+    // Fixed data and clock: the shared database's classes would differ every run.
+    test('class list', async ({ page }) => {
+      await page.clock.setFixedTime(new Date('2027-01-07T15:00:00Z'));
+      const row = (id: string, title: string, startAt: string, confirmedCount: number, waitingCount: number) => ({
+        id,
+        title,
+        startAt,
+        startLocal: startAt.slice(0, 16),
+        durationMinutes: 120,
+        teacherName: 'Mira Chen',
+        capacity: 8,
+        confirmedCount,
+        waitingCount,
+        status: 'SCHEDULED',
+        started: false,
+      });
+      const content = [
+        row('c1', 'Wheel throwing basics', '2027-01-08T23:30:00Z', 8, 2),
+        row('c2', 'Pinch pots', '2027-01-16T15:00:00Z', 5, 0),
+        row('c3', 'Glazing workshop', '2027-01-22T00:00:00Z', 0, 0),
+      ];
+      await page.route(/\/api\/v1\/staff\/classes\?/, (route) =>
+        route.fulfill({ json: { content, page: { number: 0, size: 10, totalElements: 3, totalPages: 1 } } }),
+      );
+      // The toolbar names whoever is signed in: a fixed person, so that the picture doesn't depend on the stack.
+      await page.route('**/api/v1/auth/me', (route) =>
+        route.fulfill({
+          json: { id: 'u1', name: 'Olu Adeyemi', email: 'owner@example.com', role: 'ADMIN' },
+        }),
+      );
+      await page.goto('/office/classes');
+      await expect(page.getByRole('row').filter({ hasText: 'Pinch pots' })).toBeVisible();
       await page.mouse.move(-1, -1);
-      await expect(page).toHaveScreenshot('office-overview.png', { fullPage: true });
+      await expect(page).toHaveScreenshot('class-list.png', { fullPage: true });
     });
   });
 });

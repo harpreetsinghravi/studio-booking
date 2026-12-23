@@ -71,7 +71,12 @@ test.describe('US-09 the public schedule', () => {
       const free = await createClass(baseURL!, { title: uniqueTitle('Open studio'), date, priceUsd: null });
 
       await page.goto('/');
-      await expect(await scheduleRow(page, priced.title)).toContainText('$45.50, paid at the studio');
+      // SR-01: what a screen reader gets has the seats and the price as two pieces, not one run of words.
+      await expect(await scheduleRow(page, priced.title)).toMatchAriaSnapshot(`
+        - listitem:
+          - text: 6 seats left
+          - paragraph: $45.50, paid at the studio
+      `);
       const without = await scheduleRow(page, free.title);
       await expect(without).toContainText('seats left');
       await expect(without).not.toContainText('$');
@@ -80,8 +85,9 @@ test.describe('US-09 the public schedule', () => {
     },
   );
 
-  // Stubbed, and held until the page is measured: nothing that was on screen may move when the answer comes.
-  test('an empty schedule takes the loading rows’ place without moving the page', async ({ page }) => {
+  // Stubbed, and held until the page is measured: nothing that was on screen may move when the answer comes, and the
+  // time-zone note arrives right under the message, not after the height kept for the rows (OI-E3).
+  test('an empty schedule takes the loading rows’ place without a layout shift', async ({ page, browserName }) => {
     const height = 844;
     await page.setViewportSize({ width: 390, height });
     let answer = (): void => undefined;
@@ -91,14 +97,38 @@ test.describe('US-09 the public schedule', () => {
       await route.fulfill({ json: { content: [], page: { number: 0, size: 20, totalElements: 0, totalPages: 0 } } });
     });
     await page.goto('/');
-    const below = page.getByText('Times are New York time.');
-    const top = async () => (await below.boundingBox())!.y;
-    await expect(below).toBeAttached();
-    expect(await top()).toBeGreaterThanOrEqual(height);
+    const heading = page.getByRole('heading', { level: 1 });
+    const footer = page.getByRole('contentinfo');
+    const note = page.getByText('Times are New York time.');
+    const top = async (locator: typeof footer) => (await locator.boundingBox())!.y;
+    await expect(footer).toContainText('Fig Street Pottery');
+    await page.evaluate(() => document.fonts.ready);
+    await expect(note).toHaveCount(0);
+    const before = await top(heading);
+    expect(await top(footer)).toBeGreaterThanOrEqual(height);
+    // Only Chromium measures layout shifts; the other engines are held to the positions.
+    if (browserName === 'chromium') {
+      await page.evaluate(() => {
+        const moved = window as unknown as { shifted: number };
+        moved.shifted = 0;
+        new PerformanceObserver((list) => {
+          for (const entry of list.getEntries()) moved.shifted += (entry as unknown as { value: number }).value;
+        }).observe({ type: 'layout-shift' });
+      });
+    }
 
     answer();
-    await expect(page.getByRole('heading', { name: 'No classes scheduled yet. Check back soon.' })).toBeVisible();
-    expect(await top()).toBeGreaterThanOrEqual(height);
+    const empty = page.getByRole('heading', { name: 'No classes scheduled yet. Check back soon.' });
+    await expect(empty).toBeVisible();
+    await expect(note).toBeVisible();
+    const message = (await page.getByRole('status').filter({ has: empty }).boundingBox())!;
+    expect((await top(note)) - (message.y + message.height)).toBeLessThan(48);
+    expect(await top(heading)).toBe(before);
+    expect(await top(footer)).toBeGreaterThanOrEqual(height);
+    if (browserName === 'chromium') {
+      await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+      expect(await page.evaluate(() => (window as unknown as { shifted: number }).shifted)).toBeLessThan(0.01);
+    }
   });
 
   test(
@@ -135,7 +165,6 @@ test.describe('US-09 the public schedule', () => {
     { tag: ['@US-09', '@AC-09.7'] },
     async ({ baseURL, request }) => {
       const item = await createClass(baseURL!, { title: uniqueTitle('Coil vessels'), date: farDate() });
-      // There is no legal page before 1b: /privacy answers as any unknown address does.
       for (const path of ['/', `/classes/${item.id}`, '/privacy', '/api/v1/classes', '/favicon.ico', '/no-such-page']) {
         const response = await request.get(path);
         expect(response.headers()['x-robots-tag'], path).toContain('noindex');

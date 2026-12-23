@@ -167,7 +167,7 @@ test.describe('US-06 reset a forgotten password', () => {
 
         await page.getByLabel('Password', { exact: true }).fill(NEW_PASSWORD);
         await submit.click();
-        await expect(page.getByRole('heading', { level: 1, name: 'Overview' })).toBeVisible();
+        await expect(page.getByRole('heading', { level: 1, name: 'Classes' })).toBeVisible();
       },
     );
   });

@@ -119,7 +119,7 @@ test.describe('US-02 sign in and out', () => {
     await page.getByLabel('Email address').fill(process.env['E2E_ADMIN_EMAIL'] ?? '');
     await page.getByLabel('Password', { exact: true }).fill(process.env['E2E_ADMIN_PASSWORD'] ?? '');
     await page.getByRole('button', { name: 'Sign in', exact: true }).click();
-    await expect(page).toHaveURL(/\/office$/);
+    await expect(page).toHaveURL(/\/office\/classes$/);
   });
 
   test(
@@ -150,6 +150,6 @@ test.describe('US-02 sign in and out', () => {
   test('a signed-in staff member who opens sign-in is sent to the back office', async ({ page }) => {
     await signInAsAdmin(page);
     await page.goto('/sign-in');
-    await expect(page).toHaveURL(/\/office$/);
+    await expect(page).toHaveURL(/\/office\/classes$/);
   });
 });

@@ -221,7 +221,7 @@ test.describe('US-08 create a class', () => {
 
       await cancel.click();
       await dialog.getByRole('button', { name: 'Leave' }).click();
-      await expect(page.getByRole('heading', { level: 1, name: 'Overview' })).toBeFocused();
+      await expect(page.getByRole('heading', { level: 1, name: 'Classes' })).toBeFocused();
     },
   );
 
