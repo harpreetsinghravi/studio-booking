@@ -30,7 +30,7 @@
 4. **nginx stays as the outer layer** (per-IP request rate on the login location). Both layers are tested: API tests for NFR-12's exact numbers, and a gate stack that raises the nginx limits for E2E, as the template already does.
 
 ## Consequences
-- Positive: enumeration-safe (known and unknown addresses behave identically), nothing persisted, so retention ≤ 1 h holds by construction. Simple to test with a fixed `Clock`.
+- Positive: enumeration-safe (known and unknown addresses behave identically, except that a lock can end early after a password is set by link, architecture §9.3), nothing persisted, so retention ≤ 1 h holds by construction. Simple to test with a fixed `Clock`.
 - Negative: counters reset on API restart. An attacker can't trigger a restart, and the operator restarting during an attack is acceptable.
 - Negative: not shared across instances. The trigger to revisit is a second instance, then a PostgreSQL table with the same keys and a 1 h purge.
 

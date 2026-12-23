@@ -31,12 +31,14 @@ Handset: the booking card comes **first** (above the article) so the action is a
 | Customer, full, before cut-off | Note "Full..." (G3) | **Join the waitlist** |
 | Customer, on waitlist | "• Waitlist position 2" + "We'll email you if a seat comes free. The waitlist closes {…}." | outline **Leave the waitlist** (confirm in place: "Leave the waitlist for Pinch pots?") |
 | Customer, full, after cut-off | Note "The waitlist for this class has closed..." | none |
-| Class Cancelled (FR-04) | Chip "× Cancelled", "This class has been cancelled." | none; link "See other classes" |
-| Class started | "This class has already started." | none |
+| Any viewer, full, until joining exists (increment 3a) | "This class is full." | none; link "See other classes" |
+| Class Cancelled (FR-04) | Chip "× Cancelled", "This class has been cancelled."; on a handset shown under the title | none; link "See other classes" |
+| Class started | "This class has already started."; on a handset shown under the title | none; link "See other classes" |
 | Teacher or admin | Facts + link "Open roster" (to SCR-13) | none (cannot book) |
 
 ## Data
 Title, description, what you will make, what to bring, access info, teacher name and one-sentence bio, start–end with zone, seats left of capacity, price (omitted if none, AC-10.2), cancel-by preview (server-computed).
+"Good to know" holds only sentences that are true of every class: "Wear clothes you do not mind getting clay on. We provide aprons.", "The studio is step-free from the street, and the accessible washroom is on the same floor.", "Arrive five minutes early." The prototype's "No experience needed." and "Short nails help." are left out. The studio owner still approves the sentences (open-issues OI-D5).
 
 ## Actions and results
 Book: `POST` then card swaps to success note "Seat confirmed. We've emailed the details to ana@example.com. Cancel online until {…}" (`role="status"`, focus stays on the card heading), seat text updates, link "See my bookings". Concurrency (AC-19.1/19.2): error note "This class has just filled up." plus [Join the waitlist] if before the cut-off (AC-19.3: none after). Duplicate press ignored (AC-18.7). Already booked (AC-18.2): "You're already booked for this class." Class cancelled mid-flow (AC-18.6): "This class has been cancelled." Started (AC-18.5): "This class has already started."
@@ -46,7 +48,8 @@ Leave: "You left the waitlist for Pinch pots." Positions of others update on the
 ## States
 - **Loading:** skeleton for title, 3 paragraphs and the card (fixed height).
 - **Empty / not found (AC-10.3):** page "Class not found. That class may have been removed or the link may be wrong." [See the schedule]. HTTP 404 semantics, title "Class not found | Fig Street Pottery". Also used for ids of other people's records where relevant (FR-35).
-- **Error:** card-level error: "We couldn't complete that. Your booking has not been changed. Try again, or call (212) 555-0147." [Try again].
+- **Page failed to load:** heading "We couldn't load this class", "Check your connection and try again. Or call the studio on (212) 555-0147." [Try again]. It says nothing about a booking.
+- **Error (a booking action failed):** card-level error: "We couldn't complete that. Your booking has not been changed. Try again, or call (212) 555-0147." [Try again].
 - **Populated:** above.
 
 ## Responsive

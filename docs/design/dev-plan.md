@@ -50,7 +50,7 @@ Per-increment figures are ⚠️ judgement (no calibrated factory data yet). σ 
 
 Against A1: +1.4 sessions (+8%) expected; the expected value stays inside A1's 15–20 range, but the top of the range rises from 20 to 22 and the worst case from 26 to 28. The price stays $0. Levers for the owner: drop the Should stories (about −1.3 sessions, backlog.md), which brings the expected total back to about 17.8. Running the loop once per slice instead of per increment would save most of WP-R, but increments would then be merged to `main` before any independent review, against the owner's per-feature review rule (§2 "Review loop"); it is **not recommended**.
 
-**Change proposal 1 (2026-12-22, with CR-1):** about +0.7 session (0.4 to 1.3; judgement ⚠️, change-proposal-1.md §6), so about 19.1 becomes about 19.8 expected sessions, inside the 16–22 accepted at A2. The table in §1 keeps the A1 figures. The work is placed in 1a-fix (§5), 1b, 2a, 3a, 3c, 4a and 4b, each under "Change proposal 1".
+**Change proposal 1 (2026-12-22, with CR-1):** about +0.8 session (0.4 to 1.5; judgement ⚠️): 0.69 for the work (change-proposal-1.md §6) and 0.11 for the extra review pass of 1a-fix (§1.1: 0.05 / 0.10 / 0.20). So about 19.1 becomes about 19.9 expected sessions, inside the 16–22 accepted at A2. The table in §1 keeps the A1 figures. The work is placed in 1a-fix (§5), 1b, 2a, 2c, 3a, 3c, 4a and 4b.
 
 ## 2. How the plan is run
 **Flow (agile-delivery):**
@@ -76,7 +76,7 @@ The slices stay the backlog's slices, milestones and product-owner review units.
 | AC-02.5 (customer refused the class list, no roster data) | US-02 (0a) | `GET /staff/classes` | 1b |
 | AC-04.1 (past classes still show "Mira Chen") | US-04 (0b) | classes | 1a |
 | AC-04.3 (refused: teaches an upcoming class) | US-04 (0b) | classes (`TeachingSchedule`) | 1a |
-| AC-06.7 (a completed reset ends the sign-in lock; added by CR-1) | US-06 (0b) | the lock change of CR-1 and customer accounts | 2a |
+| AC-06.7 (a completed reset ends the sign-in lock; added by CR-1) | US-06 (0b) | customer accounts; the lock change itself is built in 1a-fix and tested there with staff accounts | 2a |
 | AC-09.2 ("Full" **and an option to join the waitlist**) | US-09 (1a) | waitlist join | 3a |
 | AC-12.1 (edit with 5 bookings, **no email to the 5 customers**) | US-12 (1b) | real bookings and customers | 2b |
 | AC-14.2 (delete refused, **offered to cancel the class**) | US-14 (1b) | class cancellation | 3b |
@@ -275,19 +275,23 @@ node core/scripts/apply-pack.mjs /Users/harpreetsingh/workspaces/factory-apps/st
 - AC-04.1: a past class still shows the teacher's name (`MutableClock` moved past the start).
 - k6: the `perf/` scenario for schedule and details reads is added, and `perf/seed.sql` holds classes.
 
-### 1a-fix: change proposal 1 on what is already built (≈ 0.3 session)
+### 1a-fix: change proposal 1 on what is already built (≈ 0.5 session, plus ≈ 0.1 for its review pass)
 A short branch of its own between 1a and 1b, started only after CR-1, A1 and A2 are recorded. It is not a new increment: `increment` stays `1a`, so the gate scope is that of 1a, and it goes through the same review loop. No migration.
+
+**The contract edit and the D1 code merge in the same PR.** `ContractConformanceIT` compares every property, so the contract on `main` without its code would probably fail G5.
 
 | Item (change-proposal-1.md) | Code | Tests |
 |---|---|---|
 | D1 price and cut-off time on schedule rows | `ClassSummary` gains `priceUsd` and `promotionCutoff` (`ScheduleRow`, `ClassRepository.upcoming`, `ClassViews.summary`); client regenerated; SCR-01 shows the price. The waitlist line follows in 3a | `ClassScheduleIT` (price set, price absent, cut-off value; still 3 statements); `ContractConformanceIT`; schedule page specs (price, no price, Cancelled); visual baselines and axe states |
+| D2 a password set through a link ends the sign-in lock (CR-1, FR-17, ADR-007) | `PasswordLinks.setPassword` publishes `PasswordSetByLink`, and `auth` hears it after commit (`@TransactionalEventListener`), so a rolled-back change lifts nothing. The event's `toString` holds no address (NFR-16). `AbuseLimiter` gets a method that clears failures and block but keeps checks in progress. SCR-04: the lock message offers the reset, and the form and submit stay enabled during a lock (the page's own lock and its timer go) | With staff accounts, not tagged AC-06.7 (that comes in 2a). `AbuseLimiterTest`: clears both, keeps checks in progress, five new failures lock again. `PasswordResetIT`: sign-in works at once after the reset; a refused reset or a request for a link lifts nothing; another address stays locked; the per-IP count stays; a staff set-password link lifts the lock too; a wrong attempt that was being checked while the password was set doesn't count afterwards. Sign-in page spec: submit stays enabled, a second refusal shows the current unlock time. E2E: lock in tab A, reset in tab B, sign in from tab A |
+| D3 dotted, ASCII-only domains for staff (CR-1) | One shared constraint in `common/validation` with code `email` and the contract's `NewEmail` pattern, used by `InviteStaffRequest`; the same check in the invite dialog. `FirstAdminInvitation` logs an error without the address and invites nobody | Unit table: `x@b`, `x@localhost`, `x@example.`, `x@.com`, `ana@bücher.example` and `aña@example.com` refused; `x@example.com`, `x@mail.example.co.uk`, `ana+1@example.com` and `ana@xn--bcher-kva.example` accepted. `StaffAccountControllerTest`, `FirstAdminInvitationIT`, dialog spec; sign-in with an existing undotted address still works |
 | D4 sign-in while signed in | None: works as built | Remove the `NOT_REFUSED` exception from `AuthorizationNegativeIT`; a second sign-in gives a new session for the new person |
 | K2 503 `busy` on writes that wait for a locked row | One handler in `ApiExceptionHandler` for `PessimisticLockingFailureException`: `login`, `setPasswordWithLink`, `createClass`, `inviteStaff`, `changeStaffRole`, `deactivateStaff`. No rerun (ADR-001 §3) | `AccountLockingIT` and the same for `createClass`: 503, `busy`, `Retry-After`; a sign-in that ends in 503 counts as no failure. ⚠️ Confirms that a PostgreSQL lock timeout arrives as that type |
-| K11 page numbers that are too large | The check in `ClassController` moves to a shared place and also covers `listStaffAccounts` | The staff-list test comes first ⚠️ |
+| K11 page numbers that are too large | The check in `ClassController` moves to a shared place and also covers `listStaffAccounts`. Later paged lists use it when they are built (1b, 2c, 3c) | The staff-list test comes first ⚠️ |
 | AC-08.7 apostrophe | "doesn’t" in the server message (`StudioTime`) | The message's tests; its exception in `ServerCopyTest` is removed |
 | AC-04.3 full name | The server message (`TeachesUpcomingClassesException`) still uses the first name; the dialog already uses the full name | `StaffAccountServiceTest`, `ClassScheduleIT` |
 
-### 1b: class list, edit, legal pages, copy, delete (≈ 0.97 session)
+### 1b: class list, edit, legal pages, copy, delete (≈ 1.0 session)
 **Stories:** US-11, US-12, US-07, US-13 (Should), US-14 (Should).
 **ACs:** AC-11.1..11.4, AC-12.2..12.5, AC-07.1, 07.2, AC-13.1..13.3, AC-14.1, 14.3, plus the carried AC-02.1 and AC-02.5 (17). AC-12.1 is carried to 2b and AC-14.2 to 3b.
 **Endpoints (4):** `listStaffClasses` (UPCOMING, RECENT), `getStaffClass` (also serves copy, FR-64 UI-only), `updateClass` (If-Match), `deleteClass`.
@@ -306,8 +310,8 @@ A short branch of its own between 1a and 1b, started only after CR-1, A1 and A2 
 - `ClassEditETagIT`: two concurrent edits → one 200, one 412.
 - AC-14.1: with `has_history = false`.
 **Change proposal 1:**
-- D3, dotted domains (CR-1): one shared constraint in `common/validation` with code `email`, used by `InviteStaffRequest`; the same check in the invite dialog. `FirstAdminInvitation` logs an error without the address and invites nobody. Tests: unit table of addresses, `StaffAccountControllerTest`, `FirstAdminInvitationIT`, dialog spec; sign-in with an existing undotted address still works.
 - K7: the refusal to deactivate a teacher links to `/office/classes` ("See classes"). Tests: dialog spec; the AC-04.3 E2E follows the link.
+- K11: `listStaffClasses` uses the shared page check of 1a-fix, with a test (400 for a page that is too large).
 
 **Demo D1 (M3), after 1b:** a staff member signs in, creates "Wheel throwing basics" (Tue 12 Jan 2027 18:30), and opens the public schedule and details page in the chosen direction. Show the DST refusal (14 Mar 2:30 AM), the cancel-by line, the class list, edit and copy, and the legal pages. Evidence: gate report and screenshots (desktop and mobile). Owner feedback goes to the backlog, not into slice 1.
 
@@ -315,7 +319,7 @@ A short branch of its own between 1a and 1b, started only after CR-1, A1 and A2 
 **Goal:** a visitor signs up, confirms their email, signs in back to the class, and books a seat that can never be overbooked. They see the booking with its cancel-by time and can cancel up to 24 hours before. Staff see the roster and cancel for a customer who phones.
 **Dependencies:** slice 1. UX conflict C-1 (token in the fragment) settled. OI-5 confirmed by the ux-designer.
 
-### 2a: legal content, sign-up, confirmation, customer sign-in (≈ 0.85 session; about 1.0 with CR-1, so it may need a split)
+### 2a: legal content, sign-up, confirmation, customer sign-in (≈ 0.87 session)
 **Stories:** US-40, US-15, US-16, US-17.
 **ACs:** AC-40.1..40.4, AC-15.1..15.5, AC-16.1..16.4, AC-17.1..17.3, plus AC-06.7 (17).
 **Endpoints (3):** `signUp`, `confirmEmail` (CONFIRM_EMAIL), `resendEmailConfirmation`. `login`, `checkLink` and `setPasswordWithLink` are reused.
@@ -337,8 +341,8 @@ A short branch of its own between 1a and 1b, started only after CR-1, A1 and A2 
 - Resend limit of 5 per hour per address (NFR-12).
 - AC-15.4: case-insensitive duplicate.
 **Change proposal 1:**
-- D2, a completed reset ends the sign-in lock (CR-1, FR-17, ADR-007): `PasswordLinks.setPassword` publishes `PasswordSetByLink`, and `auth` hears it after commit (`@TransactionalEventListener`), so a rolled-back change lifts nothing. The event's `toString` holds no address (NFR-16). `AbuseLimiter` gets a method that clears failures and block but keeps checks in progress. The lock message on SCR-04 offers the reset. Tests: `AbuseLimiterTest` (clears both, keeps checks in progress, five new failures lock again); `PasswordResetIT` for AC-06.7, plus: a refused reset or a request for a link lifts nothing, another address stays locked, the per-IP count stays, a staff set-password link lifts the lock too, and a wrong attempt that was being checked while the password was set doesn't count afterwards; one E2E run from lock to sign-in.
-- D3: `signUp` uses the dotted-domain constraint of 1b.
+- D2: the code is in place since 1a-fix. The tests are repeated with a customer and tagged AC-06.7 (`PasswordResetIT` and the E2E run from lock to sign-in), together with OI-B13.
+- D3: `signUp` uses the address constraint of 1a-fix.
 - K2: 503 `busy` also on `signUp`, `confirmEmail` and `resendEmailConfirmation`.
 
 ### 2b: book a seat, last seat to exactly one (≈ 0.90 session) **HR** (threat T-1, NFR-03, NFR-05)
@@ -384,6 +388,7 @@ A short branch of its own between 1a and 1b, started only after CR-1, A1 and A2 
 - BOLA: AC-20.4 and AC-21.4 give 404, never 403, with no detail.
 - AC-22.4: no list or export endpoint exists (contract check).
 - AC-14.2 can now be set up with a real cancelled booking; its test still lands in 3b.
+**Change proposal 1:** K11: `listMyBookingItems` uses the shared page check of 1a-fix, with a test.
 **Exploratory charter:** "Explore cancelling around the 24-hour line and across the 14 Mar 2027 DST change, and change ids in URLs and bodies, to discover wrong deadlines or other people's data."
 
 **Slice 2 review:** the product-owner accepts US-40, 15, 16, 17, 18, 21, 22, 23, plus the carried AC-12.1 (completing US-12) and AC-06.7 (added to US-06 by CR-1). US-19 and US-20 complete in slice 3.
@@ -399,7 +404,7 @@ A short branch of its own between 1a and 1b, started only after CR-1, A1 and A2 
 **Migrations:** `V…__create_waitlist_entries.sql` (+ `waitlist_queue_no_seq`), `V…__add_bookings_promoted_from_entry.sql` (additive), `R__booking_invariants.sql` v2 (waitlist triggers plus both "never booked and waiting" triggers).
 **Screens:**
 - SCR-02: join, "You're number n", leave; seats available → book instead; closed.
-- SCR-01: the waitlist entry point (AC-09.2), with "Waitlist open until …" on Full rows from `promotionCutoff` (change proposal 1, D1).
+- SCR-01: the waitlist entry point (AC-09.2), with "Waitlist open until …" on Full rows from `promotionCutoff` (change proposal 1, D1). Check that the dated line wraps well at 320 px.
 - SCR-08: waitlist items and positions; promoted bookings.
 - SCR-02 offer after "just filled up" (AC-19.2/19.3).
 **Emails:** SEAT_PROMOTED.
@@ -456,7 +461,9 @@ A short branch of its own between 1a and 1b, started only after CR-1, A1 and A2 
 - Staff booking under the same lock (AC-24.4).
 - BOLA and role negatives (AC-24.6, 32.3, 33.6).
 - `MixedOperationsConcurrencyIT` gains staff booking and staff waitlist operations.
-**Change proposal 1:** K2: `markAttendance` answers 503 `busy` when the booking row stays locked.
+**Change proposal 1:**
+- K2: `markAttendance` answers 503 `busy` when the booking row stays locked.
+- K11: `getClassWaitlist` uses the shared page check of 1a-fix, with a test.
 
 **Milestone M4 checkpoint (after 3c):** a slice review with evidence and screenshots. A full owner demo is optional; D2 follows slice 4.
 
@@ -509,7 +516,8 @@ A short branch of its own between 1a and 1b, started only after CR-1, A1 and A2 
 - AC-35.1: other sessions end, the current one continues (epoch re-issue).
 - AC-34.2: sign-in with the new email.
 **Change proposal 1:**
-- D3: `requestEmailChange` uses the dotted-domain constraint of 1b (CR-1).
+- D3: `requestEmailChange` uses the address constraint of 1a-fix (CR-1).
+- Confirming CHANGE_EMAIL supersedes open RESET_PASSWORD links (ADR-004). Test: a reset link sent to the old address before the change answers 422 `link-superseded` and lifts no lock.
 - K2: 503 `busy` also on `changePassword` and `requestEmailChange`.
 
 **Demo D2 (after slice 4, before P11):** the full journey, rehearsing the UAT script (NFR-20):

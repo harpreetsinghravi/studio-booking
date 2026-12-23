@@ -176,7 +176,7 @@ Priority is MoSCoW. "Stories" lists the stories that implement and test each FR.
 | Field | Rule |
 |---|---|
 | Customer / staff name | Required; 1–100 characters after trimming spaces |
-| Email address | Required; valid email syntax; an address being stored (sign-up, staff invitation, email change, first admin in the configuration) needs a domain with a dot and at least 2 characters after the last dot (`name@example.com`, not `name@example`; CR-1); at most 254 characters; unique across all accounts ignoring letter case |
+| Email address | Required; valid email syntax; an address being stored (sign-up, staff invitation, email change, first admin in the configuration) needs a domain with a dot and at least 2 characters after the last dot (`name@example.com`, not `name@example`) and only ASCII characters, so no accented or non-Latin letters (CR-1); at most 254 characters; unique across all accounts ignoring letter case |
 | Phone (customer) | Optional; 7–20 characters of digits, spaces, `+`, `-`, `(`, `)` |
 | Password | 15–64 characters; any characters incl. spaces; not on the blocklist (NFR-10) |
 | 18+ confirmation | Required checkbox at sign-up, unticked by default |

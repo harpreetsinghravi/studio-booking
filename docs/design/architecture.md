@@ -11,7 +11,7 @@ Method: architecture-expertise (C4, modular monolith, STRIDE, NFR strategy). Sel
 
 **The design in five lines:**
 1. One Spring Boot modular monolith (8 business modules plus `common`/`config`) behind the pack's nginx, which serves the Angular SPA and proxies `/api`. One PostgreSQL database.
-2. Session cookie + SPA CSRF from the pack. Every request re-reads the account (roles, epoch, 12 h limit). `/me` endpoints are scoped to the session, so another customer's record is simply not found.
+2. Session cookie + double-submit CSRF cookie (§4.1). Every request re-reads the account (roles, epoch, 12 h limit). `/me` endpoints are scoped to the session, so another customer's record is simply not found.
 3. Seats and waitlists change only under a per-class row lock, with time read after the lock is granted. Triggers and CHECK constraints make overbooking and the other NFR-04 invariants impossible at the database level (ADR-001).
 4. Business times live in one `StudioTime` component (America/New_York; elapsed hours, calendar days and months; DST-safe class starts) (ADR-003).
 5. Emails go through a transactional outbox to SMTP (Mailpit in the pilot). Jobs run in-process with catch-up (ADR-002, ADR-005).
@@ -465,7 +465,7 @@ None needs a human decision. The only technology outside the pack is Mailpit, ap
 | D2.1 STRIDE incl. BOLA | §9; I-1 rated high with tests |
 | D2.2 PII per field, retention | `data-model.md` tables + retention table |
 | D2.3 Payments | Not applicable (no payments) |
-| D2.4 Auth matches the pack | Session + SPA CSRF kept; deviations in ADR-004 and ADR-007 |
+| D2.4 Auth matches the pack | Session kept; deviations in §4.1 (CSRF without the `csrf.spa()` preset), ADR-004 and ADR-007 |
 | D3.1 PK, audit, version, constraints | Every table in `data-model.md` |
 | D3.2 FK indexes; each index names its query | `data-model.md` index table |
 | D3.3 Forward-only migrations | Migration plan per slice; the one replacement happens before any merge |
