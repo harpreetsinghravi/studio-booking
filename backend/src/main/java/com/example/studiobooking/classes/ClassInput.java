@@ -35,8 +35,10 @@ record ClassInput(
         @VisibleText(message = ClassInput.DESCRIPTION_RULE)
         @MinCharacters(value = 10, message = ClassInput.DESCRIPTION_RULE)
         @MaxCharacters(value = 1000, message = ClassInput.DESCRIPTION_RULE)
+        // The controls listed by range so that tab and line feed stay. One character class, not an alternation inside
+        // a repetition: that recurses once per character and overflows the stack on a very long text.
         @Pattern(
-                regexp = "^(?:[^\\p{Cc}\\p{Cs}\\u202A-\\u202E\\u2066-\\u2069]|[\\n\\t])*$",
+                regexp = "^[^\\x00-\\x08\\x0B-\\x1F\\x7F-\\x9F\\p{Cs}\\u202A-\\u202E\\u2066-\\u2069]*$",
                 message = "Description can’t contain control characters")
         @Schema(minLength = 10, maxLength = 1000)
         String description,
