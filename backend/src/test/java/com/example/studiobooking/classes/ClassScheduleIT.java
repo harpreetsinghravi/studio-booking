@@ -29,6 +29,7 @@ import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.web.servlet.client.RestTestClient;
 import org.springframework.transaction.support.TransactionTemplate;
 import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
 
 /** US-08, US-09 and US-10 over real HTTP, on the shared example classes (04-user-stories.md). */
 @HttpIntegrationTest
@@ -266,6 +267,33 @@ class ClassScheduleIT {
                 .containsOnlyKeys("title", "description", "startLocal", "durationMinutes", "teacherId", "capacity");
         assertThat(create(teacher, input("capacity", 8.5)).status()).isEqualTo(400);
         assertThat(create(teacher, input("status", "CANCELLED")).status()).isEqualTo(400);
+        assertThat(stored()).isZero();
+    }
+
+    @ParameterizedTest
+    @CsvSource(
+            delimiter = '|',
+            value = {
+                "capacity        | \"8\"",
+                "capacity        | \"\"",
+                "capacity        | true",
+                "durationMinutes | \"120\"",
+                "durationMinutes | 120.0",
+                "title           | 12345",
+                "title           | true",
+                "description     | 12345678901.5",
+                "startLocal      | 202701121830",
+                "priceUsd        | 45",
+                "priceUsd        | 45.00",
+            })
+    @DisplayName("AC-08.3 a value of the wrong JSON type is refused, not converted")
+    void should_refuseTheWrongType(String field, String json) {
+        var typed = JsonMapper.shared().readTree(json);
+
+        var answer = create(signedIn("mira@example.com"), input(field, typed));
+
+        assertThat(answer.status()).isEqualTo(400);
+        assertThat(answer.json().get("type").asString()).endsWith("/bad-request");
         assertThat(stored()).isZero();
     }
 
