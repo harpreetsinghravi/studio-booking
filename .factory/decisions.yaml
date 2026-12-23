@@ -253,3 +253,15 @@ decisions:
     answer: null
     agree: null
     resolved_at: null
+  - id: CP2-A1-A2
+    category: A2-approval
+    question: "Approve change proposal 2 (CR-2, A1, A2, X-db-destructive)?"
+    agent: product-owner
+    prediction: approve
+    confidence: 0.72
+    reversibility: easy
+    impact: high
+    predicted_at: "2026-12-23T22:00:35Z"
+    answer: null
+    agree: null
+    resolved_at: null
