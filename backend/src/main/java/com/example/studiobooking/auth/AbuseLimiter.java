@@ -1,5 +1,6 @@
 package com.example.studiobooking.auth;
 
+import com.example.studiobooking.accounts.ConfirmationEmailLimit;
 import com.example.studiobooking.accounts.PasswordSetByLink;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
@@ -25,6 +26,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.event.TransactionalEventListener;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 /**
  * In-memory sliding-window limits for sign-in and reset requests (ADR-007, NFR-12, FR-17):
@@ -33,8 +36,10 @@ import org.springframework.transaction.event.TransactionalEventListener;
  *       right password; a success resets the count. Known and unknown addresses behave identically (FR-16). A
  *       password set through an emailed link ends the block and forgets the failures ({@link #forgetFailures});
  *   <li>per IP address (IPv6: per /64 network, {@link ClientNetwork}): at most {@code ipLimit} (30) sign-in attempts per 15 minutes, successful ones included;
- *   <li>per email: at most 5 password-reset requests per hour lead to an email, known address or not; at most 5
- *       requests for a new confirmation link likewise, counted on their own;
+ *   <li>per email: at most 5 password-reset requests per hour lead to an email, known address or not;
+ *   <li>confirmation emails, sign-ups included: at most 5 per hour for an address without a "+", and 5 per hour
+ *       shared by all "+" variants of a mailbox, so the variants can't use up the plain address's count
+ *       ({@link ConfirmationEmailLimit});
  *   <li>per IP address: at most {@code ipLimit} sign-ups and as many confirmation resends per 15 minutes, each
  *       counted on its own.
  * </ul>
@@ -48,7 +53,7 @@ import org.springframework.transaction.event.TransactionalEventListener;
  * ADR-007). Time comes from the injected Clock; only the bounded wait uses real time.
  */
 @Component
-class AbuseLimiter {
+class AbuseLimiter implements ConfirmationEmailLimit {
 
     static final int MAX_EMAIL_FAILURES = 5;
     static final Duration WINDOW = Duration.ofMinutes(15);
@@ -56,7 +61,6 @@ class AbuseLimiter {
     static final int MAX_KEYS = 50_000;
     static final int MAX_RESET_REQUESTS = 5;
     static final Duration RESET_WINDOW = Duration.ofHours(1);
-    static final int MAX_CONFIRMATION_REQUESTS = 5;
     static final Duration MAX_WAIT = Duration.ofSeconds(10);
 
     /** What {@link #reserve} answers. */
@@ -162,6 +166,7 @@ class AbuseLimiter {
 
     private final Clock clock;
     private final int ipLimit;
+    private final int confirmationLimit;
     private final int maxKeys;
     private final ReentrantLock lock = new ReentrantLock();
     private final Condition settledSignal = lock.newCondition();
@@ -186,6 +191,7 @@ class AbuseLimiter {
     AbuseLimiter(Clock clock, AbuseLimitProperties properties, int maxKeys) {
         this.clock = clock;
         this.ipLimit = properties.ipLimit();
+        this.confirmationLimit = properties.confirmationLimit();
         this.maxKeys = maxKeys;
     }
 
@@ -323,12 +329,37 @@ class AbuseLimiter {
         releaseHourly(resetRequests, resetKey(email), place);
     }
 
-    /** As {@link #acquireResetRequest}, for new confirmation links (NFR-12). */
-    Optional<Instant> acquireConfirmationRequest(String email) {
-        return acquireHourly(confirmationRequests, confirmationKey(email), MAX_CONFIRMATION_REQUESTS);
+    /**
+     * Takes a place for one confirmation email and gives it back if the caller's transaction is rolled back, so a
+     * sign-up that fails, or runs again after losing a race, counts once.
+     */
+    @Override
+    public boolean takePlace(String email) {
+        if (!TransactionSynchronizationManager.isSynchronizationActive()) {
+            throw new IllegalStateException("A place is taken inside the transaction that queues the email");
+        }
+        var place = acquireConfirmationEmail(email).orElse(null);
+        if (place == null) {
+            SecurityLog.overLimit("confirmation-email");
+            return false;
+        }
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCompletion(int status) {
+                if (status == STATUS_ROLLED_BACK) {
+                    releaseConfirmationEmail(email, place);
+                }
+            }
+        });
+        return true;
     }
 
-    void releaseConfirmationRequest(String email, Instant place) {
+    /** As {@link #acquireResetRequest}, for confirmation emails (NFR-12). */
+    Optional<Instant> acquireConfirmationEmail(String email) {
+        return acquireHourly(confirmationRequests, confirmationKey(email), confirmationLimit);
+    }
+
+    void releaseConfirmationEmail(String email, Instant place) {
         releaseHourly(confirmationRequests, confirmationKey(email), place);
     }
 
@@ -438,8 +469,17 @@ class AbuseLimiter {
         return hash("reset|" + email.strip().toLowerCase(Locale.ROOT));
     }
 
+    /**
+     * The address itself; for a "+" variant, the mailbox without the part from the first "+" to the "@", marked as the
+     * shared count. A "+" at the very start makes no variant.
+     */
     private static String confirmationKey(String email) {
-        return hash("confirm|" + email.strip().toLowerCase(Locale.ROOT));
+        var address = email.strip().toLowerCase(Locale.ROOT);
+        var at = address.lastIndexOf('@');
+        var plus = address.indexOf('+');
+        return plus > 0 && plus < at
+                ? hash("confirm-variants|" + address.substring(0, plus) + address.substring(at))
+                : hash("confirm|" + address);
     }
 
     private static String ipKey(String ip) {

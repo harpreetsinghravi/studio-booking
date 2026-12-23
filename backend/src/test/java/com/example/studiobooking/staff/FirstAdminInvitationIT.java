@@ -42,6 +42,9 @@ class FirstAdminInvitationIT {
     @Autowired
     JdbcClient jdbc;
 
+    @Autowired
+    org.springframework.transaction.support.TransactionTemplate tx;
+
     @BeforeEach
     void setUp() {
         accounts.reset();
@@ -105,6 +108,44 @@ class FirstAdminInvitationIT {
                 .query(Long.class)
                 .single();
         assertThat(superseded).as("the old link is superseded").isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("AC-01.5 an unfinished customer sign-up with the address gives way: its link and unsent email too")
+    void should_takeOverAnUnfinishedSignUp() {
+        var signUp = accounts.customer(EMAIL, "Eve Novak", false);
+        var oldToken = insertOpenSignUpLink(signUp);
+
+        invitation.run();
+
+        assertThat(accounts.count()).as("no customer row stays").isEqualTo(1);
+        assertThat(jdbc.sql("select role || ' ' || status from accounts")
+                        .query(String.class)
+                        .single())
+                .isEqualTo("ADMIN INVITED");
+        assertThat(outbox.rowsTo(EMAIL))
+                .singleElement()
+                .satisfies(mail -> assertThat(mail.get("template")).isEqualTo("SET_PASSWORD"));
+        assertThat(jdbc.sql("select count(*) from account_tokens where token_hash = sha256(decode(:raw, 'hex'))")
+                        .param("raw", oldToken)
+                        .query(Long.class)
+                        .single())
+                .isZero();
+    }
+
+    /** A link and its queued email, as sign-up leaves them. Returns the raw token's bytes in hex. */
+    private String insertOpenSignUpLink(java.util.UUID accountId) {
+        var raw = "ab".repeat(32);
+        tx.executeWithoutResult(status -> {
+            jdbc.sql("""
+                            insert into account_tokens (id, account_id, purpose, token_hash, expires_at, created_at)
+                            values (gen_random_uuid(), :id, 'CONFIRM_EMAIL', sha256(decode(:raw, 'hex')),
+                                    now() + interval '1 day', now())""").param("id", accountId).param("raw", raw).update();
+            jdbc.sql("""
+                            insert into email_outbox (id, template, recipient_email, payload, next_attempt_at)
+                            values (gen_random_uuid(), 'CONFIRM_EMAIL', :email, '{}', now() + interval '1 day')""").param("email", EMAIL).update();
+        });
+        return raw;
     }
 
     @Test

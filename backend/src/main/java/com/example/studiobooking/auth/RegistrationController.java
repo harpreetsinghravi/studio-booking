@@ -1,15 +1,11 @@
 package com.example.studiobooking.auth;
 
-import com.example.studiobooking.common.security.AppUserPrincipal;
-import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import java.net.URI;
-import org.jspecify.annotations.Nullable;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
-import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -44,12 +40,7 @@ class RegistrationController {
     @PostMapping("/email-confirmations/resend")
     @ResponseStatus(HttpStatus.ACCEPTED)
     void resendEmailConfirmation(
-            @Valid @RequestBody(required = false) @Nullable ResendConfirmationRequest request,
-            @Parameter(hidden = true) @AuthenticationPrincipal @Nullable AppUserPrincipal principal,
-            HttpServletRequest httpRequest) {
-        registration.resend(
-                request == null ? null : request.token(),
-                principal == null ? null : principal.id(),
-                httpRequest.getRemoteAddr());
+            @Valid @RequestBody ResendConfirmationRequest request, HttpServletRequest httpRequest) {
+        registration.resend(request.token(), httpRequest.getRemoteAddr());
     }
 }

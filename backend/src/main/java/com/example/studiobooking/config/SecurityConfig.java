@@ -66,11 +66,8 @@ class SecurityConfig {
                         // Sign-up is for people without a session (contract x-roles: VISITOR).
                         .requestMatchers(HttpMethod.POST, "/api/v1/auth/sign-up")
                         .anonymous()
-                        // Confirmation links and resend: no session, or a customer's. Staff have no such link.
-                        .requestMatchers(
-                                HttpMethod.POST,
-                                "/api/v1/auth/email-confirmations",
-                                "/api/v1/auth/email-confirmations/resend")
+                        // A new sign-up link: no session, or a customer's. Staff have no such link.
+                        .requestMatchers(HttpMethod.POST, "/api/v1/auth/email-confirmations/resend")
                         .access(AuthorizationManagers.anyOf(
                                 AuthenticatedAuthorizationManager.anonymous(),
                                 AuthorityAuthorizationManager.hasRole("CUSTOMER")))

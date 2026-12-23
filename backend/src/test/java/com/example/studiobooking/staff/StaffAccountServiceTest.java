@@ -6,6 +6,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.example.studiobooking.accounts.AddressClaims;
 import com.example.studiobooking.accounts.StaffAccountStore;
 import com.example.studiobooking.accounts.dto.LockedStaffAccount;
 import com.example.studiobooking.accounts.dto.StaffAccountView;
@@ -21,10 +22,12 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Supplier;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentMatchers;
 import org.mockito.Mockito;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
@@ -34,7 +37,8 @@ class StaffAccountServiceTest {
 
     private final StaffAccountStore store = Mockito.mock(StaffAccountStore.class);
     private final TeachingSchedule teaching = Mockito.mock(TeachingSchedule.class);
-    private final StaffAccountService service = new StaffAccountService(store, teaching);
+    private final AddressClaims addresses = Mockito.mock(AddressClaims.class);
+    private final StaffAccountService service = new StaffAccountService(store, teaching, addresses);
 
     private final StaffAccountView view = new StaffAccountView(
             UUID.randomUUID(),
@@ -46,9 +50,15 @@ class StaffAccountServiceTest {
             null,
             0);
 
+    private void runCommands() {
+        when(addresses.write(ArgumentMatchers.any()))
+                .thenAnswer(call -> call.<Supplier<?>>getArgument(0).get());
+    }
+
     @Test
     @DisplayName("AC-03.1 inviting passes name, email and role to the store, and nothing else")
     void should_inviteThroughTheStore() {
+        runCommands();
         when(store.lockActiveAdmin(actor)).thenReturn(true);
         when(store.invite("Mira Chen", "mira@example.com", StaffRole.TEACHER)).thenReturn(view);
 
@@ -60,6 +70,7 @@ class StaffAccountServiceTest {
     @Test
     @DisplayName("FR-81 a caller who is no longer an Active admin once their row is locked invites nobody")
     void should_refuseAnInvitationFromAFormerAdmin() {
+        runCommands();
         when(store.lockActiveAdmin(actor)).thenReturn(false);
         var request = new InviteStaffRequest("Mira Chen", "mira@example.com", StaffRole.TEACHER);
 

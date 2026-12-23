@@ -1,5 +1,6 @@
 package com.example.studiobooking.staff;
 
+import com.example.studiobooking.accounts.AddressClaims;
 import com.example.studiobooking.accounts.StaffAccountStore;
 import com.example.studiobooking.accounts.dto.StaffAccountView;
 import com.example.studiobooking.accounts.dto.StaffRole;
@@ -29,7 +30,10 @@ public class StaffAccountService {
 
     private final TeachingSchedule teaching;
 
-    StaffAccountService(StaffAccountStore store, TeachingSchedule teaching) {
+    private final AddressClaims addresses;
+
+    StaffAccountService(StaffAccountStore store, TeachingSchedule teaching, AddressClaims addresses) {
+        this.addresses = addresses;
         this.store = store;
         this.teaching = teaching;
     }
@@ -44,12 +48,14 @@ public class StaffAccountService {
 
     /**
      * The caller's own row is locked first and checked again: an admin who was demoted or deactivated while the
-     * request was under way invites nobody, and can't be until the invitation is stored.
+     * request was under way invites nobody, and can't be until the invitation is stored. Run through
+     * {@link AddressClaims#write}, which opens the transaction: a race for the address runs the whole command again.
      */
-    @Transactional
     public StaffAccountView invite(InviteStaffRequest request) {
-        requireStillAdmin(store.lockActiveAdmin(CurrentActor.id()));
-        return store.invite(request.name(), request.email(), request.role());
+        return addresses.write(() -> {
+            requireStillAdmin(store.lockActiveAdmin(CurrentActor.id()));
+            return store.invite(request.name(), request.email(), request.role());
+        });
     }
 
     /**

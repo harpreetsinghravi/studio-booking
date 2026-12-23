@@ -2,7 +2,6 @@ package com.example.studiobooking.common.error;
 
 import jakarta.validation.ConstraintViolation;
 import java.util.Collection;
-import org.hibernate.validator.engine.HibernateConstraintViolation;
 import org.springframework.context.MessageSourceResolvable;
 import org.springframework.validation.ObjectError;
 
@@ -31,23 +30,9 @@ final class ErrorCodes {
             case "Min", "Max", "Positive", "PositiveOrZero", "DecimalMin", "DecimalMax" -> "range";
             case "Size" -> sizeCode(error);
             case "AdultConfirmed" -> "adult-required";
-            // A constraint with several rules says which one was broken (accounts.NewPassword).
-            case "NewPassword" -> payloadCode(error);
             case "TypeMismatch" -> "type-mismatch";
             default -> "invalid";
         };
-    }
-
-    private static String payloadCode(MessageSourceResolvable error) {
-        if (error instanceof ObjectError objectError && objectError.contains(ConstraintViolation.class)) {
-            ConstraintViolation<?> violation = objectError.unwrap(ConstraintViolation.class);
-            HibernateConstraintViolation<?> detailed = violation.unwrap(HibernateConstraintViolation.class);
-            Object code = detailed.getDynamicPayload(Object.class);
-            if (code != null) {
-                return code.toString();
-            }
-        }
-        return "invalid";
     }
 
     private static String sizeCode(MessageSourceResolvable error) {

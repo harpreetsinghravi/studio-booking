@@ -61,6 +61,10 @@ class AccountTokens {
         return hashOf(token).flatMap(tokens::findByTokenHash);
     }
 
+    Optional<LinkedAccount> findWithAccount(String token) {
+        return hashOf(token).flatMap(tokens::findWithAccount);
+    }
+
     Optional<AccountToken> findForUpdate(String token) {
         return hashOf(token).flatMap(tokens::findByTokenHashForUpdate);
     }

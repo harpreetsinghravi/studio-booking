@@ -1,7 +1,6 @@
 package com.example.studiobooking.auth;
 
 import com.example.studiobooking.accounts.AccountStatus;
-import java.util.UUID;
 
-/** Contract schema SignUpResponse. */
-record SignUpResponse(UUID id, AccountStatus status) {}
+/** Contract schema SignUpResponse. No id: it would tell a new sign-up from a repeated one. */
+record SignUpResponse(AccountStatus status) {}

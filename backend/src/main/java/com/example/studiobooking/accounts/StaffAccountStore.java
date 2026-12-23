@@ -10,16 +10,13 @@ import com.example.studiobooking.common.error.NotFoundException;
 import com.example.studiobooking.common.security.CurrentActor;
 import com.example.studiobooking.common.web.PageResponse;
 import com.example.studiobooking.notifications.Notifications;
-import java.sql.SQLException;
 import java.time.Clock;
 import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
-import org.hibernate.exception.ConstraintViolationException;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
@@ -34,8 +31,6 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional(readOnly = true)
 public class StaffAccountStore {
 
-    private static final String EMAIL_CONSTRAINT = "uq_accounts_email";
-
     private static final String EMAIL_IN_USE = "This email address is already in use";
 
     private static final Logger log = LoggerFactory.getLogger(StaffAccountStore.class);
@@ -45,6 +40,7 @@ public class StaffAccountStore {
     private final StaffInvitations invitations;
     private final Notifications notifications;
     private final AccountTokens tokens;
+    private final AddressClaims addresses;
     private final Clock clock;
 
     StaffAccountStore(
@@ -53,12 +49,14 @@ public class StaffAccountStore {
             StaffInvitations invitations,
             Notifications notifications,
             AccountTokens tokens,
+            AddressClaims addresses,
             Clock clock) {
         this.accounts = accounts;
         this.mapper = mapper;
         this.invitations = invitations;
         this.notifications = notifications;
         this.tokens = tokens;
+        this.addresses = addresses;
         this.clock = clock;
     }
 
@@ -128,14 +126,20 @@ public class StaffAccountStore {
         return view;
     }
 
-    /** Creates an Invited staff account and queues its 72 h set-password email (FR-74, FR-76). */
+    /**
+     * Creates an Invited staff account and queues its 72 h set-password email (FR-74, FR-76). An unfinished customer
+     * sign-up with the address is removed first (AC-03.8). Run it through {@link AddressClaims#write}: a lost race for
+     * the address is not handled here.
+     */
     @Transactional
     public StaffAccountView invite(String name, String email, StaffRole role) {
         var normalized = Account.normalizeEmail(email);
-        if (accounts.existsByEmail(normalized)) {
-            throw emailInUse();
+        switch (addresses.judge(normalized)) {
+            case AddressClaims.Holder.Taken() -> throw emailInUse();
+            case AddressClaims.Holder.Unconfirmed(var signUp) -> addresses.release(signUp);
+            case AddressClaims.Holder.Free() -> {}
         }
-        var account = save(Account.invitedStaff(name, normalized, role.toRole()));
+        var account = accounts.saveAndFlush(Account.invitedStaff(name, normalized, role.toRole()));
         invitations.sendSetPasswordLink(account);
         return mapper.toView(account);
     }
@@ -146,9 +150,10 @@ public class StaffAccountStore {
 
     /**
      * Start-up invitation of the configured first admin (FR-73, ADR-004 §4): create an Invited admin, or reuse the
-     * Invited admin that already has this address, and send a fresh 72 h link. An address that belongs to a
-     * customer or to other staff is refused and nothing changes, so a configuration mistake can't escalate anyone.
-     * Links sent at earlier starts to another address (APP_ADMIN_EMAIL since corrected) stop working (S-4).
+     * Invited admin that already has this address, and send a fresh 72 h link. An unfinished customer sign-up with the
+     * address gives way (AC-01.5). An address that belongs to an Active customer or to other staff is refused and
+     * nothing changes, so a configuration mistake can't escalate anyone. Links sent at earlier starts to another
+     * address (APP_ADMIN_EMAIL since corrected) stop working (S-4). Run it through {@link AddressClaims#write}.
      */
     @Transactional
     public FirstAdminResult inviteFirstAdmin(String name, String email) {
@@ -160,9 +165,10 @@ public class StaffAccountStore {
         var earlierInvitations = locked.stream()
                 .filter(account -> !normalized.equals(account.getEmail()))
                 .toList();
-        if (existing.isEmpty()) {
+        if (existing.isEmpty() || existing.get().isUnconfirmedCustomer()) {
             withdrawFirstAdminLinks(earlierInvitations);
-            var created = save(Account.invitedStaff(name, normalized, Role.ADMIN));
+            existing.ifPresent(addresses::release);
+            var created = accounts.saveAndFlush(Account.invitedStaff(name, normalized, Role.ADMIN));
             invitations.sendSetPasswordLink(created);
             return FirstAdminResult.INVITED;
         }
@@ -186,18 +192,6 @@ public class StaffAccountStore {
         }
     }
 
-    /** Flushes at once so a duplicate address (two invitations racing) surfaces here as a 409, not at commit. */
-    private Account save(Account account) {
-        try {
-            return accounts.saveAndFlush(account);
-        } catch (DataIntegrityViolationException e) {
-            if (isEmailConflict(e)) {
-                throw emailInUse();
-            }
-            throw e;
-        }
-    }
-
     private static boolean isActiveAdmin(Account account) {
         return account.getRole() == Role.ADMIN && account.getStatus() == AccountStatus.ACTIVE;
     }
@@ -210,35 +204,7 @@ public class StaffAccountStore {
         return new NotFoundException("This staff account doesn’t exist.");
     }
 
-    static ConflictException emailInUse() {
+    private static ConflictException emailInUse() {
         return new ConflictException("email-in-use", EMAIL_IN_USE);
-    }
-
-    /**
-     * True if the exception is the unique-email violation, which a race between two inserts causes. Read from the
-     * driver's own messages too: for an insert sent as a batch, Hibernate reports no constraint name. The message
-     * names the constraint only, never the address (logServerErrorDetail is off), and it is not logged here.
-     */
-    static boolean isEmailConflict(DataIntegrityViolationException e) {
-        for (Throwable cause = e.getCause(); cause != null; cause = cause.getCause()) {
-            if (cause instanceof ConstraintViolationException violation
-                    && EMAIL_CONSTRAINT.equals(violation.getConstraintName())) {
-                return true;
-            }
-            if (cause instanceof SQLException sql && namesEmailConstraint(sql)) {
-                return true;
-            }
-        }
-        return false;
-    }
-
-    private static boolean namesEmailConstraint(SQLException first) {
-        for (SQLException sql = first; sql != null; sql = sql.getNextException()) {
-            var message = sql.getMessage();
-            if (message != null && message.contains("\"" + EMAIL_CONSTRAINT + "\"")) {
-                return true;
-            }
-        }
-        return false;
     }
 }

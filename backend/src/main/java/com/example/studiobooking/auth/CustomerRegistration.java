@@ -1,18 +1,17 @@
 package com.example.studiobooking.auth;
 
+import com.example.studiobooking.accounts.AccountStatus;
 import com.example.studiobooking.accounts.CustomerSignUps;
 import com.example.studiobooking.accounts.EmailConfirmations;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Locale;
-import java.util.UUID;
-import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Service;
 
 /**
- * The abuse limits in front of sign-up and resend (ADR-007, NFR-12): both can send email to an address the caller
- * merely names, so each is limited per IP address, and resend also per account address.
+ * The per-IP limits in front of sign-up and resend (ADR-007, NFR-12): both can send email to an address the caller
+ * merely names. The limit per address is applied further in, once the address is judged (ConfirmationEmailLimit).
  */
 @Service
 class CustomerRegistration {
@@ -29,33 +28,18 @@ class CustomerRegistration {
         this.clock = clock;
     }
 
+    /** The answer is the same for a new, a repeated and an over-the-limit sign-up. */
     SignUpResponse signUp(SignUpRequest request, String clientIp) {
         requireRoom(AbuseLimiter.IpAction.SIGN_UP, clientIp);
-        var created = signUps.signUp(request.name(), request.email(), request.password(), request.phone());
-        SecurityLog.success("sign-up", created.id());
-        return new SignUpResponse(created.id(), created.status());
+        signUps.signUp(request.name(), request.email(), request.phone())
+                .ifPresent(accountId -> SecurityLog.success("sign-up", accountId));
+        return new SignUpResponse(AccountStatus.UNCONFIRMED);
     }
 
-    /**
-     * Answers the same whatever it did. The sixth request for an address within an hour sends nothing; one that fails
-     * (busy) doesn't count.
-     */
-    void resend(@Nullable String token, @Nullable UUID signedInAccountId, String clientIp) {
+    /** Answers the same whatever it did. */
+    void resend(String token, String clientIp) {
         requireRoom(AbuseLimiter.IpAction.RESEND_CONFIRMATION, clientIp);
-        var pending = confirmations.pendingFor(token, signedInAccountId).orElse(null);
-        if (pending == null) {
-            return;
-        }
-        var place = limiter.acquireConfirmationRequest(pending.email()).orElse(null);
-        if (place == null) {
-            return;
-        }
-        try {
-            confirmations.resend(pending.accountId());
-        } catch (RuntimeException e) {
-            limiter.releaseConfirmationRequest(pending.email(), place);
-            throw e;
-        }
+        confirmations.resend(token);
     }
 
     private void requireRoom(AbuseLimiter.IpAction action, String clientIp) {

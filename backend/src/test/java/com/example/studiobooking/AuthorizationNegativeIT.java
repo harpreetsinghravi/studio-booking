@@ -19,6 +19,7 @@ import java.util.UUID;
 import java.util.stream.Collectors;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.DynamicTest;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestFactory;
 import org.junit.jupiter.api.function.Executable;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -42,8 +43,7 @@ class AuthorizationNegativeIT {
     private static final Path CONTRACT = Path.of("..", "docs", "design", "api", "openapi.yaml");
     private static final String SECRET_TITLE = "Invitation-only raku firing";
     private static final String VISITOR = "VISITOR";
-    private static final String UNCONFIRMED = "UNCONFIRMED_CUSTOMER";
-    private static final List<String> ACTORS = List.of(VISITOR, "CUSTOMER", UNCONFIRMED, "TEACHER", "ADMIN");
+    private static final List<String> ACTORS = List.of(VISITOR, "CUSTOMER", "TEACHER", "ADMIN");
 
     private record Op(String id, String method, String path, Set<String> roles, String ownership) {}
 
@@ -103,8 +103,8 @@ class AuthorizationNegativeIT {
         var session = new ApiSession(client).fetchCsrf();
         if (!VISITOR.equals(actor)) {
             var email = TestAccounts.uniqueEmail(actor.toLowerCase(java.util.Locale.ROOT));
-            if ("CUSTOMER".equals(actor) || UNCONFIRMED.equals(actor)) {
-                accounts.customer(email, "Ana Ruiz", "CUSTOMER".equals(actor));
+            if ("CUSTOMER".equals(actor)) {
+                accounts.customer(email, "Ana Ruiz", true);
             } else {
                 accounts.active(email, "Mira Chen", Role.valueOf(actor));
             }
@@ -124,7 +124,7 @@ class AuthorizationNegativeIT {
                 continue;
             }
             for (var actor : ACTORS) {
-                if (!op.roles().contains(UNCONFIRMED.equals(actor) ? "CUSTOMER" : actor)) {
+                if (!op.roles().contains(actor)) {
                     tests.add(dynamicTest(op.id() + " refuses " + actor, () -> assertRefused(op, actor, staffId)));
                 }
             }
@@ -203,8 +203,7 @@ class AuthorizationNegativeIT {
                 Map.entry("getStaffClass", this::anotherTeachersClassCanBeRead),
                 Map.entry("updateClass", this::anotherTeachersClassCanBeEdited),
                 Map.entry("deleteClass", this::anotherTeachersClassCanBeDeleted),
-                Map.entry("confirmEmail", this::anUnheldTokenConfirmsNothing),
-                Map.entry("resendEmailConfirmation", this::resendReachesOnlyTheCallersOwnAccount));
+                Map.entry("resendEmailConfirmation", this::resendReachesOnlyTheTokensAccount));
         var implemented = implemented();
         var tests = new ArrayList<DynamicTest>();
         for (var op : contract()) {
@@ -257,31 +256,39 @@ class AuthorizationNegativeIT {
         assertThat(answer.json().get("type").asString()).endsWith("/link-invalid");
     }
 
-    private void anUnheldTokenConfirmsNothing() {
-        var email = TestAccounts.uniqueEmail("eve");
-        var id = accounts.customer(email, "Eve Novak", false);
-
-        var answer = signedIn(VISITOR).post("/api/v1/auth/email-confirmations", Map.of("token", "A".repeat(43)));
-
-        assertThat(answer.status()).isEqualTo(422);
-        assertThat(answer.json().get("type").asString()).endsWith("/link-invalid");
-        assertThat(accounts.statusOf(id)).isEqualTo("UNCONFIRMED");
-    }
-
-    private void resendReachesOnlyTheCallersOwnAccount() {
+    private void resendReachesOnlyTheTokensAccount() {
         var other = TestAccounts.uniqueEmail("other");
         accounts.customer(other, "Uma Lee", false);
         var mine = TestAccounts.uniqueEmail("mine");
-        accounts.customer(mine, "Eve Novak", false);
-        var session = new ApiSession(client);
-        session.login(mine, TestAccounts.PASSWORD);
+        var visitor = signedIn(VISITOR);
+        visitor.post("/api/v1/auth/sign-up", Map.of("name", "Eve Novak", "email", mine, "adultConfirmed", true));
+        var token = tx.execute(
+                status -> jdbc.sql("select payload ->> 'link' from email_outbox where recipient_email = :email")
+                        .param("email", mine)
+                        .query(String.class)
+                        .single()
+                        .split("#token=")[1]);
 
-        assertThat(session.exchange("POST", "/api/v1/auth/email-confirmations/resend?accountId=" + other, null)
+        assertThat(visitor.post("/api/v1/auth/email-confirmations/resend?accountId=" + other, Map.of("token", token))
+                        .status())
+                .isEqualTo(202);
+        assertThat(visitor.post("/api/v1/auth/email-confirmations/resend", Map.of("token", "A".repeat(43)))
                         .status())
                 .isEqualTo(202);
 
-        assertThat(mailsTo(mine)).isEqualTo(1);
+        assertThat(mailsTo(mine)).isEqualTo(2);
         assertThat(mailsTo(other)).isZero();
+    }
+
+    @Test
+    @DisplayName("FR-15 an Unconfirmed customer gets no session, so can reach nothing a customer can")
+    void anUnconfirmedCustomerGetsNoSession() {
+        var email = TestAccounts.uniqueEmail("eve");
+        accounts.customer(email, "Eve Novak", false);
+        var session = new ApiSession(client);
+
+        assertThat(session.login(email, TestAccounts.PASSWORD).status()).isEqualTo(401);
+        assertThat(session.get("/api/v1/auth/me").status()).isEqualTo(401);
     }
 
     private long mailsTo(String email) {

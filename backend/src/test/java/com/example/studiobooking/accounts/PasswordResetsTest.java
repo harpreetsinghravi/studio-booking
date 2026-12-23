@@ -24,8 +24,9 @@ class PasswordResetsTest {
     private final AccountRepository accounts = mock(AccountRepository.class);
     private final AccountTokens tokens = mock(AccountTokens.class);
     private final Notifications notifications = mock(Notifications.class);
-    private final PasswordResets resets =
-            new PasswordResets(accounts, tokens, notifications, new LinkProperties("https://studio.example"));
+    private final EmailConfirmations confirmations = mock(EmailConfirmations.class);
+    private final PasswordResets resets = new PasswordResets(
+            accounts, tokens, notifications, confirmations, new LinkProperties("https://studio.example"));
 
     @Test
     @DisplayName("AC-06.1 an Active account gets a 60-minute link, found by its address in any letter case")
@@ -47,6 +48,18 @@ class PasswordResetsTest {
         assertThat(sent.getValue().payload())
                 .containsEntry("link", "https://studio.example/set-password#token=the-token")
                 .containsEntry("validMinutes", "60");
+    }
+
+    @Test
+    @DisplayName("AC-16.6 an unfinished sign-up gets a new sign-up link instead of a reset link")
+    void should_sendASignUpLinkToAnUnconfirmedCustomer() {
+        var account = Account.unconfirmedCustomer("Eve Novak", "eve@example.com", null, java.time.Instant.EPOCH);
+        when(accounts.findByEmailForUpdate("eve@example.com")).thenReturn(Optional.of(account));
+
+        resets.sendResetLink("eve@example.com");
+
+        verify(confirmations).sendAnother(account);
+        verifyNoInteractions(tokens, notifications);
     }
 
     @Test

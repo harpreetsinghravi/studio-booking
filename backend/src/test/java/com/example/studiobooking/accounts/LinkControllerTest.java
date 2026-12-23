@@ -38,9 +38,6 @@ class LinkControllerTest {
     @MockitoBean
     PasswordLinks links;
 
-    @MockitoBean
-    EmailConfirmations confirmations;
-
     private static String json(String token, String password) {
         return "{\"token\":\"" + token + "\",\"newPassword\":\"" + password + "\"}";
     }
@@ -50,7 +47,10 @@ class LinkControllerTest {
     void should_checkALink() throws Exception {
         when(links.check(TOKEN))
                 .thenReturn(new LinkCheckResponse(
-                        LinkState.VALID, LinkPurpose.SET_PASSWORD, Instant.parse("2027-01-07T09:00:00Z")));
+                        LinkState.VALID,
+                        LinkPurpose.SET_PASSWORD,
+                        Instant.parse("2027-01-07T09:00:00Z"),
+                        "mira@example.com"));
 
         mvc.perform(post(CHECKS)
                         .with(csrf())
@@ -59,7 +59,8 @@ class LinkControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.state").value("VALID"))
                 .andExpect(jsonPath("$.purpose").value("SET_PASSWORD"))
-                .andExpect(jsonPath("$.expiresAt").value("2027-01-07T09:00:00Z"));
+                .andExpect(jsonPath("$.expiresAt").value("2027-01-07T09:00:00Z"))
+                .andExpect(jsonPath("$.email").value("mira@example.com"));
     }
 
     @Test
@@ -74,7 +75,8 @@ class LinkControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.state").value("INVALID"))
                 .andExpect(jsonPath("$.purpose").doesNotExist())
-                .andExpect(jsonPath("$.expiresAt").doesNotExist());
+                .andExpect(jsonPath("$.expiresAt").doesNotExist())
+                .andExpect(jsonPath("$.email").doesNotExist());
     }
 
     @Test
@@ -174,26 +176,11 @@ class LinkControllerTest {
     }
 
     @Test
-    @DisplayName("AC-16.1 a confirmation answers its outcome to a visitor or a customer; staff and no-CSRF are refused")
-    void should_confirmEmail() throws Exception {
-        var url = "/api/v1/auth/email-confirmations";
-        var body = "{\"token\":\"" + TOKEN + "\"}";
-        when(confirmations.confirm(TOKEN)).thenReturn(EmailConfirmationResponse.confirmed());
+    @DisplayName("NFR-16 the link check's answer never prints the address")
+    void should_notPrintTheAddress() {
+        var answer =
+                new LinkCheckResponse(LinkState.VALID, LinkPurpose.CONFIRM_EMAIL, Instant.EPOCH, "eve@example.com");
 
-        mvc.perform(post(url)
-                        .with(csrf())
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(body))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.outcome").value("CONFIRMED"))
-                .andExpect(jsonPath("$.purpose").value("CONFIRM_EMAIL"));
-        mvc.perform(post(url)
-                        .with(csrf())
-                        .with(com.example.studiobooking.support.TestPrincipals.teacher())
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(body))
-                .andExpect(status().isForbidden());
-        mvc.perform(post(url).contentType(MediaType.APPLICATION_JSON).content(body))
-                .andExpect(status().isForbidden());
+        org.assertj.core.api.Assertions.assertThat(answer.toString()).doesNotContain("eve");
     }
 }

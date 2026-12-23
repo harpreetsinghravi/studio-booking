@@ -1,12 +1,10 @@
 package com.example.studiobooking.auth;
 
-import com.example.studiobooking.accounts.NewPassword;
 import com.example.studiobooking.common.validation.MaxCharacters;
 import com.example.studiobooking.common.validation.NewEmail;
 import com.example.studiobooking.common.validation.VisibleText;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import org.jspecify.annotations.Nullable;
@@ -31,9 +29,6 @@ record SignUpRequest(
         @NewEmail
         @Schema(format = "email", maxLength = 254, pattern = NewEmail.PATTERN)
         String email,
-
-        @NotNull(message = "Enter a password") @NewPassword @Schema(minLength = 15, maxLength = 64)
-        String password,
 
         @Pattern(regexp = SignUpRequest.PHONE, message = "Enter a phone number, for example 555-0142") @Nullable
         String phone,

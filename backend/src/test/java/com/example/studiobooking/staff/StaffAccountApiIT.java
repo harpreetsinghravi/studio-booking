@@ -268,6 +268,32 @@ class StaffAccountApiIT {
     }
 
     @Test
+    @DisplayName("AC-03.8 inviting the address of an unfinished sign-up removes it, its link and its unsent email")
+    void should_inviteOverAnUnfinishedSignUp() {
+        var olu = signedInAdmin(new UUID[1]);
+        var visitor = new ApiSession(client).fetchCsrf();
+        visitor.post(
+                "/api/v1/auth/sign-up",
+                Map.of("name", "Eve Novak", "email", "mira@example.com", "adultConfirmed", true));
+        var oldLink = outbox.latestToken("mira@example.com");
+
+        var answer = olu.post(BASE, Map.of("name", "Mira Chen", "email", "Mira@example.com", "role", "TEACHER"));
+
+        assertThat(answer.status()).as(answer.body()).isEqualTo(201);
+        assertThat(answer.json().get("status").asString()).isEqualTo("INVITED");
+        assertThat(accounts.countByEmail("mira@example.com")).isEqualTo(1);
+        assertThat(outbox.rowsTo("mira@example.com"))
+                .singleElement()
+                .satisfies(mail -> assertThat(mail.get("template")).isEqualTo("SET_PASSWORD"));
+        var check = visitor.post("/api/v1/auth/link-checks", Map.of("token", oldLink));
+        assertThat(check.json().get("state").asString()).isEqualTo("INVALID");
+        var use =
+                visitor.post("/api/v1/auth/password-sets", Map.of("token", oldLink, "newPassword", "kiln-glaze-22xq"));
+        assertThat(use.status()).isEqualTo(422);
+        assertThat(use.json().get("type").asString()).endsWith("/link-invalid");
+    }
+
+    @Test
     @DisplayName("FR-90 a page beyond any offset the database can take is refused, not a server error")
     void should_refuseAPageThatIsTooLarge() {
         var olu = signedInAdmin(new UUID[1]);

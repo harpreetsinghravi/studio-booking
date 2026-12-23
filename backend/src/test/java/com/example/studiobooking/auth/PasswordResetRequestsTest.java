@@ -71,7 +71,7 @@ class PasswordResetRequestsTest {
     @Test
     @DisplayName("NFR-12 a request the queue refuses gives its place in the hourly limit back")
     void should_giveThePlaceBackWhenTheQueueIsFull() throws Exception {
-        var limit = new AbuseLimiter(Clock.systemUTC(), new AbuseLimitProperties(30));
+        var limit = new AbuseLimiter(Clock.systemUTC(), new AbuseLimitProperties(30, 5));
         var requests = new PasswordResetRequests(limit, resets, 2);
         var started = new CountDownLatch(1);
         var release = new CountDownLatch(1);
@@ -106,7 +106,7 @@ class PasswordResetRequestsTest {
     @Test
     @DisplayName("NFR-12 a request that fails gives its place back; the five that succeed are the limit")
     void should_giveThePlaceBackWhenSendingFails() throws Exception {
-        var limit = new AbuseLimiter(Clock.systemUTC(), new AbuseLimitProperties(30));
+        var limit = new AbuseLimiter(Clock.systemUTC(), new AbuseLimitProperties(30, 5));
         var requests = new PasswordResetRequests(limit, resets);
         var calls = new AtomicInteger();
         doAnswer(call -> {

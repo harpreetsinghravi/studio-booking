@@ -87,24 +87,51 @@ class CustomerSignInIT {
     }
 
     @Test
-    @DisplayName("AC-17.1 a customer signs in, Active or Unconfirmed, and is told which they are")
+    @DisplayName("AC-17.1 an Active customer signs in, in any letter case")
     void should_signACustomerIn() {
-        for (var confirmed : List.of(true, false)) {
-            var email = customer(confirmed);
-            var session = new ApiSession(client);
+        var email = customer(true);
+        var session = new ApiSession(client);
 
-            var answer = session.login(email.toUpperCase(java.util.Locale.ROOT), TestAccounts.PASSWORD);
+        var answer = session.login(email.toUpperCase(java.util.Locale.ROOT), TestAccounts.PASSWORD);
 
-            assertThat(answer.status()).isEqualTo(200);
-            assertThat(answer.json().get("role").asString()).isEqualTo("CUSTOMER");
-            assertThat(answer.json().get("status").asString()).isEqualTo(confirmed ? "ACTIVE" : "UNCONFIRMED");
-            assertThat(session.get("/api/v1/auth/me").json().get("email").asString())
-                    .isEqualTo(email);
-        }
+        assertThat(answer.status()).isEqualTo(200);
+        assertThat(answer.json().get("role").asString()).isEqualTo("CUSTOMER");
+        assertThat(answer.json().get("status").asString()).isEqualTo("ACTIVE");
+        assertThat(session.get("/api/v1/auth/me").json().get("email").asString())
+                .isEqualTo(email);
     }
 
     @Test
-    @DisplayName("AC-17.2 a wrong password answers alike for an Active, an Unconfirmed and an unknown address")
+    @DisplayName(
+            "AC-16.5 a stranger's sign-up gives no access, also after the link is opened; the chosen password does")
+    void should_giveAStrangerNothing() {
+        var email = TestAccounts.uniqueEmail("ana");
+        var signUp = visitor()
+                .post("/api/v1/auth/sign-up", Map.of("name", "Mallory", "email", email, "adultConfirmed", true));
+        assertThat(signUp.status()).isEqualTo(201);
+        var token = outbox.latestToken(email);
+
+        // A mail scanner: the page loads and checks the link, nothing more.
+        visitor().post("/api/v1/auth/link-checks", Map.of("token", token));
+        visitor().post("/api/v1/auth/link-checks", Map.of("token", token));
+
+        for (var guess : List.of("", TestAccounts.PASSWORD, NEW_PASSWORD, WRONG, WRONG)) {
+            var refused = signIn(email, guess.isEmpty() ? "x" : guess);
+            assertThat(refused.status()).isEqualTo(401);
+            assertThat(refused.json().get("detail").asString()).isEqualTo("Email or password is incorrect.");
+        }
+        assertThat(signIn(email, NEW_PASSWORD).status()).as("locked (FR-17)").isEqualTo(423);
+        var check = visitor().post("/api/v1/auth/link-checks", Map.of("token", token));
+        assertThat(check.json().get("state").asString()).isEqualTo("VALID");
+
+        assertThat(set(token, NEW_PASSWORD).status()).isEqualTo(204);
+
+        assertThat(signIn(email, NEW_PASSWORD).status()).isEqualTo(200);
+        assertThat(signIn(email, TestAccounts.PASSWORD).status()).isEqualTo(401);
+    }
+
+    @Test
+    @DisplayName("AC-17.2 AC-16.5 a refusal answers alike for an Active, an Unconfirmed and an unknown address")
     void should_refuseAlike() {
         var answers = List.of(customer(true), customer(false), TestAccounts.uniqueEmail("nobody")).stream()
                 .map(email -> signIn(email, WRONG))
@@ -147,7 +174,7 @@ class CustomerSignInIT {
     }
 
     @Test
-    @DisplayName("AC-06.2 an unknown and an Unconfirmed address get the same answer as an Active one, and no email")
+    @DisplayName("AC-06.2 AC-16.6 unknown, Unconfirmed and Active addresses get the same answer; unknown gets no email")
     void should_answerResetsAlike() throws Exception {
         var unconfirmed = customer(false);
         var unknown = TestAccounts.uniqueEmail("nobody");
@@ -160,8 +187,32 @@ class CustomerSignInIT {
         }
         idle();
 
-        assertThat(outbox.count()).isEqualTo(1);
-        assertThat(outbox.rowsTo(active)).hasSize(1);
+        assertThat(outbox.count()).isEqualTo(2);
+        assertThat(outbox.rowsTo(active))
+                .singleElement()
+                .satisfies(mail -> assertThat(mail.get("template")).isEqualTo("RESET_PASSWORD"));
+        assertThat(outbox.rowsTo(unconfirmed))
+                .singleElement()
+                .satisfies(mail -> assertThat(mail.get("template")).isEqualTo("CONFIRM_EMAIL"));
+    }
+
+    @Test
+    @DisplayName("AC-16.6 a reset request before the link is used brings a new 24-hour link that replaces it")
+    void should_sendANewSignUpLinkOnReset() throws Exception {
+        var email = TestAccounts.uniqueEmail("eve");
+        visitor().post("/api/v1/auth/sign-up", Map.of("name", "Eve Novak", "email", email, "adultConfirmed", true));
+        var first = outbox.latestToken(email);
+        clock.set(NINE.plus(Duration.ofHours(2)));
+
+        var second = requestLink(email);
+
+        assertThat(second).isNotEqualTo(first);
+        var check = visitor().post("/api/v1/auth/link-checks", Map.of("token", second));
+        assertThat(check.json().get("purpose").asString()).isEqualTo("CONFIRM_EMAIL");
+        assertThat(check.json().get("expiresAt").asString()).isEqualTo("2027-01-13T11:00:00Z");
+        assertThat(set(first, NEW_PASSWORD).json().get("type").asString()).endsWith("/link-superseded");
+        assertThat(set(second, NEW_PASSWORD).status()).isEqualTo(204);
+        assertThat(signIn(email, NEW_PASSWORD).status()).isEqualTo(200);
     }
 
     @Test

@@ -16,7 +16,6 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
-import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -34,7 +33,6 @@ import org.springframework.transaction.support.TransactionTemplate;
 class SignUpIT {
 
     private static final String SIGN_UP = "/api/v1/auth/sign-up";
-    private static final String PASSWORD = "kiln-glaze-22xq";
     private static final String TAKEN = "An account with this email already exists. Sign in or reset your password.";
     private static final Instant NINE = Instant.parse("2027-01-12T09:00:00Z");
 
@@ -56,9 +54,15 @@ class SignUpIT {
     @Autowired
     TransactionTemplate tx;
 
+    @Autowired
+    AbuseLimiter limiter;
+
     @BeforeEach
     void setUp() {
         accounts.reset();
+        // The hourly counts live in memory and outlast a test: move past them and drop them.
+        clock.set(Instant.parse("2100-01-01T00:00:00Z"));
+        limiter.evictExpired();
         clock.set(NINE);
     }
 
@@ -72,7 +76,7 @@ class SignUpIT {
     }
 
     private static Map<String, Object> form(String email) {
-        return new HashMap<>(Map.of("name", "Eve Novak", "email", email, "password", PASSWORD, "adultConfirmed", true));
+        return new HashMap<>(Map.of("name", "Eve Novak", "email", email, "adultConfirmed", true));
     }
 
     private static Map<String, Object> with(String field, Object value) {
@@ -101,37 +105,83 @@ class SignUpIT {
     }
 
     @Test
-    @DisplayName("AC-15.1 sign-up stores an Unconfirmed customer, starts no session and emails a 24-hour link")
+    @DisplayName("AC-15.1 sign-up stores an Unconfirmed customer without a password, starts no session, emails a link")
     void should_createAnUnconfirmedCustomer() {
         var session = visitor();
 
         var answer = session.post(SIGN_UP, form("Eve@Example.com"));
 
         assertThat(answer.status()).as(answer.body()).isEqualTo(201);
-        assertThat(answer.json().get("status").asString()).isEqualTo("UNCONFIRMED");
+        assertThat(answer.body()).isEqualTo("{\"status\":\"UNCONFIRMED\"}");
         assertThat(answer.headers().getFirst("Location")).isEqualTo("/api/v1/me/profile");
         assertThat(answer.headers().get("Set-Cookie")).isNullOrEmpty();
         assertThat(session.get("/api/v1/auth/me").status()).isEqualTo(401);
         var row = row("eve@example.com");
         assertThat(row)
-                .containsEntry(
-                        "id", java.util.UUID.fromString(answer.json().get("id").asString()))
                 .containsEntry("role", "CUSTOMER")
                 .containsEntry("status", "UNCONFIRMED")
                 .containsEntry("name", "Eve Novak")
                 .containsEntry("phone", null)
+                .containsEntry("password_hash", null)
                 .containsEntry("email_confirmed_at", null);
         assertThat(row.get("adult_confirmed_at")).isNotNull();
-        assertThat(row.get("password_hash").toString()).startsWith("{").doesNotContain(PASSWORD);
         assertThat(outbox.rowsTo("eve@example.com")).singleElement().satisfies(mail -> {
             assertThat(mail.get("template")).isEqualTo("CONFIRM_EMAIL");
             assertThat(mail.get("payload").toString())
-                    .contains("/confirm-email#token=")
-                    .doesNotContain("Eve", PASSWORD);
+                    .contains("/set-password#token=")
+                    .doesNotContain("Eve");
         });
         var check = session.post("/api/v1/auth/link-checks", Map.of("token", outbox.latestToken("eve@example.com")));
         assertThat(check.json().get("purpose").asString()).isEqualTo("CONFIRM_EMAIL");
         assertThat(check.json().get("expiresAt").asString()).isEqualTo("2027-01-13T09:00:00Z");
+        assertThat(check.json().get("email").asString()).isEqualTo("eve@example.com");
+    }
+
+    @Test
+    @DisplayName("AC-15.6 signing up again replaces the details and the link; one account, the same answer")
+    void should_replaceAnUnfinishedSignUp() {
+        var first = form("eve@example.com");
+        first.put("phone", "555-0100");
+        var original = visitor().post(SIGN_UP, first);
+        var firstToken = outbox.latestToken("eve@example.com");
+        var firstId = row("eve@example.com").get("id");
+        clock.set(NINE.plusSeconds(600));
+        var second = form("EVE@example.com");
+        second.put("name", "Eve N.");
+
+        var answer = visitor().post(SIGN_UP, second);
+
+        assertThat(answer.status()).isEqualTo(original.status()).isEqualTo(201);
+        assertThat(answer.body()).isEqualTo(original.body());
+        assertThat(accounts.count()).isEqualTo(1);
+        var row = row("eve@example.com");
+        assertThat(row)
+                .containsEntry("id", firstId)
+                .containsEntry("name", "Eve N.")
+                .containsEntry("phone", null)
+                .containsEntry("password_hash", null);
+        assertThat(tx.<Object>execute(status -> jdbc.sql(
+                                "select adult_confirmed_at = :at from accounts where email = 'eve@example.com'")
+                        .param(
+                                "at",
+                                java.time.OffsetDateTime.ofInstant(NINE.plusSeconds(600), java.time.ZoneOffset.UTC))
+                        .query(Boolean.class)
+                        .single()))
+                .as("the 7 days start again")
+                .isEqualTo(true);
+        assertThat(outbox.rowsTo("eve@example.com")).hasSize(2);
+        var old = visitor().post("/api/v1/auth/link-checks", Map.of("token", firstToken));
+        assertThat(old.json().get("state").asString()).isEqualTo("SUPERSEDED");
+        assertThat(old.json().has("email")).isFalse();
+    }
+
+    @Test
+    @DisplayName("T-3 CR-2 a password sent with a sign-up is refused and nothing is stored")
+    void should_takeNoPassword() {
+        assertThat(visitor().post(SIGN_UP, with("password", "kiln-glaze-22xq")).status())
+                .isEqualTo(400);
+        assertThat(accounts.count()).isZero();
+        assertThat(outbox.count()).isZero();
     }
 
     @Test
@@ -169,27 +219,24 @@ class SignUpIT {
     }
 
     @Test
-    @DisplayName("AC-15.3 a bad email, a 14-character password and a bad phone are all reported at once")
+    @DisplayName("AC-15.3 no name, a bad email and a bad phone are all reported at once")
     void should_reportEveryFieldAtOnce() {
         var form = form("eve@example");
-        form.put("password", "q".repeat(14));
+        form.remove("name");
         form.put("phone", "abc");
 
         assertThat(fieldErrors(visitor().post(SIGN_UP, form)))
                 .containsOnly(
+                        Map.entry("name", "required: Enter your name"),
                         Map.entry("email", "email: Enter an email address like name@example.com"),
-                        Map.entry("password", "min-length: Use at least 15 characters"),
                         Map.entry("phone", "pattern: Enter a phone number, for example 555-0142"));
         assertThat(accounts.count()).isZero();
     }
 
     @Test
-    @DisplayName("FR-10 FR-22 long, common and odd values answer 400 with the field, never 500, and store nothing")
+    @DisplayName("FR-10 long and odd values answer 400 with the field, never 500, and store nothing")
     void should_refuseOddInput() {
         var cases = List.of(
-                Map.entry("password", "password1234567"),
-                Map.entry("password", "q".repeat(65)),
-                Map.entry("password", "q".repeat(500_000)),
                 Map.entry("email", "a".repeat(100_000) + "@example.com"),
                 Map.entry("email", "a@" + "b.".repeat(50_000) + "com"),
                 Map.entry("email", "eve@bücher.example"),
@@ -212,10 +259,7 @@ class SignUpIT {
         }
         var session = visitor();
         var surrogate = session.exchange(
-                "POST",
-                SIGN_UP,
-                "{\"name\":\"Eve \\uD800\",\"email\":\"eve@example.com\",\"password\":\"" + PASSWORD
-                        + "\",\"adultConfirmed\":true}");
+                "POST", SIGN_UP, "{\"name\":\"Eve \\uD800\",\"email\":\"eve@example.com\",\"adultConfirmed\":true}");
         assertThat(surrogate.status()).isEqualTo(400);
         assertThat(accounts.count()).isZero();
     }
@@ -239,9 +283,9 @@ class SignUpIT {
     }
 
     @Test
-    @DisplayName("AC-15.4 an address in use, in any letter case, by a customer or by staff, answers 409 and no email")
+    @DisplayName("AC-15.4 an Active customer's or staff address, in any letter case, answers 409 and sends nothing")
     void should_refuseADuplicate() {
-        accounts.customer("ana@example.com", "Ana Ruiz", false);
+        accounts.customer("ana@example.com", "Ana Ruiz", true);
         accounts.active("mira@example.com", "Mira Chen", Role.ADMIN);
         accounts.invited("jo@example.com", "Jo Park", Role.TEACHER);
 
@@ -259,36 +303,53 @@ class SignUpIT {
     }
 
     @Test
-    @DisplayName("AC-15.4 eight sign-ups for one address at once: one account, one email, the rest 409 (x3)")
-    void should_createOneAccountWhenSignUpsRace() throws Exception {
+    @DisplayName("AC-15.4 AC-15.6 a sign-up for an Active address answers 409 at once while its row is locked")
+    void should_refuseWithoutWaiting() throws Exception {
+        accounts.customer("ana@example.com", "Ana Ruiz", true);
+        var locked = new CountDownLatch(1);
+        var release = new CountDownLatch(1);
+        try (var pool = Executors.newSingleThreadExecutor()) {
+            var holder = pool.submit(() -> tx.executeWithoutResult(status -> {
+                jdbc.sql("select id from accounts where email = 'ana@example.com' for update")
+                        .query(java.util.UUID.class)
+                        .single();
+                locked.countDown();
+                await(release);
+            }));
+            assertThat(locked.await(10, TimeUnit.SECONDS)).isTrue();
+
+            var answer = visitor().post(SIGN_UP, form("ana@example.com"));
+
+            release.countDown();
+            holder.get();
+            assertThat(answer.status()).isEqualTo(409);
+        }
+    }
+
+    @Test
+    @DisplayName("AC-15.6 eight sign-ups for one new address at once: 201 for all, one account, one usable link (x3)")
+    void should_keepOneAccountWhenSignUpsRace() throws Exception {
         for (int round = 0; round < 3; round++) {
             var email = TestAccounts.uniqueEmail("race" + round);
-            var go = new CountDownLatch(1);
-            var results = new ArrayList<Future<ApiSession.Answer>>();
-            var answers = new ArrayList<ApiSession.Answer>();
-            try (var pool = Executors.newFixedThreadPool(8)) {
-                for (int i = 0; i < 8; i++) {
-                    var session = visitor();
-                    var address = i % 2 == 0 ? email : email.toUpperCase(Locale.ROOT);
-                    results.add(pool.submit(() -> {
-                        go.await();
-                        return session.post(SIGN_UP, form(address));
-                    }));
-                }
-                go.countDown();
-                for (var result : results) {
-                    answers.add(result.get());
-                }
+            var requests = new ArrayList<java.util.function.Supplier<ApiSession.Answer>>();
+            for (int i = 0; i < 8; i++) {
+                var session = visitor();
+                var address = i % 2 == 0 ? email : email.toUpperCase(Locale.ROOT);
+                requests.add(() -> session.post(SIGN_UP, form(address)));
             }
 
-            assertThat(answers)
-                    .extracting(ApiSession.Answer::status)
-                    .containsExactlyInAnyOrder(201, 409, 409, 409, 409, 409, 409, 409);
-            assertThat(answers.stream().filter(answer -> answer.status() == 409))
-                    .allSatisfy(answer ->
-                            assertThat(answer.json().get("detail").asString()).isEqualTo(TAKEN));
+            var answers = com.example.studiobooking.support.LockWaits.together(requests);
+
+            assertThat(answers).extracting(ApiSession.Answer::status).containsOnly(201);
             assertThat(accounts.countByEmail(email)).isEqualTo(1);
-            assertThat(outbox.rowsTo(email)).hasSize(1);
+            assertThat(outbox.rowsTo(email)).hasSizeBetween(1, 5);
+            assertThat(tx.<Long>execute(status -> jdbc.sql("""
+                                    select count(*) from account_tokens t join accounts a on a.id = t.account_id
+                                    where a.email = :email and t.superseded_at is null and t.consumed_at is null""")
+                            .param("email", email)
+                            .query(Long.class)
+                            .single()))
+                    .isEqualTo(1);
         }
     }
 

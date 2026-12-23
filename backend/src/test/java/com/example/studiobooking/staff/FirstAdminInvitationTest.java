@@ -6,10 +6,12 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.example.studiobooking.accounts.AddressClaims;
 import com.example.studiobooking.accounts.FirstAdminResult;
 import com.example.studiobooking.accounts.StaffAccountStore;
 import jakarta.validation.Validation;
 import jakarta.validation.Validator;
+import java.util.function.Supplier;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -18,6 +20,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.Mockito;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
+import org.springframework.dao.CannotAcquireLockException;
 
 @ExtendWith(OutputCaptureExtension.class)
 class FirstAdminInvitationTest {
@@ -27,8 +30,13 @@ class FirstAdminInvitationTest {
 
     private final StaffAccountStore store = Mockito.mock(StaffAccountStore.class);
 
+    private final AddressClaims addresses = Mockito.mock(AddressClaims.class);
+
     private FirstAdminInvitation with(String email) {
-        return new FirstAdminInvitation(new FirstAdminInvitation.Properties(email), store, VALIDATOR);
+        org.mockito.Mockito.doAnswer(call -> call.<Supplier<?>>getArgument(0).get())
+                .when(addresses)
+                .write(any());
+        return new FirstAdminInvitation(new FirstAdminInvitation.Properties(email), store, addresses, VALIDATOR);
     }
 
     @Test
@@ -39,6 +47,22 @@ class FirstAdminInvitationTest {
         with("owner@example.com").run();
 
         verify(store).inviteFirstAdmin("Studio owner", "owner@example.com");
+    }
+
+    @Test
+    @DisplayName("ADR-004 §9 an address claimed by others twice is logged without it, and start-up goes on")
+    void should_logAndGoOnWhenTheAddressStaysContested(CapturedOutput output) {
+        var invitation = with("owner@example.com");
+        org.mockito.Mockito.doThrow(new CannotAcquireLockException("claimed twice"))
+                .when(addresses)
+                .write(any());
+
+        invitation.run();
+
+        assertThat(output.getAll())
+                .contains("ERROR")
+                .contains("first-admin: the address could not be taken")
+                .doesNotContain("owner@example.com");
     }
 
     @Test

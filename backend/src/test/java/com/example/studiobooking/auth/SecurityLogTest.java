@@ -37,7 +37,7 @@ class SecurityLogTest {
 
     @BeforeEach
     void setUp() {
-        service = new SignInService(manager, new AbuseLimiter(clock, new AbuseLimitProperties(8)), clock);
+        service = new SignInService(manager, new AbuseLimiter(clock, new AbuseLimitProperties(8, 5)), clock);
     }
 
     @Test

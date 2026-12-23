@@ -21,7 +21,7 @@ class AbuseLimiterTest {
     @BeforeEach
     void setUp() {
         clock.set(T0);
-        limiter = new AbuseLimiter(clock, new AbuseLimitProperties(30));
+        limiter = new AbuseLimiter(clock, new AbuseLimitProperties(30, 5));
     }
 
     @Test
@@ -235,7 +235,7 @@ class AbuseLimiterTest {
     @Test
     @DisplayName("ADR-007 a full limiter drops unblocked addresses first, the longest untouched first")
     void should_keepBlocksWhenFull() {
-        limiter = new AbuseLimiter(clock, new AbuseLimitProperties(30), 20);
+        limiter = new AbuseLimiter(clock, new AbuseLimitProperties(30, 5), 20);
         for (int i = 0; i < 10; i++) {
             for (int n = 0; n < 5; n++) {
                 fail("blocked" + i + "@example.com");
@@ -266,7 +266,7 @@ class AbuseLimiterTest {
     @Test
     @DisplayName("ADR-007 the per-address map is bounded too, keeping addresses that are over their limit")
     void should_boundTheIpMap() {
-        limiter = new AbuseLimiter(clock, new AbuseLimitProperties(2), 10);
+        limiter = new AbuseLimiter(clock, new AbuseLimitProperties(2, 5), 10);
         limiter.acquireIp("203.0.113.1");
         limiter.acquireIp("203.0.113.1");
         for (int i = 0; i < 100; i++) {
@@ -323,7 +323,7 @@ class AbuseLimiterTest {
     @Test
     @DisplayName("NFR-12 reset-request state is bounded and evicted after its hour")
     void should_boundAndEvictResetRequests() {
-        var small = new AbuseLimiter(clock, new AbuseLimitProperties(30), 10);
+        var small = new AbuseLimiter(clock, new AbuseLimitProperties(30, 5), 10);
         for (int i = 0; i < 5; i++) {
             small.acquireResetRequest("mira@example.com");
         }
@@ -342,13 +342,51 @@ class AbuseLimiterTest {
     }
 
     @Test
-    @DisplayName("NFR-12 confirmation requests have their own five an hour, apart from reset requests")
-    void should_countConfirmationRequestsApart() {
+    @DisplayName("NFR-12 confirmation emails have their own five an hour, apart from reset requests")
+    void should_countConfirmationEmailsApart() {
         for (int i = 0; i < 5; i++) {
-            assertThat(limiter.acquireConfirmationRequest("Eve@example.com")).isPresent();
+            assertThat(limiter.acquireConfirmationEmail("Eve@example.com")).isPresent();
         }
 
-        assertThat(limiter.acquireConfirmationRequest("eve@example.com")).isEmpty();
+        assertThat(limiter.acquireConfirmationEmail("eve@example.com")).isEmpty();
         assertThat(limiter.acquireResetRequest("eve@example.com")).isPresent();
+    }
+
+    @Test
+    @DisplayName("AC-15.6 '+' variants share a count, per mailbox and domain; a leading '+' makes no variant")
+    void should_countVariantsTogether() {
+        for (var address : new String[] {
+            "ana+1@example.com", "ANA+2@example.com", "ana+@example.com", "ana+3+x@example.com", " ana+4@example.com "
+        }) {
+            assertThat(limiter.acquireConfirmationEmail(address)).isPresent();
+        }
+
+        assertThat(limiter.acquireConfirmationEmail("ana+5@example.com")).isEmpty();
+        assertThat(limiter.acquireConfirmationEmail("ana@example.com")).isPresent();
+        assertThat(limiter.acquireConfirmationEmail("ana+1@example.org")).isPresent();
+        for (int i = 0; i < 5; i++) {
+            assertThat(limiter.acquireConfirmationEmail("+ana@example.com")).isPresent();
+        }
+        assertThat(limiter.acquireConfirmationEmail("+bea@example.com")).isPresent();
+    }
+
+    @Test
+    @DisplayName("NFR-12 the place is free again at 60:00, not at 59:59")
+    void should_freeThePlaceAfterAnHour() {
+        for (int i = 0; i < 5; i++) {
+            limiter.acquireConfirmationEmail("eve@example.com");
+        }
+        clock.advance(Duration.ofMinutes(59).plusSeconds(59));
+        assertThat(limiter.acquireConfirmationEmail("eve@example.com")).isEmpty();
+
+        clock.advance(Duration.ofSeconds(1));
+        assertThat(limiter.acquireConfirmationEmail("eve@example.com")).isPresent();
+    }
+
+    @Test
+    @DisplayName("ADR-007 a place is only taken inside a transaction, which gives it back on rollback")
+    void should_needATransaction() {
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> limiter.takePlace("eve@example.com"))
+                .isInstanceOf(IllegalStateException.class);
     }
 }

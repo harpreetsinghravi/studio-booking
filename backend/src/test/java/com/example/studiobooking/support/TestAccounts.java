@@ -13,7 +13,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * Test fixture: writes accounts and reads their state with plain SQL, bypassing the application's own rules (the
- * entity is package-private and the app can't create customers yet). Fictional data on reserved example.com only.
+ * entity is package-private). Fictional data on reserved example.com only.
  */
 @Component
 @Transactional // the pool runs with auto-commit off: statements outside a transaction are never committed
@@ -46,6 +46,7 @@ public class TestAccounts {
         return insert(email, name, role, AccountStatus.INVITED, null);
     }
 
+    /** Active with {@link #PASSWORD}, or an unfinished sign-up, which has no password. */
     public UUID customer(String email, String name, boolean confirmed) {
         var id = UUID.randomUUID();
         var now = OffsetDateTime.ofInstant(Instant.now(), ZoneOffset.UTC);
@@ -57,7 +58,7 @@ public class TestAccounts {
                 .param("status", confirmed ? "ACTIVE" : "UNCONFIRMED")
                 .param("name", name)
                 .param("email", email.toLowerCase(java.util.Locale.ROOT))
-                .param("hash", encoder.encode(PASSWORD))
+                .param("hash", confirmed ? encoder.encode(PASSWORD) : null)
                 .param("now", now)
                 .param("confirmed", confirmed ? now : null)
                 .update();
