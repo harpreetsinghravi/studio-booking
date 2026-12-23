@@ -229,3 +229,15 @@ decisions:
     answer: null
     agree: null
     resolved_at: null
+  - id: ACC-1a-fix
+    category: acceptance
+    question: "Accept increment 1a-fix (CR-1)?"
+    agent: product-owner
+    prediction: accept
+    confidence: 0.92
+    reversibility: easy
+    impact: low
+    predicted_at: "2026-12-23T17:21:06Z"
+    answer: null
+    agree: null
+    resolved_at: null

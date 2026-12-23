@@ -80,3 +80,7 @@ interventions:
     phase: building
     category: approval
     summary: "A2 approve: Re-approval after CR-1 (change proposal 1). Direction A unchanged (client choice of 2026-12-21 stands). About 19.9 sessions, inside 16-22; $0."
+  - at: "2026-12-23T17:09:56Z"
+    phase: building
+    category: requirement
+    summary: "VoiceOver check (NFR-18, OI-B4): owner will not do it by hand; use screen reader tools instead (2026-12-23). Verification wording in 02-requirements, SRS and architecture changes at the next re-approval"
