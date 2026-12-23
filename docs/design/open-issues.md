@@ -55,6 +55,10 @@ The contract is frozen at A2; settle these when it is next changed.
 | OI-B16 | Review 0b, cross-browser | Tapping "Show passwords" may close the iOS keyboard, as focus leaves the field | Check on a real iPhone together with the VoiceOver pass (OI-B4) | before M3 |
 | OI-B17 | Template review T-9 | nginx overwrites `X-Forwarded-Proto` with its own scheme, so behind a TLS edge the XSRF cookie would be issued without `Secure` | Set `Secure` on the CSRF cookie from the same setting as the session cookie, with a test behind an edge | A4 |
 | OI-B18 | QA E-10 | Malformed addresses such as `/classes/%00` get nginx's bare 400 page | Left as is: no link leads there. Consider a branded 400 page with the go-live work | A4 |
+| OI-B19 | Product owner 1a | The refusal dialog names the person in full ("Mira Chen teaches 1 upcoming class"), AC-04.3 says "Mira teaches ..." | Keep the full name (two people can share a first name); adjust the AC's wording with change proposal 1 | with the proposal |
+| OI-B20 | Product owner 1a | Two classes with the same time, title and teacher, or overlapping classes of one teacher, are allowed; no requirement forbids them | Accepted for the pilot; ask the studio owner at the M3 demo | M3 |
+| OI-B21 | Product owner 1a | The performance gate has not run since 0a; the schedule is the first page many people read | Run `gate.sh perf` with the 8,000-class seed | before M3 |
+| OI-B22 | Product owner 1a | The schedule's intro says "Small groups of up to eight"; a class can have up to 30 seats | Studio owner approves or changes the sentence with C-05 and C-07 | M3 |
 
 ## Copy and spec changes worth making (recorded 2026-12-22, increment 0b fix round, frontend)
 

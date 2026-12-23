@@ -827,3 +827,7 @@ Accessed 2026-12-22.
 ## Added 2026-12-22: apostrophes in AC-08.7
 
 - AC-08.7 quotes "This time doesn't exist on ..." with a straight apostrophe; every other message shown to people uses a typographic one. Correction without a choice: use "doesn’t" in AC-08.7, the server message and its tests, together with the A1 changes above.
+
+## Added 2026-12-22: AC-04.3 wording (OI-B19)
+
+- Correction without a choice: AC-04.3 quotes "Mira teaches 1 upcoming class. ..."; the app uses the full name, because two members of staff can share a first name. Change the AC to "Mira Chen teaches 1 upcoming class. Reassign or cancel it first."
