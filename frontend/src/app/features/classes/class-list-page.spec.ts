@@ -175,7 +175,10 @@ describe('ClassListPage (SCR-11)', () => {
     const { root, load } = await setup({ handset: true });
     await load([item()]);
     expect(root.querySelector('table')).toBeNull();
-    expect(root.querySelector('.card')?.textContent?.replace(/\s+/g, ' ')).toContain('8 / 8 booked, 2 waiting');
+    // SR-01: each fact is a block of its own for a screen reader.
+    expect([...(root.querySelector('.card') as Element).querySelectorAll('p')].map((p) => p.textContent)).toContain(
+      '8 / 8 booked, 2 waiting',
+    );
   });
 
   async function openDelete() {

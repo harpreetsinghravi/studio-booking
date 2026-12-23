@@ -105,6 +105,11 @@ describe('SchedulePage (SCR-01)', () => {
         summary({ id: 'c4', status: 'CANCELLED', availability: 'CANCELLED' }),
       ],
     });
+    // SR-01: the price is a paragraph of its own, not text that only CSS sets apart from the seats.
+    expect([...element.querySelectorAll('li.row .seats > *:not(app-seat-indicator)')].map((e) => e.tagName)).toEqual(
+      expect.arrayContaining(['P']),
+    );
+    expect(element.querySelector('li.row .seats > span')).toBeNull();
     const seats = [...element.querySelectorAll('li.row .seats')].map((cell) => text(cell) ?? '');
     expect(seats[0]).toContain('$45, paid at the studio');
     expect(seats[1]).toContain('$35.50, paid at the studio');

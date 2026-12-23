@@ -97,6 +97,13 @@ describe('ClassDetailsPage (SCR-02)', () => {
     expect(card?.querySelector('a[href="/"]')?.textContent).toBe('See other classes');
   });
 
+  it('gives the note’s heading and text to a screen reader as two paragraphs (SR-01)', async () => {
+    const { element } = await render(details({ priceUsd: null }));
+    const parts = [...element.querySelectorAll('.note > p')].map((p) => p.textContent?.trim());
+    expect(parts).toHaveLength(2);
+    expect(parts[0]).toBe('Free to cancel');
+  });
+
   it('shows no price when none is set (AC-10.2)', async () => {
     const { element, text } = await render(details({ priceUsd: null }));
     expect(text()).not.toContain('$');

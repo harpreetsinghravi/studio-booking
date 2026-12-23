@@ -31,6 +31,7 @@
 }
 
 .scroll {
+  position: relative; // keeps the hidden texts of the table inside what scrolls
   overflow-x: auto;
   border: 1px solid var(--mat-sys-outline-variant);
   border-radius: 12px;
@@ -85,8 +86,10 @@ td.breakable {
   min-width: 10rem;
 }
 
-.block {
-  display: block;
+// Each piece is a paragraph, so that a screen reader doesn't run them together (SR-01).
+td p,
+.card p {
+  margin: 0;
 }
 
 .secondary {

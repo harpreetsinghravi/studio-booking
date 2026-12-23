@@ -90,19 +90,21 @@
           <p class="more"><a routerLink="/">See other classes</a></p>
         } @else if (v.bookable) {
           @if (v.item.cancellableOnlineIfBookedNow) {
-            <p class="note ok">
-              <strong>Free to cancel</strong>
-              If you book now, you can cancel online until {{ v.cancelBy }}.
-            </p>
+            <div class="note ok">
+              <p><strong>Free to cancel</strong></p>
+              <p>If you book now, you can cancel online until {{ v.cancelBy }}.</p>
+            </div>
           } @else {
-            <p class="note warn">
-              <strong>Can’t be cancelled online</strong>
-              This class starts in less than 24 hours, so this booking can’t be cancelled online.
-              @if (studio.details(); as details) {
-                To cancel later, call the studio on
-                <a class="nowrap" [href]="telHref(details.phone)">{{ details.phone }}</a>.
-              }
-            </p>
+            <div class="note warn">
+              <p><strong>Can’t be cancelled online</strong></p>
+              <p>
+                This class starts in less than 24 hours, so this booking can’t be cancelled online.
+                @if (studio.details(); as details) {
+                  To cancel later, call the studio on
+                  <a class="nowrap" [href]="telHref(details.phone)">{{ details.phone }}</a>.
+                }
+              </p>
+            </div>
           }
         }
       </aside>

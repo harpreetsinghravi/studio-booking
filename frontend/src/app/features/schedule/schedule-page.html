@@ -100,11 +100,11 @@
                 [capacity]="row.item.capacity"
               />
               @if (row.item.availability === 'CANCELLED') {
-                <span class="meta">Not taking place</span>
+                <p class="meta">Not taking place</p>
               }
               <!-- The waitlist line follows here with joining (3a). -->
               @if (row.price; as price) {
-                <span class="meta">{{ price }}, paid at the studio</span>
+                <p class="meta">{{ price }}, paid at the studio</p>
               }
             </div>
             @if (row.item.availability !== 'CANCELLED') {
