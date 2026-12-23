@@ -2,6 +2,7 @@ import { Service, computed, signal } from '@angular/core';
 import { getCsrfToken, getCurrentUser, login, logout } from '../../api/sdk.gen';
 import type { CurrentUser, LoginRequest, Role } from '../../api/types.gen';
 import { ApiError, unwrap } from '../http/api-error';
+import { isOutcomeUnknown } from '../http/outcome';
 
 /** Session state of the signed-in user (session cookie + CSRF, ADR-006). */
 @Service()
@@ -54,10 +55,20 @@ export class AuthStore {
     }
   }
 
-  /** Throws ApiError (401 invalid-credentials, 423 sign-in-locked with retryAt, 429 rate-limited, 400). */
+  /**
+   * Throws ApiError (401 invalid-credentials, 423 sign-in-locked with retryAt, 429 rate-limited, 503 busy, 400).
+   * After no answer or a server error the session is read back before this counts as failed; nothing is sent again.
+   */
   async signIn(credentials: LoginRequest): Promise<void> {
-    const { data } = await unwrap(login({ body: credentials }));
-    this.#user.set(data);
+    try {
+      const { data } = await unwrap(login({ body: credentials }));
+      this.#user.set(data);
+    } catch (error) {
+      if (!isOutcomeUnknown(error)) throw error;
+      const found = await unwrap(getCurrentUser()).catch(() => null);
+      if (found?.data.email.toLowerCase() !== credentials.email.trim().toLowerCase()) throw error;
+      this.#user.set(found.data);
+    }
     // The token rotates on authentication. Signed in already, so a failure here must not read as a failed sign-in.
     await this.refreshCsrfToken();
   }

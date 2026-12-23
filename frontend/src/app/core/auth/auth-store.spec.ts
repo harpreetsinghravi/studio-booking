@@ -77,6 +77,42 @@ describe('AuthStore', () => {
     expect(store.isAuthenticated()).toBe(true);
   });
 
+  describe('a sign-in with no usable answer (503 busy, a lost answer)', () => {
+    const busy = { type: 'https://example.test/problems/busy', title: 'Busy', status: 503 };
+
+    function attempt() {
+      return store.signIn({ email: ' Owner@Example.com ', password: 'secret-password' }).then(
+        () => 'signed in',
+        (error: { status: number }) => error.status,
+      );
+    }
+
+    it('reads the session back and fails, having sent the sign-in once', async () => {
+      const done = attempt();
+      await respond('/api/v1/auth/login', busy, 503);
+      await respond('/api/v1/auth/me', { type: 'about:blank', title: 'No', status: 401 }, 401);
+      expect(await done).toBe(503);
+      expect(store.isAuthenticated()).toBe(false);
+    });
+
+    it('is signed in when the session turns out to be open for that address', async () => {
+      const done = attempt();
+      await respond('/api/v1/auth/login', busy, 503);
+      await respond('/api/v1/auth/me', admin);
+      await respond('/api/v1/auth/csrf', null, 204);
+      expect(await done).toBe('signed in');
+      expect(store.user()?.id).toBe('u1');
+    });
+
+    it('does not take another person’s open session for it', async () => {
+      const done = attempt();
+      await respond('/api/v1/auth/login', busy, 503);
+      await respond('/api/v1/auth/me', { ...admin, email: 'mira@example.com' });
+      expect(await done).toBe(503);
+      expect(store.isAuthenticated()).toBe(false);
+    });
+  });
+
   async function signedIn() {
     const signIn = store.signIn({ email: 'owner@example.com', password: 'secret-password' });
     await respond('/api/v1/auth/login', admin);

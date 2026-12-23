@@ -65,6 +65,12 @@ describe('ClassEditorStore', () => {
     return settled;
   };
 
+  it('reads the schedule back after "busy" (503) and does not send again by itself (K2)', async () => {
+    const kit = setup();
+    expect(await loseTheAnswer(kit, [])).toBeInstanceOf(UnconfirmedChange);
+    expect(kit.http.match((r) => r.method === 'POST')).toHaveLength(0);
+  });
+
   it('points at a like class on the schedule instead of claiming it as the new one (R-3)', async () => {
     const error = await loseTheAnswer(setup(), [listed]);
     expect(error).toBeInstanceOf(SimilarClass);
