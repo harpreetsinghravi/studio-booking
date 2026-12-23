@@ -177,6 +177,9 @@
   margin: 0;
   min-width: 0;
   overflow-wrap: anywhere; // the email address at large text
+  + .contact {
+    margin-top: var(--space-2);
+  }
 }
 
 .small-print {

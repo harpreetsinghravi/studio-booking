@@ -111,7 +111,7 @@ describe('content pages (SCR-10)', () => {
     const text = element.querySelector('table')?.textContent?.replace(/\s+/g, ' ');
     expect(text).toContain('time of the last sign-in');
     expect(text).toContain('which staff member made or changed');
-    expect(text).toContain('the page that linked here');
+    expect(text).toContain('the page that linked to it');
   });
 
   it('gives the studio’s contacts for reporting a barrier, with the reply time', async () => {

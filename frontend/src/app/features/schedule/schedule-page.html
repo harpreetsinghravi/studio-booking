@@ -53,13 +53,15 @@
     </div>
   } @else if (isEmpty()) {
     <app-empty-state heading="No classes scheduled yet. Check back soon.">
-      @if (studio.details(); as details) {
-        <p class="contact">
-          Call <a class="nowrap" [href]="telHref(details.phone)">{{ details.phone }}</a> or write to
-          <a [href]="'mailto:' + details.email">{{ details.email }}</a>.
-        </p>
-      }
-      <p class="contact"><a routerLink="/booking-rules">Read the booking rules</a></p>
+      <div>
+        @if (studio.details(); as details) {
+          <p class="contact">
+            Call <a class="nowrap" [href]="telHref(details.phone)">{{ details.phone }}</a> or write to
+            <a [href]="'mailto:' + details.email">{{ details.email }}</a>.
+          </p>
+        }
+        <p class="contact"><a routerLink="/booking-rules">Read the booking rules</a></p>
+      </div>
     </app-empty-state>
   } @else {
     @if (store.outdated()) {
