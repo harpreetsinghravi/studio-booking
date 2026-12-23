@@ -109,7 +109,7 @@ export class ClassDetailsPage {
     if (!view) return '';
     const { availability, seatsLeft } = view.item;
     const seats = availability === 'FULL' ? 'Full' : `${seatsLeft} left`;
-    return `Seats and booking: ${seats}${view.price ? `, ${view.price}` : ''}`;
+    return view.price ? `Seats and price: ${seats}, ${view.price}` : `Seats: ${seats}`;
   });
 
   constructor() {

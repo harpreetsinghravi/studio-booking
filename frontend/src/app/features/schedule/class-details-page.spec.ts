@@ -67,8 +67,26 @@ describe('ClassDetailsPage (SCR-02)', () => {
     expect(text()).toContain('If you book now, you can cancel online until Mon 11 Jan 2027, 6:30 PM EST.');
     expect(text()).toContain('Mira Chen');
     expect(element.querySelectorAll('.paragraph')).toHaveLength(2);
-    expect(element.querySelector('.jump')?.textContent).toBe('Seats and booking: 3 left, $45');
+    expect(element.querySelector('.jump')?.textContent).toBe('Seats and price: 3 left, $45');
     expect(TestBed.inject(Title).getTitle()).toBe('Wheel throwing basics, Tue 12 Jan | Fig Street Pottery');
+  });
+
+  const NOT_OPEN = 'Online booking isn’t open yet.';
+
+  // D-1: said above the cancellation rule, which stays as AC-10.1 words it.
+  it.each([
+    ['a free-to-cancel card', {}, `${NOT_OPEN} The cancellation rule below applies once it opens.`],
+    [
+      'a too-late-to-cancel card',
+      { cancellableOnlineIfBookedNow: false },
+      `${NOT_OPEN} The cancellation rule below applies once it opens.`,
+    ],
+    ['a full card', { seatsLeft: 0, availability: 'FULL' as const }, NOT_OPEN],
+    ['a started class', { started: true }, NOT_OPEN],
+  ])('says online booking isn’t open yet on %s', async (_name, over, expected) => {
+    const { element } = await render(details(over));
+    const note = element.querySelector('aside .not-open');
+    expect(note?.textContent?.replace(/\s+/g, ' ').trim()).toBe(expected);
   });
 
   it('promises only what holds for every class (D1a-2)', async () => {
