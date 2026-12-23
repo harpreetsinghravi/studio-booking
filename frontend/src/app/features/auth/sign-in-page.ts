@@ -143,7 +143,10 @@ export class SignInPage {
 
   private refusal(error: unknown): { kind: string; message: string } {
     if (error instanceof ApiError) {
-      if (error.status === 401) return { kind: 'credentials', message: SIGN_IN_MESSAGES.credentials };
+      // 400: an entry the server doesn't even look up, such as a password longer than any can be (E-03).
+      if (error.status === 401 || error.status === 400) {
+        return { kind: 'credentials', message: SIGN_IN_MESSAGES.credentials };
+      }
       if (error.status === 423) {
         // The server decides on every attempt: the lock may have been ended meanwhile, so nothing is held here.
         const retryAt = error.problem?.retryAt;

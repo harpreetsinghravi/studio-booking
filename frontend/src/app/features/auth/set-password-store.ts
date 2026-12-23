@@ -13,7 +13,8 @@ const UNCONFIRMED =
   'We couldn’t confirm whether your password was saved. Try signing in. If that doesn’t work, try again.';
 
 /** The same whether an email went out or the hourly limit held it back (NFR-12). */
-export const LINK_SENT = 'We’ve sent a new link to the address the old one went to. It works for 24 hours.';
+export const LINK_SENT =
+  'We’ve sent a new link to the address the old one went to. Open it to choose your password. It works for 24 hours.';
 export const RESEND_UNKNOWN =
   'We couldn’t confirm whether the email was sent. Check your inbox and spam folder before you ask again.';
 export const RESEND_FAILED = 'We couldn’t send the link. Try again in a moment.';

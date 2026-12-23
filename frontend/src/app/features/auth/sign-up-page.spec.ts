@@ -281,6 +281,7 @@ describe('SignUpPage (SCR-03)', () => {
       await sendAgain();
       await refuse(code, slug);
       expect(status()).toBe(message);
+      expect(element.querySelector('.resent')?.classList).toContain('failed');
       expect(notifier.error).not.toHaveBeenCalled();
     });
 
@@ -288,7 +289,13 @@ describe('SignUpPage (SCR-03)', () => {
       await arrive();
       await sendAgain();
       await refuse(409, 'email-in-use');
-      expect(status()).toBe(`${SIGN_UP_MESSAGES.inUse} Sign in or reset your password.`);
+      expect(status()).toBe('eve@example.com already has an account. Sign in or reset your password.');
+      // Nothing beside it says that a link is on its way (N7), and the focus is on the answer, not lost.
+      expect(text()).not.toContain('We’ve sent a link');
+      expect([...element.querySelectorAll('button')].map((b) => b.textContent?.trim())).toEqual([
+        'Wrong address? Go back and correct it',
+      ]);
+      expect(document.activeElement).toBe(element.querySelector('.resent'));
       expect([...element.querySelectorAll('.resent a')].map((a) => a.getAttribute('href'))).toEqual([
         '/sign-in',
         '/forgot-password',

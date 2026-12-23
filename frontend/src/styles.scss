@@ -350,4 +350,13 @@ mat-error {
   min-width: 12rem;
   margin-top: var(--space-1);
   border: 2px solid var(--c-ink);
+
+  // Material's own focus is a pale band, hardly visible on this ground (N3, WCAG 1.4.11).
+  .mat-mdc-menu-item:is(:hover, .cdk-program-focused, .cdk-keyboard-focused, .mat-mdc-menu-item-highlighted) {
+    background: var(--c-surface-2);
+  }
+  .mat-mdc-menu-item:focus-visible {
+    outline: 3px solid var(--c-focus);
+    outline-offset: -3px;
+  }
 }

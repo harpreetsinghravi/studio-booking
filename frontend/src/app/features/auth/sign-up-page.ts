@@ -49,7 +49,7 @@ export const SIGN_UP_MESSAGES = {
 
 /** What "Send it again" says afterwards. Never "sent": over the hourly limit the answer is the same (AC-15.6). */
 export const RESEND_MESSAGES = {
-  done: 'If nothing arrives in a few minutes, try again in an hour.',
+  done: 'We’ve got your request. If a new email arrives, use that one: older links stop working. If nothing arrives in a few minutes, try again in an hour.',
   failed: 'We couldn’t send it again. Try again in a moment.',
   unknown: 'We couldn’t confirm whether another email was sent. Check your inbox and spam folder.',
 } as const;
@@ -100,7 +100,7 @@ export class SignUpPage {
   protected readonly accepted = signal<SignUpRequest | null>(null);
   protected readonly sending = signal(false);
   /** What "Send it again" came to; `taken` offers the two ways into an account that exists by now. */
-  protected readonly resent = signal<{ readonly text: string; readonly taken?: boolean } | null>(null);
+  protected readonly resent = signal<ResendResult | null>(null);
 
   protected readonly model = signal({ name: '', email: '', phone: '', adult: false });
   protected readonly signUpForm = form(this.model, (path) => {
@@ -155,6 +155,7 @@ export class SignUpPage {
   private readonly summary = viewChild(ErrorSummary);
   private readonly heading = viewChild.required<ElementRef<HTMLElement>>('heading');
   private readonly emailInput = viewChild<ElementRef<HTMLInputElement>>('emailInput');
+  private readonly resendAnswer = viewChild<ElementRef<HTMLElement>>('result');
 
   /** The field shows the whole sentence; in the summary its two ways on are links. */
   protected emailError(): string | null {
@@ -241,7 +242,10 @@ export class SignUpPage {
     if (this.#destroyRef.destroyed || this.accepted() !== request) return;
     this.sending.set(false);
     if (refusal?.kind === 'signed-in' && (await this.#leftAsSignedIn())) return;
-    this.resent.set(resendResult(refusal));
+    const result = resendResult(refusal);
+    this.resent.set(result);
+    // The button that was pressed goes: the answer takes its place, and the focus (N7).
+    if (result.taken) this.#afterRender(() => this.resendAnswer()?.nativeElement.focus());
   }
 
   /** "Wrong address?": the form again, with what was typed still in it. */
@@ -276,17 +280,23 @@ function tooMany(retryAfter: number | undefined): string {
   return `Too many attempts. ${tryAgainIn(retryAfter)}`;
 }
 
-function resendResult(refusal: SignUpRefusal | null): { readonly text: string; readonly taken?: boolean } {
+interface ResendResult {
+  readonly text: string;
+  readonly taken?: boolean;
+  readonly failed?: boolean;
+}
+
+function resendResult(refusal: SignUpRefusal | null): ResendResult {
   switch (refusal?.kind) {
     case undefined:
       return { text: RESEND_MESSAGES.done };
     case 'email-in-use':
       return { text: SIGN_UP_MESSAGES.inUse, taken: true };
     case 'rate-limited':
-      return { text: tooMany(refusal.retryAfter) };
+      return { text: tooMany(refusal.retryAfter), failed: true };
     case 'unknown':
-      return { text: RESEND_MESSAGES.unknown };
+      return { text: RESEND_MESSAGES.unknown, failed: true };
     default:
-      return { text: RESEND_MESSAGES.failed };
+      return { text: RESEND_MESSAGES.failed, failed: true };
   }
 }

@@ -49,9 +49,15 @@
   cursor: pointer;
 }
 
-// Narrow screens with large text (WCAG 1.4.4, 1.4.10): a long word breaks at a hyphen, not anywhere.
+// Narrow screens with large text (WCAG 1.4.4, 1.4.10): only a heading's long word may break, at a hyphen (N11).
 @media (max-width: 360px) {
-  .card {
+  .title {
     hyphens: auto;
   }
+}
+
+// What a "send it again" came to when it came to nothing: as errors look elsewhere (N6).
+.failed {
+  color: var(--mat-sys-error);
+  font-weight: 600;
 }

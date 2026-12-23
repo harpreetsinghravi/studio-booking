@@ -59,9 +59,7 @@ test.describe('US-15 sign up for a customer account', () => {
 
       const again = page.getByRole('button', { name: 'Send it again' });
       await again.click();
-      await expect(page.getByRole('main').getByRole('status')).toHaveText(
-        'If nothing arrives in a few minutes, try again in an hour.',
-      );
+      await expect(page.getByRole('main').getByRole('status')).toContainText('If a new email arrives, use that one');
       await expect(again).toBeFocused();
       await expectAccessible();
       const second = await signUpLink(email, first.token);
@@ -80,7 +78,7 @@ test.describe('US-15 sign up for a customer account', () => {
       await expectAccessible();
       await page.goto('about:blank');
       await page.goto(third.path);
-      await expect(page.getByLabel('Email', { exact: true })).toHaveValue(email);
+      await expect(page.getByRole('main')).toContainText(`Email address ${email}`);
       await page.getByLabel('New password').fill(TEST_PASSWORD);
       await page.getByLabel('Confirm password').fill(TEST_PASSWORD);
       await page.getByRole('button', { name: 'Set password' }).click();

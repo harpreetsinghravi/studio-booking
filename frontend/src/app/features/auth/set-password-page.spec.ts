@@ -15,7 +15,7 @@ import { AuthStore } from '../../core/auth/auth-store';
 import { ReturnClass } from '../../core/auth/return-class';
 import { ShellState } from '../../core/layout/shell-state';
 import { StudioStore } from '../../core/studio/studio-store';
-import { LinkStatus, SetPasswordStore } from './set-password-store';
+import { LINK_SENT, LinkStatus, RESEND_FAILED, SetPasswordStore } from './set-password-store';
 import { SetPasswordPage } from './set-password-page';
 
 describe('SetPasswordPage', () => {
@@ -185,7 +185,7 @@ describe('SetPasswordPage', () => {
     ['EXPIRED', 'This link has expired', 'the person who runs the system for a new one'],
     ['USED', 'This link no longer works', 'It can only be used once.'],
     ['SUPERSEDED', 'This link has been replaced', 'A newer link was sent to you'],
-    ['INVALID', 'This link isn’t valid', 'Check that you opened the whole link'],
+    ['INVALID', 'This link isn’t valid', 'Open the link in the email again'],
     ['done', 'Your account is ready', 'You can sign in now.'],
     ['checking', 'Set your password', 'Checking your link…'],
   ] as const)('shows the %s state', async (state, heading, text) => {
@@ -264,6 +264,16 @@ describe('SetPasswordPage', () => {
     expect(element.querySelector('a[href="/forgot-password"]')).toBeNull();
   });
 
+  it.each(['SET_PASSWORD', 'CONFIRM_EMAIL'] as const)(
+    'does not call a first password changed (%s, N9)',
+    async (kind) => {
+      purpose.set(kind);
+      status.set('maybe-saved');
+      await fixture.whenStable();
+      expect(element.querySelector('h1')?.textContent).toBe('Your password may already be set');
+    },
+  );
+
   it('sends someone whose save may have happened to sign in (R-6)', async () => {
     purpose.set('RESET_PASSWORD');
     status.set('maybe-saved');
@@ -332,15 +342,22 @@ describe('SetPasswordPage', () => {
       await fixture.whenStable();
     }
 
-    it('shows the address as a read-only user name, and keeps the site header', async () => {
+    it('shows the whole address as text, and to password managers only as the user name', async () => {
       await signUpLink();
       const input = element.querySelector('#set-password-email') as HTMLInputElement;
       expect(input.value).toBe('eve@example.com');
       expect(input.readOnly).toBe(true);
       expect(input.autocomplete).toBe('username');
-      expect(element.querySelector('label[for="set-password-email"]')?.textContent).toBe('Email');
+      // For password managers: neither reached by Tab nor read out a second time (N1).
+      expect(input.tabIndex).toBe(-1);
+      expect(input.getAttribute('aria-hidden')).toBe('true');
+      expect(element.querySelector('.account')?.textContent?.replace(/\s+/g, ' ').trim()).toBe(
+        'Email address eve@example.com',
+      );
       expect(shell.setPlainHeader).toHaveBeenLastCalledWith(false);
-      expect(squashed()).toContain('Didn’t sign up? Close this page. Nothing happens until a password is set.');
+      expect(squashed()).toContain('If not, close this page: nothing happens until a password is set.');
+      expect(squashed()).toContain('Someone used this address to sign up at');
+      expect(squashed()).not.toContain('Welcome.');
     });
 
     it('states the 18+ confirmation and the terms before the button, as its description (AC-16.1)', async () => {
@@ -409,11 +426,19 @@ describe('SetPasswordPage', () => {
       expect(button.getAttribute('aria-disabled')).toBe('true');
       button.click();
       expect(store.sendNewLink).toHaveBeenCalledExactlyOnceWith('tok-123');
-      answer('We’ve sent a new link to the address the old one went to. It works for 24 hours.');
+      answer(LINK_SENT);
       await new Promise((resolve) => setTimeout(resolve));
       await fixture.whenStable();
       expect(element.querySelector('[role=status].resent')?.textContent).toContain('We’ve sent a new link');
+      expect(element.querySelector('.resent')?.classList).not.toContain('failed');
       expect(document.activeElement).toBe(button);
+      // A newer email is waiting for a replaced link: asking for yet another is the second thing to try (N5).
+      expect(button.classList.contains('mat-mdc-unelevated-button')).toBe(state === 'EXPIRED');
+      store.sendNewLink.mockResolvedValue(RESEND_FAILED);
+      button.click();
+      await new Promise((resolve) => setTimeout(resolve));
+      await fixture.whenStable();
+      expect(element.querySelector('.resent')?.classList).toContain('failed');
       element.remove();
     });
 

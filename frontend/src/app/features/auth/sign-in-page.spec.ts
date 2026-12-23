@@ -153,14 +153,17 @@ describe('SignInPage', () => {
     expect(element.querySelector('.notice')?.textContent).toContain('Sign in to continue.');
   });
 
-  it('shows the generic message for wrong credentials and stays on the page (AC-02.2)', async () => {
-    const navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
-    auth.signIn.mockRejectedValue(new ApiError(401, problem(401)));
-    await fill('mira@example.com', 'wrong password!!!');
-    await submit();
-    expect(summaryText()).toContain(SIGN_IN_MESSAGES.credentials);
-    expect(navigate).not.toHaveBeenCalled();
-  });
+  it.each([401, 400])(
+    'shows the generic message for wrong credentials and stays on the page (AC-02.2): %i',
+    async (status) => {
+      const navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+      auth.signIn.mockRejectedValue(new ApiError(status, problem(status)));
+      await fill('mira@example.com', 'wrong password!!!');
+      await submit();
+      expect(summaryText()).toContain(SIGN_IN_MESSAGES.credentials);
+      expect(navigate).not.toHaveBeenCalled();
+    },
+  );
 
   const locked = (retryAt?: string) => new ApiError(423, problem(423, retryAt ? { retryAt } : {}));
   const lockedUntil = (time: string) =>

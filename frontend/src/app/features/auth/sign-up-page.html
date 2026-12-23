@@ -4,19 +4,20 @@
   </h1>
 
   @if (accepted(); as sent) {
-    <p class="lead address">
-      We’ve sent a link to {{ sent.email }}. Open it to choose your password. It works for 24 hours.
-    </p>
-    <p>Nothing arrived? Check your spam folder.</p>
-    <!-- No filled button: the next step is in the inbox (SCR-03). -->
-    <button matButton="outlined" type="button" [disabled]="sending()" disabledInteractive (click)="sendAgain()">
-      {{ sending() ? 'Sending…' : 'Send it again' }}
-    </button>
-    <p class="resent" role="status">
+    @if (!resent()?.taken) {
+      <p class="lead address">
+        We’ve sent a link to {{ sent.email }}. Open it to choose your password. It works for 24 hours.
+      </p>
+      <p>Nothing arrived? Check your spam folder.</p>
+      <!-- No filled button: the next step is in the inbox (SCR-03). -->
+      <button matButton="outlined" type="button" [disabled]="sending()" disabledInteractive (click)="sendAgain()">
+        {{ sending() ? 'Sending…' : 'Send it again' }}
+      </button>
+    }
+    <p #result class="resent" role="status" tabindex="-1" [class.failed]="resent()?.failed">
       @if (resent(); as result) {
         @if (result.taken) {
-          {{ result.text }}
-          <a routerLink="/sign-in" [queryParams]="returnQuery()">Sign in</a> or
+          {{ sent.email }} already has an account. <a routerLink="/sign-in" [queryParams]="returnQuery()">Sign in</a> or
           <a routerLink="/forgot-password">reset your password</a>.
         } @else {
           {{ result.text }}
