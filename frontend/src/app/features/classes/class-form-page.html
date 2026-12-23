@@ -1,18 +1,24 @@
 <nav class="crumb" aria-label="Breadcrumb">
-  <a routerLink="/office/classes">Classes</a> <span aria-hidden="true">/</span>
+  <a routerLink="/office/classes" [queryParams]="listParams">Classes</a> <span aria-hidden="true">/</span>
   @if (editing) {
     @if (crumbTitle(); as title) {
-      <span class="crumb-title">{{ title }}</span> <span aria-hidden="true">/</span>
+      @if (closed()) {
+        <span class="crumb-title" aria-current="page">{{ title }}</span>
+      } @else {
+        <span class="crumb-title">{{ title }}</span> <span aria-hidden="true">/</span>
+      }
     }
-    <span aria-current="page">Edit</span>
+    @if (!closed()) {
+      <span aria-current="page">Edit</span>
+    }
   } @else {
     <span aria-current="page">{{ copying ? 'Copy a class' : 'Create a class' }}</span>
   }
 </nav>
 <app-page-header
-  [heading]="editing ? 'Edit class' : 'Create a class'"
+  [heading]="closed() ? 'Class details' : editing ? 'Edit class' : 'Create a class'"
   [context]="
-    closed()
+    closed() || (!ready() && (notFound() || source.error()))
       ? undefined
       : copying && crumbTitle()
         ? 'Copied from ' + crumbTitle() + '. Add a date and start time.'
@@ -23,7 +29,7 @@
 @if (!ready()) {
   @if (notFound()) {
     <p>This class doesn’t exist, or it has been deleted.</p>
-    <a matButton="outlined" routerLink="/office/classes">Back to classes</a>
+    <a matButton="outlined" routerLink="/office/classes" [queryParams]="listParams">Back to classes</a>
   } @else if (source.error()) {
     <app-error-state heading="We couldn’t load this class" message="Try again." (retry)="reloadClass()" />
   } @else {
@@ -33,6 +39,11 @@
 } @else {
   @if (closed(); as reason) {
     <p class="banner">{{ reason }}</p>
+  } @else if (timeLocked()) {
+    <p class="banner" id="time-lock">
+      The start time and length are locked. People are booked or waiting on this class. To change the time, cancel the
+      class and create a new one.
+    </p>
   }
   @if (summaryItems().length > 0) {
     <app-error-summary [items]="summaryItems()" />
@@ -41,12 +52,16 @@
   <form novalidate (submit)="save($event)">
     <section class="group" aria-labelledby="about-heading">
       <h2 id="about-heading">About the class</h2>
-      <app-field label="Title" controlId="class-title" hint="3 to 80 characters. Shown on the public schedule.">
+      <app-field
+        label="Title"
+        controlId="class-title"
+        [hint]="closed() ? undefined : '3 to 80 characters. Shown on the public schedule.'"
+      >
         <mat-form-field>
           <input
             matInput
             id="class-title"
-            aria-describedby="class-title-hint"
+            [aria-describedby]="closed() ? '' : 'class-title-hint'"
             autocomplete="off"
             [formField]="classForm.title"
             [errorStateMatcher]="matchers.title"
@@ -61,16 +76,18 @@
         label="Description"
         controlId="class-description"
         [hint]="
-          editing
-            ? 'What people will make, and what to wear or bring. 10 to 1,000 characters. Changes are not emailed to people who have booked.'
-            : 'What people will make, and what to wear or bring. 10 to 1,000 characters.'
+          closed()
+            ? undefined
+            : editing
+              ? 'What people will make, and what to wear or bring. 10 to 1,000 characters. Changes are not emailed to people who have booked.'
+              : 'What people will make, and what to wear or bring. 10 to 1,000 characters.'
         "
       >
         <mat-form-field>
           <textarea
             matInput
             id="class-description"
-            aria-describedby="class-description-hint"
+            [aria-describedby]="closed() ? '' : 'class-description-hint'"
             rows="6"
             [formField]="classForm.description"
             [errorStateMatcher]="matchers.description"
@@ -82,12 +99,16 @@
       </app-field>
 
       <div class="columns">
-        <app-field label="Teacher" controlId="class-teacher" hint="Only active staff are listed.">
+        <app-field
+          label="Teacher"
+          controlId="class-teacher"
+          [hint]="closed() ? undefined : 'Only active staff are listed.'"
+        >
           <mat-form-field>
             <select
               matNativeControl
               id="class-teacher"
-              aria-describedby="class-teacher-hint"
+              [aria-describedby]="closed() ? '' : 'class-teacher-hint'"
               [formField]="classForm.teacherId"
               [errorStateMatcher]="matchers.teacher"
             >
@@ -115,12 +136,6 @@
 
     <section class="group" aria-labelledby="when-heading">
       <h2 id="when-heading">When</h2>
-      @if (timeLocked() && !closed()) {
-        <p class="banner" id="time-lock">
-          The start time and length are locked. People are booked or waiting on this class. To change the time, cancel
-          the class and create a new one.
-        </p>
-      }
       <div class="columns">
         <app-field label="Date" controlId="class-date">
           <mat-form-field>
@@ -143,12 +158,16 @@
           </mat-form-field>
         </app-field>
 
-        <app-field label="Start time (New York)" controlId="class-time" hint="Studio time, in 5-minute steps.">
+        <app-field
+          label="Start time (New York)"
+          controlId="class-time"
+          [hint]="closed() ? undefined : 'Studio time, in 5-minute steps.'"
+        >
           <mat-form-field>
             <input
               matInput
               id="class-time"
-              [attr.aria-describedby]="timeLocked() ? 'class-time-hint time-lock' : 'class-time-hint'"
+              [attr.aria-describedby]="closed() ? null : timeLocked() ? 'class-time-hint time-lock' : 'class-time-hint'"
               type="time"
               [formField]="classForm.start.time"
               [errorStateMatcher]="matchers.time"
@@ -159,12 +178,14 @@
           </mat-form-field>
         </app-field>
 
-        <app-field label="Length" controlId="class-duration" hint="30 minutes to 8 hours.">
+        <app-field label="Length" controlId="class-duration" [hint]="closed() ? undefined : '30 minutes to 8 hours.'">
           <mat-form-field>
             <select
               matNativeControl
               id="class-duration"
-              [attr.aria-describedby]="timeLocked() ? 'class-duration-hint time-lock' : 'class-duration-hint'"
+              [attr.aria-describedby]="
+                closed() ? null : timeLocked() ? 'class-duration-hint time-lock' : 'class-duration-hint'
+              "
               [formField]="classForm.durationMinutes"
               [errorStateMatcher]="matchers.duration"
             >
@@ -187,12 +208,12 @@
     <section class="group" aria-labelledby="seats-heading">
       <h2 id="seats-heading">Seats and price</h2>
       <div class="columns">
-        <app-field label="Capacity" controlId="class-capacity" hint="1 to 30 seats.">
+        <app-field label="Capacity" controlId="class-capacity" [hint]="closed() ? undefined : '1 to 30 seats.'">
           <mat-form-field>
             <input
               matInput
               id="class-capacity"
-              aria-describedby="class-capacity-hint"
+              [aria-describedby]="closed() ? '' : 'class-capacity-hint'"
               inputmode="numeric"
               autocomplete="off"
               [formField]="classForm.capacity"
@@ -207,13 +228,13 @@
         <app-field
           label="Price, paid at the studio (optional)"
           controlId="class-price"
-          hint="US dollars. Leave empty to show no price."
+          [hint]="closed() ? undefined : 'US dollars. Leave empty to show no price.'"
         >
           <mat-form-field>
             <input
               matInput
               id="class-price"
-              aria-describedby="class-price-hint"
+              [aria-describedby]="closed() ? '' : 'class-price-hint'"
               inputmode="decimal"
               autocomplete="off"
               [formField]="classForm.price"

@@ -12,7 +12,8 @@ const save = (page: Page) => page.getByRole('button', { name: 'Save changes' });
 
 async function openEdit(page: Page, id: string, title: string): Promise<void> {
   await page.goto(`/office/classes/${id}/edit`);
-  await expect(page.getByRole('heading', { level: 1, name: 'Edit class' })).toBeVisible();
+  // A class that can no longer change is headed "Class details".
+  await expect(page.getByRole('heading', { level: 1, name: /^(Edit class|Class details)$/ })).toBeVisible();
   await expect(form(page).getByLabel('Title')).toHaveValue(title);
 }
 
@@ -150,7 +151,7 @@ test.describe('US-12 edit a class', () => {
         await save(page).click();
 
         await expect(summary(page)).toContainText('Someone else changed this class');
-        await expect(summary(page)).toContainText('Now showing their Price.');
+        await expect(summary(page)).toContainText('Price: now $50, their change.');
         await expect(form(page).getByLabel('Title')).toHaveValue(mine);
         await expect(form(page).getByLabel('Price, paid at the studio (optional)')).toHaveValue('50');
         await expectAccessible();

@@ -41,6 +41,8 @@ const teachers = {
     { id: 't2', name: 'Olu Adeyemi', role: 'ADMIN' },
   ],
 };
+const STALE = 'Someone else changed this class while you were editing. Your changes aren’t saved yet.';
+const OWN = 'Your earlier save did go through. Your later changes aren’t saved yet. Save again to keep them.';
 const problem = (status: number, slug: string, extra: object = {}) =>
   [
     { type: `https://example.test/problems/${slug}`, title: 'x', status, ...extra },
@@ -275,9 +277,16 @@ describe('ClassFormPage (SCR-12, edit)', () => {
     expect(control('title').value).toBe('My title');
     expect(control('capacity').value).toBe('10');
     expect(control('price').value).toBe('50');
-    expect(summary()[0]).toContain('Your changes are not saved yet.');
-    expect(summary()[0]).toContain('Now showing their Price.');
-    expect(summary()[0]).toContain('You both changed Title');
+    // D (UX8): one line each, with their value, linked to its field.
+    expect(summary()).toEqual([
+      STALE,
+      'Title: you both changed it. Theirs is “Their title”. Saving replaces it with yours.',
+      'Price: now $50, their change.',
+    ]);
+    expect([...document.querySelectorAll('app-error-summary a')].map((a) => a.getAttribute('href'))).toEqual([
+      '#class-title',
+      '#class-price',
+    ]);
     expect(router.url).toBe('/office/classes/k1/edit');
 
     await save();
@@ -318,6 +327,149 @@ describe('ClassFormPage (SCR-12, edit)', () => {
     expect(summary()[0]).toContain('We couldn’t confirm whether your changes were saved.');
     expect(control('title').value).toBe('New title');
     expect(notifier.success).not.toHaveBeenCalled();
+  });
+
+  describe('a 412 after a save that was never answered (R-2)', () => {
+    /** Saves "Title A", loses the answer and the read-back, then edits the description and saves again. */
+    async function lostThenSavedAgain(latest: StaffClass) {
+      const context = await open();
+      const { type, save, request, settle } = context;
+      await type('title', 'Title A');
+      await save();
+      (await request('PUT', '/staff/classes/k1')).error(new ProgressEvent('error'));
+      (await request('GET', '/staff/classes/k1')).error(new ProgressEvent('error'));
+      await settle();
+      await type('description', 'A new description of the class.');
+      await save();
+      (await request('PUT', '/staff/classes/k1')).flush(...problem(412, 'stale-version'));
+      (await request('GET', '/staff/classes/k1')).flush(latest, { headers: { ETag: '"4"' } });
+      await settle();
+      return context;
+    }
+
+    it('says the earlier save went through, names nobody else and keeps every entry', async () => {
+      const { control, summary, save, request } = await lostThenSavedAgain({ ...wheel, title: 'Title A' });
+      expect(summary()).toEqual([OWN]);
+      expect(control('description').value).toBe('A new description of the class.');
+      await save();
+      const again = await request('PUT', '/staff/classes/k1');
+      expect(again.request.headers.get('If-Match')).toBe('"4"');
+    });
+
+    it('keeps the old title when it was typed back', async () => {
+      const context = await open();
+      const { type, save, request, settle, control, summary } = context;
+      await type('title', 'Title A');
+      await save();
+      (await request('PUT', '/staff/classes/k1')).error(new ProgressEvent('error'));
+      (await request('GET', '/staff/classes/k1')).error(new ProgressEvent('error'));
+      await settle();
+      await type('title', wheel.title);
+      await save();
+      (await request('PUT', '/staff/classes/k1')).flush(...problem(412, 'stale-version'));
+      (await request('GET', '/staff/classes/k1')).flush({ ...wheel, title: 'Title A' }, { headers: { ETag: '"4"' } });
+      await settle();
+      expect(summary()).toEqual([OWN]);
+      expect(control('title').value).toBe(wheel.title);
+    });
+
+    it('forgets the lost save once a 412 has been answered for', async () => {
+      const { type, save, request, settle, summary } = await lostThenSavedAgain({ ...wheel, title: 'Title A' });
+      await type('capacity', '9');
+      await save();
+      (await request('PUT', '/staff/classes/k1')).flush(...problem(412, 'stale-version'));
+      // Someone else's change that happens to equal the first lost save.
+      (await request('GET', '/staff/classes/k1')).flush({ ...wheel, title: 'Title A' }, { headers: { ETag: '"5"' } });
+      await settle();
+      expect(summary()[0]).toBe(STALE);
+    });
+
+    it('does not count a save that was refused as one that may have happened', async () => {
+      const { type, save, request, settle, summary } = await open();
+      await type('title', 'Title A');
+      await save();
+      (await request('PUT', '/staff/classes/k1')).flush(...problem(503, 'busy'));
+      await settle();
+      await type('capacity', '9');
+      await save();
+      (await request('PUT', '/staff/classes/k1')).flush(...problem(412, 'stale-version'));
+      (await request('GET', '/staff/classes/k1')).flush({ ...wheel, title: 'Title A' }, { headers: { ETag: '"4"' } });
+      await settle();
+      expect(summary()[0]).toBe(STALE);
+    });
+  });
+
+  // R-3.
+  it('says the time was put back when a stale class is by now time-locked', async () => {
+    const { control, type, save, request, settle, summary } = await open();
+    await type('time', '11:00');
+    await save();
+    (await request('PUT', '/staff/classes/k1')).flush(...problem(412, 'stale-version'));
+    (await request('GET', '/staff/classes/k1')).flush(
+      { ...wheel, startLocal: '2027-01-12T19:00', startAt: '2027-01-13T00:00:00Z', timeLocked: true },
+      { headers: { ETag: '"4"' } },
+    );
+    await settle();
+    expect(control('time').value).toBe('19:00');
+    expect(summary()).toContain('The time and length were put back.');
+    expect(summary().join(' ')).not.toContain('you both changed');
+  });
+
+  // R-4: kept entries are never shown as the class.
+  it.each([
+    [{ started: true }, 'This class has started and can’t be edited. Your changes were not saved.'],
+    [
+      { status: 'CANCELLED' as const },
+      'This class has been cancelled and can’t be edited. Your changes were not saved.',
+    ],
+  ])('shows the class as it is when it closed while signed out %#', async (change, message) => {
+    const first = await open();
+    await first.type('title', 'Never saved');
+    first.auth.isAuthenticated.set(false);
+    await first.router.navigateByUrl('/elsewhere');
+    first.auth.isAuthenticated.set(true);
+    await first.harness.navigateByUrl('/office/classes/k1/edit', ClassFormPage);
+    await first.answerClass({ ...wheel, ...change });
+    expect(first.control('title').value).toBe(wheel.title);
+    expect(first.summary()).toEqual([message]);
+    // UX3: nothing to edit, so nothing that helps with editing.
+    expect(first.root.querySelector('h1')?.textContent).toBe('Class details');
+    expect(first.root.querySelector('.hint')).toBeNull();
+    expect(first.control('title').getAttribute('aria-describedby')).toBeFalsy();
+  });
+
+  // UX7: the reason is under the page heading, before the form.
+  it('puts the time-lock notice above the form', async () => {
+    const { root } = await open({ ...wheel, timeLocked: true });
+    const notice = root.querySelector('#time-lock') as Element;
+    expect(notice.closest('form')).toBeNull();
+  });
+
+  // E-06.
+  it('gives no form hint where there is no form', async () => {
+    const { root, request, settle } = await setup();
+    (await request('GET', '/staff/classes/k1')).flush(...problem(404, 'not-found'));
+    await settle();
+    expect(root.textContent).not.toContain('All fields are required');
+  });
+
+  // E-04.
+  it('drops a chosen teacher who has left, and asks for one', async () => {
+    const { type, save, request, settle, control, summary } = await open();
+    await type('teacher', 't2');
+    await save();
+    (await request('PUT', '/staff/classes/k1')).flush(
+      ...problem(400, 'validation', {
+        errors: [{ field: 'teacherId', code: 'inactive', message: 'Choose an active staff member' }],
+      }),
+    );
+    (await request('GET', '/staff/teachers')).flush({ content: [teachers.content[0]] });
+    await settle();
+    const select = control('teacher') as unknown as HTMLSelectElement;
+    expect([...select.options].map((option) => option.textContent?.trim())).toEqual(['Choose a teacher', 'Mira Chen']);
+    expect(select.value).toBe('');
+    expect(select.selectedIndex).toBe(0);
+    expect(summary()).toEqual(['Choose a teacher']);
   });
 
   it('says nothing was saved when the class was busy, and neither reads nor sends again by itself', async () => {

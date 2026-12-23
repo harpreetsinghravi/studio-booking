@@ -101,7 +101,7 @@ export function toClassModel(item: StaffClass): ClassFormModel {
   };
 }
 
-const FIELD_LABELS = {
+export const FIELD_LABELS = {
   title: 'Title',
   description: 'Description',
   start: 'Date and start time',
@@ -111,7 +111,7 @@ const FIELD_LABELS = {
   price: 'Price',
 } as const;
 
-type FieldKey = keyof typeof FIELD_LABELS;
+export type FieldKey = keyof typeof FIELD_LABELS;
 const FIELD_KEYS = Object.keys(FIELD_LABELS) as FieldKey[];
 
 /** A value as the server would get it, so that "45" and "45.00" are the same price. */
@@ -136,27 +136,45 @@ export function sameClass(first: ClassFormModel, second: ClassFormModel): boolea
 export interface StaleMerge {
   readonly model: ClassFormModel;
   /** Fields that now show what someone else saved. */
-  readonly updated: readonly string[];
+  readonly updated: readonly FieldKey[];
   /** Fields both changed, differently: the person's own entry is shown. */
-  readonly conflicting: readonly string[];
+  readonly conflicting: readonly FieldKey[];
+  /** The class is time-locked by now, and a time or length the person had entered was replaced. */
+  readonly putBack: boolean;
 }
+
+/** What can no longer be changed once someone is booked (FR-60). */
+const LOCKABLE: readonly FieldKey[] = ['start', 'durationMinutes'];
 
 /**
  * The entries of a stale edit (412): what the person changed is kept, everything else takes the newer version, so that
- * saving again doesn't quietly undo someone else's change.
+ * saving again doesn't quietly undo someone else's change. On a time-locked class the time and length are theirs.
  */
-export function mergeStale(base: ClassFormModel, mine: ClassFormModel, theirs: ClassFormModel): StaleMerge {
+export function mergeStale(
+  base: ClassFormModel,
+  mine: ClassFormModel,
+  theirs: ClassFormModel,
+  timeLocked = false,
+): StaleMerge {
   const model = structuredClone(mine);
-  const updated: string[] = [];
-  const conflicting: string[] = [];
+  const updated: FieldKey[] = [];
+  const conflicting: FieldKey[] = [];
+  let putBack = false;
+  const takeTheirs = (key: FieldKey) => Object.assign(model, { [key]: structuredClone(theirs[key]) });
   for (const key of FIELD_KEYS) {
-    if (sent(theirs, key) === sent(base, key)) continue;
-    if (sent(mine, key) === sent(base, key)) {
-      Object.assign(model, { [key]: structuredClone(theirs[key]) });
-      updated.push(FIELD_LABELS[key]);
-    } else if (sent(mine, key) !== sent(theirs, key)) {
-      conflicting.push(FIELD_LABELS[key]);
+    const changedByThem = sent(theirs, key) !== sent(base, key);
+    const changedByMe = sent(mine, key) !== sent(base, key);
+    const differ = sent(mine, key) !== sent(theirs, key);
+    if (timeLocked && LOCKABLE.includes(key)) {
+      takeTheirs(key);
+      if (changedByThem) updated.push(key);
+      putBack ||= changedByMe && differ;
+    } else if (changedByThem && !changedByMe) {
+      takeTheirs(key);
+      updated.push(key);
+    } else if (changedByThem && differ) {
+      conflicting.push(key);
     }
   }
-  return { model, updated, conflicting };
+  return { model, updated, conflicting, putBack };
 }
