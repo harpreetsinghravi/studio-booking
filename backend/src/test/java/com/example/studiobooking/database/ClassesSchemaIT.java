@@ -95,11 +95,24 @@ class ClassesSchemaIT {
             seed.execute(dataSource);
         });
 
-        var upcoming = tx.execute(status -> jdbc.sql("select count(*) from classes where start_at > now()")
+        // C-05 of docs/content/studio-identity.md (title, price, minutes, seats) and the teachers of C-06.
+        var upcoming = tx.execute(status -> jdbc.sql("""
+                        select concat_ws('|', c.title, c.price_usd, c.duration_minutes, c.capacity, a.name)
+                        from classes c join accounts a on a.id = c.teacher_id
+                        where c.start_at > now() order by c.start_at""").query(String.class).list());
+        assertThat(upcoming)
+                .containsExactly(
+                        "Wheel throwing basics|45.00|120|8|Mira Chen",
+                        "Pinch pots|35.00|120|6|Mira Chen",
+                        "Glazing workshop|40.00|120|8|Olu Adeyemi",
+                        "Coil-built vessels|60.00|180|6|Mira Chen",
+                        "Tile making and glaze tests|40.00|120|8|Olu Adeyemi");
+        assertThat(tx.<Long>execute(status -> classes.count())).isEqualTo(5);
+        var british = tx.execute(status -> jdbc.sql(
+                        "select count(*) from classes where concat(title, ' ', description) ~* 'centre|colour'")
                 .query(Long.class)
                 .single());
-        assertThat(upcoming).isEqualTo(3);
-        assertThat(tx.<Long>execute(status -> classes.count())).isEqualTo(3);
+        assertThat(british).as("US spelling: a Brooklyn studio").isZero();
         accounts.reset();
     }
 }

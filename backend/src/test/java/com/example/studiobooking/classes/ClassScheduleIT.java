@@ -86,7 +86,7 @@ class ClassScheduleIT {
     private Map<String, Object> input(Object... overrides) {
         var body = new LinkedHashMap<String, Object>();
         body.put("title", WHEEL);
-        body.put("description", "Centre, open and pull your first cylinder on the wheel.");
+        body.put("description", "Center, open and pull your first cylinder on the wheel.");
         body.put("startLocal", "2027-01-12T18:30");
         body.put("durationMinutes", 120);
         body.put("teacherId", mira.toString());
@@ -564,7 +564,7 @@ class ClassScheduleIT {
         var body = visit("/api/v1/classes/" + id).json();
 
         assertThat(body.get("title").asString()).isEqualTo(WHEEL);
-        assertThat(body.get("description").asString()).startsWith("Centre, open");
+        assertThat(body.get("description").asString()).startsWith("Center, open");
         assertThat(body.get("startLocal").asString()).isEqualTo("2027-01-12T18:30");
         assertThat(body.get("endAt").asString()).isEqualTo("2027-01-13T01:30:00Z");
         assertThat(body.get("teacherName").asString()).isEqualTo("Mira Chen");
