@@ -40,7 +40,8 @@ describe('scheduleWeeks', () => {
       day: '12',
       weekdayMonth: 'Tue Jan',
       spokenDate: 'Tue 12 Jan 2027',
-      time: '6:30\u00a0PM – 8:30\u00a0PM\u00a0EST · 2\u00a0h',
+      time: '6:30\u00a0PM – 8:30\u00a0PM\u00a0EST',
+      length: '2\u00a0h',
       context: 'Class a, Tue 12 Jan 2027, 6:30 PM EST',
     });
   });

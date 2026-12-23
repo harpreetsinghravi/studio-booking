@@ -62,6 +62,25 @@
   }
 }
 
+// Restored rows are moved and removed as the list is read again; the page holds the place itself.
+:host {
+  overflow-anchor: none;
+}
+
+.outdated {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  margin-top: var(--space-5);
+  padding: var(--space-3) var(--space-4);
+  border-left: 6px solid var(--c-warn);
+  background: var(--c-warn-bg);
+  p {
+    margin: 0;
+  }
+}
+
 .list {
   margin: 0;
   padding: 0;
@@ -167,11 +186,32 @@
   border-radius: var(--radius-m);
   background: var(--c-surface-2);
 }
+// The slow message and the bar share the heading's one line.
+.loading-head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr); // the message wraps at large text instead of widening the page
+  align-items: center;
+  > * {
+    grid-area: 1 / 1;
+  }
+  app-slow-notice {
+    min-height: 0;
+    font-size: 0.9375rem;
+    font-weight: 400;
+    letter-spacing: normal;
+    text-transform: none;
+  }
+  app-slow-notice:not(:empty) + .week-bar {
+    visibility: hidden;
+  }
+  &::after {
+    content: none;
+  }
+}
 .week-bar {
   width: 14rem;
   max-width: 60%;
-  height: 1.5rem;
-  margin: var(--space-6) 0 var(--space-2);
+  height: 1.35em; // the heading's line
 }
 .date-bar {
   width: 3rem;

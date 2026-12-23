@@ -2,6 +2,7 @@ import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import type { ClassSummary } from '../../api/types.gen';
+import { Notifier } from '../../core/notifications/notifier';
 import { StudioStore } from '../../core/studio/studio-store';
 import { SchedulePage } from './schedule-page';
 import { ScheduleStore } from './schedule-store';
@@ -22,7 +23,13 @@ const summary = (over: Partial<ClassSummary>): ClassSummary => ({
   ...over,
 });
 
-async function render(over: { loaded?: boolean; failed?: boolean; classes?: ClassSummary[]; hasMore?: boolean }) {
+async function render(over: {
+  loaded?: boolean;
+  failed?: boolean;
+  classes?: ClassSummary[];
+  hasMore?: boolean;
+  outdated?: boolean;
+}) {
   const store = {
     loaded: signal(over.loaded ?? true),
     failed: signal(over.failed ?? false),
@@ -34,11 +41,17 @@ async function render(over: { loaded?: boolean; failed?: boolean; classes?: Clas
     retry: vi.fn(),
     opened: vi.fn(),
     returnTo: null,
+    returnTop: null,
+    restored: null,
+    outdated: signal(over.outdated ?? false),
+    checking: signal(false),
+    refresh: vi.fn().mockResolvedValue(undefined),
     loadMore: vi.fn().mockResolvedValue([]),
   };
   TestBed.configureTestingModule({
     providers: [
       provideRouter([]),
+      { provide: Notifier, useValue: { info: vi.fn() } },
       {
         provide: StudioStore,
         useValue: { details: signal({ phone: '(212) 555-0147', email: 'hello@example.com' }) },
@@ -102,6 +115,15 @@ describe('SchedulePage (SCR-01)', () => {
     expect(store.retry).toHaveBeenCalled();
     expect(document.activeElement?.tagName).toBe('H1');
     element.remove();
+  });
+
+  it('says when the list may be out of date, and offers to check again (N-1)', async () => {
+    const { element, store } = await render({ classes: [summary({})], outdated: true });
+    expect(text(element.querySelector('.outdated p'))).toBe(
+      'We couldn’t check for changes, so this list may be out of date.',
+    );
+    element.querySelector<HTMLButtonElement>('.outdated button')?.click();
+    expect(store.refresh).toHaveBeenCalled();
   });
 
   it('asks for more when there is more', async () => {

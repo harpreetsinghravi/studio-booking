@@ -13,4 +13,6 @@ export class ScheduleMemory {
   snapshot: ScheduleSnapshot | null = null;
   /** The class last opened from the list, whose link takes focus again. */
   openedId: string | null = null;
+  /** How far down the window that link was, so that it can be put back there. */
+  openedTop: number | null = null;
 }

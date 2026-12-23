@@ -8,7 +8,7 @@ import { ScheduleMemory } from './schedule-memory';
 import { ScheduleStore } from './schedule-store';
 
 /** Ids are one letter; the letter is also the order of the start times. */
-const item = (id: string) => ({ id, title: id, startAt: `2027-01-${id.charCodeAt(0) - 86}T15:00:00Z` });
+const item = (id: string) => ({ id, title: id, startAt: `2030-01-${id.charCodeAt(0) - 86}T15:00:00Z` });
 const body = (ids: string[], number: number, totalPages: number) => ({
   content: ids.map(item),
   page: { number, size: 20, totalElements: 30, totalPages },
@@ -88,23 +88,131 @@ describe('ScheduleStore', () => {
     expect(store.hasMore()).toBe(false);
   });
 
-  it('returns to the same rows after Back, with page 0 read again (E-08)', async () => {
-    const kit = await loadFirst(['a', 'b'], 2);
+  /** Two pages loaded, "c" (on the second) opened, then Back. */
+  const comeBack = async (first = ['a', 'b'], second = ['c', 'd'], totalPages = 2) => {
+    const kit = await loadFirst(first, totalPages);
     const added = kit.store.loadMore();
-    (await kit.next(1)).flush(body(['c'], 1, 2));
-    (await kit.next(0)).flush(body(['a', 'b'], 0, 2));
+    (await kit.next(1)).flush(body(second, 1, totalPages));
+    (await kit.next(0)).flush(body(first, 0, totalPages));
     await added;
-    kit.store.opened('c');
+    kit.store.opened('c', 200);
     TestBed.tick();
     const memory = TestBed.inject(ScheduleMemory);
     TestBed.resetTestingModule();
+    return setup({ trigger: 'popstate', memory });
+  };
 
-    const back = setup({ trigger: 'popstate', memory });
+  it('shows the same rows at once after Back, then reads every page they covered again (E-08, N-1)', async () => {
+    const back = await comeBack();
     expect(back.store.loaded()).toBe(true);
-    expect(ids(back.store)).toEqual(['a', 'b', 'c']);
+    expect(ids(back.store)).toEqual(['a', 'b', 'c', 'd']);
     expect(back.store.returnTo).toBe('c');
+    expect(back.store.returnTop).toBe(200);
+
+    const before = vi.fn(() => ids(back.store));
+    const refreshed = back.store.refresh(before);
+    (await back.next(1)).flush(body(['c', 'd'], 1, 2));
     (await back.next(0)).flush(body(['a', 'b'], 0, 2));
-    await vi.waitFor(() => expect(back.store.hasMore()).toBe(false));
+    await refreshed;
+    expect(before).toHaveReturnedWith(['a', 'b', 'c', 'd']);
+    expect(ids(back.store)).toEqual(['a', 'b', 'c', 'd']);
+    expect(back.store.hasMore()).toBe(false);
+    expect(back.store.outdated()).toBe(false);
+  });
+
+  it('drops a class that has started since, before and after the re-read (N-1a, RULE-15)', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      vi.setSystemTime(new Date('2030-01-01T00:00:00Z'));
+      const kit = await loadFirst(['a', 'b'], 1);
+      TestBed.tick();
+      const memory = TestBed.inject(ScheduleMemory);
+      TestBed.resetTestingModule();
+      vi.setSystemTime(new Date('2030-01-11T16:00:00Z')); // "a" started an hour ago
+      const back = setup({ trigger: 'popstate', memory });
+      expect(ids(back.store)).toEqual(['b']);
+      expect(kit.store).toBeDefined();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('starts afresh when every kept class has started', () => {
+    const memory = new ScheduleMemory();
+    memory.snapshot = {
+      classes: [{ ...item('a'), startAt: '2020-01-01T00:00:00Z' } as never],
+      nextPage: 1,
+      totalPages: 1,
+    };
+    const { store } = setup({ trigger: 'popstate', memory });
+    expect(store.restored).toBeNull();
+    expect(store.loaded()).toBe(false);
+  });
+
+  it('replaces a kept row with what it says now (N-1b)', async () => {
+    const back = await comeBack();
+    const refreshed = back.store.refresh();
+    (await back.next(1)).flush({ ...body(['c', 'd'], 1, 2), content: [{ ...item('c'), seatsLeft: 0 }, item('d')] });
+    (await back.next(0)).flush(body(['a', 'b'], 0, 2));
+    await refreshed;
+    expect(back.store.classes().find((c) => c.id === 'c')?.seatsLeft).toBe(0);
+  });
+
+  it('shows a class added among the later pages, and loses none that has gone (N-1c)', async () => {
+    const back = await comeBack(['a', 'b'], ['d', 'e']);
+    const refreshed = back.store.refresh();
+    (await back.next(1)).flush(body(['c', 'd'], 1, 3));
+    (await back.next(0)).flush(body(['a', 'b'], 0, 3));
+    await refreshed;
+    expect(ids(back.store)).toEqual(['a', 'b', 'c', 'd']);
+    expect(back.store.hasMore()).toBe(true);
+  });
+
+  it('reads one page further when the class to return to has moved onto it', async () => {
+    const back = await comeBack(['a', 'b'], ['c', 'd']);
+    const refreshed = back.store.refresh();
+    (await back.next(1)).flush(body(['b'], 1, 3));
+    (await back.next(0)).flush(body(['a'], 0, 3));
+    (await back.next(2)).flush(body(['c', 'd'], 2, 3));
+    await refreshed;
+    expect(ids(back.store)).toEqual(['a', 'b', 'c', 'd']);
+    expect(back.store.hasMore()).toBe(false);
+  });
+
+  it('holds "Show more" until the re-read is in, so what it adds stays (N-1d)', async () => {
+    const back = await comeBack(['a', 'b'], ['c', 'd'], 3);
+    void back.store.refresh();
+    const added = back.store.loadMore();
+    expect(back.store.loadingMore()).toBe(true);
+    const second = await back.next(1);
+    expect(back.http.match((r) => r.urlWithParams.includes('page=2&'))).toHaveLength(0);
+    second.flush(body(['c', 'd'], 1, 3));
+    (await back.next(0)).flush(body(['a', 'b'], 0, 3));
+    (await back.next(2)).flush(body(['e'], 2, 3));
+    (await back.next(1)).flush(body(['c', 'd'], 1, 3));
+    expect(await added).toEqual(['e']);
+    expect(ids(back.store)).toEqual(['a', 'b', 'c', 'd', 'e']);
+  });
+
+  it('says the list may be out of date when the re-read fails, and clears that when it works (N-1)', async () => {
+    const back = await comeBack(['a', 'b'], ['c', 'd'], 3);
+    const failed = back.store.refresh();
+    (await back.next(1)).flush('', { status: 503, statusText: 'Unavailable' });
+    await failed;
+    expect(back.store.outdated()).toBe(true);
+    expect(ids(back.store)).toEqual(['a', 'b', 'c', 'd']);
+
+    // "Show more" reads again first, and adds nothing to a list it can't bring up to date.
+    const added = back.store.loadMore();
+    (await back.next(1)).flush('', { status: 503, statusText: 'Unavailable' });
+    expect(await added).toEqual([]);
+    expect(back.store.moreFailed()).toBe(true);
+
+    const again = back.store.refresh();
+    (await back.next(1)).flush(body(['c'], 1, 2));
+    (await back.next(0)).flush(body(['a', 'b'], 0, 2));
+    await again;
+    expect(back.store.outdated()).toBe(false);
     expect(ids(back.store)).toEqual(['a', 'b', 'c']);
   });
 

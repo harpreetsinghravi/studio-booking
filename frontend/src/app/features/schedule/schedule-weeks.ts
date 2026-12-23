@@ -15,8 +15,10 @@ export interface ScheduleRow {
   readonly weekdayMonth: string;
   /** For screen readers, where the date numeral's layout would read oddly. */
   readonly spokenDate: string;
-  /** "6:30 PM – 8:30 PM EST · 2 h", with each time and the length unbreakable. */
+  /** "6:30 PM – 8:30 PM EST", with each time unbreakable. */
   readonly time: string;
+  /** "2 h", apart so that on handsets it goes with the teacher and no line begins or ends with a dot. */
+  readonly length: string;
   /** Names the class for the row's link: "Wheel throwing basics, Tue 12 Jan 2027, 6:30 PM EST". */
   readonly context: string;
 }
@@ -49,7 +51,8 @@ export function scheduleWeeks(classes: readonly ClassSummary[], now: Date): Sche
       day: start.day,
       weekdayMonth: `${start.weekday} ${start.month}`,
       spokenDate: `${start.weekday} ${start.day} ${start.month} ${start.year}`,
-      time: keepTogether(`${formatTimeRange(item.startAt, item.endAt)} · ${formatDuration(item.durationMinutes)}`),
+      time: keepTogether(formatTimeRange(item.startAt, item.endAt)),
+      length: keepTogether(formatDuration(item.durationMinutes)),
       context: `${item.title}, ${formatStudioDate(item.startAt)}`,
     });
   }
