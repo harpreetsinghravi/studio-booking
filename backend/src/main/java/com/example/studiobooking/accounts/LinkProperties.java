@@ -8,7 +8,15 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
 record LinkProperties(@DefaultValue("http://localhost:8080") String publicBaseUrl) {
 
     String setPasswordUrl(String token) {
+        return url("/set-password", token);
+    }
+
+    String confirmEmailUrl(String token) {
+        return url("/confirm-email", token);
+    }
+
+    private String url(String path, String token) {
         var base = publicBaseUrl.endsWith("/") ? publicBaseUrl.substring(0, publicBaseUrl.length() - 1) : publicBaseUrl;
-        return base + "/set-password#token=" + token;
+        return base + path + "#token=" + token;
     }
 }

@@ -36,6 +36,7 @@
         <Or>
             <Method name="setPassword"/>
             <Method name="resetPassword"/>
+            <Method name="confirmEmail"/>
         </Or>
         <Bug pattern="VA_FORMAT_STRING_USES_NEWLINE"/>
     </Match>

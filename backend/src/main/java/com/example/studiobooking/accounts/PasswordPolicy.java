@@ -7,6 +7,7 @@ import java.io.InputStreamReader;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.util.Locale;
+import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
 import org.springframework.core.io.ClassPathResource;
@@ -18,7 +19,7 @@ import org.springframework.stereotype.Component;
  * (security/common-passwords.txt; source, licence and filter are in the file header).
  */
 @Component
-class PasswordPolicy {
+public class PasswordPolicy {
 
     static final int MIN_LENGTH = 15;
     static final int MAX_LENGTH = 64;
@@ -45,16 +46,26 @@ class PasswordPolicy {
 
     /** Throws a 400 field error for {@code field} when the password breaks the policy. */
     void check(String field, String password) {
+        violation(password).ifPresent(broken -> {
+            throw new RequestValidationException(field, broken.code(), broken.message());
+        });
+    }
+
+    /** The rule the password breaks, if any: the field-error code and the text shown beside the field. */
+    Optional<Violation> violation(String password) {
         var length = password.codePointCount(0, password.length());
         if (length < MIN_LENGTH) {
-            throw new RequestValidationException(field, "min-length", "Use at least " + MIN_LENGTH + " characters");
+            return Optional.of(new Violation("min-length", "Use at least " + MIN_LENGTH + " characters"));
         }
         if (length > MAX_LENGTH) {
-            throw new RequestValidationException(field, "max-length", "Use " + MAX_LENGTH + " characters or fewer");
+            return Optional.of(new Violation("max-length", "Use " + MAX_LENGTH + " characters or fewer"));
         }
         if (common.contains(password.toLowerCase(Locale.ROOT))) {
-            throw new RequestValidationException(
-                    field, "common-password", "That password is too common. Try a few unrelated words.");
+            return Optional.of(
+                    new Violation("common-password", "That password is too common. Try a few unrelated words."));
         }
+        return Optional.empty();
     }
+
+    record Violation(String code, String message) {}
 }

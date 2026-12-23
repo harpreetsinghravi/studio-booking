@@ -23,6 +23,7 @@ class EmailRenderer {
         return switch (template) {
             case SET_PASSWORD -> setPassword(payload);
             case RESET_PASSWORD -> resetPassword(payload);
+            case CONFIRM_EMAIL -> confirmEmail(payload);
         };
     }
 
@@ -86,6 +87,33 @@ class EmailRenderer {
                 you can ignore this email: your password stays as it is.</p>
                 <p>%s</p>
                 """.formatted(escape(name), escape(studio.name()), escape(link), escape(minutes), footerHtml());
+        return new RenderedEmail(subject, text, html);
+    }
+
+    private RenderedEmail confirmEmail(Map<String, String> payload) {
+        var link = payload.getOrDefault("link", "");
+        var hours = payload.getOrDefault("validHours", "24");
+        var subject = headerValue("Confirm your email address for " + studio.name());
+        var text = """
+                Hello,
+
+                This address was used to create an account at %s. Confirm it to book classes:
+
+                %s
+
+                This link works for %s hours. If you did not create the account, do not open the link:
+                nothing can be booked with it until the address is confirmed.
+
+                %s
+                """.formatted(plain(studio.name()), link, hours, footerText());
+        var html = """
+                <p>Hello,</p>
+                <p>This address was used to create an account at %s. Confirm it to book classes:</p>
+                <p><a href="%s">Confirm your email address</a></p>
+                <p>This link works for %s hours. If you did not create the account, do not open the link:
+                nothing can be booked with it until the address is confirmed.</p>
+                <p>%s</p>
+                """.formatted(escape(studio.name()), escape(link), escape(hours), footerHtml());
         return new RenderedEmail(subject, text, html);
     }
 

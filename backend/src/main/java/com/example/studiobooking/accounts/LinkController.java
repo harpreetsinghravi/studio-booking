@@ -16,9 +16,16 @@ import org.springframework.web.bind.annotation.RestController;
 class LinkController {
 
     private final PasswordLinks links;
+    private final EmailConfirmations confirmations;
 
-    LinkController(PasswordLinks links) {
+    LinkController(PasswordLinks links, EmailConfirmations confirmations) {
         this.links = links;
+        this.confirmations = confirmations;
+    }
+
+    @PostMapping("/email-confirmations")
+    EmailConfirmationResponse confirmEmail(@Valid @RequestBody TokenRequest request) {
+        return confirmations.confirm(request.token());
     }
 
     @PostMapping("/link-checks")

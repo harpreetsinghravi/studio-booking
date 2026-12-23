@@ -11,6 +11,9 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.annotation.Order;
 import org.springframework.http.HttpMethod;
+import org.springframework.security.authorization.AuthenticatedAuthorizationManager;
+import org.springframework.security.authorization.AuthorityAuthorizationManager;
+import org.springframework.security.authorization.AuthorizationManagers;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
@@ -60,6 +63,17 @@ class SecurityConfig {
                                 "/api/v1/auth/password-resets",
                                 "/api/v1/auth/password-sets")
                         .permitAll()
+                        // Sign-up is for people without a session (contract x-roles: VISITOR).
+                        .requestMatchers(HttpMethod.POST, "/api/v1/auth/sign-up")
+                        .anonymous()
+                        // Confirmation links and resend: no session, or a customer's. Staff have no such link.
+                        .requestMatchers(
+                                HttpMethod.POST,
+                                "/api/v1/auth/email-confirmations",
+                                "/api/v1/auth/email-confirmations/resend")
+                        .access(AuthorizationManagers.anyOf(
+                                AuthenticatedAuthorizationManager.anonymous(),
+                                AuthorityAuthorizationManager.hasRole("CUSTOMER")))
                         .requestMatchers("/actuator/health", "/actuator/health/**", "/actuator/info")
                         .permitAll()
                         // Any signed-in account, whatever its role.

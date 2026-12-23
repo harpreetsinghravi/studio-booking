@@ -35,6 +35,14 @@ class Account extends BaseEntity {
 
     private @Nullable String passwordHash;
 
+    @Column(updatable = false)
+    private @Nullable String phone;
+
+    @Column(updatable = false)
+    private @Nullable Instant adultConfirmedAt;
+
+    private @Nullable Instant emailConfirmedAt;
+
     // Written only by AccountRepository.recordSignIn (no version bump); mapped so Hibernate validates the column.
     @SuppressWarnings("unused")
     private @Nullable Instant lastSignInAt;
@@ -64,6 +72,28 @@ class Account extends BaseEntity {
             throw new IllegalArgumentException("Not a staff role: " + role);
         }
         return new Account(role, AccountStatus.INVITED, name, email);
+    }
+
+    /**
+     * A customer who has just signed up and not yet confirmed their address (FR-09). {@code now} is the record of the
+     * 18+ confirmation. There is no way to ask for another role or status.
+     */
+    static Account unconfirmedCustomer(
+            String name, String email, String passwordHash, @Nullable String phone, Instant now) {
+        var account = new Account(Role.CUSTOMER, AccountStatus.UNCONFIRMED, name, email);
+        account.passwordHash = passwordHash;
+        account.phone = phone == null || phone.isBlank() ? null : phone;
+        account.adultConfirmedAt = now;
+        return account;
+    }
+
+    /** The customer proved the address is theirs (FR-12). Sessions stay: nothing about access is taken away. */
+    void confirmEmail(Instant now) {
+        if (role != Role.CUSTOMER || status != AccountStatus.UNCONFIRMED) {
+            throw new IllegalStateException("Only an Unconfirmed customer can confirm an address");
+        }
+        this.status = AccountStatus.ACTIVE;
+        this.emailConfirmedAt = now;
     }
 
     static String normalizeEmail(String email) {
@@ -133,6 +163,12 @@ class Account extends BaseEntity {
 
     public @Nullable String getEmail() {
         return email;
+    }
+
+    /** When the customer confirmed the address; counts as account activity (RULE-17). */
+    @Nullable
+    Instant getEmailConfirmedAt() {
+        return emailConfirmedAt;
     }
 
     @Nullable

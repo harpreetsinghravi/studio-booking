@@ -89,7 +89,7 @@ class PasswordLinks {
     /**
      * True if no newer link could help: the account is deactivated, or the link is still unused but the account's
      * status no longer fits its purpose (an invitation never activates an account that moved on). Confirmation
-     * links have their own endpoint (later increment).
+     * links have their own rules ({@link EmailConfirmations}).
      */
     private static boolean isDead(Account account, LinkPurpose purpose, LinkState state) {
         if (account.getStatus() == AccountStatus.DEACTIVATED) {

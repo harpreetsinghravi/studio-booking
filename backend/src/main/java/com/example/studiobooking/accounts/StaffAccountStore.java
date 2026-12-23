@@ -10,6 +10,7 @@ import com.example.studiobooking.common.error.NotFoundException;
 import com.example.studiobooking.common.security.CurrentActor;
 import com.example.studiobooking.common.web.PageResponse;
 import com.example.studiobooking.notifications.Notifications;
+import java.sql.SQLException;
 import java.time.Clock;
 import java.util.List;
 import java.util.Objects;
@@ -32,6 +33,8 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 @Transactional(readOnly = true)
 public class StaffAccountStore {
+
+    private static final String EMAIL_CONSTRAINT = "uq_accounts_email";
 
     private static final String EMAIL_IN_USE = "This email address is already in use";
 
@@ -211,9 +214,31 @@ public class StaffAccountStore {
         return new ConflictException("email-in-use", EMAIL_IN_USE);
     }
 
-    /** True if the exception is the unique-email violation, which a race between two invitations can cause. */
+    /**
+     * True if the exception is the unique-email violation, which a race between two inserts causes. Read from the
+     * driver's own messages too: for an insert sent as a batch, Hibernate reports no constraint name. The message
+     * names the constraint only, never the address (logServerErrorDetail is off), and it is not logged here.
+     */
     static boolean isEmailConflict(DataIntegrityViolationException e) {
-        return e.getCause() instanceof ConstraintViolationException violation
-                && "uq_accounts_email".equals(violation.getConstraintName());
+        for (Throwable cause = e.getCause(); cause != null; cause = cause.getCause()) {
+            if (cause instanceof ConstraintViolationException violation
+                    && EMAIL_CONSTRAINT.equals(violation.getConstraintName())) {
+                return true;
+            }
+            if (cause instanceof SQLException sql && namesEmailConstraint(sql)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean namesEmailConstraint(SQLException first) {
+        for (SQLException sql = first; sql != null; sql = sql.getNextException()) {
+            var message = sql.getMessage();
+            if (message != null && message.contains("\"" + EMAIL_CONSTRAINT + "\"")) {
+                return true;
+            }
+        }
+        return false;
     }
 }

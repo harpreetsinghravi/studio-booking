@@ -33,7 +33,10 @@ import org.springframework.transaction.event.TransactionalEventListener;
  *       right password; a success resets the count. Known and unknown addresses behave identically (FR-16). A
  *       password set through an emailed link ends the block and forgets the failures ({@link #forgetFailures});
  *   <li>per IP address: at most {@code ipLimit} (30) sign-in attempts per 15 minutes, successful ones included;
- *   <li>per email: at most 5 password-reset requests per hour lead to an email, known address or not.
+ *   <li>per email: at most 5 password-reset requests per hour lead to an email, known address or not; at most 5
+ *       requests for a new confirmation link likewise, counted on their own;
+ *   <li>per IP address: at most {@code ipLimit} sign-ups and as many confirmation resends per 15 minutes, each
+ *       counted on its own.
  * </ul>
  * The per-email count holds for attempts made at the same moment too: {@link #reserve} takes one of the five places
  * before the password is checked, so recorded failures plus checks in progress never exceed five. A further attempt
@@ -53,6 +56,7 @@ class AbuseLimiter {
     static final int MAX_KEYS = 50_000;
     static final int MAX_RESET_REQUESTS = 5;
     static final Duration RESET_WINDOW = Duration.ofHours(1);
+    static final int MAX_CONFIRMATION_REQUESTS = 5;
     static final Duration MAX_WAIT = Duration.ofSeconds(10);
 
     /** What {@link #reserve} answers. */
@@ -165,6 +169,14 @@ class AbuseLimiter {
     private final Map<String, ArrayDeque<Instant>> ips = new HashMap<>();
     private final Map<String, ArrayDeque<Instant>> resetRequests = new HashMap<>();
 
+    private final Map<String, ArrayDeque<Instant>> confirmationRequests = new HashMap<>();
+
+    /** Public requests limited per IP address, apart from sign-in. */
+    enum IpAction {
+        SIGN_UP,
+        RESEND_CONFIRMATION
+    }
+
     @Autowired
     AbuseLimiter(Clock clock, AbuseLimitProperties properties) {
         this(clock, properties, MAX_KEYS);
@@ -268,7 +280,15 @@ class AbuseLimiter {
      * the window ends (the earliest time another attempt is allowed) if the limit is reached.
      */
     Optional<Instant> acquireIp(String ip) {
-        var key = ipKey(ip);
+        return acquireIpPlace(ipKey(ip));
+    }
+
+    /** The same limit and window as sign-in, counted apart for each action. */
+    Optional<Instant> acquireIp(IpAction action, String ip) {
+        return acquireIpPlace(hash(action.name() + "|" + ip));
+    }
+
+    private Optional<Instant> acquireIpPlace(String key) {
         lock.lock();
         try {
             var now = clock.instant();
@@ -295,22 +315,39 @@ class AbuseLimiter {
      * Empty: over the limit, send nothing (the caller still answers as usual).
      */
     Optional<Instant> acquireResetRequest(String email) {
-        var key = resetKey(email);
+        return acquireHourly(resetRequests, resetKey(email), MAX_RESET_REQUESTS);
+    }
+
+    /** Gives a place back: the request was dropped or failed, so it must not count towards the five. */
+    void releaseResetRequest(String email, Instant place) {
+        releaseHourly(resetRequests, resetKey(email), place);
+    }
+
+    /** As {@link #acquireResetRequest}, for new confirmation links (NFR-12). */
+    Optional<Instant> acquireConfirmationRequest(String email) {
+        return acquireHourly(confirmationRequests, confirmationKey(email), MAX_CONFIRMATION_REQUESTS);
+    }
+
+    void releaseConfirmationRequest(String email, Instant place) {
+        releaseHourly(confirmationRequests, confirmationKey(email), place);
+    }
+
+    private Optional<Instant> acquireHourly(Map<String, ArrayDeque<Instant>> requests, String key, int limit) {
         lock.lock();
         try {
             var now = clock.instant();
-            var window = resetRequests.get(key);
+            var window = requests.get(key);
             if (window == null) {
                 makeRoom(
-                        resetRequests,
+                        requests,
                         w -> false,
-                        w -> countSince(w, now.minus(RESET_WINDOW)) >= MAX_RESET_REQUESTS,
+                        w -> countSince(w, now.minus(RESET_WINDOW)) >= limit,
                         ArrayDeque::getLast);
                 window = new ArrayDeque<>();
-                resetRequests.put(key, window);
+                requests.put(key, window);
             }
             window.removeIf(at -> !at.isAfter(now.minus(RESET_WINDOW)));
-            if (window.size() >= MAX_RESET_REQUESTS) {
+            if (window.size() >= limit) {
                 return Optional.empty();
             }
             window.add(now);
@@ -320,16 +357,14 @@ class AbuseLimiter {
         }
     }
 
-    /** Gives a place back: the request was dropped or failed, so it must not count towards the five. */
-    void releaseResetRequest(String email, Instant place) {
-        var key = resetKey(email);
+    private void releaseHourly(Map<String, ArrayDeque<Instant>> requests, String key, Instant place) {
         lock.lock();
         try {
-            var window = resetRequests.get(key);
+            var window = requests.get(key);
             if (window != null) {
                 window.removeLastOccurrence(place);
                 if (window.isEmpty()) {
-                    resetRequests.remove(key);
+                    requests.remove(key);
                 }
             }
         } finally {
@@ -346,6 +381,7 @@ class AbuseLimiter {
             emails.values().removeIf(state -> state.isIdle(now));
             ips.values().removeIf(window -> countSince(window, now.minus(WINDOW)) == 0);
             resetRequests.values().removeIf(window -> countSince(window, now.minus(RESET_WINDOW)) == 0);
+            confirmationRequests.values().removeIf(window -> countSince(window, now.minus(RESET_WINDOW)) == 0);
         } finally {
             lock.unlock();
         }
@@ -354,7 +390,7 @@ class AbuseLimiter {
     int trackedKeys() {
         lock.lock();
         try {
-            return emails.size() + ips.size() + resetRequests.size();
+            return emails.size() + ips.size() + resetRequests.size() + confirmationRequests.size();
         } finally {
             lock.unlock();
         }
@@ -400,6 +436,10 @@ class AbuseLimiter {
 
     private static String resetKey(String email) {
         return hash("reset|" + email.strip().toLowerCase(Locale.ROOT));
+    }
+
+    private static String confirmationKey(String email) {
+        return hash("confirm|" + email.strip().toLowerCase(Locale.ROOT));
     }
 
     private static String ipKey(String ip) {
