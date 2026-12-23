@@ -137,12 +137,15 @@
       </div>
     }
   }
-</div>
 
-<p class="small-print">
-  Times are New York time. Classes are for adults, 18 and over.
-  @if (studio.details(); as details) {
-    Need to change a booking inside 24 hours? Call the studio on
-    <a class="nowrap" [href]="telHref(details.phone)">{{ details.phone }}</a>.
+  <!-- Only once the answer is in, so that it never moves: right under the list or the message (OI-E3). -->
+  @if (store.loaded() || store.failed()) {
+    <p class="small-print">
+      Times are New York time. Classes are for adults, 18 and over.
+      @if (studio.details(); as details) {
+        Need to change a booking inside 24 hours? Call the studio on
+        <a class="nowrap" [href]="telHref(details.phone)">{{ details.phone }}</a>.
+      }
+    </p>
   }
-</p>
+</div>
