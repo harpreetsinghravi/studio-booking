@@ -16,10 +16,12 @@
   </section>
 
   <section>
-    <h2 id="paying" tabindex="-1">When we’re open, and paying</h2>
+    <h2 id="paying" tabindex="-1">Class times and paying</h2>
     <p>
-      Come for a class: the <a routerLink="/">schedule</a> shows the days and times. You pay the class price at the
-      studio.
+      Class times are on the <a routerLink="/">schedule</a>. You pay the class price at the studio.
+      @if (studio.details(); as details) {
+        To ask how you can pay, call <a class="nowrap" [href]="telHref(details.phone)">{{ details.phone }}</a>.
+      }
     </p>
   </section>
 </app-content-page>

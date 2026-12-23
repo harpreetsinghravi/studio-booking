@@ -16,6 +16,6 @@ export class VisitPage {
   protected readonly sections: readonly ContentSection[] = [
     { id: 'find', title: 'Where we are' },
     { id: 'access', title: 'Getting in' },
-    { id: 'paying', title: 'When we’re open, and paying' },
+    { id: 'paying', title: 'Class times and paying' },
   ];
 }
