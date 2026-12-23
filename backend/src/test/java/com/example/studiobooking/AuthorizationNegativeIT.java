@@ -7,6 +7,7 @@ import com.example.studiobooking.accounts.Role;
 import com.example.studiobooking.support.ApiSession;
 import com.example.studiobooking.support.HttpIntegrationTest;
 import com.example.studiobooking.support.TestAccounts;
+import com.example.studiobooking.support.TestClasses;
 import io.swagger.v3.core.util.Yaml31;
 import java.io.IOException;
 import java.nio.file.Path;
@@ -22,8 +23,10 @@ import org.junit.jupiter.api.TestFactory;
 import org.junit.jupiter.api.function.Executable;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.web.servlet.client.RestTestClient;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerMapping;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -37,6 +40,7 @@ import tools.jackson.databind.json.JsonMapper;
 class AuthorizationNegativeIT {
 
     private static final Path CONTRACT = Path.of("..", "docs", "design", "api", "openapi.yaml");
+    private static final String SECRET_TITLE = "Invitation-only raku firing";
     private static final String VISITOR = "VISITOR";
     private static final List<String> ACTORS = List.of(VISITOR, "CUSTOMER", "TEACHER", "ADMIN");
 
@@ -47,6 +51,15 @@ class AuthorizationNegativeIT {
 
     @Autowired
     TestAccounts accounts;
+
+    @Autowired
+    TestClasses classes;
+
+    @Autowired
+    JdbcClient jdbc;
+
+    @Autowired
+    TransactionTemplate tx;
 
     @Autowired
     @Qualifier("requestMappingHandlerMapping")
@@ -119,32 +132,76 @@ class AuthorizationNegativeIT {
         return tests;
     }
 
-    private void assertRefused(Op op, String actor, UUID staffId) {
-        var path = op.path().replace("{staffId}", staffId.toString());
-        assertThat(path).as("give this path parameter a value").doesNotContain("{");
-        var body =
-                "GET".equals(op.method()) ? null : Map.of("name", "Eve", "email", "eve@example.com", "role", "ADMIN");
+    /** A class whose title and counts must reach nobody who is refused. */
+    private UUID rosterClass(UUID teacherId) {
+        var id = classes.scheduled(teacherId, SECRET_TITLE, "2099-01-16T10:00", 8);
+        classes.seats(id, 5, 2);
+        return id;
+    }
 
-        var answer = signedIn(actor).exchange(op.method(), path, body);
+    private void assertRefused(Op op, String actor, UUID staffId) {
+        var classId = rosterClass(staffId);
+        var path = op.path().replace("{staffId}", staffId.toString()).replace("{classId}", classId.toString());
+        assertThat(path).as("give this path parameter a value").doesNotContain("{");
+        if ("listStaffClasses".equals(op.id())) {
+            path += "?period=UPCOMING";
+        }
+        // A request that would succeed for staff, so only the role can refuse it.
+        Object body = "GET".equals(op.method()) || "DELETE".equals(op.method())
+                ? null
+                : op.path().contains("classes")
+                        ? classInput(staffId)
+                        : Map.of("name", "Eve", "email", "eve@example.com", "role", "ADMIN");
+
+        var answer = signedIn(actor).exchange(op.method(), path, body, Map.of("If-Match", "\"0\""));
 
         var visitor = VISITOR.equals(actor);
         assertThat(answer.status()).isEqualTo(visitor ? 401 : 403);
         assertThat(answer.json().get("type").asString()).endsWith(visitor ? "/unauthenticated" : "/forbidden");
         assertThat(accounts.countByEmail("eve@example.com")).isZero();
+        assertThat(answer.body()).doesNotContain(SECRET_TITLE).doesNotContain("Jo Park");
+        assertThat(titleOf(classId)).isEqualTo(SECRET_TITLE);
+    }
+
+    private static Map<String, Object> classInput(UUID teacherId) {
+        return Map.of(
+                "title",
+                "Taken over",
+                "description",
+                "Should never be stored at all.",
+                "startLocal",
+                "2099-01-16T10:00",
+                "durationMinutes",
+                120,
+                "teacherId",
+                teacherId.toString(),
+                "capacity",
+                8);
+    }
+
+    private String titleOf(UUID classId) {
+        return tx.execute(status -> jdbc.sql("select title from classes where id = :id")
+                .param("id", classId)
+                .query(String.class)
+                .single());
     }
 
     @TestFactory
     @DisplayName("NFR-13 every ownership rule in the contract has a negative test")
     List<DynamicTest> ownershipRulesHold() throws IOException {
-        Map<String, Executable> rules = Map.of(
-                "logout", this::signOutEndsOnlyTheCallersSession,
-                "getCurrentUser", this::currentUserIsTheCallersOwn,
-                "checkLink", this::anUnheldTokenTellsNothing,
-                "setPasswordWithLink", this::anUnheldTokenSetsNothing,
-                "listStaffAccounts", this::customersAreNeverListed,
-                "getStaffAccount", this::aCustomerIdIsNotFound,
-                "changeStaffRole", this::aCustomersRoleCantBeChanged,
-                "deactivateStaff", this::deactivationReachesNoCustomerAndNeverTheCaller);
+        Map<String, Executable> rules = Map.ofEntries(
+                Map.entry("logout", this::signOutEndsOnlyTheCallersSession),
+                Map.entry("getCurrentUser", this::currentUserIsTheCallersOwn),
+                Map.entry("checkLink", this::anUnheldTokenTellsNothing),
+                Map.entry("setPasswordWithLink", this::anUnheldTokenSetsNothing),
+                Map.entry("listStaffAccounts", this::customersAreNeverListed),
+                Map.entry("getStaffAccount", this::aCustomerIdIsNotFound),
+                Map.entry("changeStaffRole", this::aCustomersRoleCantBeChanged),
+                Map.entry("deactivateStaff", this::deactivationReachesNoCustomerAndNeverTheCaller),
+                Map.entry("listStaffClasses", this::everyStaffMemberSeesEveryClassAndNoNames),
+                Map.entry("getStaffClass", this::anotherTeachersClassCanBeRead),
+                Map.entry("updateClass", this::anotherTeachersClassCanBeEdited),
+                Map.entry("deleteClass", this::anotherTeachersClassCanBeDeleted));
         var implemented = implemented();
         var tests = new ArrayList<DynamicTest>();
         for (var op : contract()) {
@@ -239,5 +296,55 @@ class AuthorizationNegativeIT {
         assertThat(self.status()).isEqualTo(422);
         assertThat(self.json().get("type").asString()).endsWith("/self-deactivation");
         assertThat(accounts.statusOf(customer)).isEqualTo("ACTIVE");
+    }
+
+    private UUID someoneElsesClass() {
+        var owner = accounts.active(TestAccounts.uniqueEmail("jo"), "Jo Park", Role.TEACHER);
+        return rosterClass(owner);
+    }
+
+    private void everyStaffMemberSeesEveryClassAndNoNames() {
+        var id = someoneElsesClass();
+        var customer = accounts.customer(TestAccounts.uniqueEmail("ana"), "Ana Ruiz", true);
+
+        var answer = signedIn("TEACHER").get("/api/v1/staff/classes?period=UPCOMING&size=100");
+
+        assertThat(answer.status()).isEqualTo(200);
+        assertThat(answer.body())
+                .contains(id.toString())
+                .doesNotContain("Ana Ruiz")
+                .doesNotContain(customer.toString());
+    }
+
+    private void anotherTeachersClassCanBeRead() {
+        var id = someoneElsesClass();
+
+        assertThat(signedIn("TEACHER").get("/api/v1/staff/classes/" + id).status())
+                .isEqualTo(200);
+        assertThat(signedIn("TEACHER")
+                        .get("/api/v1/staff/classes/" + UUID.randomUUID())
+                        .status())
+                .isEqualTo(404);
+    }
+
+    private void anotherTeachersClassCanBeEdited() {
+        var id = someoneElsesClass();
+        var teacher = accounts.active(TestAccounts.uniqueEmail("new"), "Sam Lee", Role.TEACHER);
+
+        var answer = signedIn("TEACHER")
+                .exchange("PUT", "/api/v1/staff/classes/" + id, classInput(teacher), Map.of("If-Match", "\"0\""));
+
+        // Time and capacity stay, so the bookings don't stand in the way.
+        assertThat(answer.status()).isEqualTo(200);
+        assertThat(titleOf(id)).isEqualTo("Taken over");
+    }
+
+    private void anotherTeachersClassCanBeDeleted() {
+        var id = someoneElsesClass();
+
+        assertThat(signedIn("TEACHER")
+                        .exchange("DELETE", "/api/v1/staff/classes/" + id, null)
+                        .status())
+                .isEqualTo(204);
     }
 }

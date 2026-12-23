@@ -104,6 +104,21 @@ class StudioClass extends BaseEntity {
         return new StudioClass(details, startAt, identityRetainedUntil);
     }
 
+    /**
+     * An edit of a class that has not started (FR-58, FR-59). The caller holds the class lock and has checked the
+     * rules; an edit that changes nothing leaves the version as it is.
+     */
+    void edit(Details details, Instant startAt, Instant identityRetainedUntil) {
+        this.title = details.title();
+        this.description = details.description();
+        this.durationMinutes = details.durationMinutes();
+        this.teacherId = details.teacherId();
+        this.capacity = details.capacity();
+        this.priceUsd = details.priceUsd();
+        this.startAt = startAt;
+        this.identityRetainedUntil = identityRetainedUntil;
+    }
+
     String getTitle() {
         return title;
     }
