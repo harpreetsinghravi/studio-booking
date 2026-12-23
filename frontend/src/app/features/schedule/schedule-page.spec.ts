@@ -101,7 +101,7 @@ describe('SchedulePage (SCR-01)', () => {
     const { element } = await render({ classes: [summary({})] });
     expect(text(element.querySelector('h1'))).toBe('Clay classes in Brooklyn. Pick a class, pay at the studio.');
     expect(text(element.querySelector('.intro p'))).toBe(
-      'Small groups of up to eight at the wheel, a teacher at your elbow, and a kiln we fire for you. Online booking isn’t open yet. When it opens, booking will be free, and you’ll be able to cancel online up to 24 hours before.',
+      'Small groups at the wheel, a teacher at your elbow, and a kiln we fire for you. Online booking isn’t open yet. When it opens, booking will be free, and you’ll be able to cancel online up to 24 hours before.',
     );
     expect(text(element.querySelector('.small-print'))).toBe(
       'Times are New York time. Classes are for adults, 18 and over. Questions? Call the studio on (212) 555-0147.',
