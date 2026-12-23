@@ -1,0 +1,13 @@
+# Approval record. Created only by the human via /factory-approve. Do not edit.
+current:
+  gate: CR-2
+  decision: approve
+  notes: "Client confirmation: written statement by the owner in the client role, 2026-12-23: \"As the studio owner, I accept CR-2\" (pilot convention, stakeholders.md)."
+  decided_at: "2026-12-23T22:01:14Z"
+  decided_by: human via /factory-approve
+  git_head: d4138fa7629217289fd83367b270f3700a54c1f3
+  artifacts:
+    - path: docs/client/changes/CR-2.md
+      sha256: 76c538edc4d3594168fa47b2f48ffaf8244ba166fd3d9049ebcbd698b16e5ea9
+  missing_artifacts: []
+history: []
