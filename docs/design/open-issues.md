@@ -79,3 +79,16 @@ The page specs are frozen at A2; the build shows the wording below until they ar
 | OI-D3 | SCR-12 | "Create class" opens the new class's public page, as the roster (SCR-13) does not exist | Go to the roster when it exists (2c) |
 | OI-D4 | SCR-01 | Staff see "Back office" in the public header, not "Back to classes" (no class list yet); Booking rules and Visit are not linked until they exist (1b) | Rename and add in 1b |
 | OI-D5 | SCR-02, OI-2 | "Your teacher" shows the name only (the API has no biography). "Good to know" keeps the studio-wide sentences of the prototype that hold for every class | Owner to approve the sentences (C-07/C-08) |
+
+## Recorded in the increment 1a fix round (frontend)
+
+| ID | Source | Issue | Proposed change |
+|---|---|---|---|
+| OI-D6 | Design D1a-5, AC-09.1 | The row's date block shows day, weekday and month; the year is in the row's hidden text and in the headings of later years (SCR-01's "numeral, month, weekday"). AC-09.1 words it "Tue 12 Jan 2027" | Product owner to confirm that the visible row may leave the year out |
+| OI-D7 | Design D1a-2, D1a-8, D1a-9 | "Good to know" lost "No experience needed." and "Short nails help." (not true of every class). A full class says "This class is full." with "See other classes"; a started or cancelled one says so under the title on a handset. A failed class page says "Check your connection and try again. Or call the studio on …" without "Your booking has not been changed" | Update SCR-02 (supersedes the sentences named in OI-D5) |
+| OI-D8 | Design D1a-14, D1a-15 | On create, the description help no longer says "Changes are not emailed to people who have booked". The length list reads "2 hours". In the error list a clock-change reason starts "Start time: " | Update SCR-12; show the sentence on edit (1b) |
+| OI-D9 | Review 1a R-3, QA E-06 | SCR-12 has no unknown-outcome state. The build says "We couldn’t confirm …", links to a like class or to the schedule in a new tab, never claims success from a search, and does not send a class it has found again | Add the state to SCR-12. An idempotency key on `createClass` would settle it (contract change) |
+| OI-D10 | QA E-02, E-03 | An end on another day reads "11:00 PM – Sat 6 Mar, 7:00 AM EST". For a start within 24 hours the form preview uses the class page's "can’t be cancelled online" sentence; for a past start it shows the end only | Add both to SCR-12 and G3 |
+| OI-D11 | QA E-04, E-05 | After a session ends, the class form's entries are held in the tab's memory and returned only to the same person; a reload or closed tab loses them. Sign out asks first | Describe in SCR-12 and navigation.md (OI-3) |
+| OI-D12 | QA E-09 | `/office/classes` redirects to the overview until the class list exists | Replace with SCR-11 (1b) |
+| OI-D13 | Design D1a-4 | Safari has no picker for a time field, so "Start time" is typed there; the date field has an added "Open calendar" button, not yet tried on a real Safari | Check with the VoiceOver pass (OI-B4) |
