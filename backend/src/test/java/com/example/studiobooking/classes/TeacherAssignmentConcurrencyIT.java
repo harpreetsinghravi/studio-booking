@@ -21,6 +21,7 @@ import java.util.function.Supplier;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.RepeatedTest;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -107,6 +108,19 @@ class TeacherAssignmentConcurrencyIT {
                         where a.status <> 'ACTIVE'""").query(Long.class).single());
     }
 
+    /** Holds the account's row until released. */
+    private void hold(UUID row, CountDownLatch held, CountDownLatch release) {
+        // "no key update" lets a foreign-key check through: only a request that locks the row itself waits.
+        tx.executeWithoutResult(status -> {
+            jdbc.sql("select id from accounts where id = :id for no key update")
+                    .param("id", row)
+                    .query(UUID.class)
+                    .single();
+            held.countDown();
+            await(release);
+        });
+    }
+
     /** Runs the requests in this order while the teacher's row is held, then lets them go. */
     private List<ApiSession.Answer> queued(
             UUID heldRow,
@@ -116,15 +130,7 @@ class TeacherAssignmentConcurrencyIT {
             throws Exception {
         var held = new CountDownLatch(1);
         var release = new CountDownLatch(1);
-        // "no key update" lets a foreign-key check through: only a request that locks the row itself waits.
-        var holder = executor.submit(() -> tx.executeWithoutResult(status -> {
-            jdbc.sql("select id from accounts where id = :id for no key update")
-                    .param("id", heldRow)
-                    .query(UUID.class)
-                    .single();
-            held.countDown();
-            await(release);
-        }));
+        var holder = executor.submit(() -> hold(heldRow, held, release));
         try {
             await(held);
             var one = CompletableFuture.supplyAsync(first, executor);
@@ -200,6 +206,33 @@ class TeacherAssignmentConcurrencyIT {
 
             assertThat(answers.get(0).status()).isEqualTo(200);
             assertThat(answers.get(1).status()).isEqualTo(403);
+        }
+        assertThat(tx.<Long>execute(status -> classes.count())).isZero();
+    }
+
+    @Test
+    @DisplayName("AC-08.2 a creation that waited past its start is judged on the time it got the lock (ADR-001)")
+    void should_readTheTimeAfterTheLock() throws Exception {
+        clock.set(TestClasses.studioTime("2027-01-16T09:59").toInstant());
+        var creator = signedIn("ben@example.com");
+        var held = new CountDownLatch(1);
+        var release = new CountDownLatch(1);
+        try (var executor = Executors.newVirtualThreadPerTaskExecutor()) {
+            var holder = executor.submit(() -> hold(mira, held, release));
+            try {
+                await(held);
+                var answer = CompletableFuture.supplyAsync(() -> create(creator), executor);
+                awaitWaiting(1);
+                clock.set(TestClasses.studioTime("2027-01-16T10:00").toInstant().plusSeconds(1));
+                release.countDown();
+                holder.get(10, TimeUnit.SECONDS);
+
+                var refused = answer.get(10, TimeUnit.SECONDS);
+                assertThat(refused.status()).isEqualTo(400);
+                assertThat(refused.body()).contains("start-in-past");
+            } finally {
+                release.countDown();
+            }
         }
         assertThat(tx.<Long>execute(status -> classes.count())).isZero();
     }

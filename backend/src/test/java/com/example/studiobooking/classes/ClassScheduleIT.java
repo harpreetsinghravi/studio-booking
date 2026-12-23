@@ -241,6 +241,11 @@ class ClassScheduleIT {
                 "startLocal      | 9999-12-31T23:55   | pattern",
                 "startLocal      | 2027-01-12T18:32   | step",
                 "title           | 'Pots\u0000 and pans'  | pattern",
+                // Embeddings, overrides and isolates reorder the text around them (both ranges, both fields).
+                "title           | 'Pots\u202E and pans'  | pattern",
+                "title           | 'Pots\u2067 and pans'  | pattern",
+                "description     | 'Make bowls\u202E by hand.' | pattern",
+                "description     | 'Make bowls\u2067 by hand.' | pattern",
             })
     @DisplayName("AC-08.3 each field refuses what it can't store, as a field error and never a server error")
     void should_refuseBadValues(String field, String value, String code) {
