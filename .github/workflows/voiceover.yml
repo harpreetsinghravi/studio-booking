@@ -1,5 +1,5 @@
-# Trial: the real VoiceOver on a GitHub-hosted Mac reads the app (NFR-18). Fixed API answers, no secrets.
-name: VoiceOver trial
+# Trial: real screen readers (VoiceOver on Macs, NVDA on Windows) read the app on GitHub-hosted machines (NFR-18). Fixed API answers, no secrets.
+name: Screen reader trial
 
 on:
   push:
@@ -10,8 +10,18 @@ permissions:
 
 jobs:
   voiceover:
-    runs-on: macos-15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: macos-15, browser: webkit }
+          - { os: macos-26, browser: webkit }
+          - { os: windows-2025, browser: chromium }
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -23,18 +33,18 @@ jobs:
         working-directory: frontend
       - run: npm ci --ignore-scripts --no-audit --no-fund
         working-directory: e2e-voiceover
-      - run: npx playwright install webkit
+      - run: npx playwright install ${{ matrix.browser }}
         working-directory: e2e-voiceover
-      - run: npx @guidepup/setup setup --ci --macos-record
+      - run: npx @guidepup/setup setup --ci
         working-directory: e2e-voiceover
-      - run: npx @guidepup/setup install voiceover
+      - run: npx @guidepup/setup install
         working-directory: e2e-voiceover
       - run: npx playwright test
         working-directory: e2e-voiceover
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: voiceover
+          name: screen-reader-${{ matrix.os }}
           path: |
             e2e-voiceover/playwright-report/
             e2e-voiceover/test-results/
