@@ -42,6 +42,90 @@ test('each legal page says it is a draft awaiting legal review', { tag: ['@US-07
   }
 });
 
+test.describe('US-40 what the legal pages say', () => {
+  test(
+    'the privacy notice has every section and its effective date',
+    { tag: ['@US-40', '@AC-40.1', '@a11y'] },
+    async ({ page, expectAccessible }) => {
+      await page.goto('/privacy');
+      const main = page.getByRole('main');
+      for (const name of [
+        'Who we are and how to contact us',
+        'What we collect, and why',
+        'How long we keep it',
+        'Who receives it',
+        'No selling, sharing or tracking',
+        'Cookies',
+        'Your rights and how to use them',
+        'Do Not Track',
+        'Changes to this notice',
+        'Adults only',
+      ]) {
+        await expect(main.getByRole('heading', { level: 2, name })).toBeVisible();
+      }
+      await expect(main).toContainText('Effective date:');
+      await expectAccessible();
+    },
+  );
+
+  test(
+    'gives each retention period, and says that deletion is not automatic yet',
+    { tag: ['@US-40', '@AC-40.2'] },
+    async ({ page }) => {
+      await page.goto('/privacy');
+      const main = page.getByRole('main');
+      for (const text of [
+        '24 months after the class, then anonymised',
+        'deleted 7 days after sign-up',
+        'deleted after 24 months without a sign-in or booking, after an email that warns you 30 days before',
+        'server logs, email records and backups: 30 days',
+        'Automatic deletion isn’t switched on yet. It starts before the site opens to real customers.',
+      ]) {
+        await expect(main).toContainText(text);
+      }
+    },
+  );
+
+  test('the terms of booking give every rule', { tag: ['@US-40', '@AC-40.3'] }, async ({ page }) => {
+    await page.goto('/terms');
+    const main = page.getByRole('main');
+    for (const text of [
+      'Booking online will cost nothing',
+      'paid at the studio',
+      'one seat in a class',
+      'until 24 hours before the class starts',
+      'until Fri 15 Jan 2027 at 10:00 AM EST',
+      'phoning the studio',
+      'no fee for a late cancellation',
+      'closes 2 hours before',
+      'If the studio cancels',
+      'no separate cooling-off period',
+    ]) {
+      await expect(main).toContainText(text);
+    }
+    await expect(main).not.toContainText(/void where prohibited/i);
+  });
+
+  test(
+    'the accessibility statement names the standard, the last check, the limits and who to tell',
+    { tag: ['@US-40', '@AC-40.4'] },
+    async ({ page }) => {
+      await page.goto('/accessibility');
+      const main = page.getByRole('main');
+      for (const text of [
+        'WCAG) 2.2, level AA',
+        'Last checked on',
+        'Known limitations',
+        'hello@example.com',
+        '(212) 555-0147',
+        'We reply within 5 business days',
+      ]) {
+        await expect(main).toContainText(text);
+      }
+    },
+  );
+});
+
 test('the header leads to the booking rules and the visit page', { tag: ['@US-07'] }, async ({ page }) => {
   await page.goto('/');
   for (const name of ['Booking rules', 'Visit']) {
