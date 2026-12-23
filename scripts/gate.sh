@@ -209,15 +209,20 @@ gate_a11y() {
 
 # ---------------------------------------------------------------- G8 performance
 
+# Before Lighthouse as well as k6: an empty page is not the page people load.
+seed_perf() {
+  compose exec -T db sh -c 'psql -q -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"' <perf/seed.sql
+}
+
 run_k6() {
-  compose exec -T db sh -c 'psql -q -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"' <perf/seed.sql &&
-    mkdir -p perf/results &&
+  mkdir -p perf/results &&
     compose --profile perf run --rm -e PROFILE="${PERF_PROFILE:-load}" -e K6_ADMIN_PASSWORD="$ADMIN_PASSWORD" k6
 }
 
 gate_perf() {
   check G8-stack "Full stack starts healthy (docker compose)" stack_up
   [ "$STACK_UP" = 1 ] && check G8-admin "First admin activated through the set-password email in Mailpit" ensure_admin_password
+  [ "$STACK_UP" = 1 ] && check G8-seed "Data volume loaded (perf/seed.sql)" seed_perf
   [ "$STACK_UP" = 1 ] && check G8-lighthouse "Lighthouse budgets (lighthouserc.json)" scan_lighthouse "${GATE_PROJECT}-web-1"
   [ "$STACK_UP" = 1 ] && check G8-k6 "k6 ${PERF_PROFILE:-load}: read p95<500ms, write p95<800ms, errors<1%, checks>99%" run_k6
 }
