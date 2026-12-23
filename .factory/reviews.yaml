@@ -1461,3 +1461,200 @@ slices:
       - security
       - design
       - a11y
+  - slice: 2a
+    author: "a5dfbab80f8c503e6,a93c6b2c1f9fb721c"
+    round: 1
+    started: "2026-12-23T20:50:48Z"
+    closed: null
+    skipped_kinds: []
+    findings:
+      - id: F-1
+        round: 1
+        reviewer: code
+        severity: minor
+        summary: R1 A resend after the session ended is reported as already confirmed
+        where: resend-confirmation.ts
+        status: open
+        fixer: null
+        verified_by: null
+        at: "2026-12-23T20:56:02Z"
+      - id: F-2
+        round: 1
+        reviewer: security
+        severity: minor
+        summary: R2 Back-office data stays on screen after another person signs in in another tab
+        where: "session-return.ts:16"
+        status: open
+        fixer: null
+        verified_by: null
+        at: "2026-12-23T20:56:02Z"
+      - id: F-3
+        round: 1
+        reviewer: code
+        severity: minor
+        summary: R3 Signing up while signed in from another tab shows a false refusal page
+        where: error-interceptor.ts
+        status: open
+        fixer: null
+        verified_by: null
+        at: "2026-12-23T20:56:02Z"
+      - id: F-4
+        round: 1
+        reviewer: code
+        severity: minor
+        summary: "R4 The remembered class is not removed after a day, as the privacy notice says"
+        where: "return-class.ts:35"
+        status: open
+        fixer: null
+        verified_by: null
+        at: "2026-12-23T20:56:02Z"
+      - id: F-5
+        round: 1
+        reviewer: code
+        severity: minor
+        summary: R5 Privacy table leaves out rate-limit counters and sessions
+        where: privacy-page.html
+        status: open
+        fixer: null
+        verified_by: null
+        at: "2026-12-23T20:56:02Z"
+      - id: F-6
+        round: 1
+        reviewer: security
+        severity: minor
+        summary: "R6 Only the IP limit bounds sign-up email; IPv6 keyed by full address"
+        where: CustomerRegistration.java
+        status: open
+        fixer: null
+        verified_by: null
+        at: "2026-12-23T20:56:02Z"
+      - id: F-7
+        round: 1
+        reviewer: security
+        severity: minor
+        summary: "R7 The confirm page confirms on load, so a mail scanner could activate an account"
+        where: confirm-email-page.ts
+        status: open
+        fixer: null
+        verified_by: null
+        at: "2026-12-23T20:56:02Z"
+      - id: F-8
+        round: 1
+        reviewer: code
+        severity: minor
+        summary: R8 An address accepted at sign-up can be refused by the sign-in form
+        where: "email-rules.ts:10"
+        status: open
+        fixer: null
+        verified_by: null
+        at: "2026-12-23T20:56:02Z"
+      - id: F-9
+        round: 1
+        reviewer: security
+        severity: minor
+        summary: R9 No security events are logged
+        where: J/auth
+        status: open
+        fixer: null
+        verified_by: null
+        at: "2026-12-23T20:56:02Z"
+      - id: F-10
+        round: 1
+        reviewer: gates
+        severity: major
+        summary: "G-1 Lock message reads 'or  reset your password' with two spaces; AC-02.3 E2E fails, and with it the trace check"
+        where: "error-summary.ts, sign-in.spec.ts:63"
+        status: open
+        fixer: null
+        verified_by: null
+        at: "2026-12-23T20:57:50Z"
+      - id: F-11
+        round: 1
+        reviewer: design
+        severity: major
+        summary: "D1 'Check your email' never says to open the link, and its only filled button is Sign in"
+        where: sign-up-sent
+        status: open
+        fixer: null
+        verified_by: null
+        at: "2026-12-23T20:59:25Z"
+      - id: F-12
+        round: 1
+        reviewer: design
+        severity: major
+        summary: "D2 No images of terms, accessibility, booking rules, most errors and link states: design not judged"
+        where: screenshots 2a
+        status: open
+        fixer: null
+        verified_by: null
+        at: "2026-12-23T20:59:25Z"
+      - id: F-13
+        round: 1
+        reviewer: design
+        severity: minor
+        summary: "D3 Confirmed: the way back to the class is the small link"
+        where: confirm-confirmed
+        status: open
+        fixer: null
+        verified_by: null
+        at: "2026-12-23T20:59:25Z"
+      - id: F-14
+        round: 1
+        reviewer: design
+        severity: minor
+        summary: D4 Sign-up intro leaves the visitor asking why
+        where: sign-up
+        status: open
+        fixer: null
+        verified_by: null
+        at: "2026-12-23T20:59:25Z"
+      - id: F-15
+        round: 1
+        reviewer: design
+        severity: minor
+        summary: "D5 Banner is hard to parse and doesn't show the address"
+        where: confirm-banner
+        status: open
+        fixer: null
+        verified_by: null
+        at: "2026-12-23T20:59:25Z"
+      - id: F-16
+        round: 1
+        reviewer: design
+        severity: minor
+        summary: "D6 Account menu looks like a library default; menu in a menu on phones"
+        where: account-menu
+        status: open
+        fixer: null
+        verified_by: null
+        at: "2026-12-23T20:59:25Z"
+      - id: F-17
+        round: 1
+        reviewer: design
+        severity: minor
+        summary: "D7 Privacy: numbering, bold column, legal basis style, 'In short'"
+        where: privacy
+        status: open
+        fixer: null
+        verified_by: null
+        at: "2026-12-23T20:59:25Z"
+      - id: F-18
+        round: 1
+        reviewer: design
+        severity: minor
+        summary: D8 Age box gives no reason
+        where: sign-up
+        status: open
+        fixer: null
+        verified_by: null
+        at: "2026-12-23T20:59:25Z"
+      - id: F-19
+        round: 1
+        reviewer: design
+        severity: minor
+        summary: D9 Navigation and banner off the page grid
+        where: "sign-up, banner"
+        status: open
+        fixer: null
+        verified_by: null
+        at: "2026-12-23T20:59:25Z"

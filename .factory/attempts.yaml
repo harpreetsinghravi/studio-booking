@@ -192,3 +192,9 @@ attempts:
     gate: perf
     result: pass
     agent: orchestrator
+  - at: "2026-12-23T20:57:50Z"
+    phase: building
+    slice: 2a
+    gate: slice
+    result: fail
+    agent: orchestrator
