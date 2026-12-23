@@ -1010,22 +1010,24 @@ slices:
         severity: minor
         summary: A-01 A sign-in refusal that arrives after leaving the page retitles the next page
         where: sign-in-page.ts
-        status: fixed
+        status: closed
         fixer: orchestrator
-        verified_by: null
+        verified_by: afb7d79414935deb9
         at: "2026-12-23T16:31:34Z"
         fixed_at: "2026-12-23T16:32:12Z"
+        verified_at: "2026-12-23T16:35:54Z"
       - id: F-5
         round: 1
         reviewer: code
         severity: minor
         summary: E-02 A slow successful sign-in pulls a person who has left the page to /office
         where: sign-in-page.ts
-        status: fixed
+        status: closed
         fixer: orchestrator
-        verified_by: null
+        verified_by: afb7d79414935deb9
         at: "2026-12-23T16:31:34Z"
         fixed_at: "2026-12-23T16:32:13Z"
+        verified_at: "2026-12-23T16:35:54Z"
       - id: F-6
         round: 1
         reviewer: code

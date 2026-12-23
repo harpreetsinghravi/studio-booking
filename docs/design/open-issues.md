@@ -106,5 +106,5 @@ The page specs are frozen at A2; the build shows the wording below until they ar
 | ID | Source | Issue | Proposed change |
 |---|---|---|---|
 | OI-E1 | QA E-01, CR-1 | Chromium turns an accented domain into its `xn--` form inside the email field, so the invite dialog accepts `ana@bücher.example` there and sends the ASCII form; Firefox and WebKit refuse it. What is stored is ASCII, as the contract requires | Accept it and say so in the criterion's wording at the next spec change |
-| OI-E2 | QA E-03 | In an email field, spaces typed before the address move the caret to the start in Chromium and WebKit (`  x@example.com` becomes `@example.comx`) | Fix in the shared email field before customer sign-up (2a) |
+| OI-E2 | QA E-03 | In an email field, spaces typed before the address move the caret to the start in Chromium and WebKit (`  x@example.com` becomes `@example.comx`) | Fix in the email inputs (sign-in, forgot password, invite dialog each have their own) before customer sign-up (2a) |
 | OI-E3 | Design D1af-1 | On an empty schedule the "Times are New York time" note sits about 350 px below the message, because the kept height lies between them | With 1b: put the note directly under the message, keep the height below it, and show the note only once the answer is in; measure the layout shift again |
