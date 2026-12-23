@@ -17,9 +17,11 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { Title } from '@angular/platform-browser';
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
+import { AuthStore } from '../../core/auth/auth-store';
 import { safeReturnUrl } from '../../core/auth/guards';
 import { ReturnClass } from '../../core/auth/return-class';
+import { Notifier } from '../../core/notifications/notifier';
 import { StudioStore } from '../../core/studio/studio-store';
 import { EmailInput } from '../../shared/ui/email-input/email-input';
 import { ErrorSummary } from '../../shared/ui/error-summary/error-summary';
@@ -29,7 +31,7 @@ import { type ErrorSummaryItem, FieldErrors } from '../../shared/util/field-erro
 import { injectFormSubmit } from '../../shared/util/form-submit';
 import { textLength } from '../../shared/util/text-length';
 import { ReturnClassStore } from './return-class-store';
-import { SignUpStore } from './sign-up-store';
+import { NOT_CREATED, SignUpStore } from './sign-up-store';
 
 const MIN = 15;
 const MAX = 64;
@@ -73,6 +75,9 @@ export class SignUpPage {
   readonly #destroyRef = inject(DestroyRef);
   readonly #studio = inject(StudioStore);
   readonly #title = inject(Title);
+  readonly #auth = inject(AuthStore);
+  readonly #router = inject(Router);
+  readonly #notifier = inject(Notifier);
   readonly #returnClass = inject(ReturnClass);
   readonly #submit = injectFormSubmit();
 
@@ -182,6 +187,9 @@ export class SignUpPage {
             : SIGN_UP_MESSAGES.inUse;
           return { kind: 'email-in-use', message, fieldTree: fields.email };
         }
+        case 'signed-in':
+          await this.#auth.refresh();
+          return { kind: 'signed-in', message: NOT_CREATED };
         case 'failed':
           return { kind: 'server', message: refusal.message };
         case 'fields': {
@@ -210,6 +218,12 @@ export class SignUpPage {
     if (created && from) this.#returnClass.remember(from);
     // The person went to another page while waiting: its title and focus are no longer this page's to change.
     if (this.#destroyRef.destroyed) return;
+    const signedIn = this.#auth.user();
+    if (!created && signedIn) {
+      this.#notifier.info(`You’re already signed in as ${signedIn.name}.`);
+      await this.#router.navigateByUrl(this.#auth.homeUrl());
+      return;
+    }
     if (created) {
       this.sentTo.set(address);
       this.#title.setTitle(`Check your email | ${this.#studio.name()}`);

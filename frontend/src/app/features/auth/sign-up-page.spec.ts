@@ -1,7 +1,7 @@
 import { HttpClient, provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { Router, provideRouter } from '@angular/router';
 import { client } from '../../api/client.gen';
 import { ReturnClass } from '../../core/auth/return-class';
 import { errorInterceptor } from '../../core/http/error-interceptor';
@@ -16,7 +16,7 @@ describe('SignUpPage (SCR-03)', () => {
   let backend: HttpTestingController;
   let fixture: ReturnType<typeof TestBed.createComponent<SignUpPage>>;
   let element: HTMLElement;
-  const notifier = { error: vi.fn() };
+  const notifier = { error: vi.fn(), info: vi.fn() };
 
   async function render(returnPath?: string) {
     vi.clearAllMocks();
@@ -151,6 +151,22 @@ describe('SignUpPage (SCR-03)', () => {
       '/sign-in',
       '/forgot-password',
     ]);
+  });
+
+  // R3: the form was still open here when the person signed in in another tab.
+  it('takes someone who is signed in by now to their own page, and says why', async () => {
+    await render();
+    await fill();
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+    await submit();
+    request().flush({ type: 'x/forbidden', title: 'x', status: 403 }, { status: 403, statusText: 'x' });
+    await settle();
+    backend
+      .expectOne('/api/v1/auth/me')
+      .flush({ id: 'c9', name: 'Ana Ruiz', email: 'ana@example.com', role: 'CUSTOMER', status: 'ACTIVE' });
+    await settle();
+    expect(navigate).toHaveBeenCalledWith('/my/bookings');
+    expect(notifier.info).toHaveBeenCalledWith('You’re already signed in as Ana Ruiz.');
   });
 
   it('puts the server’s field errors in the form’s words', async () => {

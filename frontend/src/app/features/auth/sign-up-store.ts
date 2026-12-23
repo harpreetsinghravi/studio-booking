@@ -7,6 +7,8 @@ import { tryAgainIn } from '../../shared/util/wait-minutes';
 
 export type SignUpRefusal =
   | { readonly kind: 'email-in-use'; readonly maybeOwn: boolean }
+  /** Refused because someone is signed in, by another tab. */
+  | { readonly kind: 'signed-in' }
   | { readonly kind: 'fields'; readonly fieldErrors: readonly FieldError[] }
   | { readonly kind: 'failed'; readonly message: string };
 
@@ -34,6 +36,7 @@ export class SignUpStore {
       if (error.status === 400 && error.fieldErrors.length > 0) {
         return { kind: 'fields', fieldErrors: error.fieldErrors };
       }
+      if (error.status === 403 && !error.isCsrfRefusal) return { kind: 'signed-in' };
       if (error.status === 429) {
         return { kind: 'failed', message: `Too many attempts. ${tryAgainIn(error.retryAfter)}` };
       }

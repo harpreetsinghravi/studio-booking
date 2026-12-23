@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { ReturnClass, isClassPath } from './return-class';
+import { ReturnClass, forgetExpiredClass, isClassPath } from './return-class';
 
 const pots = { path: '/classes/k1', title: 'Pinch pots' };
 
@@ -18,6 +18,19 @@ describe('ReturnClass', () => {
     expect(store.read()).toEqual(pots);
     vi.setSystemTime(new Date('2027-01-05T10:01:00Z'));
     expect(store.read()).toBeNull();
+    expect(localStorage.length).toBe(0);
+  });
+
+  // R4: the privacy notice promises it, also to someone who never opens the confirmation page again.
+  it('removes an expired class when the site starts, and any class on request', () => {
+    localStorage.setItem('return-class', JSON.stringify({ ...pots, until: Date.now() - 1 }));
+    TestBed.runInInjectionContext(forgetExpiredClass);
+    expect(localStorage.length).toBe(0);
+
+    TestBed.inject(ReturnClass).remember(pots);
+    TestBed.runInInjectionContext(forgetExpiredClass);
+    expect(localStorage.length).toBe(1);
+    TestBed.inject(ReturnClass).forget();
     expect(localStorage.length).toBe(0);
   });
 

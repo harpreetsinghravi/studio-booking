@@ -3,6 +3,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { client } from '../../api/client.gen';
+import { UnsavedWork } from '../unsaved/unsaved-work';
 import { AuthStore } from './auth-store';
 import { watchSessionOnReturn } from './session-return';
 
@@ -45,6 +46,37 @@ describe('the session is re-read when the tab comes back (OI-B2)', () => {
     await comeBack({ type: 'about:blank', title: 'x', status: 401 }, 401);
     expect(auth.isAuthenticated()).toBe(false);
     expect(navigate).toHaveBeenCalledWith(['/signed-out'], { queryParams: { return: '/my/bookings' } });
+  });
+
+  describe('when another person has signed in in the meantime (R2)', () => {
+    const staff = { id: 's1', email: 'olu@example.com', name: 'Olu Adeyemi', role: 'ADMIN', status: 'ACTIVE' };
+
+    async function openPage(url: string, person: object) {
+      await comeBack(person);
+      const router = TestBed.inject(Router);
+      vi.spyOn(router, 'url', 'get').mockReturnValue(url);
+      return vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
+    }
+
+    it.each([
+      ['a customer after an admin', '/office/staff', staff, customer, '/my/bookings'],
+      ['another customer', '/my/bookings', customer, { ...customer, id: 'c2' }, '/my/bookings'],
+      ['the same person with another role', '/office/staff', staff, { ...staff, role: 'TEACHER' }, '/office/classes'],
+    ])('takes the page away and opens the new person’s own: %s', async (_case, url, before, after, home) => {
+      const navigate = await openPage(url, before);
+      const discard = vi.fn();
+      TestBed.inject(UnsavedWork).register({ unsavedChanges: () => 'what you’ve entered', discard });
+      await comeBack(after);
+      // By way of the start page: the new home may have the address that is open, and that would change nothing.
+      expect(navigate.mock.calls).toEqual([['/', { skipLocationChange: true }], [home]]);
+      expect(discard).toHaveBeenCalled();
+    });
+
+    it('leaves a page alone while the person is the same', async () => {
+      const navigate = await openPage('/office/staff', staff);
+      await comeBack({ ...staff });
+      expect(navigate).not.toHaveBeenCalled();
+    });
   });
 
   it('stays on a public page', async () => {

@@ -1,4 +1,4 @@
-import { Service } from '@angular/core';
+import { Service, inject } from '@angular/core';
 
 export interface RememberedClass {
   /** A class page of this site: `/classes/:id`. */
@@ -16,7 +16,8 @@ export function isClassPath(path: string | undefined): path is string {
 
 /**
  * The class someone was looking at when they created an account, for the page their emailed link opens (SCR-05): that
- * is usually another tab, so it is kept in this browser, for as long as the link works. The privacy notice says so.
+ * is usually another tab, so it is kept in this browser, for as long as the link works, and removed on sign-out or the
+ * next time the site is opened after that ({@link forgetExpiredClass}). The privacy notice says so.
  * Storage that is refused (private windows, full quota) only means the button is not offered.
  */
 @Service()
@@ -30,6 +31,14 @@ export class ReturnClass {
     }
   }
 
+  forget(): void {
+    try {
+      localStorage.removeItem(KEY);
+    } catch {
+      // Storage is refused, so nothing is kept either.
+    }
+  }
+
   read(): RememberedClass | null {
     try {
       const kept: unknown = JSON.parse(localStorage.getItem(KEY) ?? 'null');
@@ -37,7 +46,7 @@ export class ReturnClass {
       const { path, title, until } = kept;
       if (typeof path !== 'string' || typeof title !== 'string' || !isClassPath(path)) return null;
       if (typeof until !== 'number' || until < Date.now()) {
-        localStorage.removeItem(KEY);
+        this.forget();
         return null;
       }
       return { path, title };
@@ -45,4 +54,9 @@ export class ReturnClass {
       return null;
     }
   }
+}
+
+/** Run as an app initializer: reading an expired entry removes it. */
+export function forgetExpiredClass(): void {
+  inject(ReturnClass).read();
 }

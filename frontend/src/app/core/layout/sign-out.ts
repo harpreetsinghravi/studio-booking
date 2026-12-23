@@ -3,6 +3,7 @@ import { MatDialog } from '@angular/material/dialog';
 import { Router } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { AuthStore } from '../auth/auth-store';
+import { ReturnClass } from '../auth/return-class';
 import { Notifier } from '../notifications/notifier';
 import { UnsavedWork, askToLeave } from '../unsaved/unsaved-work';
 
@@ -18,6 +19,7 @@ export function injectSignOut(): () => Promise<void> {
   const notifier = inject(Notifier);
   const dialog = inject(MatDialog);
   const work = inject(UnsavedWork);
+  const returnClass = inject(ReturnClass);
   return async () => {
     const lost = work.page?.unsavedChanges();
     if (lost && !(await firstValueFrom(askToLeave(dialog, lost)))) return;
@@ -30,6 +32,7 @@ export function injectSignOut(): () => Promise<void> {
     // Signing out on purpose keeps nothing.
     work.page?.discard();
     work.forget();
+    returnClass.forget();
     await router.navigateByUrl('/sign-in');
   };
 }
