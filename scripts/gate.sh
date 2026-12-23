@@ -69,6 +69,9 @@ stack_up() {
   if compose --profile full up -d --build --wait --wait-timeout 300 >"$LOGS/stack-up.log" 2>&1; then
     STACK_UP=1
   else
+    # Into the gate report: why it failed, not only that it did. Before the container logs, which have errors of their own.
+    echo "The stack did not start (whole log: .factory/logs/stack-up.log)"
+    grep -E 'server returned error|Failed to fetch|ERROR|failed to solve|unhealthy|exited \(' "$LOGS/stack-up.log" | tail -n 20 || true
     compose --profile full logs --no-color --tail 200 >>"$LOGS/stack-up.log" 2>&1 || true
     return 1
   fi
@@ -170,7 +173,7 @@ gate_security() {
 
 scan_images() {
   # --pull: scan what a fresh build ships (current base image patches), not a stale local base layer.
-  compose --profile full build --pull --quiet api web &&
+  compose --profile full build --pull api web &&
     scan_trivy_images "$GATE_PROJECT-api" "$GATE_PROJECT-web"
 }
 

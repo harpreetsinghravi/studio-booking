@@ -70,7 +70,7 @@ skip() {
 }
 
 first_failure() {
-  grep -m1 -nE '\[ERROR\] (Tests run:.*FAIL|Failed tests:|.*\.java:\[)|FAIL |✘|×|Error:|ERROR in|error TS|CRITICAL|HIGH:|leaks found|Finding:' "$1" 2>/dev/null |
+  grep -m1 -nE 'server returned error|HTTP/[0-9.]+ (429|5[0-9][0-9])|\[ERROR\] (Tests run:.*FAIL|Failed tests:|.*\.java:\[)|FAIL |✘|×|Error:|ERROR in|error TS|CRITICAL|HIGH:|leaks found|Finding:' "$1" 2>/dev/null |
     sed -e 's/\x1b\[[0-9;]*m//g' | cut -c1-300 || true
 }
 

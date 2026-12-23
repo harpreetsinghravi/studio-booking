@@ -4,7 +4,12 @@ FROM eclipse-temurin:25-jdk-alpine AS build
 WORKDIR /workspace
 COPY .mvn/ .mvn/
 COPY mvnw pom.xml spotbugs-exclude.xml ./
-RUN --mount=type=cache,target=/root/.m2 ./mvnw -B -q dependency:go-offline
+# A fresh CI runner downloads Maven and every dependency; Maven Central sometimes answers 429 (PD-27). Four attempts.
+RUN --mount=type=cache,target=/root/.m2 \
+    for wait in 15 45 90 0; do \
+      ./mvnw -B -q dependency:go-offline && exit 0; \
+      [ "$wait" = 0 ] || { echo "Dependency download failed; next attempt in ${wait}s"; sleep "$wait"; }; \
+    done; exit 1
 COPY src/ src/
 # Tests and static checks run in CI (gate.sh), not in the image build.
 RUN --mount=type=cache,target=/root/.m2 ./mvnw -B -q package -DskipTests -Dspotless.check.skip=true -Djacoco.skip=true \
