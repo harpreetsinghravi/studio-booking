@@ -12,10 +12,10 @@ export type { ErrorSummaryItem };
 @Component({
   selector: 'app-error-summary',
   imports: [RouterLink],
-  host: { class: 'error-summary', tabindex: '-1', role: 'alert', 'aria-labelledby': 'error-summary-title' },
+  host: { class: 'error-summary', tabindex: '-1', role: 'alert', 'aria-labelledby': 'error-summary-title', 'aria-describedby': 'error-summary-list' },
   template: `
     <h2 id="error-summary-title" class="title">There is a problem</h2>
-    <ul class="list">
+    <ul class="list" id="error-summary-list">
       @for (item of items(); track item.message) {
         <li>
           @if (item.targetId) {

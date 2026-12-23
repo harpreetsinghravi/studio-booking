@@ -1,8 +1,10 @@
 {
-  "name": "e2e-voiceover",
+  "name": "screen-reader",
   "private": true,
   "type": "module",
-  "scripts": { "test": "playwright test" },
+  "scripts": {
+    "test": "playwright test"
+  },
   "devDependencies": {
     "@guidepup/guidepup": "0.41.1",
     "@guidepup/playwright": "0.22.0",
