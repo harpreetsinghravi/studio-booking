@@ -1036,3 +1036,13 @@ slices:
         fixer: null
         verified_by: null
         at: "2026-12-23T16:31:34Z"
+      - id: F-7
+        round: 1
+        reviewer: design
+        severity: minor
+        summary: "D1af-1 On an empty schedule the times note sits detached, about 350 px below the message"
+        where: "schedule-empty-*-mocked.png"
+        status: open
+        fixer: null
+        verified_by: null
+        at: "2026-12-23T16:32:40Z"
