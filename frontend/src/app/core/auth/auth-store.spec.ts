@@ -141,13 +141,18 @@ describe('AuthStore', () => {
     await signIn;
   }
 
-  async function signOutAnswered(status: number) {
+  async function signOutAnswered(status: number, session: 'open' | 'over' = 'open') {
     const outcome = store.signOut().then(
       () => 'signed out',
       () => 'failed',
     );
     await respond('/api/v1/auth/logout', { type: 'about:blank', title: 'Error', status }, status);
     await respond('/api/v1/auth/csrf', null, 204); // refreshed either way, so that a retry has a current token
+    if (status >= 500) {
+      if (session === 'open') await respond('/api/v1/auth/me', admin);
+      else await respond('/api/v1/auth/me', { type: 'about:blank', title: 'No', status: 401 }, 401);
+      if (session === 'over') await respond('/api/v1/auth/csrf', null, 204);
+    }
     return outcome;
   }
 
@@ -155,6 +160,13 @@ describe('AuthStore', () => {
     await signedIn();
     expect(await signOutAnswered(status)).toBe('failed');
     expect(store.isAuthenticated()).toBe(true);
+  });
+
+  // E-02: the server ended the session, but its answer was lost or replaced by an error on the way.
+  it('is signed out when the session turns out to be over after a sign-out without a usable answer', async () => {
+    await signedIn();
+    expect(await signOutAnswered(502, 'over')).toBe('signed out');
+    expect(store.isAuthenticated()).toBe(false);
   });
 
   it('treats 401 on sign-out as already signed out', async () => {
