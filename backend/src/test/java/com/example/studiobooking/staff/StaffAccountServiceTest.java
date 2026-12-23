@@ -127,12 +127,12 @@ class StaffAccountServiceTest {
     void should_refuseSelfDeactivation() {
         locked(actor, StaffRole.ADMIN, StaffStatus.ACTIVE, true, true);
         assertThatThrownBy(() -> service.deactivate(actor))
-                .hasMessage("You can't deactivate yourself while you're the only admin.")
+                .hasMessage("You can’t deactivate yourself while you’re the only admin.")
                 .extracting("type")
                 .isEqualTo("self-deactivation");
 
         locked(actor, StaffRole.ADMIN, StaffStatus.ACTIVE, false, true);
-        assertThatThrownBy(() -> service.deactivate(actor)).hasMessage("You can't deactivate your own account.");
+        assertThatThrownBy(() -> service.deactivate(actor)).hasMessage("You can’t deactivate your own account.");
         verify(store, never()).deactivate(actor);
     }
 

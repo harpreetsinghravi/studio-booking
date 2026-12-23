@@ -79,7 +79,7 @@ public class StaffAccountService {
             throw new BusinessRuleException(
                     "last-admin",
                     id.equals(actor)
-                            ? "You're the only admin. Make someone else an admin first."
+                            ? "You’re the only admin. Make someone else an admin first."
                             : "This is the only admin. Make someone else an admin first.");
         }
         return store.changeRole(id, role);
@@ -103,8 +103,8 @@ public class StaffAccountService {
             throw new BusinessRuleException(
                     "self-deactivation",
                     locked.onlyActiveAdmin()
-                            ? "You can't deactivate yourself while you're the only admin."
-                            : "You can't deactivate your own account.");
+                            ? "You can’t deactivate yourself while you’re the only admin."
+                            : "You can’t deactivate your own account.");
         }
         if (locked.onlyActiveAdmin()) {
             throw new BusinessRuleException("last-admin", "This is the only admin. Make someone else an admin first.");

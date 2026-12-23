@@ -1,0 +1,300 @@
+// Direction A schedule (prototype/directions/a/schedule.html, dir-a.css): a printed timetable. Tokens only.
+:host {
+  display: block;
+}
+
+.intro {
+  display: grid;
+  grid-template-columns: 1.4fr 1fr;
+  gap: var(--space-7);
+  align-items: end;
+  padding: var(--space-6) 0;
+  border-bottom: 2px solid var(--c-ink);
+  h1 {
+    margin: 0;
+    max-width: 14ch;
+    font: 600 clamp(2.25rem, 5vw, 4rem) / 1.12 var(--font-display);
+    letter-spacing: -0.01em;
+    outline: none;
+  }
+  em {
+    color: var(--c-accent);
+  }
+  p {
+    max-width: var(--measure);
+    margin: var(--space-4) 0 0;
+    font-size: 1.125rem;
+    line-height: 1.5;
+  }
+}
+
+.vessel {
+  justify-self: end;
+  width: min(260px, 100%);
+  .glaze {
+    fill: var(--c-accent-soft);
+  }
+  line {
+    stroke: var(--c-ink);
+    stroke-width: 1.5;
+    opacity: 0.35;
+  }
+  .outline {
+    fill: none;
+    stroke: var(--c-ink);
+    stroke-width: 3;
+  }
+}
+
+.week {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-4);
+  margin: var(--space-6) 0 var(--space-2);
+  color: var(--c-ink-muted);
+  font: 700 1.125rem/1.35 var(--font-body);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  &::after {
+    content: '';
+    flex: 1;
+    border-top: 1px solid var(--c-line);
+  }
+}
+
+// Restored rows are moved and removed as the list is read again; the page holds the place itself.
+:host {
+  overflow-anchor: none;
+}
+
+.outdated {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  margin-top: var(--space-5);
+  padding: var(--space-3) var(--space-4);
+  border-left: 6px solid var(--c-warn);
+  background: var(--c-warn-bg);
+  p {
+    margin: 0;
+  }
+}
+
+.list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.row {
+  display: grid;
+  grid-template-columns: 96px minmax(0, 1fr) 230px 170px;
+  gap: var(--space-5);
+  align-items: center;
+  padding: var(--space-5) 0;
+  border-bottom: 1px solid var(--c-line);
+}
+
+.date {
+  margin: 0;
+  font-family: var(--font-display);
+  line-height: 1;
+  .day {
+    display: block;
+    font-size: 3rem;
+    font-weight: 600;
+  }
+  .month {
+    display: block;
+    color: var(--c-ink-muted);
+    font: 700 0.8125rem/1.25 var(--font-body);
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+  }
+}
+
+.what {
+  min-width: 0;
+}
+
+.title {
+  margin: 0 0 var(--space-1);
+  font: 600 1.5rem/1.2 var(--font-display);
+  // The link reads as the class's name; hover and focus underline it, and the row's button is the visible affordance.
+  a {
+    display: inline-block;
+    min-height: 24px;
+    color: var(--c-ink);
+    text-decoration: none;
+    &:hover {
+      color: var(--c-accent);
+      text-decoration: underline;
+    }
+  }
+}
+
+.meta {
+  margin: 0;
+  // Titles and names are typed by staff: an unbroken one must not widen the page (WCAG 1.4.10).
+  overflow-wrap: anywhere;
+  color: var(--c-ink-muted);
+  font-size: 0.9375rem;
+}
+
+.seats {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.cancelled .title a {
+  color: var(--c-ink-muted);
+  text-decoration: line-through;
+}
+
+.action {
+  grid-column: 4;
+  justify-self: end;
+}
+
+.more {
+  padding-top: var(--space-5);
+  text-align: center;
+}
+
+.more-error {
+  color: var(--c-err);
+  font-weight: 600;
+}
+
+.contact {
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere; // the email address at large text
+}
+
+.small-print {
+  max-width: var(--measure);
+  margin: var(--space-5) 0 0;
+  color: var(--c-ink-muted);
+  font-size: 0.9375rem;
+}
+
+// G5: the skeleton has the rows' own grid and height.
+.bar {
+  display: block;
+  border-radius: var(--radius-m);
+  background: var(--c-surface-2);
+}
+// The slow message and the bar share the heading's one line.
+.loading-head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr); // the message wraps at large text instead of widening the page
+  align-items: center;
+  > * {
+    grid-area: 1 / 1;
+  }
+  app-slow-notice {
+    min-height: 0;
+    font-size: 0.9375rem;
+    font-weight: 400;
+    letter-spacing: normal;
+    text-transform: none;
+  }
+  app-slow-notice:not(:empty) + .week-bar {
+    visibility: hidden;
+  }
+  &::after {
+    content: none;
+  }
+}
+.week-bar {
+  width: 14rem;
+  max-width: 60%;
+  height: 1.35em; // the heading's line
+}
+.date-bar {
+  width: 3rem;
+  height: 4rem;
+}
+.title-bar {
+  height: 3rem;
+  max-width: 24rem;
+}
+.seats-bar {
+  height: 3.75rem;
+}
+.action-bar {
+  height: var(--hit);
+}
+
+@media (max-width: 859.98px) {
+  // Handsets: the drawing is decoration, so it goes; the first class is in the first screen (brand principle 2).
+  .intro {
+    grid-template-columns: minmax(0, 1fr);
+    padding: var(--space-4) 0;
+    h1 {
+      max-width: none;
+      font-size: 1.875rem;
+    }
+    p {
+      margin-top: var(--space-3);
+      font-size: 1rem;
+    }
+  }
+  .vessel {
+    display: none;
+  }
+  .week {
+    margin-top: var(--space-4);
+  }
+  .row {
+    grid-template-columns: 4.5rem minmax(0, 1fr);
+    gap: var(--space-3) var(--space-4);
+    padding: var(--space-4) 0;
+  }
+  .date .day {
+    font-size: 2.25rem;
+  }
+  // The teacher on a line of their own, so that no line begins with a dot.
+  .separator {
+    display: none;
+  }
+  .teacher {
+    display: block;
+  }
+  // The row's height with a one-line title (G5).
+  .title-bar {
+    height: 4.1875rem;
+  }
+  .seats,
+  .seats-bar {
+    grid-column: 2;
+  }
+  .action,
+  .action-bar {
+    grid-column: 1 / -1;
+    justify-self: stretch;
+    a {
+      width: 100%;
+    }
+  }
+}
+
+// The narrowest handsets wrap more in the row, and less of that in the title's own line.
+@media (max-width: 360px) {
+  .title-bar {
+    height: 3.4375rem;
+  }
+}
+
+// Text so large that the date column no longer holds it: one column.
+@media (max-width: 20em) {
+  .row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .seats,
+  .seats-bar {
+    grid-column: 1;
+  }
+}

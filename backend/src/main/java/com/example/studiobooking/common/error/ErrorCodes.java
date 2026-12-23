@@ -23,6 +23,8 @@ final class ErrorCodes {
         return switch (constraint) {
             case "NotBlank", "NotNull", "NotEmpty", "VisibleText" -> "required";
             case "MaxCharacters" -> "max-length";
+            case "MinCharacters" -> "min-length";
+            case "MultipleOf" -> "step";
             case "Email" -> "email";
             case "Pattern" -> "pattern";
             case "Min", "Max", "Positive", "PositiveOrZero", "DecimalMin", "DecimalMax" -> "range";

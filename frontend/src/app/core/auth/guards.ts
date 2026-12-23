@@ -20,12 +20,6 @@ export const guestGuard: CanActivateFn = () => {
   return !auth.isAuthenticated() || inject(Router).parseUrl(auth.homeUrl());
 };
 
-/** `/` sends staff to the back office and everyone else to sign in (no public schedule until slice 1). */
-export const homeGuard: CanActivateFn = () => {
-  const auth = inject(AuthStore);
-  return inject(Router).parseUrl(auth.isAuthenticated() ? auth.homeUrl() : '/sign-in');
-};
-
 /**
  * Lazy feature areas restricted to a role (e.g. staff accounts: admin only, AC-03.6). UX only: the API enforces access.
  * canMatch runs before the parent's authGuard, so signed-out users are sent to sign in (with the URL they asked

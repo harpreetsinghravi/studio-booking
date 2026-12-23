@@ -42,9 +42,9 @@ describe('system pages (SCR-17)', () => {
     expect(element.querySelector('a')?.textContent).toContain('Back to overview');
   });
 
-  it('shows not found with sign-in for visitors', async () => {
+  it('sends a visitor who is lost to the schedule', async () => {
     const { element } = await render(NotFoundPage);
-    expect(element.querySelector('a')?.getAttribute('href')).toBe('/sign-in');
+    expect(element.querySelector('a')?.getAttribute('href')).toBe('/');
   });
 
   it('offers to sign in again and return to the same page, only for a same-site path', async () => {

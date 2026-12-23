@@ -13,6 +13,8 @@ import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.test.context.TestPropertySource;
@@ -236,7 +238,7 @@ class StaffLifecycleIT {
         assertThat(answer.status()).isEqualTo(422);
         assertThat(answer.json().get("type").asString()).endsWith("/self-deactivation");
         assertThat(answer.json().get("detail").asString())
-                .isEqualTo("You can't deactivate yourself while you're the only admin.");
+                .isEqualTo("You can’t deactivate yourself while you’re the only admin.");
         assertThat(accounts.statusOf(id)).isEqualTo("ACTIVE");
         assertThat(olu.get(BASE).status()).isEqualTo(200);
     }
@@ -291,6 +293,22 @@ class StaffLifecycleIT {
         assertThat(answer.status()).isEqualTo(422);
         assertThat(answer.json().get("type").asString()).endsWith("/last-admin");
         assertThat(olu.get(BASE).status()).as("still an admin").isEqualTo(200);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"0", "1"})
+    @DisplayName("FR-79 a role is a name, never its position in the list")
+    void should_refuseARoleByNumber(String position) {
+        var olu = admin();
+        var id = accounts.invited(TestAccounts.uniqueEmail("jo"), "Jo Park", Role.TEACHER);
+
+        for (Object role : java.util.List.of(position, Integer.valueOf(position))) {
+            var answer =
+                    olu.exchange("PUT", BASE + "/" + id + "/role", Map.of("role", role), Map.of("If-Match", "\"0\""));
+
+            assertThat(answer.status()).as("role %s", role).isEqualTo(400);
+        }
+        assertThat(olu.get(BASE + "/" + id).json().get("role").asString()).isEqualTo("TEACHER");
     }
 
     @Test

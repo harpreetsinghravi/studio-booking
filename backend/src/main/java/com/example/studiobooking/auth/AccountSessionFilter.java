@@ -87,7 +87,11 @@ public final class AccountSessionFilter extends OncePerRequestFilter {
         SecurityContextHolder.clearContext();
         var session = request.getSession(false);
         if (session != null) {
-            session.invalidate();
+            try {
+                session.invalidate();
+            } catch (IllegalStateException alreadyEnded) {
+                // Another request of the same session got here first; it is over either way.
+            }
         }
         request.setAttribute(SessionEnded.REQUEST_ATTRIBUTE, Boolean.TRUE);
     }

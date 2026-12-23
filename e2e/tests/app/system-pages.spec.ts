@@ -5,7 +5,7 @@ test.describe('SCR-17 system pages and shells', () => {
     await page.goto('/no-such-page');
     await expect(page.getByRole('heading', { level: 1, name: 'We can’t find that page' })).toBeVisible();
     await expect(page).toHaveTitle(/^Page not found \| .+/);
-    await expect(page.getByRole('link', { name: 'Go to sign in' })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'See the schedule' })).toBeVisible();
     await expectAccessible();
   });
 

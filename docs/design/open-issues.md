@@ -53,6 +53,8 @@ The contract is frozen at A2; settle these when it is next changed.
 | OI-B14 | Product owner 0b | The matrix shows AC-04.1 and AC-02.5 as passed, but they are only partly tested (past classes; carried criteria) | Add the missing tests with the carried criteria | 1a, 1b |
 | OI-B15 | Review 0b, cross-browser | A CSRF cookie could be planted by a sibling subdomain (unsigned double-submit cookie; sign-in clears it) | Consider a `__Host-` cookie name when the production host is known | A4 |
 | OI-B16 | Review 0b, cross-browser | Tapping "Show passwords" may close the iOS keyboard, as focus leaves the field | Check on a real iPhone together with the VoiceOver pass (OI-B4) | before M3 |
+| OI-B17 | Template review T-9 | nginx overwrites `X-Forwarded-Proto` with its own scheme, so behind a TLS edge the XSRF cookie would be issued without `Secure` | Set `Secure` on the CSRF cookie from the same setting as the session cookie, with a test behind an edge | A4 |
+| OI-B18 | QA E-10 | Malformed addresses such as `/classes/%00` get nginx's bare 400 page | Left as is: no link leads there. Consider a branded 400 page with the go-live work | A4 |
 
 ## Copy and spec changes worth making (recorded 2026-12-22, increment 0b fix round, frontend)
 
@@ -66,3 +68,29 @@ The page specs are frozen at A2; the build shows the wording below until they ar
 | OI-C10 | Design D-9 | SCR-15 gives no text under the role choice | Adopt "Current role: {role}. Admins can also manage staff accounts." and "{name} will be able to manage staff accounts the next time they open a page." |
 | OI-C11 | Design D-8 | `listStaffAccounts` cannot sort by status, so deactivated people are listed last and counted apart only while the whole list fits on one page (50) | Offer a status-aware sort and a count per status at the next contract change |
 | OI-C12 | QA E-01, E-03, review R-6 | No spec covers a change whose answer is lost. The build reads back, then says what happened or that it could not be confirmed ("Your password may already be changed", "We couldn't confirm whether …") | Add the unknown-outcome state to SCR-07 and SCR-15 |
+
+## Recorded in increment 1a (frontend)
+
+| ID | Source | Issue | Proposed change |
+|---|---|---|---|
+| OI-D0 | SCR-01, contract | `ClassSummary` has no `priceUsd` or `promotionCutoff`, so schedule rows show neither the price nor "Waitlist open until …" | Add both at the next contract change (waitlist text from 3a) |
+| OI-B12 (copy) | SCR-15, DI-12 | Built without a ux-designer text: under an Invited status, "Link expired? Deactivate this account and invite them again." | Add to SCR-15, or replace with the designer's wording |
+| OI-C9 (still open) | AC-04.3 | 1a has no class page for staff, so the refusal still has no link | Add with the class list (1b) |
+| OI-D1 | SCR-01, SCR-02, US-18 | No booking before 2a: the row action reads "See class" (outline), the class card has facts and the cancel-by line only, no "Book" button | Restore "Book a seat" / "Sign in to book" in 2a and 2b |
+| OI-D2 | SCR-12, field rules | Built to the field rules and the API: start times in 5-minute steps (SCR-12 says 15), description at least 10 characters. Native date, time and select controls; the length list cannot offer 20 minutes, so AC-08.3's range stands as help text there | Update SCR-12 |
+| OI-D3 | SCR-12 | "Create class" opens the new class's public page, as the roster (SCR-13) does not exist | Go to the roster when it exists (2c) |
+| OI-D4 | SCR-01 | Staff see "Back office" in the public header, not "Back to classes" (no class list yet); Booking rules and Visit are not linked until they exist (1b) | Rename and add in 1b |
+| OI-D5 | SCR-02, OI-2 | "Your teacher" shows the name only (the API has no biography). "Good to know" keeps the studio-wide sentences of the prototype that hold for every class | Owner to approve the sentences (C-07/C-08) |
+
+## Recorded in the increment 1a fix round (frontend)
+
+| ID | Source | Issue | Proposed change |
+|---|---|---|---|
+| OI-D6 | Design D1a-5, AC-09.1 | The row's date block shows day, weekday and month; the year is in the row's hidden text and in the headings of later years (SCR-01's "numeral, month, weekday"). AC-09.1 words it "Tue 12 Jan 2027" | Product owner to confirm that the visible row may leave the year out |
+| OI-D7 | Design D1a-2, D1a-8, D1a-9 | "Good to know" lost "No experience needed." and "Short nails help." (not true of every class). A full class says "This class is full." with "See other classes"; a started or cancelled one says so under the title on a handset. A failed class page says "Check your connection and try again. Or call the studio on …" without "Your booking has not been changed" | Update SCR-02 (supersedes the sentences named in OI-D5) |
+| OI-D8 | Design D1a-14, D1a-15 | On create, the description help no longer says "Changes are not emailed to people who have booked". The length list reads "2 hours". In the error list a clock-change reason starts "Start time: " | Update SCR-12; show the sentence on edit (1b) |
+| OI-D9 | Review 1a R-3, QA E-06 | SCR-12 has no unknown-outcome state. The build says "We couldn’t confirm …", links to a like class or to the schedule in a new tab, never claims success from a search, and does not send a class it has found again | Add the state to SCR-12. An idempotency key on `createClass` would settle it (contract change) |
+| OI-D10 | QA E-02, E-03 | An end on another day reads "11:00 PM – Sat 6 Mar, 7:00 AM EST". For a start within 24 hours the form preview uses the class page's "can’t be cancelled online" sentence; for a past start it shows the end only | Add both to SCR-12 and G3 |
+| OI-D11 | QA E-04, E-05 | After a session ends, the class form's entries are held in the tab's memory and returned only to the same person; a reload or closed tab loses them. Sign out asks first | Describe in SCR-12 and navigation.md (OI-3) |
+| OI-D12 | QA E-09 | `/office/classes` redirects to the overview until the class list exists | Replace with SCR-11 (1b) |
+| OI-D13 | Design D1a-4 | Safari has no picker for a time field, so "Start time" is typed there; the date field has an added "Open calendar" button, not yet tried on a real Safari | Check with the VoiceOver pass (OI-B4) |

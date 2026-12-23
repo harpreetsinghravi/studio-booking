@@ -5,7 +5,7 @@ import { Component, input } from '@angular/core';
   selector: 'app-system-message',
   template: `
     <section class="system">
-      <span class="band" aria-hidden="true"></span>
+      <span class="app-band" aria-hidden="true"></span>
       <h1 class="title" tabindex="-1">{{ heading() }}</h1>
       <p class="body">{{ message() }}</p>
       <div class="action"><ng-content /></div>
@@ -15,14 +15,6 @@ import { Component, input } from '@angular/core';
     .system {
       max-width: 40rem;
       margin: var(--space-7) auto;
-    }
-    /* m11: throwing lines (brand.md: ridges left by the potter's fingers). The public shell turns it on. */
-    .band {
-      display: var(--app-system-band, none);
-      width: 96px;
-      height: 19px;
-      margin-bottom: var(--space-4);
-      background: repeating-linear-gradient(var(--c-accent) 0 3px, transparent 3px 8px);
     }
     .title {
       margin: 0 0 var(--space-4);

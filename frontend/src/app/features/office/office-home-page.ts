@@ -11,11 +11,19 @@ import { PageHeader } from '../../shared/ui/page-header/page-header';
   template: `
     <app-page-header heading="Overview" />
     <p>Welcome, {{ auth.user()?.name }}.</p>
-    @if (auth.hasRole('ADMIN')) {
-      <p>You can manage staff accounts here. Classes and rosters are coming soon.</p>
-      <a matButton="filled" routerLink="/office/staff">Staff accounts</a>
-    } @else {
-      <p>Classes and rosters are coming soon.</p>
+    <p>Create a class and it appears on the public schedule. The class list and rosters are coming soon.</p>
+    <p class="actions">
+      <a matButton="filled" routerLink="/office/classes/new">Create a class</a>
+      @if (auth.hasRole('ADMIN')) {
+        <a matButton="outlined" routerLink="/office/staff">Staff accounts</a>
+      }
+    </p>
+  `,
+  styles: `
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--space-3);
     }
   `,
 })

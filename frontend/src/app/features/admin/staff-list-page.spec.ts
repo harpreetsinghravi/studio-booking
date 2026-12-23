@@ -67,10 +67,26 @@ describe('StaffListPage', () => {
     );
     expect(rows).toEqual([
       ['Olu Adeyemi (you)', 'owner@example.com', 'Admin', 'Active', 'Change role'],
-      ['Mira Chen', 'mira@example.com', 'Teacher', 'Invited', 'Deactivate'],
+      [
+        'Mira Chen',
+        // The help sits under the address, where the column has room for it (D1a-17).
+        'mira@example.com Link expired? Deactivate this account and invite them again.',
+        'Teacher',
+        'Invited',
+        'Deactivate',
+      ],
     ]);
     expect(element.querySelector('h1')?.textContent).toBe('Staff accounts');
     expect(element.querySelector('.only-me')).toBeNull();
+  });
+
+  it('tells the admin what to do about an expired invitation, on invited rows only (OI-B12)', async () => {
+    const { element } = await render(
+      fakeResource(page([account({}), account({ id: 'a2', name: 'Jo Park', status: 'INVITED' })])),
+    );
+    const help = element.querySelectorAll('.invite-help');
+    expect(help).toHaveLength(1);
+    expect(help[0].closest('tr')?.textContent).toContain('Jo Park');
   });
 
   it('offers a first invitation when the admin is the only staff member (AC-03.7)', async () => {

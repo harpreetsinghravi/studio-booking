@@ -218,8 +218,8 @@ class ContractConformanceIT {
                 drift.add(where + ": body " + (expected == null ? "not in the contract" : "missing in the code"));
                 return;
             }
-            var e = unwrapNullable(contract, resolve(contract, expected));
-            var a = unwrapNullable(runtime, resolve(runtime, actual));
+            var e = flattenAllOf(contract, unwrapNullable(contract, resolve(contract, expected)));
+            var a = flattenAllOf(runtime, unwrapNullable(runtime, resolve(runtime, actual)));
             if (!Objects.equals(type(e), type(a))) {
                 drift.add(where + ": type " + type(a) + ", contract " + type(e));
                 return;
@@ -300,6 +300,32 @@ class ContractConformanceIT {
             }
             var branches = oneOf.stream().filter(branch -> !isNullType(branch)).toList();
             return branches.size() == 1 ? unwrapNullable(api, resolve(api, branches.getFirst())) : schema;
+        }
+
+        /**
+         * The contract builds ClassDetails as {@code allOf: [ClassSummary, {...}]}; springdoc emits one flat object.
+         * Compare the union of the branches, so every property of both is still checked (app-local addition to the
+         * pack's check).
+         */
+        @SuppressWarnings("rawtypes")
+        private static Schema<?> flattenAllOf(OpenAPI api, Schema<?> schema) {
+            if (schema.getAllOf() == null) {
+                return schema;
+            }
+            var properties = new TreeMap<String, Schema>();
+            var required = new TreeSet<String>();
+            for (Schema<?> branch : schema.getAllOf()) {
+                var flat = flattenAllOf(api, resolve(api, branch));
+                properties.putAll(properties(flat));
+                if (flat.getRequired() != null) {
+                    required.addAll(flat.getRequired());
+                }
+            }
+            var merged = new Schema<>();
+            merged.setType("object");
+            merged.setProperties(new TreeMap<>(properties));
+            merged.setRequired(List.copyOf(required));
+            return merged;
         }
 
         private static boolean isNullType(Schema<?> schema) {

@@ -82,10 +82,26 @@ class ArchitectureTest {
             .resideInAnyPackage(
                     "com.example.studiobooking.accounts..",
                     "com.example.studiobooking.auth..",
+                    "com.example.studiobooking.classes..",
                     "com.example.studiobooking.staff..",
                     "com.example.studiobooking.studio..",
                     "com.example.studiobooking.notifications..",
                     "com.example.studiobooking.config..");
+
+    /**
+     * Seat-changing code lives in booking (architecture §3). The classes module's own commands lock their class
+     * too, and hold the port's no-op.
+     */
+    @ArchTest
+    static final ArchRule onlyBookingAndClassesLockSeats = noClasses()
+            .that()
+            .resideOutsideOfPackages("com.example.studiobooking.booking..", "com.example.studiobooking.classes..")
+            .should()
+            .dependOnClassesThat()
+            .haveFullyQualifiedName("com.example.studiobooking.classes.ClassLocks")
+            .orShould()
+            .dependOnClassesThat()
+            .haveFullyQualifiedName("com.example.studiobooking.classes.ClassSeatHooks");
 
     @ArchTest
     static final ArchRule noFieldInjection =

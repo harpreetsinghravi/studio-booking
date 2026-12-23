@@ -64,6 +64,15 @@ spring:
     deserialization:
       # Reject unknown request properties: catches client typos (the generated client never sends extras).
       fail-on-unknown-properties: true
+      # A whole number is a whole number: without this, a capacity of 8.5 is silently stored as 8.
+      accept-float-as-int: false
+    # A value has the JSON type the contract gives it: "8" is not a number and 1 is not an enum constant. Numbers and
+    # booleans sent for text are refused in StrictTextCoercionConfig (no property covers them).
+    mapper:
+      allow-coercion-of-scalars: false
+    datatype:
+      enum:
+        fail-on-numbers-for-enums: true
 
 server:
   shutdown: graceful

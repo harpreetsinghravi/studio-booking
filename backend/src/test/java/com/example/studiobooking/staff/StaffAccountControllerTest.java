@@ -216,7 +216,7 @@ class StaffAccountControllerTest {
         var found = mira();
         var missing = UUID.randomUUID();
         when(staff.get(found.id())).thenReturn(found);
-        when(staff.get(missing)).thenThrow(new NotFoundException("This staff account doesn't exist."));
+        when(staff.get(missing)).thenThrow(new NotFoundException("This staff account doesn’t exist."));
 
         mvc.perform(get(BASE + "/" + found.id()).with(TestPrincipals.admin()))
                 .andExpect(status().isOk())

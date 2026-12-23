@@ -1,4 +1,4 @@
-import { expect } from '@playwright/test';
+import { expect, test } from '@playwright/test';
 
 /** Mailpit (the dev/gate mail catcher). The gate publishes its own port; see E2E_MAILPIT_URL. */
 const MAILPIT = (process.env['E2E_MAILPIT_URL'] ?? 'http://localhost:8025').replace(/\/$/, '');
@@ -28,6 +28,10 @@ async function getJson<T>(path: string): Promise<T> {
  * 45 s. Search is by the full address; the result is checked client-side in case a Mailpit version ignores `to:`.
  */
 export async function newestMailTo(address: string, accept: (mail: Mail) => boolean = () => true): Promise<Mail> {
+  // A mail can take a full sender cycle to arrive, which says nothing about the test: give that time back, so a test
+  // that waits for several mails doesn't run out of its own.
+  const info = test.info();
+  if (info.timeout > 0) info.setTimeout(info.timeout + 20_000);
   let found: Mail | undefined;
   await expect
     .poll(

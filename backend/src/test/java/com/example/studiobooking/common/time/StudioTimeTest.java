@@ -1,0 +1,128 @@
+package com.example.studiobooking.common.time;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import com.example.studiobooking.common.time.StudioTime.ClassStart;
+import java.time.Instant;
+import java.time.LocalDateTime;
+import java.time.ZoneId;
+import java.util.Locale;
+import java.util.TimeZone;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
+
+/** The boundary table of 02-requirements.md, with offsets written out (ADR-003, NFR-06). */
+class StudioTimeTest {
+
+    private final StudioTime studio = new StudioTime(ZoneId.of("America/New_York"));
+
+    private static Instant at(String offsetDateTime) {
+        return java.time.OffsetDateTime.parse(offsetDateTime).toInstant();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"2027-03-14T02:00", "2027-03-14T02:30", "2027-03-14T02:55"})
+    @DisplayName("AC-08.7 a time skipped when clocks go forward is refused with the reason")
+    void should_refuseASkippedTime(String local) {
+        assertThat(studio.resolveClassStart(LocalDateTime.parse(local)))
+                .isEqualTo(new ClassStart.Skipped("This time doesn't exist on Sun 14 Mar 2027 because clocks go"
+                        + " forward at 2:00 AM. Choose another time."));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"2027-11-07T01:00", "2027-11-07T01:30", "2027-11-07T01:55"})
+    @DisplayName("AC-08.8 a time that happens twice when clocks go back is refused with the reason")
+    void should_refuseARepeatedTime(String local) {
+        assertThat(studio.resolveClassStart(LocalDateTime.parse(local)))
+                .isEqualTo(new ClassStart.Repeated("This time happens twice on Sun 7 Nov 2027 because clocks go"
+                        + " back at 2:00 AM. Choose another time."));
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+        "2027-03-14T01:55, 2027-03-14T01:55-05:00",
+        "2027-03-14T03:00, 2027-03-14T03:00-04:00",
+        "2027-11-07T00:55, 2027-11-07T00:55-04:00",
+        "2027-11-07T02:00, 2027-11-07T02:00-05:00",
+        "2027-01-12T18:30, 2027-01-12T18:30-05:00",
+    })
+    @DisplayName("AC-08.1 the minutes either side of a clock change are ordinary studio times")
+    void should_resolveTimesAroundTheChanges(String local, String expected) {
+        assertThat(studio.resolveClassStart(LocalDateTime.parse(local))).isEqualTo(new ClassStart.Valid(at(expected)));
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+        // class start, cancel by (RULE-04: 24 elapsed hours)
+        "2027-01-16T10:00-05:00, 2027-01-15T10:00-05:00",
+        "2027-03-14T10:00-04:00, 2027-03-13T09:00-05:00",
+        "2027-11-07T10:00-05:00, 2027-11-06T11:00-04:00",
+        "2027-01-12T18:30-05:00, 2027-01-11T18:30-05:00",
+    })
+    @DisplayName("AC-10.1 cancel-by is 24 elapsed hours before the start, across both clock changes")
+    void should_cancelBy24ElapsedHours(String start, String expected) {
+        assertThat(studio.cancelBy(at(start))).isEqualTo(at(expected));
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+        "2027-01-12T18:30-05:00, 2027-01-12T16:30-05:00",
+        "2027-03-14T04:00-04:00, 2027-03-14T01:00-05:00",
+    })
+    @DisplayName("RULE-08 the promotion cut-off is 2 elapsed hours before the start")
+    void should_cutOff2ElapsedHoursBefore(String start, String expected) {
+        assertThat(studio.promotionCutoff(at(start))).isEqualTo(at(expected));
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+        "2027-01-12T18:30-05:00, 2029-01-12T18:30-05:00",
+        // 02:30 is skipped on 11 Mar 2029: forward by the gap.
+        "2027-03-11T02:30-05:00, 2029-03-11T03:30-04:00",
+        // 01:30 happens twice on 5 Nov 2028: the earlier one, though the start was on winter time.
+        "2026-11-05T01:30-05:00, 2028-11-05T01:30-04:00",
+        "2028-02-29T10:00-05:00, 2030-02-28T10:00-05:00",
+    })
+    @DisplayName("RULE-17 identity is kept until start plus 24 calendar months")
+    void should_addCalendarMonths(String start, String expected) {
+        assertThat(studio.identityRetainedUntil(at(start))).isEqualTo(at(expected));
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+        "2027-02-11T18:30-05:00, 2027-01-12T18:30-05:00",
+        // Across the spring change: the same clock reading, one elapsed hour less.
+        "2027-04-01T12:00-04:00, 2027-03-02T12:00-05:00",
+        "2027-04-13T02:30-04:00, 2027-03-14T03:30-04:00",
+        "2027-12-07T01:30-05:00, 2027-11-07T01:30-04:00",
+    })
+    @DisplayName("FR-57 recent classes start no more than 30 calendar days back")
+    void should_goBack30CalendarDays(String now, String expected) {
+        assertThat(studio.recentClassesFrom(at(now))).isEqualTo(at(expected));
+    }
+
+    @Test
+    @DisplayName("AC-08.1 the machine's zone and language change nothing")
+    void should_ignoreTheMachinesZoneAndLocale() {
+        var zone = TimeZone.getDefault();
+        var locale = Locale.getDefault();
+        try {
+            TimeZone.setDefault(TimeZone.getTimeZone("Asia/Kolkata"));
+            Locale.setDefault(Locale.GERMANY);
+            var other = new StudioTime(ZoneId.of("America/New_York"));
+
+            assertThat(other.local(at("2027-01-12T23:30Z"))).isEqualTo("2027-01-12T18:30");
+            assertThat(other.resolveClassStart(LocalDateTime.parse("2027-03-14T02:30")))
+                    .extracting("message")
+                    .asString()
+                    .contains("Sun 14 Mar 2027")
+                    .contains("2:00 AM");
+        } finally {
+            TimeZone.setDefault(zone);
+            Locale.setDefault(locale);
+        }
+    }
+}

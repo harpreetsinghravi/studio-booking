@@ -13,6 +13,7 @@ import java.time.Duration;
 import java.util.List;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Tag;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.testcontainers.containers.GenericContainer;
@@ -49,14 +50,24 @@ class NginxHeadersIT {
 
     @ParameterizedTest(name = "APP_SEARCH_INDEXING={0} -> [{1}]")
     @CsvSource({"false, noindex", "true, ''"})
-    @DisplayName("NFR-29 static responses say noindex until APP_SEARCH_INDEXING is true")
+    @DisplayName("AC-09.7 pages, static files and unknown routes say noindex until APP_SEARCH_INDEXING is true")
     void should_followTheSetting(String setting, String expected) throws Exception {
         try (var container = nginx(setting);
                 var http = HttpClient.newHttpClient()) {
             container.start();
             var base = "http://" + container.getHost() + ":" + container.getMappedPort(8080);
 
-            for (var path : new String[] {"/", "/some/spa/route", "/missing-12345678.js", "/healthz", "/actuator/x"}) {
+            var paths = new String[] {
+                "/",
+                "/classes/0192f0a0-0000-7000-8000-000000000001",
+                "/privacy",
+                "/favicon.ico",
+                "/some/spa/route",
+                "/missing-12345678.js",
+                "/healthz",
+                "/actuator/x"
+            };
+            for (var path : paths) {
                 var response = http.send(
                         HttpRequest.newBuilder(URI.create(base + path)).build(),
                         HttpResponse.BodyHandlers.discarding());
@@ -64,6 +75,18 @@ class NginxHeadersIT {
                         .as(path)
                         .isEqualTo(expected.isEmpty() ? List.of() : List.of(expected));
             }
+        }
+    }
+
+    /** A crawler that may not fetch a page never sees its noindex, so robots.txt must not block anything. */
+    @Test
+    @DisplayName("AC-09.7 robots.txt, if present, disallows none of the app's addresses")
+    void should_notBlockCrawlers() throws IOException {
+        var robots = Path.of("..", "frontend", "public", "robots.txt");
+
+        if (Files.exists(robots)) {
+            assertThat(Files.readAllLines(robots))
+                    .noneMatch(line -> line.strip().matches("(?i)disallow\\s*:\\s*\\S.*"));
         }
     }
 }

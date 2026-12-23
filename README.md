@@ -53,7 +53,9 @@ cd frontend && npm ci && npm start        # SPA on http://localhost:4200, proxie
 
 **Staff accounts.** An admin can change a member's role (it applies from their next request) and deactivate a member. Deactivation is permanent: it signs them out, erases the email address and password, ends their open links and keeps the name. The studio always keeps one Active admin. An invitation that expired before it was used (72 hours) is replaced by deactivating the account and inviting the same address again.
 
-**Local sample staff** (only with the `local` profile, i.e. `./mvnw spring-boot:run -Dspring-boot.run.profiles=local`): Olu Adeyemi (`owner@example.com`, Admin) and Mira Chen (`mira@example.com`, Teacher), both with the dev-only password `terracotta glaze kiln 22`. Olu is Active, so no invitation is sent on a seeded database. Never loaded by the gate, the `full` profile or production.
+**Local sample staff** (only with the `local` profile, i.e. `./mvnw spring-boot:run -Dspring-boot.run.profiles=local`): Olu Adeyemi (`owner@example.com`, Admin) and Mira Chen (`mira@example.com`, Teacher), both with the dev-only password `terracotta glaze kiln 22`. Olu is Active, so no invitation is sent on a seeded database. Never loaded by the gate, the `full` profile or production. The same profile adds the five sample classes of `docs/content/studio-identity.md` (C-05), taught by Mira and Olu, dated a week or more after the database is first seeded (only when there is no class yet).
+
+**Classes and the schedule.** Teachers and admins create classes (`POST /api/v1/staff/classes`); the start is typed in studio time (America/New_York), and a time skipped or repeated by a clock change is refused. Anyone can read the schedule of classes that have not started (`GET /api/v1/classes`, paged) and one class (`GET /api/v1/classes/{id}`). A staff member who teaches an upcoming class can't be deactivated.
 
 **Email.** Every email goes to Mailpit (SMTP `mailpit:1025` inside compose); nothing leaves the machine. Mailpit's UI is bound to `127.0.0.1` and its store is a temporary file, pruned after 30 days or 500 messages (`MP_MAX_AGE`, `MP_MAX_MESSAGES`: the captured mail holds names and link tokens).
 
@@ -73,7 +75,7 @@ All configuration is environment variables. Defaults suit local development; pro
 | `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD` | api | SMTP. Locally `mailpit` / `1025`, no credentials |
 | `MAILPIT_PORT` | compose | Host port of the Mailpit UI (default 8025, bound to 127.0.0.1) |
 | `APP_STUDIO_NAME`, `APP_STUDIO_ADDRESS`, `APP_STUDIO_PHONE`, `APP_STUDIO_EMAIL` | api | Studio identity for `GET /studio` and email footers (address lines separated by `;`). Fictional defaults |
-| `APP_SEARCH_INDEXING` | api, web | `false` (default): every response, API and static, says `X-Robots-Tag: noindex` (NFR-29) |
+| `APP_SEARCH_INDEXING` | api, web | `false` (default): every response, API and static, says `X-Robots-Tag: noindex` (NFR-29). `robots.txt` must not block anything, or the header is never read |
 | `APP_LOGIN_IP_LIMIT` | api | Sign-in attempts per IP per 15 minutes (default 30, NFR-12). Raised only for gate and load-test stacks |
 | `APP_JOBS_ENABLED` | api | `false` switches the in-process jobs off (email sender, limiter clean-up). Default `true` |
 | `SESSION_COOKIE_SECURE` | api | `true` (default) outside local http |

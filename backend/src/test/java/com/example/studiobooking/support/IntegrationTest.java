@@ -15,7 +15,13 @@ import org.springframework.test.context.ActiveProfiles;
 @Retention(RetentionPolicy.RUNTIME)
 @SpringBootTest
 @AutoConfigureMockMvc
-@Import({TestcontainersConfiguration.class, MutableClockConfiguration.class, TestAccounts.class, Outbox.class})
+@Import({
+    TestcontainersConfiguration.class,
+    MutableClockConfiguration.class,
+    TestAccounts.class,
+    TestClasses.class,
+    Outbox.class
+})
 @ActiveProfiles("test")
 @Tag("integration")
 public @interface IntegrationTest {}
