@@ -1,6 +1,6 @@
 package com.example.studiobooking.classes;
 
-import com.example.studiobooking.common.error.RequestValidationException;
+import com.example.studiobooking.common.web.PageBounds;
 import com.example.studiobooking.common.web.PageResponse;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -33,10 +33,7 @@ class ClassController {
                     @Min(value = 1, message = "Size must be between 1 and 100")
                     @Max(value = 100, message = "Size must be between 1 and 100")
                     int size) {
-        // The database offset is a 32-bit number; a larger one would be a server error.
-        if ((long) page * size > Integer.MAX_VALUE) {
-            throw new RequestValidationException("page", "range", "There is no such page");
-        }
+        PageBounds.requireReachable(page, size);
         return catalogue.schedule(page, size);
     }
 

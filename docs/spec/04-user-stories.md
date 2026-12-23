@@ -12,6 +12,7 @@ All times are studio time (America/New_York). All people are fictional; emails u
 - **"Wheel throwing basics"**: Tue 12 Jan 2027 18:30, 2 h, teacher Mira, capacity 8, price $45. Cancel-by Mon 11 Jan 18:30; promotion cut-off Tue 12 Jan 16:30.
 - **"Pinch pots"**: Sat 16 Jan 2027 10:00, 2 h, teacher Mira, capacity 6. Cancel-by Fri 15 Jan 10:00; cut-off Sat 08:00.
 - "Full" means Confirmed bookings = capacity.
+- Quoted messages are shown with typographic apostrophes (’), however they are typed here.
 
 ---
 
@@ -43,7 +44,7 @@ AC-01.4  Given the first admin is still Invited and their link has expired
 ## US-02 [Must] As ROLE-teacher or ROLE-admin, I want to sign in to and out of the back office, so that only studio staff manage classes. Traces: FR-15, FR-16, FR-17, FR-18, FR-81, NFR-12
 
 **Rules → examples**
-- Generic failure message; 5 failures in 15 minutes lock the address for 15 minutes.
+- Generic failure message; 5 failures in 15 minutes lock the address for 15 minutes. Setting a password through an emailed link ends the lock (AC-06.7).
   - Mira mistypes her password 5 times at 09:00–09:04 → the sixth attempt at 09:05 is refused until 09:19.
 
 **Acceptance criteria**
@@ -55,6 +56,7 @@ AC-02.2  Given Mira has an Active teacher account
          When she signs in with a wrong password
          Then she sees "Email or password is incorrect" and stays signed out
 AC-02.3  Given 5 sign-in attempts for Mira's email failed within the last 15 minutes
+         And no password has been set through an emailed link since
          When anyone tries to sign in as Mira with the correct password
          Then sign-in is refused with the time when it can be tried again
 AC-02.4  Given Mira is signed in
@@ -118,7 +120,7 @@ AC-04.2  Given Mira's account was deactivated
          Then it holds no email address or password
 AC-04.3  Given Mira teaches "Pinch pots" on Sat 16 Jan 2027, which has not started
          When Olu tries to deactivate Mira
-         Then it is refused with "Mira teaches 1 upcoming class. Reassign or cancel it first."
+         Then it is refused with "Mira Chen teaches 1 upcoming class. Reassign or cancel it first."
 AC-04.4  Given Olu is the only Active admin
          When Olu tries to deactivate his own account
          Then it is refused with the reason
@@ -142,7 +144,7 @@ AC-05.3  Given Mira is signed in as teacher
          Then access is refused
 ```
 
-## US-06 [Must] As a customer or staff member (ROLE-customer, ROLE-teacher, ROLE-admin), I want to reset a forgotten password by email, so that I can get back in without calling anyone. Traces: FR-20, FR-21, FR-22, NFR-12
+## US-06 [Must] As a customer or staff member (ROLE-customer, ROLE-teacher, ROLE-admin), I want to reset a forgotten password by email, so that I can get back in without calling anyone. Traces: FR-17, FR-20, FR-21, FR-22, NFR-12
 
 **Rules → examples**
 - Same message whether or not the address exists; link single-use, valid 60 minutes; resetting ends all sessions.
@@ -169,6 +171,11 @@ AC-06.5  Given Ana has already used her reset link
 AC-06.6  Given Ana has a valid reset link
          When she enters a 14-character password
          Then it is refused with "Use at least 15 characters"
+AC-06.7  Given sign-in for Ana's email is refused after 5 failed attempts and she has asked for a reset link
+         When she tries to sign in before using the link
+         Then sign-in is still refused
+         When she then sets a new valid password through the link
+         Then she can sign in with the new password at once
 ```
 
 ---
@@ -217,7 +224,7 @@ AC-08.6  Given Ana is signed in as a customer
          Then it is refused and no class is created
 AC-08.7  Given Mira is creating a class
          When she enters the start Sun 14 Mar 2027 at 2:30 AM, a time skipped when clocks go forward
-         Then nothing is saved and the start shows "This time doesn't exist on Sun 14 Mar 2027 because clocks go forward at 2:00 AM. Choose another time."
+         Then nothing is saved and the start shows "This time doesn’t exist on Sun 14 Mar 2027 because clocks go forward at 2:00 AM. Choose another time."
 AC-08.8  Given Mira is creating a class
          When she enters the start Sun 7 Nov 2027 at 1:30 AM, a time that happens twice when clocks go back
          Then nothing is saved and the start shows "This time happens twice on Sun 7 Nov 2027 because clocks go back at 2:00 AM. Choose another time."
@@ -234,7 +241,8 @@ AC-08.8  Given Mira is creating a class
 AC-09.1  Given "Wheel throwing basics" has 5 Confirmed bookings and "Pinch pots" has none
          When a visitor opens the schedule
          Then "Wheel throwing basics" is listed before "Pinch pots"
-         And it shows "Tue 12 Jan 2027, 6:30 PM EST", "2 h", "Mira Chen" and "3 seats left"
+         And it shows "Tue 12 Jan, 6:30 PM EST", "2 h", "Mira Chen" and "3 seats left"
+         And the date a screen reader announces for that row includes the year 2027
          And "Pinch pots" shows "6 seats left"
 AC-09.2  Given "Pinch pots" has 6 Confirmed bookings out of 6
          When a visitor opens the schedule
@@ -368,7 +376,7 @@ AC-15.2  Given a visitor is signing up
          When they submit without the 18+ confirmation
          Then no account is created and the confirmation shows "You must be 18 or older to book classes"
 AC-15.3  Given a visitor is signing up
-         When they enter "eve@" as email, a 14-character password and phone "abc"
+         When they enter "eve@example" as email, a 14-character password and phone "abc"
          Then no account is created and each of the three fields shows its error
 AC-15.4  Given Ana has an account with ana@example.com
          When a visitor signs up with Ana@Example.com

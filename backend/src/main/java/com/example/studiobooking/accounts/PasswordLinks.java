@@ -2,6 +2,8 @@ package com.example.studiobooking.accounts;
 
 import com.example.studiobooking.common.error.BusinessRuleException;
 import java.time.Clock;
+import java.util.Objects;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -19,18 +21,21 @@ class PasswordLinks {
     private final PasswordPolicy passwordPolicy;
     private final PasswordEncoder passwordEncoder;
     private final Clock clock;
+    private final ApplicationEventPublisher events;
 
     PasswordLinks(
             AccountTokens tokens,
             AccountRepository accounts,
             PasswordPolicy passwordPolicy,
             PasswordEncoder passwordEncoder,
-            Clock clock) {
+            Clock clock,
+            ApplicationEventPublisher events) {
         this.tokens = tokens;
         this.accounts = accounts;
         this.passwordPolicy = passwordPolicy;
         this.passwordEncoder = passwordEncoder;
         this.clock = clock;
+        this.events = events;
     }
 
     /** A link that can no longer do anything for its account answers INVALID, whatever became of the token. */
@@ -78,6 +83,7 @@ class PasswordLinks {
             account.resetPassword(hash);
         }
         link.consume(now);
+        events.publishEvent(new PasswordSetByLink(Objects.requireNonNull(account.getEmail())));
     }
 
     /**

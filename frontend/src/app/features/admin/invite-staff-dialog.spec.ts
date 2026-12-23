@@ -75,6 +75,18 @@ describe('InviteStaffDialog', () => {
     expect(store.invite).not.toHaveBeenCalled();
   });
 
+  it.each(['x@localhost', 'x@b', 'x@example.', 'ana@bücher.example', 'aña@example.com'])(
+    'refuses %s before anything is sent (email address rule, CR-1)',
+    async (address) => {
+      await fill('Mira Chen', address);
+      await send();
+      const [, emailField] = await loader.getAllHarnesses(MatFormFieldHarness);
+      expect(await emailField.getTextErrors()).toEqual(['Error: Enter an email address like name@example.com']);
+      expect(summary()).toContain('Enter an email address like name@example.com');
+      expect(store.invite).not.toHaveBeenCalled();
+    },
+  );
+
   it('sends the invitation with trimmed values and closes with the account (AC-03.1)', async () => {
     const created = { id: 'a2', email: 'mira@example.com' };
     store.invite.mockResolvedValue({ account: created, readBack: false });

@@ -4,7 +4,7 @@ IEEE 29148-inspired. No TBDs in Must scope; NFRs quantified.
 
 | | |
 |---|---|
-| Version | 1.1 for A1 · 2026-12-21 · product analyst (P3; A1 fix round 1 after the spec-critic, `.factory/reports/product-analyst-a1-fixes.md`) |
+| Version | 1.2 for change request CR-1 · 2026-12-22; before it 1.1 for A1 · 2026-12-21 · product analyst (P3; A1 fix round 1 after the spec-critic, `.factory/reports/product-analyst-a1-fixes.md`) |
 | Status | Draft for the spec-critic and approval A1 |
 | Approved scope | Proposal (A0 approved 2026-12-21), `docs/client/proposal.md` |
 | How to read it | This document consolidates and points. The requirement text lives in one place only: business, functional and non-functional requirements and business rules in `02-requirements.md`, roles in `03-roles-permissions.md`, stories and acceptance criteria in `04-user-stories.md`, state models in `05-workflows.md`, screens in `06-screens.md`. Where this document and those files disagree, those files win and this document is corrected. |
@@ -311,7 +311,7 @@ Non-blocking items for A1:
 | 6 | PA-09 (local UAT environment) and PA-10 (owner time) remain ⚠️ | Orchestrator | UAT plan |
 
 ## 9. Traceability summary
-QA owns the full matrix (`traceability.md`, from slice 0). Counts (after A1 fix round 1): 11 BR · 96 FR (87 Must, 9 Should) · 29 NFR · 20 RULE · 4 ROLE · 40 US (34 Must, 6 Should) · 188 AC · 17 SCR · 36 ASSUMPTION + 10 PA · 48 legal register rows.
+QA owns the full matrix (`traceability.md`, from slice 0). Counts (after CR-1): 11 BR · 96 FR (87 Must, 9 Should) · 29 NFR · 20 RULE · 4 ROLE · 40 US (34 Must, 6 Should) · 189 AC · 17 SCR · 36 ASSUMPTION + 10 PA · 48 legal register rows.
 
 **BR → FR** (every BR has at least one FR):
 | BR | FRs |

@@ -19,7 +19,7 @@ export const getCsrfTokenRequest = <ThrowOnError extends boolean = false>(option
 /**
  * Sign in with email and password
  *
- * Starts a session for an Active or Unconfirmed customer or an Active staff member (FR-15). Any other case answers invalid-credentials with the same timing (FR-16). Five consecutive failures for one address within 15 minutes block that address for 15 minutes, known or unknown, even with the right password (FR-17, ADR-007). Rotates the session id and the CSRF token.
+ * Starts a session for an Active or Unconfirmed customer or an Active staff member (FR-15). Any other case answers invalid-credentials with the same timing (FR-16). Five consecutive failures for one address within 15 minutes block that address for 15 minutes, known or unknown, even with the right password (FR-17, ADR-007). A password set through an emailed link ends the block. Rotates the session id and the CSRF token.
  */
 export const loginRequest = <ThrowOnError extends boolean = false>(options: Options<LoginData, ThrowOnError>): HttpRequest<LoginResponse> => (options?.client ?? client).requestOptions<LoginResponse, ThrowOnError>({
     responseStyle: 'data',
@@ -111,7 +111,7 @@ export const requestPasswordResetRequest = <ThrowOnError extends boolean = false
 /**
  * Set a password through a reset link or a staff set-password link
  *
- * RESET_PASSWORD replaces the password, consumes the link and ends all of the account's sessions (FR-21). SET_PASSWORD activates an Invited staff account (FR-75). Password rules per FR-22 (15 to 64 characters, blocklist). Invalid links answer 422 link-expired, link-used, link-superseded or link-invalid. Does not start a session.
+ * RESET_PASSWORD replaces the password, consumes the link and ends all of the account's sessions (FR-21). SET_PASSWORD activates an Invited staff account (FR-75). Password rules per FR-22 (15 to 64 characters, blocklist). Success also ends a sign-in block on the account's address and clears its failed attempts (FR-17). Invalid links answer 422 link-expired, link-used, link-superseded or link-invalid. Does not start a session.
  */
 export const setPasswordWithLinkRequest = <ThrowOnError extends boolean = false>(options: Options<SetPasswordWithLinkData, ThrowOnError>): HttpRequest<SetPasswordWithLinkResponse> => (options?.client ?? client).requestOptions<SetPasswordWithLinkResponse, ThrowOnError>({
     responseStyle: 'data',
@@ -155,7 +155,7 @@ export const listScheduleRequest = <ThrowOnError extends boolean = false>(option
 /**
  * One class's public details, incl. the cancel-by time a booking made now would get
  *
- * Visible while the class exists (including after it started, for links from My bookings); unknown or deleted ids answer 404 not-found (AC-10.3).
+ * Visible while the class exists (including after it started, for links from My bookings); unknown, deleted or malformed ids answer 404 not-found (AC-10.3).
  */
 export const getClassDetailsRequest = <ThrowOnError extends boolean = false>(options: Options<GetClassDetailsData, ThrowOnError>): HttpRequest<GetClassDetailsResponse> => (options?.client ?? client).requestOptions<GetClassDetailsResponse, ThrowOnError>({
     responseStyle: 'data',
@@ -503,7 +503,7 @@ export const getStaffAccountRequest = <ThrowOnError extends boolean = false>(opt
 /**
  * Change a staff member's role (applies from their next request; If-Match)
  *
- * A change that would leave no Active admin answers 422 last-admin (FR-80, RULE-20).
+ * A change that would leave no Active admin answers 422 last-admin (FR-80, RULE-20). A new role for an Invited or Deactivated account answers 422 role-change-not-allowed.
  */
 export const changeStaffRoleRequest = <ThrowOnError extends boolean = false>(options: Options<ChangeStaffRoleData, ThrowOnError>): HttpRequest<ChangeStaffRoleResponse> => (options?.client ?? client).requestOptions<ChangeStaffRoleResponse, ThrowOnError>({
     responseStyle: 'data',
@@ -535,7 +535,7 @@ export const getCsrfTokenResource = <ThrowOnError extends boolean = false>(optio
 /**
  * Sign in with email and password
  *
- * Starts a session for an Active or Unconfirmed customer or an Active staff member (FR-15). Any other case answers invalid-credentials with the same timing (FR-16). Five consecutive failures for one address within 15 minutes block that address for 15 minutes, known or unknown, even with the right password (FR-17, ADR-007). Rotates the session id and the CSRF token.
+ * Starts a session for an Active or Unconfirmed customer or an Active staff member (FR-15). Any other case answers invalid-credentials with the same timing (FR-16). Five consecutive failures for one address within 15 minutes block that address for 15 minutes, known or unknown, even with the right password (FR-17, ADR-007). A password set through an emailed link ends the block. Rotates the session id and the CSRF token.
  */
 export const loginResource = <ThrowOnError extends boolean = false>(options: () => Options<LoginData, ThrowOnError> | undefined) => httpResource<LoginResponse>(() => {
     const opts = options ? options() : undefined;
@@ -611,7 +611,7 @@ export const requestPasswordResetResource = <ThrowOnError extends boolean = fals
 /**
  * Set a password through a reset link or a staff set-password link
  *
- * RESET_PASSWORD replaces the password, consumes the link and ends all of the account's sessions (FR-21). SET_PASSWORD activates an Invited staff account (FR-75). Password rules per FR-22 (15 to 64 characters, blocklist). Invalid links answer 422 link-expired, link-used, link-superseded or link-invalid. Does not start a session.
+ * RESET_PASSWORD replaces the password, consumes the link and ends all of the account's sessions (FR-21). SET_PASSWORD activates an Invited staff account (FR-75). Password rules per FR-22 (15 to 64 characters, blocklist). Success also ends a sign-in block on the account's address and clears its failed attempts (FR-17). Invalid links answer 422 link-expired, link-used, link-superseded or link-invalid. Does not start a session.
  */
 export const setPasswordWithLinkResource = <ThrowOnError extends boolean = false>(options: () => Options<SetPasswordWithLinkData, ThrowOnError> | undefined) => httpResource<SetPasswordWithLinkResponse>(() => {
     const opts = options ? options() : undefined;
@@ -647,7 +647,7 @@ export const listScheduleResource = <ThrowOnError extends boolean = false>(optio
 /**
  * One class's public details, incl. the cancel-by time a booking made now would get
  *
- * Visible while the class exists (including after it started, for links from My bookings); unknown or deleted ids answer 404 not-found (AC-10.3).
+ * Visible while the class exists (including after it started, for links from My bookings); unknown, deleted or malformed ids answer 404 not-found (AC-10.3).
  */
 export const getClassDetailsResource = <ThrowOnError extends boolean = false>(options: () => Options<GetClassDetailsData, ThrowOnError> | undefined) => httpResource<GetClassDetailsResponse>(() => {
     const opts = options ? options() : undefined;
@@ -933,7 +933,7 @@ export const getStaffAccountResource = <ThrowOnError extends boolean = false>(op
 /**
  * Change a staff member's role (applies from their next request; If-Match)
  *
- * A change that would leave no Active admin answers 422 last-admin (FR-80, RULE-20).
+ * A change that would leave no Active admin answers 422 last-admin (FR-80, RULE-20). A new role for an Invited or Deactivated account answers 422 role-change-not-allowed.
  */
 export const changeStaffRoleResource = <ThrowOnError extends boolean = false>(options: () => Options<ChangeStaffRoleData, ThrowOnError> | undefined) => httpResource<ChangeStaffRoleResponse>(() => {
     const opts = options ? options() : undefined;

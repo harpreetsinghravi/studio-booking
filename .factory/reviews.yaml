@@ -457,10 +457,12 @@ slices:
         severity: minor
         summary: "Q3-N05 Long heading words overflow; carried to 0b"
         where: "set-password headings, 320 px at 200% text"
-        status: open
-        fixer: null
-        verified_by: null
+        status: closed
+        fixer: a0d1aee0545d71e77
+        verified_by: a3f27bcd5973cffb1
         at: "2026-12-22T17:30:15Z"
+        fixed_at: "2026-12-23T04:11:42Z"
+        verified_at: "2026-12-23T04:11:42Z"
     reviewed_by:
       - gates
       - code
@@ -688,7 +690,7 @@ slices:
     author: "ac77df4b568da1535,ae64c69410ba3dd92"
     round: 1
     started: "2026-12-22T23:42:27Z"
-    closed: null
+    closed: "2026-12-23T04:28:10Z"
     skipped_kinds: []
     findings:
       - id: F-1
@@ -745,12 +747,12 @@ slices:
         severity: minor
         summary: D1a-5 to D1a-11 Schedule and class page polish
         where: .factory/reports/review-1a-design.md
-        status: fixed
+        status: closed
         fixer: a9d4e465f87b9da8e
-        verified_by: aa840e3e351f613d2
+        verified_by: orchestrator-visual-check
         at: "2026-12-23T02:44:56Z"
         fixed_at: "2026-12-23T03:56:29Z"
-        verified_at: "2026-12-23T03:26:51Z"
+        verified_at: "2026-12-23T04:27:52Z"
       - id: F-6
         round: 1
         reviewer: design
@@ -889,11 +891,12 @@ slices:
         severity: minor
         summary: "D2a-1 to D2a-5 Action bar at the end of the form, row height, loading card, unconfirmed message link, line break"
         where: .factory/reports/review-1a-design.md
-        status: fixed
+        status: closed
         fixer: a9d4e465f87b9da8e
-        verified_by: null
+        verified_by: orchestrator-visual-check
         at: "2026-12-23T03:26:51Z"
         fixed_at: "2026-12-23T03:56:29Z"
+        verified_at: "2026-12-23T04:27:52Z"
       - id: F-18
         round: 1
         reviewer: code
@@ -924,30 +927,130 @@ slices:
         severity: minor
         summary: R3-1 A later Back jumps to a class opened before
         where: "schedule-page.ts:47"
-        status: fixed
+        status: closed
         fixer: a9d4e465f87b9da8e
-        verified_by: null
+        verified_by: a795dd3e4d584e8a7
         at: "2026-12-23T04:03:06Z"
         fixed_at: "2026-12-23T04:07:30Z"
+        verified_at: "2026-12-23T04:09:15Z"
       - id: F-21
         round: 1
         reviewer: code
         severity: minor
         summary: R3-2 Work on the schedule continues after the page is left and speaks on the next page
         where: "schedule-page.ts:82"
-        status: fixed
+        status: closed
         fixer: a9d4e465f87b9da8e
-        verified_by: null
+        verified_by: a795dd3e4d584e8a7
         at: "2026-12-23T04:03:06Z"
         fixed_at: "2026-12-23T04:07:30Z"
+        verified_at: "2026-12-23T04:09:15Z"
       - id: F-22
         round: 1
         reviewer: code
         severity: minor
         summary: R3-3 No test for a create that answers after the session ended
         where: "class-editor-store.ts:82"
-        status: fixed
+        status: closed
         fixer: a9d4e465f87b9da8e
-        verified_by: null
+        verified_by: a795dd3e4d584e8a7
         at: "2026-12-23T04:03:06Z"
         fixed_at: "2026-12-23T04:07:30Z"
+        verified_at: "2026-12-23T04:09:15Z"
+    reviewed_by:
+      - gates
+      - code
+      - security
+      - design
+      - a11y
+  - slice: 1a-fix
+    author: "a3db949447ea2cf47,aa11d409c6fb5d5d9"
+    round: 1
+    started: "2026-12-23T16:11:38Z"
+    closed: "2026-12-23T16:58:27Z"
+    skipped_kinds: []
+    findings:
+      - id: F-1
+        round: 1
+        reviewer: security
+        severity: minor
+        summary: "R-1 An address of about 8 kB overflows the regex stack: 500 instead of 400"
+        where: "NewEmail.java:22"
+        status: closed
+        fixer: orchestrator
+        verified_by: a84131ce9fc7b4f26
+        at: "2026-12-23T16:14:44Z"
+        fixed_at: "2026-12-23T16:17:50Z"
+        verified_at: "2026-12-23T16:18:47Z"
+      - id: F-2
+        round: 1
+        reviewer: code
+        severity: minor
+        summary: R-2 Sign-in read-back tests claim a lost answer but only use 503
+        where: "auth-store.spec.ts:80"
+        status: closed
+        fixer: orchestrator
+        verified_by: a84131ce9fc7b4f26
+        at: "2026-12-23T16:14:44Z"
+        fixed_at: "2026-12-23T16:17:50Z"
+        verified_at: "2026-12-23T16:18:47Z"
+      - id: F-3
+        round: 1
+        reviewer: code
+        severity: minor
+        summary: "E-01 Chromium turns an accented domain into xn-- form, so the invite dialog accepts it"
+        where: invite-staff-dialog.ts
+        status: open
+        fixer: null
+        verified_by: null
+        at: "2026-12-23T16:31:34Z"
+      - id: F-4
+        round: 1
+        reviewer: a11y
+        severity: minor
+        summary: A-01 A sign-in refusal that arrives after leaving the page retitles the next page
+        where: sign-in-page.ts
+        status: closed
+        fixer: orchestrator
+        verified_by: afb7d79414935deb9
+        at: "2026-12-23T16:31:34Z"
+        fixed_at: "2026-12-23T16:32:12Z"
+        verified_at: "2026-12-23T16:35:54Z"
+      - id: F-5
+        round: 1
+        reviewer: code
+        severity: minor
+        summary: E-02 A slow successful sign-in pulls a person who has left the page to /office
+        where: sign-in-page.ts
+        status: closed
+        fixer: orchestrator
+        verified_by: afb7d79414935deb9
+        at: "2026-12-23T16:31:34Z"
+        fixed_at: "2026-12-23T16:32:13Z"
+        verified_at: "2026-12-23T16:35:54Z"
+      - id: F-6
+        round: 1
+        reviewer: code
+        severity: minor
+        summary: E-03 Leading spaces in an email field move the caret to the start
+        where: email fields
+        status: open
+        fixer: null
+        verified_by: null
+        at: "2026-12-23T16:31:34Z"
+      - id: F-7
+        round: 1
+        reviewer: design
+        severity: minor
+        summary: "D1af-1 On an empty schedule the times note sits detached, about 350 px below the message"
+        where: "schedule-empty-*-mocked.png"
+        status: open
+        fixer: null
+        verified_by: null
+        at: "2026-12-23T16:32:40Z"
+    reviewed_by:
+      - gates
+      - code
+      - security
+      - design
+      - a11y

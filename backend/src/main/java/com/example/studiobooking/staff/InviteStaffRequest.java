@@ -2,9 +2,9 @@ package com.example.studiobooking.staff;
 
 import com.example.studiobooking.accounts.dto.StaffRole;
 import com.example.studiobooking.common.validation.MaxCharacters;
+import com.example.studiobooking.common.validation.NewEmail;
 import com.example.studiobooking.common.validation.VisibleText;
 import io.swagger.v3.oas.annotations.media.Schema;
-import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
@@ -29,7 +29,8 @@ record InviteStaffRequest(
 
         @NotBlank(message = "Enter an email address like name@example.com")
         @Size(max = 254, message = "Email address must be 254 characters or fewer")
-        @Email(message = "Enter an email address like name@example.com")
+        @NewEmail
+        @Schema(format = "email", maxLength = 254, pattern = NewEmail.PATTERN)
         String email,
 
         @NotNull(message = "Choose a role") StaffRole role) {

@@ -92,7 +92,8 @@ export function parseStories(text) {
   for (const line of text.split('\n')) {
     const story = line.match(/\b(US-\d+)\s*\[(Must|Should|Could|Won't)\]/i);
     if (story) priorities.set(story[1], story[2]);
-    const ac = line.match(/\b(AC-(\d+)\.\d+)\b\s*(.*)/);
+    // Only at the start of a line (after list, table or emphasis marks): a mention inside a sentence is not a criterion (PD-25).
+    const ac = line.match(/^[\s|>*`#-]*(AC-(\d+)\.\d+)\b\s*(.*)/);
     if (ac && !criteria.has(ac[1]))
       criteria.set(ac[1], { story: `US-${ac[2]}`, text: ac[3].replace(/[|*`]/g, '').trim().slice(0, 90) });
   }

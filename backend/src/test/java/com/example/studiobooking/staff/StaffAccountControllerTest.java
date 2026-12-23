@@ -28,6 +28,8 @@ import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
@@ -161,6 +163,72 @@ class StaffAccountControllerTest {
                         .value("Enter an email address like name@example.com"))
                 .andExpect(jsonPath("$.errors[?(@.field=='email')].code").value("email"));
         verifyNoInteractions(staff);
+    }
+
+    @ParameterizedTest
+    @ValueSource(
+            strings = {
+                "x@b",
+                "x@localhost",
+                "x@example.",
+                "x@.com",
+                "x@example.c",
+                "x@[192.0.2.1]",
+                "x..y@example.com",
+                "ana@bücher.example",
+                "aña@example.com"
+            })
+    @DisplayName("CR-1 an address to store needs a dotted domain and ASCII characters only: one 'email' error")
+    void should_refuseAnAddressThatCannotBeStored(String email) throws Exception {
+        mvc.perform(post(BASE)
+                        .with(TestPrincipals.admin())
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(invitation(email)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors.length()").value(1))
+                .andExpect(jsonPath("$.errors[0].field").value("email"))
+                .andExpect(jsonPath("$.errors[0].code").value("email"))
+                .andExpect(jsonPath("$.errors[0].message").value("Enter an email address like name@example.com"));
+        verifyNoInteractions(staff);
+    }
+
+    @Test
+    @DisplayName("CR-1 a very long dotted address is refused like any other, not with a server error")
+    void should_refuseAVeryLongAddress() throws Exception {
+        mvc.perform(post(BASE)
+                        .with(TestPrincipals.admin())
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(invitation("a@" + "a.".repeat(20_000) + "com")))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors[?(@.code=='email')].field").value("email"));
+        verifyNoInteractions(staff);
+    }
+
+    @ParameterizedTest
+    @ValueSource(
+            strings = {
+                "x@example.com",
+                "x@mail.example.co.uk",
+                "ana+1@example.com",
+                "ana@xn--bcher-kva.example",
+                "o'brien@example.com"
+            })
+    @DisplayName("CR-1 ordinary, plus-tagged and ASCII-form international addresses are accepted")
+    void should_acceptAStorableAddress(String email) throws Exception {
+        when(staff.invite(any())).thenReturn(mira());
+
+        mvc.perform(post(BASE)
+                        .with(TestPrincipals.admin())
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(invitation(email)))
+                .andExpect(status().isCreated());
+    }
+
+    private static String invitation(String email) {
+        return "{\"name\":\"Mira\",\"email\":\"" + email + "\",\"role\":\"TEACHER\"}";
     }
 
     @Test

@@ -13,7 +13,8 @@ interface ClassRepository extends JpaRepository<StudioClass, UUID> {
     /** Scheduled and Cancelled classes that start later than now (RULE-15), served by ix_classes_start_at. */
     @Query(value = """
             select new com.example.studiobooking.classes.ScheduleRow(c.id, c.title, c.startAt, c.durationMinutes,
-                    c.teacherId, c.capacity, c.confirmedCount, c.status, c.waitlistClosedAt)
+                    c.teacherId, c.capacity, c.confirmedCount, c.status, c.waitlistClosedAt,
+                    c.priceUsd)
             from StudioClass c
             where c.startAt > :now
             order by c.startAt, c.id""", countQuery = "select count(c) from StudioClass c where c.startAt > :now")

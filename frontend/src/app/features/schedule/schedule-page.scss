@@ -46,6 +46,12 @@
   }
 }
 
+// G5: what follows the schedule starts below the first screen while it loads, and stays there when the answer is short
+// (no classes, or a failed load): nothing that was on screen moves.
+.results {
+  min-height: 60svh;
+}
+
 .week {
   display: flex;
   align-items: baseline;
@@ -221,8 +227,9 @@
   height: 3rem;
   max-width: 24rem;
 }
+// Indicator, seats text and price: what most rows have.
 .seats-bar {
-  height: 3.75rem;
+  height: 4.875rem;
 }
 .action-bar {
   height: var(--hit);
@@ -265,7 +272,7 @@
   }
   // The row's height with a one-line title (G5).
   .title-bar {
-    height: 4.1875rem;
+    height: 5.0625rem;
   }
   .seats,
   .seats-bar {
@@ -281,13 +288,6 @@
   }
 }
 
-// The narrowest handsets wrap more in the row, and less of that in the title's own line.
-@media (max-width: 360px) {
-  .title-bar {
-    height: 3.4375rem;
-  }
-}
-
 // Text so large that the date column no longer holds it: one column.
 @media (max-width: 20em) {
   .row {
@@ -296,5 +296,8 @@
   .seats,
   .seats-bar {
     grid-column: 1;
+  }
+  .date-bar {
+    height: 3.25rem;
   }
 }

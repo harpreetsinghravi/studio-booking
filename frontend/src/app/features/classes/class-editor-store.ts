@@ -11,7 +11,7 @@ const READ_BACK_PAGES = 20;
 
 /**
  * After a lost answer a class with what was sent is on the schedule. It may be the one just sent, or an older one that
- * looks the same (the schedule shows neither price nor description), so it is pointed at, not claimed.
+ * looks the same (the schedule does not show the description), so it is pointed at, not claimed.
  */
 export class SimilarClass extends Error {
   constructor(readonly id: string) {

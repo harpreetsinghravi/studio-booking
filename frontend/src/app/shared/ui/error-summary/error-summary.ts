@@ -1,4 +1,5 @@
 import { Component, ElementRef, inject, input } from '@angular/core';
+import { RouterLink } from '@angular/router';
 
 import type { ErrorSummaryItem } from '../../util/field-errors';
 
@@ -10,6 +11,7 @@ export type { ErrorSummaryItem };
  */
 @Component({
   selector: 'app-error-summary',
+  imports: [RouterLink],
   host: { class: 'error-summary', tabindex: '-1', role: 'alert', 'aria-labelledby': 'error-summary-title' },
   template: `
     <h2 id="error-summary-title" class="title">There is a problem</h2>
@@ -22,7 +24,11 @@ export type { ErrorSummaryItem };
             {{ item.message }}
           }
           @if (item.link; as link) {
-            <a class="inline" [href]="link.href" target="_blank" rel="noopener">{{ link.text }}</a>{{ link.after }}
+            @if (link.route) {
+              <a class="inline" [routerLink]="link.route">{{ link.text }}</a>{{ link.after }}
+            } @else {
+              <a class="inline" [href]="link.href" target="_blank" rel="noopener">{{ link.text }}</a>{{ link.after }}
+            }
           }
         </li>
       }

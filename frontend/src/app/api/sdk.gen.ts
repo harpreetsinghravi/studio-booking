@@ -26,7 +26,7 @@ export const getCsrfToken = <ThrowOnError extends boolean = false>(options?: Opt
 /**
  * Sign in with email and password
  *
- * Starts a session for an Active or Unconfirmed customer or an Active staff member (FR-15). Any other case answers invalid-credentials with the same timing (FR-16). Five consecutive failures for one address within 15 minutes block that address for 15 minutes, known or unknown, even with the right password (FR-17, ADR-007). Rotates the session id and the CSRF token.
+ * Starts a session for an Active or Unconfirmed customer or an Active staff member (FR-15). Any other case answers invalid-credentials with the same timing (FR-16). Five consecutive failures for one address within 15 minutes block that address for 15 minutes, known or unknown, even with the right password (FR-17, ADR-007). A password set through an emailed link ends the block. Rotates the session id and the CSRF token.
  */
 export const login = <ThrowOnError extends boolean = false>(options: Options<LoginData, ThrowOnError>): RequestResult<LoginResponses, LoginErrors, ThrowOnError> => (options.client ?? client).post<LoginResponses, LoginErrors, ThrowOnError>({
     url: '/auth/login',
@@ -141,7 +141,7 @@ export const requestPasswordReset = <ThrowOnError extends boolean = false>(optio
 /**
  * Set a password through a reset link or a staff set-password link
  *
- * RESET_PASSWORD replaces the password, consumes the link and ends all of the account's sessions (FR-21). SET_PASSWORD activates an Invited staff account (FR-75). Password rules per FR-22 (15 to 64 characters, blocklist). Invalid links answer 422 link-expired, link-used, link-superseded or link-invalid. Does not start a session.
+ * RESET_PASSWORD replaces the password, consumes the link and ends all of the account's sessions (FR-21). SET_PASSWORD activates an Invited staff account (FR-75). Password rules per FR-22 (15 to 64 characters, blocklist). Success also ends a sign-in block on the account's address and clears its failed attempts (FR-17). Invalid links answer 422 link-expired, link-used, link-superseded or link-invalid. Does not start a session.
  */
 export const setPasswordWithLink = <ThrowOnError extends boolean = false>(options: Options<SetPasswordWithLinkData, ThrowOnError>): RequestResult<SetPasswordWithLinkResponses, SetPasswordWithLinkErrors, ThrowOnError> => (options.client ?? client).post<SetPasswordWithLinkResponses, SetPasswordWithLinkErrors, ThrowOnError>({
     url: '/auth/password-sets',
@@ -184,7 +184,7 @@ export const listSchedule = <ThrowOnError extends boolean = false>(options?: Opt
 /**
  * One class's public details, incl. the cancel-by time a booking made now would get
  *
- * Visible while the class exists (including after it started, for links from My bookings); unknown or deleted ids answer 404 not-found (AC-10.3).
+ * Visible while the class exists (including after it started, for links from My bookings); unknown, deleted or malformed ids answer 404 not-found (AC-10.3).
  */
 export const getClassDetails = <ThrowOnError extends boolean = false>(options: Options<GetClassDetailsData, ThrowOnError>): RequestResult<GetClassDetailsResponses, GetClassDetailsErrors, ThrowOnError> => (options.client ?? client).get<GetClassDetailsResponses, GetClassDetailsErrors, ThrowOnError>({ url: '/classes/{classId}', ...options });
 
@@ -661,7 +661,7 @@ export const getStaffAccount = <ThrowOnError extends boolean = false>(options: O
 /**
  * Change a staff member's role (applies from their next request; If-Match)
  *
- * A change that would leave no Active admin answers 422 last-admin (FR-80, RULE-20).
+ * A change that would leave no Active admin answers 422 last-admin (FR-80, RULE-20). A new role for an Invited or Deactivated account answers 422 role-change-not-allowed.
  */
 export const changeStaffRole = <ThrowOnError extends boolean = false>(options: Options<ChangeStaffRoleData, ThrowOnError>): RequestResult<ChangeStaffRoleResponses, ChangeStaffRoleErrors, ThrowOnError> => (options.client ?? client).put<ChangeStaffRoleResponses, ChangeStaffRoleErrors, ThrowOnError>({
     security: [{

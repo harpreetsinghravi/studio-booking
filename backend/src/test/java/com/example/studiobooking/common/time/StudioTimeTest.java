@@ -28,7 +28,7 @@ class StudioTimeTest {
     @DisplayName("AC-08.7 a time skipped when clocks go forward is refused with the reason")
     void should_refuseASkippedTime(String local) {
         assertThat(studio.resolveClassStart(LocalDateTime.parse(local)))
-                .isEqualTo(new ClassStart.Skipped("This time doesn't exist on Sun 14 Mar 2027 because clocks go"
+                .isEqualTo(new ClassStart.Skipped("This time doesn’t exist on Sun 14 Mar 2027 because clocks go"
                         + " forward at 2:00 AM. Choose another time."));
     }
 

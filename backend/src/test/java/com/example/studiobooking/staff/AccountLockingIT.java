@@ -170,11 +170,127 @@ class AccountLockingIT {
 
         var request = pool.submit(() -> change(olu, action, id));
 
-        // 500 until the contract lists 503 for these operations (open-issues OI-C13).
-        assertThat(request.get(8, TimeUnit.SECONDS).status()).isEqualTo(500);
+        assertBusy(request.get(8, TimeUnit.SECONDS));
         release.countDown();
         holder.get();
         assertThat(roleAndStatus(id)).isEqualTo("TEACHER:ACTIVE");
+    }
+
+    /** ADR-001 §3, contract response Busy. */
+    private static void assertBusy(ApiSession.Answer answer) {
+        assertThat(answer.status()).isEqualTo(503);
+        assertThat(answer.json().get("type").asString()).endsWith("/busy");
+        assertThat(answer.json().get("correlationId").asString()).isNotEmpty();
+        assertThat(answer.headers().getFirst("Retry-After")).isEqualTo("2");
+        assertThat(answer.body()).doesNotContain("Exception").doesNotContain("@");
+    }
+
+    @Test
+    @DisplayName("NFR-01 an invitation gives up on the caller's held row: 503 busy and nobody is invited")
+    void should_answerBusyToAnInvitation() throws Exception {
+        var adminEmail = TestAccounts.uniqueEmail("olu");
+        var adminId = accounts.active(adminEmail, "Olu Adeyemi", Role.ADMIN);
+        var olu = signedIn(adminEmail);
+        var invited = TestAccounts.uniqueEmail("jo");
+        var holder = holding(() -> lockRow(adminId), () -> {});
+
+        var request = pool.submit(() -> olu.post(BASE, Map.of("name", "Jo Park", "email", invited, "role", "ADMIN")));
+
+        assertBusy(request.get(8, TimeUnit.SECONDS));
+        release.countDown();
+        holder.get();
+        assertThat(accounts.countByEmail(invited)).isZero();
+        assertThat(outbox.rowsTo(invited)).isEmpty();
+    }
+
+    @Test
+    @DisplayName("NFR-01 creating a class gives up on the teacher's held row: 503 busy and no class")
+    void should_answerBusyToANewClass() throws Exception {
+        var email = TestAccounts.uniqueEmail("mira");
+        var id = accounts.active(email, "Mira Chen", Role.TEACHER);
+        var mira = signedIn(email);
+        var body = Map.of(
+                "title",
+                "Wheel throwing basics",
+                "description",
+                "Center, open and pull your first cylinder.",
+                "startLocal",
+                "2099-01-13T18:30",
+                "durationMinutes",
+                120,
+                "teacherId",
+                id.toString(),
+                "capacity",
+                8);
+        var holder = holding(() -> lockRow(id), () -> {});
+
+        var request = pool.submit(() -> mira.post("/api/v1/staff/classes", body));
+
+        assertBusy(request.get(8, TimeUnit.SECONDS));
+        release.countDown();
+        holder.get();
+        assertThat(jdbc.sql("select count(*) from classes where teacher_id = :id")
+                        .param("id", id)
+                        .query(Long.class)
+                        .single())
+                .isZero();
+    }
+
+    @Test
+    @DisplayName("FR-75 set password gives up on a held row: 503 busy, and the link still works afterwards")
+    void should_answerBusyToSetPassword() throws Exception {
+        var email = TestAccounts.uniqueEmail("owner");
+        store.inviteFirstAdmin("Studio owner", email);
+        var id = jdbcId(email);
+        var body = Map.of("token", outbox.latestToken(email), "newPassword", "kiln-glaze-22xq");
+        var visitor = new ApiSession(client).fetchCsrf();
+        var holder = holding(() -> lockRow(id), () -> {});
+
+        var request = pool.submit(() -> visitor.post("/api/v1/auth/password-sets", body));
+
+        assertBusy(request.get(8, TimeUnit.SECONDS));
+        release.countDown();
+        holder.get();
+        assertThat(visitor.post("/api/v1/auth/password-sets", body).status()).isEqualTo(204);
+    }
+
+    /**
+     * Only a sign-in with the right password writes to the row, so only it can meet the lock. A wrong password gets
+     * the same 401 whether the address exists or not: 503 tells nobody which addresses are registered (FR-16).
+     */
+    @Test
+    @DisplayName("FR-16 FR-17 a sign-in that ends in 503 counts as no failure and reveals no address")
+    void should_answerBusyToSignInWithoutCountingIt() throws Exception {
+        var email = TestAccounts.uniqueEmail("mira");
+        var id = accounts.active(email, "Mira Chen", Role.TEACHER);
+        var visitor = new ApiSession(client).fetchCsrf();
+        for (int i = 0; i < 3; i++) {
+            assertThat(visitor.login(email, "wrong password, long enough").status())
+                    .isEqualTo(401);
+        }
+        var holder = holding(() -> lockRow(id), () -> {});
+
+        var known = visitor.login(email, "wrong password, long enough");
+        var unknown = visitor.login(TestAccounts.uniqueEmail("nobody"), "wrong password, long enough");
+
+        assertThat(known.status()).isEqualTo(401);
+        assertThat(unknown.status()).isEqualTo(401);
+        assertThat(known.json().get("detail")).isEqualTo(unknown.json().get("detail"));
+        assertThat(known.json().get("type")).isEqualTo(unknown.json().get("type"));
+        var right = pool.submit(() -> visitor.login(email, TestAccounts.PASSWORD));
+        assertBusy(right.get(8, TimeUnit.SECONDS));
+        assertThat(visitor.cookie("SESSION")).isNull();
+        release.countDown();
+        holder.get();
+        // Four failures so far: had the 503 counted as the fifth, this would answer 423.
+        assertThat(visitor.login(email, TestAccounts.PASSWORD).status()).isEqualTo(200);
+    }
+
+    private UUID jdbcId(String email) {
+        return tx.execute(status -> jdbc.sql("select id from accounts where email = :email")
+                .param("email", email)
+                .query(UUID.class)
+                .single());
     }
 
     private static ApiSession.Answer change(ApiSession session, String action, UUID target) {

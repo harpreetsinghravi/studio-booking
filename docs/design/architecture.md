@@ -11,7 +11,7 @@ Method: architecture-expertise (C4, modular monolith, STRIDE, NFR strategy). Sel
 
 **The design in five lines:**
 1. One Spring Boot modular monolith (8 business modules plus `common`/`config`) behind the pack's nginx, which serves the Angular SPA and proxies `/api`. One PostgreSQL database.
-2. Session cookie + SPA CSRF from the pack. Every request re-reads the account (roles, epoch, 12 h limit). `/me` endpoints are scoped to the session, so another customer's record is simply not found.
+2. Session cookie + double-submit CSRF cookie (§4.1). Every request re-reads the account (roles, epoch, 12 h limit). `/me` endpoints are scoped to the session, so another customer's record is simply not found.
 3. Seats and waitlists change only under a per-class row lock, with time read after the lock is granted. Triggers and CHECK constraints make overbooking and the other NFR-04 invariants impossible at the database level (ADR-001).
 4. Business times live in one `StudioTime` component (America/New_York; elapsed hours, calendar days and months; DST-safe class starts) (ADR-003).
 5. Emails go through a transactional outbox to SMTP (Mailpit in the pilot). Jobs run in-process with catch-up (ADR-002, ADR-005).
@@ -72,7 +72,7 @@ flowchart TB
 | `common` (OPEN, shared kernel) | Errors (RFC 9457), paging, ETags, `BaseEntity` + auditing, `StudioTime`, `TransactionRetry`, `JobRunRecorder`, `SearchIndexingHeaderFilter`, principal type | `job_runs` | Technical only, no business rules | — | NFR-06, NFR-29 |
 | `config` | SecurityConfig, scheduling switch, `Clock`, mail and datasource settings | — | — | anything | FR-81, NFR-11 |
 | `studio` | Studio identity and contact from configuration | — | `StudioInfo`; `GET /studio` | common | FR-38, FR-93, FR-94 (data) |
-| `accounts` | Identity: customer sign-up, email confirmation, link tokens, password policy, password reset and set, profile, email change, customer search | `accounts`, `account_tokens` | `AccountCredentials` (for `auth`), `CustomerDirectory` (active check, contacts, search), `StaffAccountStore` (staff primitives with locking), `AccountActivity`, `AccountErasure`; DTOs | common, notifications | FR-09..14, FR-20..24, FR-71, FR-75, FR-96 (sign-in, confirmation) |
+| `accounts` | Identity: customer sign-up, email confirmation, link tokens, password policy, password reset and set, profile, email change, customer search | `accounts`, `account_tokens` | `AccountCredentials` (for `auth`), `CustomerDirectory` (active check, contacts, search), `StaffAccountStore` (staff primitives with locking), `AccountActivity`, `AccountErasure`, the event `PasswordSetByLink` (heard by `auth`, FR-17); DTOs | common, notifications | FR-09..14, FR-20..24, FR-71, FR-75, FR-96 (sign-in, confirmation) |
 | `auth` (pack) | Sign-in, sign-out, current user, CSRF, `AbuseLimiter`, `AccountSessionFilter`, password change | — | — (web only) | accounts, common | FR-15..18, FR-25, FR-79 (effect), NFR-11, NFR-12 |
 | `staff` (pack `user-admin`, adapted) | Staff accounts: list, invite, role, deactivate; first-admin invitation at start-up | — (uses `StaffAccountStore`) | — (web and start-up only) | accounts, classes, notifications, common | FR-73, FR-74, FR-76..81 |
 | `classes` | Class lifecycle and schedule reading: create, edit, delete, cancel, capacity; public schedule and details; staff class list; teacher picker | `classes` | `ClassCatalogue` (read models), `ClassLocks` (`lockForSeatChange(id)` → `ClassSeatSnapshot`), `TeachingSchedule`; **port** `ClassSeatHooks` (implemented by `booking`) | accounts, common | FR-01..06, FR-54..66, FR-95 |
@@ -101,7 +101,7 @@ flowchart LR
 **Boundary rules, enforced by the pack's tooling (NFR-22):**
 - `ApplicationModules.of(Application.class).verify()` (G2/G3): no cycles, and no access to another module's internal types. The graph above is a DAG.
 - ArchUnit layer rules: controller → service → repository → entity; entities and repositories never leave their module; no `@Transactional` on controllers.
-- One extra ArchUnit rule for this app: only the `booking` module may call `ClassLocks.lockForSeatChange` or implement `ClassSeatHooks`, so seat-changing code can't appear elsewhere.
+- One extra ArchUnit rule for this app: only the `booking` and `classes` modules may use `ClassLocks` and `ClassSeatHooks`, so seat-changing code can't appear elsewhere. `classes` needs them because its own commands (edit, capacity, cancel) take the class lock (§5) and it holds the port's no-op.
 - **The port breaks the classes ↔ booking cycle.** Cancelling a class (FR-63) and raising capacity (FR-61) are `classes` commands that must change bookings *in the same transaction*. `classes` defines the `ClassSeatHooks` interface (`beforeClassCancelled(snapshot, now, actor)`, `afterCapacityIncreased(snapshot, now, actor)`); `booking` implements it. A synchronous interface call is used deliberately, not an event, so the work can never be moved after commit by accident. Before slice 2 (no bookings yet), a no-op implementation in `classes` is active through `@ConditionalOnMissingBean`.
 - **Cross-module foreign keys** are listed in `data-model.md`. The database triggers that keep `classes` counters in step with `bookings` and `waitlist_entries` are the one documented exception to "a module writes only its own tables" (ADR-001).
 - **Pack module adaptation:** the template's `users` package splits into `accounts` (entity, repository, password policy, provider support) and `staff` (the user-admin controller, service, DTOs and tests). Its `/users` contract paths are replaced by `/admin/staff-accounts`, and its SecurityConfig matcher becomes `/api/v1/admin/**` → `ADMIN` (ADR-004).
@@ -128,9 +128,9 @@ Rules:
 ## 4. Authentication and authorisation
 ### 4.1 Mechanism (pack standard, spring-expertise security.md; ADR-004, ADR-007)
 - **Session cookie** `SESSION`: HttpOnly, SameSite=Lax, Secure whenever HTTPS (`SESSION_COOKIE_SECURE`). The id is rotated at sign-in. 60 min idle (`server.servlet.session.timeout: 60m`, changed from the template's 30 m). 12 h absolute, enforced by `AccountSessionFilter` (NFR-11).
-- **CSRF:** Spring Security 7 `csrf.spa()` with the pack's repository bean. The SPA reads `XSRF-TOKEN` and sends `X-XSRF-TOKEN` on every state-changing request. The token is rotated at sign-in and sign-out. Login, sign-up and the link endpoints are CSRF-protected too (login-CSRF).
+- **CSRF:** a double-submit cookie with the pack's repository bean. Only `GET /auth/csrf` issues the `XSRF-TOKEN` cookie. Spring Security's `csrf.spa()` preset is not used: it loads the token on every request, so any response could issue a cookie, and parallel first requests got different tokens. The SPA reads `XSRF-TOKEN` and sends `X-XSRF-TOKEN` on every state-changing request. Sign-in and sign-out clear the cookie and the SPA fetches a new one. Login, sign-up and the link endpoints are CSRF-protected too (login-CSRF).
 - **Passwords:** delegating encoder (bcrypt). Policy 15–64 characters with no composition rules (raised from the template's 12), checked against the bundled blocklist. ⚠️ The template list must hold ≥ 10,000 entries (NFR-10, ASSUMPTION-23); slice 0 checks its size and source and replaces it if smaller.
-- **Abuse limits:** in-memory, keyed by hashed email or IP (ADR-007). nginx keeps the per-IP login rate as the outer layer.
+- **Abuse limits:** in-memory, keyed by hashed email or IP (ADR-007). A password set through an emailed link ends the address's sign-in block and clears its failures; the per-IP count stays. nginx keeps the per-IP login rate as the outer layer.
 - **`AccountSessionFilter`** re-reads the account on every authenticated request: gone, deactivated, epoch changed or > 12 h → 401 `session-ended`; otherwise it rebuilds the authorities from the current role (FR-79). "End all sessions" means incrementing `session_epoch` (FR-21, FR-25, FR-77; closure deletes the row, FR-84).
 
 ### 4.2 Roles → enforcement points
@@ -277,6 +277,7 @@ Rating = likelihood × impact for this app before mitigation (H/M/L). Every resp
 |---|---|---|
 | No second factor for staff (ASSUMPTION-27) | Owner decision; 2 staff; strong passwords and lockout | Studio owner (re-decide at A4) |
 | Sign-up reveals that an email is registered (ASSUMPTION-19) | Owner decision for clarity | Studio owner |
+| A sign-in lock that ends early shows an attacker who caused it that the address has an account and its password was just set (CR-1) | Needs constant probing in the same 15 minutes; sign-up already reveals registration (ASSUMPTION-19) | Studio owner |
 | In-memory counters and sessions reset on restart | Single instance; attacker can't trigger restarts | Operator |
 | A stolen customer session can download that customer's data | Same as any session theft; no re-auth required by FR-82 | Studio owner (re-decide at A4) |
 | Rare duplicate emails after a crash | At-least-once delivery | Factory |
@@ -295,7 +296,7 @@ Rating = likelihood × impact for this app before mitigation (H/M/L). Every resp
 | NFR-08 ≥ 5 retries over 24 h; failure doesn't undo change | Transactional outbox; 6 retries at 1 m … 15 h; FAILED logged by id (ADR-005) | `EmailOutboxRetryIT` with a failing SMTP stub (G4); AC-28.7 |
 | NFR-09 waitlist closure ≤ 5 min; daily jobs; catch-up ≤ 5 min | 60 s closure poll from boot; daily-run slot check at start-up (ADR-002) | `WaitlistClosureJobIT` (AC-28.9, AC-29.1), `DailyRunCatchUpIT` (G4) |
 | NFR-10 NIST 800-63B-4 passwords | 15–64, no composition, blocklist ≥ 10,000 (slice 0 verifies), bcrypt via delegating encoder | Unit tests + G9 review |
-| NFR-11 secure cookie, CSRF, rotation, 60 min / 12 h | Pack session + `csrf.spa()`; 60 m timeout; `AccountSessionFilter` 12 h | Security ITs (G4), G9 |
+| NFR-11 secure cookie, CSRF, rotation, 60 min / 12 h | Pack session + double-submit CSRF cookie (§4.1); 60 m timeout; `AccountSessionFilter` 12 h | Security ITs (G4), G9 |
 | NFR-12 5/15 min per email, 30/15 min per IP, 5/h link requests | `AbuseLimiter` (ADR-007) + nginx rate | API tests with fixed clock (G4) |
 | NFR-13 server-side role and ownership; negative test per cell | URL + method rules; principal-scoped queries; `x-roles`/`x-ownership` in the contract | Authz-negative ITs generated per operation (G4) |
 | NFR-14 actor + time on every change | Audit columns + business actor columns; system = nil UUID | `AuditTrailIT` (G4) |
@@ -331,7 +332,7 @@ Rating = likelihood × impact for this app before mitigation (H/M/L). Every resp
 | FR-12 | accounts | `POST /auth/email-confirmations` |
 | FR-13 | accounts | `POST /auth/link-checks`; `POST /auth/email-confirmations` (422); `POST /auth/email-confirmations/resend` |
 | FR-14 | accounts | `POST /auth/email-confirmations/resend` |
-| FR-15, FR-16, FR-17 | auth | `POST /auth/login` (200 / 401 / 423) |
+| FR-15, FR-16, FR-17 | auth | `POST /auth/login` (200 / 401 / 423); FR-17 also `POST /auth/password-sets` (ends the lock) |
 | FR-18 | auth | `POST /auth/logout` |
 | FR-19 | UI | Guard + `?return=` on `/sign-in`; uses `POST /auth/login` |
 | FR-20 | accounts | `POST /auth/password-resets` |
@@ -464,7 +465,7 @@ None needs a human decision. The only technology outside the pack is Mailpit, ap
 | D2.1 STRIDE incl. BOLA | §9; I-1 rated high with tests |
 | D2.2 PII per field, retention | `data-model.md` tables + retention table |
 | D2.3 Payments | Not applicable (no payments) |
-| D2.4 Auth matches the pack | Session + SPA CSRF kept; deviations in ADR-004 and ADR-007 |
+| D2.4 Auth matches the pack | Session kept; deviations in §4.1 (CSRF without the `csrf.spa()` preset), ADR-004 and ADR-007 |
 | D3.1 PK, audit, version, constraints | Every table in `data-model.md` |
 | D3.2 FK indexes; each index names its query | `data-model.md` index table |
 | D3.3 Forward-only migrations | Migration plan per slice; the one replacement happens before any merge |

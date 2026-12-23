@@ -63,6 +63,45 @@ test.describe('US-09 the public schedule', () => {
   );
 
   test(
+    'shows the price on a class’s row, and none for a class without one',
+    { tag: ['@US-09', '@a11y'] },
+    async ({ page, baseURL, expectAccessible }) => {
+      const date = calmDate(farDate());
+      const priced = await createClass(baseURL!, { title: uniqueTitle('Coil vessels'), date, priceUsd: '45.50' });
+      const free = await createClass(baseURL!, { title: uniqueTitle('Open studio'), date, priceUsd: null });
+
+      await page.goto('/');
+      await expect(await scheduleRow(page, priced.title)).toContainText('$45.50, paid at the studio');
+      const without = await scheduleRow(page, free.title);
+      await expect(without).toContainText('seats left');
+      await expect(without).not.toContainText('$');
+      await expect(without).not.toContainText('paid at the studio');
+      await expectAccessible();
+    },
+  );
+
+  // Stubbed, and held until the page is measured: nothing that was on screen may move when the answer comes.
+  test('an empty schedule takes the loading rows’ place without moving the page', async ({ page }) => {
+    const height = 844;
+    await page.setViewportSize({ width: 390, height });
+    let answer = (): void => undefined;
+    const held = new Promise<void>((resolve) => (answer = resolve));
+    await page.route(/\/api\/v1\/classes(\?|$)/, async (route) => {
+      await held;
+      await route.fulfill({ json: { content: [], page: { number: 0, size: 20, totalElements: 0, totalPages: 0 } } });
+    });
+    await page.goto('/');
+    const below = page.getByText('Times are New York time.');
+    const top = async () => (await below.boundingBox())!.y;
+    await expect(below).toBeAttached();
+    expect(await top()).toBeGreaterThanOrEqual(height);
+
+    answer();
+    await expect(page.getByRole('heading', { name: 'No classes scheduled yet. Check back soon.' })).toBeVisible();
+    expect(await top()).toBeGreaterThanOrEqual(height);
+  });
+
+  test(
     'with nothing scheduled, says so and gives the studio’s contacts',
     { tag: ['@US-09', '@AC-09.5', '@a11y'] },
     async ({ page, expectAccessible }) => {

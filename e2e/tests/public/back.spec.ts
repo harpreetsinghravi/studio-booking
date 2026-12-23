@@ -15,6 +15,8 @@ const item = (day: number) => ({
   status: 'SCHEDULED',
   availability: 'AVAILABLE',
   waitlistOpen: false,
+  priceUsd: '45.00',
+  promotionCutoff: new Date(Date.UTC(2030, 0, day, 21, 30)).toISOString(),
 });
 
 test('Back from a class returns to the same rows and place', { tag: ['@US-09'] }, async ({ page }) => {
@@ -28,7 +30,7 @@ test('Back from a class returns to the same rows and place', { tag: ['@US-09'] }
       json: {
         ...item(28),
         description: 'A small bowl from a ball of clay.',
-        priceUsd: null,
+        priceUsd: '45.00',
         started: false,
         promotionCutoff: item(28).startAt,
         cancelByIfBookedNow: item(27).startAt,
@@ -48,6 +50,7 @@ test('Back from a class returns to the same rows and place', { tag: ['@US-09'] }
   await expect(page.locator('li.row')).toHaveCount(30);
   await expect(link).toBeFocused();
   await expect(link).toBeInViewport();
+  await expect(page.locator('li.row').filter({ has: link })).toContainText('$45, paid at the studio');
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(scrolled - 50);
 });
 

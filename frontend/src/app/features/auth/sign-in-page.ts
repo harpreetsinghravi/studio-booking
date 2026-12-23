@@ -22,7 +22,7 @@ import { ApiError } from '../../core/http/api-error';
 import { StudioStore } from '../../core/studio/studio-store';
 import { ErrorSummary } from '../../shared/ui/error-summary/error-summary';
 import { Field } from '../../shared/ui/field/field';
-import { FieldErrors } from '../../shared/util/field-errors';
+import { type ErrorSummaryItem, FieldErrors } from '../../shared/util/field-errors';
 import { injectFormSubmit } from '../../shared/util/form-submit';
 import { formatStudioDate } from '../../shared/util/studio-date';
 
@@ -33,6 +33,9 @@ export const SIGN_IN_MESSAGES = {
   stillChecking: 'We’re still checking another sign-in for this address. Try again in a moment.',
   unavailable: 'We couldn’t sign you in right now. Try again in a moment.',
 } as const;
+
+/** How the lock message ends: a password set through an emailed link ends the lock (SCR-04, AC-06.7). */
+const RESET_INSTEAD = { route: '/forgot-password', text: 'reset your password', after: ' to sign in sooner.' } as const;
 
 /** A `Retry-After` up to this long is "a moment". */
 const SHORT_WAIT_SECONDS = 5;
@@ -58,6 +61,7 @@ export class SignInPage {
   readonly #auth = inject(AuthStore);
   readonly #router = inject(Router);
   readonly #injector = inject(Injector);
+  readonly #destroyRef = inject(DestroyRef);
   readonly #studio = inject(StudioStore);
   readonly #submit = injectFormSubmit();
 
@@ -77,52 +81,39 @@ export class SignInPage {
   protected readonly errors = new FieldErrors(this.submitAttempted);
   protected readonly emailMatcher = this.errors.matcher(this.signInForm.email);
   protected readonly passwordMatcher = this.errors.matcher(this.signInForm.password);
-  protected readonly summaryItems = computed(() =>
-    this.submitAttempted()
-      ? this.errors.summary(
-          [
-            ['sign-in-email', this.signInForm.email],
-            ['sign-in-password', this.signInForm.password],
-          ],
-          this.signInForm().errors(),
-        )
-      : [],
-  );
+  protected readonly summaryItems = computed<readonly ErrorSummaryItem[]>(() => {
+    if (!this.submitAttempted()) return [];
+    const formErrors = this.signInForm().errors();
+    const items = this.errors.summary(
+      [
+        ['sign-in-email', this.signInForm.email],
+        ['sign-in-password', this.signInForm.password],
+      ],
+      formErrors,
+    );
+    const locked = formErrors.find((error) => error.kind === 'locked');
+    return locked
+      ? items.map((item) => (item.message === locked.message ? { ...item, link: RESET_INSTEAD } : item))
+      : items;
+  });
   private readonly summary = viewChild(ErrorSummary);
 
-  /** The lock is per address (AC-02.3): it ends at `until`, and editing the email to another address lifts it. */
-  readonly #lock = signal<{ email: string; until: number } | null>(null);
-  readonly #now = signal(Date.now());
-  protected readonly locked = computed(() => {
-    const lock = this.#lock();
-    return lock !== null && this.#now() < lock.until && lock.email === normalise(this.model().email);
-  });
   protected readonly notice = computed(() => (this.return() ? 'Sign in to continue.' : null));
-
-  #unlockTimer: ReturnType<typeof setTimeout> | undefined;
-
-  constructor() {
-    inject(DestroyRef).onDestroy(() => clearTimeout(this.#unlockTimer));
-  }
-
-  /** One timer re-enables the button when the lock ends. No countdown is shown (it would be announced). */
-  #scheduleUnlock(until: number): void {
-    clearTimeout(this.#unlockTimer);
-    this.#unlockTimer = setTimeout(() => this.#now.set(Date.now()), Math.max(0, until - Date.now()) + 250);
-  }
 
   protected async signIn(event: Event): Promise<void> {
     event.preventDefault();
-    if (this.locked() || this.signInForm().submitting()) return;
+    if (this.signInForm().submitting()) return;
     this.submitAttempted.set(true);
     const succeeded = await this.#submit(this.model, this.signInForm, 'Signing in…', async (fields) => {
       try {
         await this.#auth.signIn(fields().value());
         return undefined;
       } catch (error) {
-        return this.refusal(error, fields().value().email);
+        return this.refusal(error);
       }
     });
+    // The person went to another page while waiting: its title, focus and address are no longer this page's to change.
+    if (this.#destroyRef.destroyed) return;
     if (succeeded) {
       await this.#router.navigateByUrl(safeReturnUrl(this.return(), this.#auth.homeUrl()));
     } else {
@@ -131,22 +122,15 @@ export class SignInPage {
     }
   }
 
-  private refusal(error: unknown, address: string): { kind: string; message: string } {
+  private refusal(error: unknown): { kind: string; message: string } {
     if (error instanceof ApiError) {
       if (error.status === 401) return { kind: 'credentials', message: SIGN_IN_MESSAGES.credentials };
       if (error.status === 423) {
+        // The server decides on every attempt: the lock may have been ended meanwhile, so nothing is held here.
         const retryAt = error.problem?.retryAt;
-        const until = retryAt ? Date.parse(retryAt) : Number.NaN;
-        if (Number.isNaN(until)) {
-          return { kind: 'locked', message: 'Too many failed attempts. Try again in 15 minutes.' };
-        }
-        this.#lock.set({ email: normalise(address), until });
-        this.#now.set(Date.now());
-        this.#scheduleUnlock(until);
-        return {
-          kind: 'locked',
-          message: `Too many failed attempts. Try again after ${formatStudioDate(retryAt, 'time')}.`,
-        };
+        const when =
+          retryAt && !Number.isNaN(Date.parse(retryAt)) ? `after ${formatStudioDate(retryAt, 'time')}` : null;
+        return { kind: 'locked', message: `Too many failed attempts. Try again ${when ?? 'in 15 minutes'}, or` };
       }
       if (error.status === 429) {
         // A wait of seconds means parallel sign-ins for this address are being checked, not a rate limit.
@@ -156,8 +140,4 @@ export class SignInPage {
     }
     return { kind: 'unavailable', message: SIGN_IN_MESSAGES.unavailable };
   }
-}
-
-function normalise(address: string): string {
-  return address.trim().toLowerCase();
 }

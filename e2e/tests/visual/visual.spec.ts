@@ -18,7 +18,15 @@ test.describe('visual', { tag: ['@visual'] }, () => {
 
   // The public pages from fixed data and a fixed clock: the shared database's classes would differ every run.
   test.describe('public pages', () => {
-    const item = (id: string, title: string, startAt: string, endAt: string, seatsLeft: number, status: string) => ({
+    const item = (
+      id: string,
+      title: string,
+      startAt: string,
+      endAt: string,
+      seatsLeft: number,
+      status: string,
+      priceUsd: string | null = '45.00',
+    ) => ({
       id,
       title,
       startAt,
@@ -31,12 +39,14 @@ test.describe('visual', { tag: ['@visual'] }, () => {
       status,
       availability: status === 'CANCELLED' ? 'CANCELLED' : seatsLeft === 0 ? 'FULL' : 'AVAILABLE',
       waitlistOpen: false,
+      priceUsd,
+      promotionCutoff: new Date(Date.parse(startAt) - 2 * 3_600_000).toISOString(),
     });
     const wheel = item('c1', 'Wheel throwing basics', '2027-01-12T23:30:00Z', '2027-01-13T01:30:00Z', 3, 'SCHEDULED');
     const content = [
       wheel,
-      item('c2', 'Pinch pots', '2027-01-16T15:00:00Z', '2027-01-16T17:00:00Z', 0, 'SCHEDULED'),
-      item('c3', 'Glazing workshop', '2027-01-22T00:00:00Z', '2027-01-22T02:00:00Z', 1, 'SCHEDULED'),
+      item('c2', 'Pinch pots', '2027-01-16T15:00:00Z', '2027-01-16T17:00:00Z', 0, 'SCHEDULED', '35.00'),
+      item('c3', 'Glazing workshop', '2027-01-22T00:00:00Z', '2027-01-22T02:00:00Z', 1, 'SCHEDULED', null),
       item('c4', 'Tile making and glaze tests', '2027-01-24T15:00:00Z', '2027-01-24T17:00:00Z', 8, 'CANCELLED'),
     ];
 
@@ -61,9 +71,7 @@ test.describe('visual', { tag: ['@visual'] }, () => {
             ...wheel,
             description:
               'Centre a ball of clay, open it, pull up the walls. By the end of the evening you will have thrown two small bowls.',
-            priceUsd: '45.00',
             started: false,
-            promotionCutoff: '2027-01-12T21:30:00Z',
             cancelByIfBookedNow: '2027-01-11T23:30:00Z',
             cancellableOnlineIfBookedNow: true,
           },

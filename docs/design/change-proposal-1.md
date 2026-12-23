@@ -2,6 +2,8 @@
 
 > **Answers (2026-12-22):** the owner asked the orchestrator to use its best judgement. Taken as recommended: D1 yes, D2 yes, D3 yes, D4 allow as built. The edits are made after increment 1a merges and take effect only when the owner has seen the differences and re-approved A1 and A2 and recorded CR-1.
 
+> **Changed after the design critique (2026-12-23):** see "After the critics" at the end. Where it differs from the text below, it wins.
+
 Draft, 2026-12-22, architect. Nothing here is in force. The approved files are unchanged, and every edit below waits for the owner's decision.
 
 ## 1. Summary for the owner
@@ -19,7 +21,7 @@ Building slices 0 and 1 showed places where the approved design is incomplete, o
 
 **Corrections.** Section 3 lists 13 corrections where the documents catch up with the app or fix a mistake. They need no choice from you. Two change what people see: a rare "busy" moment gets a proper answer instead of a general error, and the refusal to deactivate a teacher links to the class list.
 
-**Cost.** About **0.7 factory sessions** (0.4 to 1.3; judgement, not calibrated). The project goes from about 19.1 to about 19.8 expected sessions, inside the 16–22 you accepted at A2. The price stays $0, and there is no new service, technology or database change.
+**Cost.** About **0.8 factory sessions**, one review pass included (0.4 to 1.5; judgement, not calibrated). The project goes from about 19.1 to about 19.9 expected sessions, inside the 16–22 you accepted at A2. The price stays $0, and there is no new service, technology or database change.
 
 **Approvals**
 
@@ -790,7 +792,7 @@ Factory sessions, same method as the dev-plan (E = (O + 4M + P) / 6). All figure
 | K7 class link and K11 staff list | 0.02 | 0.05 | 0.10 | 0.05 |
 | **Total** | **0.36** | **0.62** | **1.30** | **0.69** |
 
-Without D2 to D4 it is about 0.45. Increment 2a grows from about 0.85 to about 1.0 session, the limit for one increment, so it may need a split.
+Without D2 to D4 it is about 0.45. The table leaves out one review pass; the final total, sizes and placement are in "After the critics".
 
 ## 7. Left out, and why
 
@@ -827,3 +829,30 @@ Accessed 2026-12-22.
 ## Added 2026-12-22: apostrophes in AC-08.7
 
 - AC-08.7 quotes "This time doesn't exist on ..." with a straight apostrophe; every other message shown to people uses a typographic one. Correction without a choice: use "doesn’t" in AC-08.7, the server message and its tests, together with the A1 changes above.
+
+## Added 2026-12-22: AC-04.3 wording (OI-B19)
+
+- Correction without a choice: AC-04.3 quotes "Mira teaches 1 upcoming class. ..."; the app uses the full name, because two members of staff can share a first name. Change the AC to "Mira Chen teaches 1 upcoming class. Reassign or cancel it first."
+
+## After the critics (2026-12-23)
+
+Source: `.factory/reports/design-critic-cp1.md` (pass with findings). All findings are applied in the design files. The sections above keep their original text; this list says what changed.
+
+| Topic | Now |
+|---|---|
+| Placement | The D2 code (with staff accounts), and D3 for staff invitations and the first admin, move into 1a-fix. AC-06.7 stays tagged in 2a and is repeated there with a customer, so `slice-scope.yaml` doesn't change. Sign-up (2a) and email change (4b) keep their part of D3 |
+| Sizes | 1a-fix about 0.5 plus its review, 1b about 1.0, 2a about 0.87. No split is needed |
+| Cost | The work in §6 (0.69) plus one review pass (0.05 / 0.10 / 0.20, expected 0.11): O 0.41, M 0.72, P 1.50, expected about 0.80. Total about 19.9 |
+| SCR-04 | The form and submit stay enabled during a lock; the server decides. The spec notes that an Unconfirmed customer gets no reset link |
+| `NewEmail` | ASCII characters only; see below. The pattern in D3 above is replaced |
+| SCR-12, SCR-02, `_shared.md`, `navigation.md` | OI-D7 to OI-D11 are written in as built: lost answer, previews, help text, entries kept after a session ends |
+| SCR-05 | The resend limit follows the rule of SCR-06 (K6) |
+| K2 | ADR-001 names every command that isn't rerun, and why nothing else answers 503. The web app doesn't resend on its own |
+| K11 | The shared page check also covers `listStaffClasses` (1b), `listMyBookingItems` (2c) and `getClassWaitlist` (3c) |
+| Email change (4b) | Confirming it supersedes open password-reset links (ADR-004) |
+| Merging | The contract edit and the D1 code merge in the same PR |
+| Wording | ADR-007 (early end of a lock) and architecture.md (CSRF, two places) agree with §9.3 and §4.1 |
+
+**Why non-ASCII addresses are refused, not converted.** The critic suggested storing a Unicode domain in its punycode form. The only converter in the stack is Java's `java.net.IDN`, which follows RFC 3490 and Unicode 3.2. Current software follows newer rules, and for a few characters, such as ß, the two give different domains. An invitation or reset link could then go to someone else's domain. A newer converter would be a new library for a case the studio may never meet. So only ASCII is accepted; a person with such a domain can enter its `xn--` form. Sign-in and reset need no conversion.
+
+Sources, accessed 2026-12-23: https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/net/IDN.html and https://www.unicode.org/reports/tr46/ (deviation characters).

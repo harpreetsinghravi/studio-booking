@@ -38,7 +38,9 @@ class ClassViews {
                 seatsLeft,
                 row.status(),
                 availability,
-                waitlistOpen(availability, row.startAt(), row.waitlistClosedAt(), now));
+                waitlistOpen(availability, row.startAt(), row.waitlistClosedAt(), now),
+                money(row.priceUsd()),
+                studioTime.promotionCutoff(row.startAt()));
     }
 
     ClassDetails details(StudioClass found, String teacherName, Instant now) {
@@ -59,10 +61,10 @@ class ClassViews {
                 found.getStatus(),
                 availability,
                 waitlistOpen(availability, start, found.getWaitlistClosedAt(), now),
-                found.getDescription(),
                 money(found.getPriceUsd()),
-                !start.isAfter(now),
                 studioTime.promotionCutoff(start),
+                found.getDescription(),
+                !start.isAfter(now),
                 cancelBy,
                 // Cancelling at exactly the cancel-by time is allowed (RULE-04).
                 !now.isAfter(cancelBy));

@@ -40,12 +40,6 @@ class AuthorizationNegativeIT {
     private static final String VISITOR = "VISITOR";
     private static final List<String> ACTORS = List.of(VISITOR, "CUSTOMER", "TEACHER", "ADMIN");
 
-    /**
-     * Left out on purpose: the contract lists sign-in for visitors only, and a signed-in browser may sign in again
-     * (as someone else, or after a session ended). It grants nothing without the other account's password.
-     */
-    private static final Set<String> NOT_REFUSED = Set.of("login");
-
     private record Op(String id, String method, String path, Set<String> roles, String ownership) {}
 
     @Autowired
@@ -112,7 +106,7 @@ class AuthorizationNegativeIT {
         var implemented = implemented();
         var tests = new ArrayList<DynamicTest>();
         for (var op : contract()) {
-            if (!implemented.contains(op.method() + " " + op.path()) || NOT_REFUSED.contains(op.id())) {
+            if (!implemented.contains(op.method() + " " + op.path())) {
                 continue;
             }
             for (var actor : ACTORS) {

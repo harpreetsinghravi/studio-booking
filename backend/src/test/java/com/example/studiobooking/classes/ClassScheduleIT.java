@@ -369,7 +369,7 @@ class ClassScheduleIT {
 
     @ParameterizedTest
     @CsvSource({
-        "2027-03-14T02:30, nonexistent-local-time, This time doesn't exist on Sun 14 Mar 2027 because clocks go "
+        "2027-03-14T02:30, nonexistent-local-time, This time doesn’t exist on Sun 14 Mar 2027 because clocks go "
                 + "forward at 2:00 AM. Choose another time."
     })
     @DisplayName("AC-08.7 a skipped time is refused on the start field")
@@ -439,15 +439,11 @@ class ClassScheduleIT {
                 "seatsLeft",
                 "status",
                 "availability",
-                "waitlistOpen");
-        var details = new ArrayList<>(summary);
-        details.addAll(List.of(
-                "description",
+                "waitlistOpen",
                 "priceUsd",
-                "started",
-                "promotionCutoff",
-                "cancelByIfBookedNow",
-                "cancellableOnlineIfBookedNow"));
+                "promotionCutoff");
+        var details = new ArrayList<>(summary);
+        details.addAll(List.of("description", "started", "cancelByIfBookedNow", "cancellableOnlineIfBookedNow"));
 
         var list = visit("/api/v1/classes");
         var one = visit("/api/v1/classes/" + id);
@@ -458,6 +454,21 @@ class ClassScheduleIT {
             assertThat(answer.body()).doesNotContain(mira.toString()).doesNotContain("example.com");
             assertThat(answer.headers().get("Set-Cookie")).isNull();
         }
+    }
+
+    @Test
+    @DisplayName("FR-05 RULE-08 a schedule row carries the price, or null, and the time the waitlist closes")
+    void should_showPriceAndCutOffOnRows() {
+        create(signedIn("mira@example.com"), input());
+        pots();
+
+        var rows = visit("/api/v1/classes").json().get("content");
+
+        assertThat(rows.get(0).get("priceUsd").asString()).isEqualTo("45.00");
+        // 18:30 in New York is 23:30Z; the cut-off is 2 hours before.
+        assertThat(rows.get(0).get("promotionCutoff").asString()).isEqualTo("2027-01-12T21:30:00Z");
+        assertThat(rows.get(1).get("priceUsd").isNull()).isTrue();
+        assertThat(rows.get(1).get("promotionCutoff").asString()).isEqualTo("2027-01-16T13:00:00Z");
     }
 
     @Test
@@ -621,7 +632,7 @@ class ClassScheduleIT {
         assertThat(answer.status()).isEqualTo(422);
         assertThat(answer.json().get("type").asString()).endsWith("/teaches-upcoming-classes");
         assertThat(answer.json().get("detail").asString())
-                .isEqualTo("Mira teaches 1 upcoming class. Reassign or cancel it first.");
+                .isEqualTo("Mira Chen teaches 1 upcoming class. Reassign or cancel it first.");
         assertThat(answer.json().get("upcomingClassCount").asInt()).isEqualTo(1);
         assertThat(accounts.statusOf(mira)).isEqualTo("ACTIVE");
     }

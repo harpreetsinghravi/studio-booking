@@ -1,6 +1,7 @@
 package com.example.studiobooking.auth;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.example.studiobooking.support.MutableClock;
 import java.time.Duration;
@@ -21,6 +22,81 @@ class AbuseLimiterTest {
     void setUp() {
         clock.set(T0);
         limiter = new AbuseLimiter(clock, new AbuseLimitProperties(30));
+    }
+
+    @Test
+    @DisplayName("FR-17 forgetting an address clears its failures and its block, and no other address's")
+    void should_forgetFailuresAndBlock() {
+        for (int i = 0; i < 5; i++) {
+            fail("mira@example.com");
+            fail("jo@example.com");
+        }
+
+        limiter.forgetFailures(" Mira@Example.com");
+
+        assertThat(limiter.blockedUntil("mira@example.com")).isEmpty();
+        assertThat(limiter.blockedUntil("jo@example.com")).isPresent();
+        for (int i = 0; i < 4; i++) {
+            fail("mira@example.com");
+        }
+        assertThat(limiter.blockedUntil("mira@example.com")).isEmpty();
+        fail("mira@example.com");
+        assertThat(limiter.blockedUntil("mira@example.com")).isPresent();
+    }
+
+    @Test
+    @DisplayName("FR-17 checks in progress keep their places, and their failures don't count once forgotten")
+    void should_keepChecksInProgressWhenForgetting() {
+        var running = new java.util.ArrayList<AbuseLimiter.Attempt>();
+        for (int i = 0; i < 5; i++) {
+            running.add(attempt("mira@example.com"));
+        }
+
+        limiter.forgetFailures("mira@example.com");
+
+        assertThat(limiter.trackedKeys()).as("the five places are still taken").isEqualTo(1);
+        running.forEach(AbuseLimiter.Attempt::failed);
+        assertThat(limiter.blockedUntil("mira@example.com")).isEmpty();
+        assertThat(limiter.trackedKeys()).isZero();
+        for (int i = 0; i < 5; i++) {
+            fail("mira@example.com");
+        }
+        assertThat(limiter.blockedUntil("mira@example.com")).isPresent();
+    }
+
+    @Test
+    @DisplayName("FR-17 an attempt waiting for a place goes ahead as soon as the failures are forgotten")
+    void should_wakeAWaiterWhenForgetting() throws Exception {
+        for (int i = 0; i < 4; i++) {
+            fail("mira@example.com");
+        }
+        var running = attempt("mira@example.com");
+        try (var pool = java.util.concurrent.Executors.newSingleThreadExecutor()) {
+            var waiting = pool.submit(() -> limiter.reserve("mira@example.com"));
+            assertThatThrownBy(() -> waiting.get(200, java.util.concurrent.TimeUnit.MILLISECONDS))
+                    .isInstanceOf(java.util.concurrent.TimeoutException.class);
+
+            limiter.forgetFailures("mira@example.com");
+
+            assertThat(waiting.get(5, java.util.concurrent.TimeUnit.SECONDS)).isInstanceOf(AbuseLimiter.Attempt.class);
+        }
+        running.close();
+    }
+
+    @Test
+    @DisplayName("NFR-12 forgetting an address's failures leaves the per-IP count and the reset requests as they were")
+    void should_keepOtherCountsWhenForgetting() {
+        for (int i = 0; i < 30; i++) {
+            limiter.acquireIp("203.0.113.7");
+        }
+        for (int i = 0; i < 5; i++) {
+            limiter.acquireResetRequest("mira@example.com");
+        }
+
+        limiter.forgetFailures("mira@example.com");
+
+        assertThat(limiter.acquireIp("203.0.113.7")).isPresent();
+        assertThat(limiter.acquireResetRequest("mira@example.com")).isEmpty();
     }
 
     @Test

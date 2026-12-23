@@ -17,7 +17,7 @@ The operator (factory owner) has no in-app role: they set the first admin's emai
 | Legal pages × view | ✓ | ✓ | ✓ | ✓ | FR-08 |
 | Customer account × sign up | ✓ | — | — | — | FR-09..11 |
 | Customer account × confirm email / resend link | ✓ (link holder) | own | — | — | FR-12..14 |
-| Session × sign in | ✓ | — (already signed in) | — (already signed in) | — (already signed in) | FR-15..17 |
+| Session × sign in | ✓ | ✓ (replaces the current session) | ✓ (replaces the current session) | ✓ (replaces the current session) | FR-15..17 |
 | Session × sign out | — | own | own | own | FR-18 |
 | Password × reset by email link | ✓ | ✓ | ✓ | ✓ | FR-20..21 |
 | Password × change | — | own | own | own | FR-25 |

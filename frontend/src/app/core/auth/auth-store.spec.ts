@@ -25,6 +25,11 @@ describe('AuthStore', () => {
     backend.expectOne(path(url)).flush(body, { status, statusText: 'x' });
   }
 
+  async function loseAnswer(url: string) {
+    await new Promise((resolve) => setTimeout(resolve));
+    backend.expectOne(path(url)).error(new ProgressEvent('error')); // status 0
+  }
+
   it('restores an existing session at start-up', async () => {
     const init = store.init();
     await respond('/api/v1/auth/csrf', null, 204);
@@ -75,6 +80,43 @@ describe('AuthStore', () => {
     await respond('/api/v1/auth/csrf', { type: 'about:blank', title: 'Error', status: 503 }, 503);
     await expect(signIn).resolves.toBeUndefined();
     expect(store.isAuthenticated()).toBe(true);
+  });
+
+  describe('a sign-in with no usable answer (503 busy, a lost answer)', () => {
+    const busy = { type: 'https://example.test/problems/busy', title: 'Busy', status: 503 };
+
+    function attempt() {
+      return store.signIn({ email: ' Owner@Example.com ', password: 'secret-password' }).then(
+        () => 'signed in',
+        (error: { status: number }) => error.status,
+      );
+    }
+
+    it('reads the session back and fails, having sent the sign-in once', async () => {
+      const done = attempt();
+      await respond('/api/v1/auth/login', busy, 503);
+      await respond('/api/v1/auth/me', { type: 'about:blank', title: 'No', status: 401 }, 401);
+      expect(await done).toBe(503);
+      expect(store.isAuthenticated()).toBe(false);
+    });
+
+    it.each(['busy', 'lost'])('is signed in when the session is open for that address (answer: %s)', async (answer) => {
+      const done = attempt();
+      if (answer === 'lost') await loseAnswer('/api/v1/auth/login');
+      else await respond('/api/v1/auth/login', busy, 503);
+      await respond('/api/v1/auth/me', admin);
+      await respond('/api/v1/auth/csrf', null, 204);
+      expect(await done).toBe('signed in');
+      expect(store.user()?.id).toBe('u1');
+    });
+
+    it('does not take another person’s open session for it', async () => {
+      const done = attempt();
+      await respond('/api/v1/auth/login', busy, 503);
+      await respond('/api/v1/auth/me', { ...admin, email: 'mira@example.com' });
+      expect(await done).toBe(503);
+      expect(store.isAuthenticated()).toBe(false);
+    });
   });
 
   async function signedIn() {

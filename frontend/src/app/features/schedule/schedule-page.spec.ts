@@ -21,6 +21,8 @@ const summary = (over: Partial<ClassSummary>): ClassSummary => ({
   status: 'SCHEDULED',
   availability: 'AVAILABLE',
   waitlistOpen: false,
+  priceUsd: '45.00',
+  promotionCutoff: '2027-01-12T21:30:00Z',
   ...over,
 });
 
@@ -92,6 +94,22 @@ describe('SchedulePage (SCR-01)', () => {
     expect(text(rows[0].querySelector('.action a'))).toBe(
       'See class: Wheel throwing basics, Tue 15 Jan 2030, 6:30 PM EST',
     );
+  });
+
+  it('shows each price under the seats, and none without one or on a cancelled row (SCR-01)', async () => {
+    const { element } = await render({
+      classes: [
+        summary({}),
+        summary({ id: 'c2', priceUsd: '35.50', seatsLeft: 0, availability: 'FULL' }),
+        summary({ id: 'c3', priceUsd: null }),
+        summary({ id: 'c4', status: 'CANCELLED', availability: 'CANCELLED' }),
+      ],
+    });
+    const seats = [...element.querySelectorAll('li.row .seats')].map((cell) => text(cell) ?? '');
+    expect(seats[0]).toContain('$45, paid at the studio');
+    expect(seats[1]).toContain('$35.50, paid at the studio');
+    expect(seats[2]).not.toContain('paid at the studio');
+    expect(seats[3]).not.toContain('paid at the studio');
   });
 
   it('keeps the year out of the date block and in what a screen reader hears', async () => {

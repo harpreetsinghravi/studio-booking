@@ -1,7 +1,7 @@
-import { activeStaff, signedInApi, TEST_PASSWORD, uniqueEmail } from '../../support/api';
+import { activeStaff, post, signedInApi, TEST_PASSWORD, uniqueEmail } from '../../support/api';
 import { linkIn, mailCountTo, newestMailTo } from '../../support/mailpit';
 import { expect, signInAs, test } from '../../fixtures';
-import type { Page } from '@playwright/test';
+import { request as playwrightRequest, type Page } from '@playwright/test';
 
 // US-06. Customers arrive in slice 2, so staff accounts stand in: SCR-06 and SCR-07 are the same for everyone.
 // The 60-minute boundary (AC-06.3, AC-06.4) is a backend test: the server clock cannot be moved from here.
@@ -132,6 +132,45 @@ test.describe('US-06 reset a forgotten password', () => {
       await api.dispose();
     },
   );
+
+  test.describe('after a lock', () => {
+    test.use({ expectedHttpErrors: [423] });
+
+    // AC-06.7 is accepted with a customer in 2a, so it is not tagged here; staff accounts stand in.
+    test(
+      'a password reset in another tab ends the lock: the first tab signs in at once',
+      { tag: ['@US-06', '@a11y'] },
+      async ({ page, context, baseURL, expectAccessible }) => {
+        const mira = await activeStaff(baseURL!, 'Mira Chen');
+        const anonymous = await playwrightRequest.newContext({ baseURL });
+        try {
+          for (let attempt = 0; attempt < 5; attempt++) {
+            await post(anonymous, '/auth/login', { email: mira.email, password: 'wrong password here' }, 401);
+          }
+        } finally {
+          await anonymous.dispose();
+        }
+
+        await page.goto('/sign-in');
+        await page.getByLabel('Email address').fill(mira.email);
+        await page.getByLabel('Password', { exact: true }).fill(TEST_PASSWORD);
+        const submit = page.getByRole('button', { name: 'Sign in', exact: true });
+        await submit.click();
+        await expect(page.getByRole('alert')).toContainText('or reset your password to sign in sooner.');
+        await expectAccessible();
+
+        const other = await context.newPage();
+        await other.goto((await resetLink(other, mira.email)).path);
+        await choosePassword(other, NEW_PASSWORD);
+        await expect(other.getByRole('heading', { level: 1, name: 'Your password is changed' })).toBeVisible();
+        await other.close();
+
+        await page.getByLabel('Password', { exact: true }).fill(NEW_PASSWORD);
+        await submit.click();
+        await expect(page.getByRole('heading', { level: 1, name: 'Overview' })).toBeVisible();
+      },
+    );
+  });
 
   // Stubbed: a real link cannot be aged from the browser. The backend tests prove when a link expires.
   test(

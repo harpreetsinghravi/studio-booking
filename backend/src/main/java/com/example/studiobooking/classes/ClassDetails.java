@@ -18,10 +18,10 @@ public record ClassDetails(
         ClassStatus status,
         Availability availability,
         boolean waitlistOpen,
-        String description,
         @Nullable String priceUsd,
-        boolean started,
         Instant promotionCutoff,
+        String description,
+        boolean started,
         Instant cancelByIfBookedNow,
         boolean cancellableOnlineIfBookedNow) {
 

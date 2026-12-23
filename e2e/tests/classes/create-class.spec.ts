@@ -171,7 +171,7 @@ test.describe('US-08 create a class', () => {
       season: 'spring',
       time: '02:30',
       message: (on: string) =>
-        `This time doesn't exist on ${on} because clocks go forward at 2:00 AM. Choose another time.`,
+        `This time doesn’t exist on ${on} because clocks go forward at 2:00 AM. Choose another time.`,
     },
     {
       ac: '@AC-08.8',

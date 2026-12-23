@@ -12,9 +12,9 @@ Public site (SCR-01, 02, 03, 04, 05, 06, 07, 10)
 /privacy, /terms, /accessibility   Legal pages (SCR-10)
 /sign-up                    Sign up (SCR-03)
 /sign-in                    Sign in (SCR-04)
-/confirm-email?token=       Confirm email (SCR-05)
+/confirm-email#token=       Confirm email (SCR-05)
 /forgot-password            Forgot password (SCR-06)
-/set-password?token=        Set password (SCR-07), used by customers and staff
+/set-password#token=        Set password (SCR-07), used by customers and staff
 Customer area (sign-in required)
 /my/bookings                My bookings (SCR-08)
 /my/account                 My account (SCR-09)
@@ -58,7 +58,7 @@ Handset (< 860 px): side nav becomes an `over` drawer opened by a "Menu" button 
 | Teacher requests `/office/staff` | Access refused (403) (AC-03.6). The nav item is not shown to teachers. |
 | Another person's booking or account URL | "Not found" (FR-35), identical to a URL that does not exist. |
 | Signed-in user opens `/sign-in` or `/sign-up` | Redirect to their home (customer: `/my/bookings`; staff: `/office/classes`). |
-| Session expired | Signed-out page (SCR-17) with "Sign in again", returning to the same page. Form drafts on the class form are kept in memory when the sign-in dialog is not used (open issue OI-3). |
+| Session expired | Signed-out page (SCR-17) with "Sign in again", returning to the same page. What was entered on the class form is kept in the tab's memory and given back only to the same person; a reload or a closed tab loses it. "Sign out" with unsaved entries asks first, and then keeps nothing (settles OI-3). |
 | Back office links to the public site | Only "View schedule". Public site never links to the back office. |
 
 ## 4. Page titles (WCAG 2.4.2)

@@ -1,5 +1,6 @@
 package com.example.studiobooking.staff;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -7,16 +8,27 @@ import static org.mockito.Mockito.when;
 
 import com.example.studiobooking.accounts.FirstAdminResult;
 import com.example.studiobooking.accounts.StaffAccountStore;
+import jakarta.validation.Validation;
+import jakarta.validation.Validator;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.Mockito;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 
+@ExtendWith(OutputCaptureExtension.class)
 class FirstAdminInvitationTest {
+
+    private static final Validator VALIDATOR =
+            Validation.buildDefaultValidatorFactory().getValidator();
 
     private final StaffAccountStore store = Mockito.mock(StaffAccountStore.class);
 
     private FirstAdminInvitation with(String email) {
-        return new FirstAdminInvitation(new FirstAdminInvitation.Properties(email), store);
+        return new FirstAdminInvitation(new FirstAdminInvitation.Properties(email), store, VALIDATOR);
     }
 
     @Test
@@ -46,6 +58,29 @@ class FirstAdminInvitationTest {
         with(null).run();
 
         verify(store, never()).inviteFirstAdmin(any(), any());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"owner@localhost", "owner", "owner@bücher.example", "öwner@example.com"})
+    @DisplayName("FR-73 an address that fails the field rules invites nobody and is logged without the address")
+    void should_inviteNobodyForAnAddressThatCannotBeStored(String address, CapturedOutput output) {
+        with(address).onApplicationReady();
+
+        verify(store, never()).inviteFirstAdmin(any(), any());
+        assertThat(output.getAll())
+                .contains("ERROR")
+                .contains("first-admin: APP_ADMIN_EMAIL")
+                .doesNotContain(address);
+    }
+
+    @Test
+    @DisplayName("FR-73 spaces around the configured address don't make it invalid")
+    void should_ignoreSpacesAroundTheAddress() {
+        when(store.inviteFirstAdmin("Studio owner", "owner@example.com")).thenReturn(FirstAdminResult.INVITED);
+
+        with(" owner@example.com ").run();
+
+        verify(store).inviteFirstAdmin("Studio owner", "owner@example.com");
     }
 
     @Test

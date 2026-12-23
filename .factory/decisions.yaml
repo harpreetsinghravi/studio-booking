@@ -217,3 +217,15 @@ decisions:
     answer: null
     agree: null
     resolved_at: null
+  - id: ACC-1a
+    category: acceptance
+    question: "Accept increment 1a, and US-04 in full?"
+    agent: product-owner
+    prediction: accept
+    confidence: 0.87
+    reversibility: easy
+    impact: low
+    predicted_at: "2026-12-23T04:11:42Z"
+    answer: null
+    agree: null
+    resolved_at: null

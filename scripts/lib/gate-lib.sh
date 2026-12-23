@@ -106,7 +106,7 @@ scan_semgrep() {
 # Dependency vulnerabilities (lockfiles/manifests) and IaC misconfigurations, HIGH/CRITICAL with a fix.
 # Mounts ~/.m2 and uses --offline-scan so Maven manifests resolve locally (Maven Central rate-limits scanners).
 scan_trivy_fs() {
-  docker run --rm -v "$ROOT:/src:ro" -v trivy-cache:/root/.cache/trivy -v "$HOME/.m2:/root/.m2:ro" "$TRIVY_IMAGE" fs /src --quiet \
+  docker run --rm -v "$ROOT:/src:ro" -v "${TRIVY_CACHE:-trivy-cache}":/root/.cache/trivy -v "$HOME/.m2:/root/.m2:ro" "$TRIVY_IMAGE" fs /src --quiet \
     --offline-scan --scanners vuln,misconfig --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 \
     --ignorefile /src/.trivyignore --skip-dirs '**/node_modules' --skip-dirs '**/target' --skip-dirs '**/dist'
 }
@@ -115,7 +115,7 @@ scan_trivy_fs() {
 scan_trivy_images() {
   local image
   for image in "$@"; do
-    docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v trivy-cache:/root/.cache/trivy -v "$ROOT:/src:ro" \
+    docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v "${TRIVY_CACHE:-trivy-cache}":/root/.cache/trivy -v "$ROOT:/src:ro" \
       "$TRIVY_IMAGE" image --quiet --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 \
       --ignorefile /src/.trivyignore "$image" || return 1
   done
@@ -128,7 +128,7 @@ scan_licenses() {
   local allowed=""
   [ -f "$ROOT/.trivy-licenses-allowed" ] && allowed="--ignored-licenses $(grep -v '^#' "$ROOT/.trivy-licenses-allowed" | tr -d ' \n')"
   # shellcheck disable=SC2086 # $allowed is an optional flag pair
-  docker run --rm -v "$ROOT:/src:ro" -v trivy-cache:/root/.cache/trivy -v "$HOME/.m2:/root/.m2:ro" "$TRIVY_IMAGE" fs /src --quiet \
+  docker run --rm -v "$ROOT:/src:ro" -v "${TRIVY_CACHE:-trivy-cache}":/root/.cache/trivy -v "$HOME/.m2:/root/.m2:ro" "$TRIVY_IMAGE" fs /src --quiet \
     --offline-scan --scanners license --severity HIGH,CRITICAL --exit-code 1 $allowed \
     --skip-dirs '**/node_modules' --skip-dirs '**/target' --skip-dirs '**/dist'
 }
@@ -157,16 +157,26 @@ scan_lighthouse() {
 }
 
 # Playwright tests tagged @visual inside the Playwright image (screenshots are only comparable when generated and
-# checked in the same environment). Baselines live next to the tests and are committed; refresh them deliberately
-# with VISUAL_UPDATE=1. run_visual <site-container> [extra env assignments...]
+# checked in the same environment). Baselines live next to the tests, belong to the app and are committed. A check run
+# never writes one: with none, or one missing, it fails. Only VISUAL_UPDATE=1 writes them, and a person or agent must
+# then look at every PNG before committing. run_visual <site-container> [extra env assignments...]
 run_visual() {
   local container="$1"
   shift
-  local update=""
-  [ "${VISUAL_UPDATE:-0}" = 1 ] && update="--update-snapshots"
+  local update="none"
+  local how="VISUAL_UPDATE=1 scripts/gate.sh e2e, then open every new or changed PNG, check it shows the intended page, and commit"
+  if [ "${VISUAL_UPDATE:-0}" = 1 ]; then
+    update="changed"
+  elif [ -z "$(find "$ROOT/e2e" -name node_modules -prune -o -path '*-snapshots/*.png' -print)" ]; then
+    echo "No visual baselines yet. Create them: $how."
+    return 1
+  fi
   docker run --rm --network "container:$container" -v "$ROOT/e2e:/e2e" -w /e2e -e CI=1 -e VISUAL=1 \
     -e E2E_BASE_URL=http://localhost:8080 "$@" "$PLAYWRIGHT_IMAGE" \
-    npx playwright test --project=chromium --grep @visual $update
+    npx playwright test --project=chromium --grep @visual "--update-snapshots=$update" || {
+    echo "Visual check failed. For a missing baseline or an intended change: $how."
+    return 1
+  }
 }
 
 # ---------------------------------------------------------------- G7 / G10 helpers
