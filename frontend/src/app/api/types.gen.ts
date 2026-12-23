@@ -82,7 +82,6 @@ export type CurrentUser = {
 export type SignUpRequest = {
     name: PersonName;
     email: NewEmail;
-    password: NewPassword;
     phone?: Phone | null;
     /**
      * Must be true ("I am 18 or older"); false answers 400 with code adult-required (FR-10)
@@ -91,7 +90,6 @@ export type SignUpRequest = {
 };
 
 export type SignUpResponse = {
-    id: string;
     status: AccountStatus;
 };
 
@@ -106,15 +104,19 @@ export type LinkCheckResponse = {
      */
     purpose?: LinkPurpose;
     expiresAt?: string;
+    /**
+     * The account the password is for. Present only when state is VALID and purpose is CONFIRM_EMAIL, RESET_PASSWORD or SET_PASSWORD; never for an expired, used, superseded or invalid link
+     */
+    email?: string;
 };
 
 export type EmailConfirmationResponse = {
-    outcome: 'CONFIRMED' | 'ALREADY_CONFIRMED';
-    purpose: 'CONFIRM_EMAIL' | 'CHANGE_EMAIL';
+    outcome: 'CONFIRMED';
+    purpose: 'CHANGE_EMAIL';
 };
 
 export type ResendConfirmationRequest = {
-    token?: string;
+    token: string;
 };
 
 export type PasswordResetRequest = {
@@ -349,6 +351,10 @@ export type StaffClassListItem = {
     waitingCount: number;
     status: ClassStatus;
     started: boolean;
+    /**
+     * For information, paid at the studio; null when the class has no price
+     */
+    priceUsd?: MoneyUsd | null;
 };
 
 export type PageStaffClassListItem = {
@@ -523,7 +529,7 @@ export type FieldError = {
 
 export type ProblemDetail = {
     /**
-     * Stable URI (app.problems.base-uri + slug). Generic: bad-request, validation, unauthenticated, session-ended, forbidden, csrf-token, not-found, stale-version, if-match-required, rate-limited, busy, conflict, internal-error. Auth: invalid-credentials, sign-in-locked, email-in-use, link-expired, link-used, link-superseded, link-invalid, wrong-password, email-not-confirmed. Booking: class-full, already-booked, already-waiting, seats-available, waitlist-closed, class-started, class-cancelled, too-late-to-cancel, entry-not-waiting, booking-not-confirmed, customer-not-active. Classes: time-locked, capacity-below-booked, class-has-history, attendance-window-not-open, attendance-window-closed. Staff: self-deactivation, last-admin, teaches-upcoming-classes, role-change-not-allowed.
+     * Stable URI (app.problems.base-uri + slug). Generic: bad-request, validation, unauthenticated, session-ended, forbidden, csrf-token, not-found, stale-version, if-match-required, rate-limited, busy, conflict, internal-error. Auth: invalid-credentials, sign-in-locked, email-in-use, link-expired, link-used, link-superseded, link-invalid, wrong-password. Booking: class-full, already-booked, already-waiting, seats-available, waitlist-closed, class-started, class-cancelled, too-late-to-cancel, entry-not-waiting, booking-not-confirmed, customer-not-active. Classes: time-locked, capacity-below-booked, class-has-history, attendance-window-not-open, attendance-window-closed. Staff: self-deactivation, last-admin, teaches-upcoming-classes, role-change-not-allowed.
      */
     type: string;
     title: string;
@@ -631,7 +637,7 @@ export type LoginErrors = {
      */
     401: ProblemDetail;
     /**
-     * 403 forbidden (role not allowed, FR-81; no data is returned), csrf-token (missing or invalid CSRF token), or email-not-confirmed (Unconfirmed customer booking or joining, FR-30)
+     * 403 forbidden (role not allowed, FR-81; no data is returned) or csrf-token (missing or invalid CSRF token)
      */
     403: ProblemDetail;
     /**
@@ -668,7 +674,7 @@ export type LogoutData = {
 
 export type LogoutErrors = {
     /**
-     * 403 forbidden (role not allowed, FR-81; no data is returned), csrf-token (missing or invalid CSRF token), or email-not-confirmed (Unconfirmed customer booking or joining, FR-30)
+     * 403 forbidden (role not allowed, FR-81; no data is returned) or csrf-token (missing or invalid CSRF token)
      */
     403: ProblemDetail;
 };
@@ -722,7 +728,7 @@ export type SignUpErrors = {
      */
     400: ProblemDetail;
     /**
-     * 403 forbidden (role not allowed, FR-81; no data is returned), csrf-token (missing or invalid CSRF token), or email-not-confirmed (Unconfirmed customer booking or joining, FR-30)
+     * 403 forbidden (role not allowed, FR-81; no data is returned) or csrf-token (missing or invalid CSRF token)
      */
     403: ProblemDetail;
     /**
@@ -743,7 +749,7 @@ export type SignUpError = SignUpErrors[keyof SignUpErrors];
 
 export type SignUpResponses = {
     /**
-     * Account created; confirmation email queued
+     * Accepted; the answer is the same for a new, a repeated and an over-the-limit sign-up
      */
     201: SignUpResponse;
 };
@@ -763,7 +769,7 @@ export type CheckLinkErrors = {
      */
     400: ProblemDetail;
     /**
-     * 403 forbidden (role not allowed, FR-81; no data is returned), csrf-token (missing or invalid CSRF token), or email-not-confirmed (Unconfirmed customer booking or joining, FR-30)
+     * 403 forbidden (role not allowed, FR-81; no data is returned) or csrf-token (missing or invalid CSRF token)
      */
     403: ProblemDetail;
     /**
@@ -796,7 +802,7 @@ export type ConfirmEmailErrors = {
      */
     400: ProblemDetail;
     /**
-     * 403 forbidden (role not allowed, FR-81; no data is returned), csrf-token (missing or invalid CSRF token), or email-not-confirmed (Unconfirmed customer booking or joining, FR-30)
+     * 403 forbidden (role not allowed, FR-81; no data is returned) or csrf-token (missing or invalid CSRF token)
      */
     403: ProblemDetail;
     /**
@@ -829,7 +835,7 @@ export type ConfirmEmailResponses = {
 export type ConfirmEmailResponse = ConfirmEmailResponses[keyof ConfirmEmailResponses];
 
 export type ResendEmailConfirmationData = {
-    body?: ResendConfirmationRequest;
+    body: ResendConfirmationRequest;
     path?: never;
     query?: never;
     url: '/auth/email-confirmations/resend';
@@ -841,7 +847,7 @@ export type ResendEmailConfirmationErrors = {
      */
     400: ProblemDetail;
     /**
-     * 403 forbidden (role not allowed, FR-81; no data is returned), csrf-token (missing or invalid CSRF token), or email-not-confirmed (Unconfirmed customer booking or joining, FR-30)
+     * 403 forbidden (role not allowed, FR-81; no data is returned) or csrf-token (missing or invalid CSRF token)
      */
     403: ProblemDetail;
     /**
@@ -876,7 +882,7 @@ export type RequestPasswordResetErrors = {
      */
     400: ProblemDetail;
     /**
-     * 403 forbidden (role not allowed, FR-81; no data is returned), csrf-token (missing or invalid CSRF token), or email-not-confirmed (Unconfirmed customer booking or joining, FR-30)
+     * 403 forbidden (role not allowed, FR-81; no data is returned) or csrf-token (missing or invalid CSRF token)
      */
     403: ProblemDetail;
     /**
@@ -889,7 +895,7 @@ export type RequestPasswordResetError = RequestPasswordResetErrors[keyof Request
 
 export type RequestPasswordResetResponses = {
     /**
-     * Accepted; a 60-minute link is sent only to an Active account
+     * Accepted; an Active account gets a 60-minute reset link, an Unconfirmed customer a new 24-hour sign-up link (AC-16.6), anyone else nothing
      */
     202: unknown;
 };
@@ -907,7 +913,7 @@ export type SetPasswordWithLinkErrors = {
      */
     400: ProblemDetail;
     /**
-     * 403 forbidden (role not allowed, FR-81; no data is returned), csrf-token (missing or invalid CSRF token), or email-not-confirmed (Unconfirmed customer booking or joining, FR-30)
+     * 403 forbidden (role not allowed, FR-81; no data is returned) or csrf-token (missing or invalid CSRF token)
      */
     403: ProblemDetail;
     /**
@@ -952,7 +958,7 @@ export type ChangePasswordErrors = {
      */
     401: ProblemDetail;
     /**
-     * 403 forbidden (role not allowed, FR-81; no data is returned), csrf-token (missing or invalid CSRF token), or email-not-confirmed (Unconfirmed customer booking or joining, FR-30)
+     * 403 forbidden (role not allowed, FR-81; no data is returned) or csrf-token (missing or invalid CSRF token)
      */
     403: ProblemDetail;
     /**
@@ -1072,7 +1078,7 @@ export type GetMyProfileErrors = {
      */
     401: ProblemDetail;
     /**
-     * 403 forbidden (role not allowed, FR-81; no data is returned), csrf-token (missing or invalid CSRF token), or email-not-confirmed (Unconfirmed customer booking or joining, FR-30)
+     * 403 forbidden (role not allowed, FR-81; no data is returned) or csrf-token (missing or invalid CSRF token)
      */
     403: ProblemDetail;
 };
@@ -1111,7 +1117,7 @@ export type UpdateMyProfileErrors = {
      */
     401: ProblemDetail;
     /**
-     * 403 forbidden (role not allowed, FR-81; no data is returned), csrf-token (missing or invalid CSRF token), or email-not-confirmed (Unconfirmed customer booking or joining, FR-30)
+     * 403 forbidden (role not allowed, FR-81; no data is returned) or csrf-token (missing or invalid CSRF token)
      */
     403: ProblemDetail;
     /**
@@ -1156,7 +1162,7 @@ export type RequestEmailChangeErrors = {
      */
     401: ProblemDetail;
     /**
-     * 403 forbidden (role not allowed, FR-81; no data is returned), csrf-token (missing or invalid CSRF token), or email-not-confirmed (Unconfirmed customer booking or joining, FR-30)
+     * 403 forbidden (role not allowed, FR-81; no data is returned) or csrf-token (missing or invalid CSRF token)
      */
     403: ProblemDetail;
     /**
@@ -1195,7 +1201,7 @@ export type DownloadMyDataErrors = {
      */
     401: ProblemDetail;
     /**
-     * 403 forbidden (role not allowed, FR-81; no data is returned), csrf-token (missing or invalid CSRF token), or email-not-confirmed (Unconfirmed customer booking or joining, FR-30)
+     * 403 forbidden (role not allowed, FR-81; no data is returned) or csrf-token (missing or invalid CSRF token)
      */
     403: ProblemDetail;
 };
@@ -1228,7 +1234,7 @@ export type CloseMyAccountErrors = {
      */
     401: ProblemDetail;
     /**
-     * 403 forbidden (role not allowed, FR-81; no data is returned), csrf-token (missing or invalid CSRF token), or email-not-confirmed (Unconfirmed customer booking or joining, FR-30)
+     * 403 forbidden (role not allowed, FR-81; no data is returned) or csrf-token (missing or invalid CSRF token)
      */
     403: ProblemDetail;
     /**
@@ -1276,7 +1282,7 @@ export type ListMyBookingItemsErrors = {
      */
     401: ProblemDetail;
     /**
-     * 403 forbidden (role not allowed, FR-81; no data is returned), csrf-token (missing or invalid CSRF token), or email-not-confirmed (Unconfirmed customer booking or joining, FR-30)
+     * 403 forbidden (role not allowed, FR-81; no data is returned) or csrf-token (missing or invalid CSRF token)
      */
     403: ProblemDetail;
 };
@@ -1307,7 +1313,7 @@ export type GetMyClassStateErrors = {
      */
     401: ProblemDetail;
     /**
-     * 403 forbidden (role not allowed, FR-81; no data is returned), csrf-token (missing or invalid CSRF token), or email-not-confirmed (Unconfirmed customer booking or joining, FR-30)
+     * 403 forbidden (role not allowed, FR-81; no data is returned) or csrf-token (missing or invalid CSRF token)
      */
     403: ProblemDetail;
     /**
@@ -1344,7 +1350,7 @@ export type CreateMyBookingErrors = {
      */
     401: ProblemDetail;
     /**
-     * 403 forbidden (role not allowed, FR-81; no data is returned), csrf-token (missing or invalid CSRF token), or email-not-confirmed (Unconfirmed customer booking or joining, FR-30)
+     * 403 forbidden (role not allowed, FR-81; no data is returned) or csrf-token (missing or invalid CSRF token)
      */
     403: ProblemDetail;
     /**
@@ -1391,7 +1397,7 @@ export type GetMyBookingErrors = {
      */
     401: ProblemDetail;
     /**
-     * 403 forbidden (role not allowed, FR-81; no data is returned), csrf-token (missing or invalid CSRF token), or email-not-confirmed (Unconfirmed customer booking or joining, FR-30)
+     * 403 forbidden (role not allowed, FR-81; no data is returned) or csrf-token (missing or invalid CSRF token)
      */
     403: ProblemDetail;
     /**
@@ -1426,7 +1432,7 @@ export type CancelMyBookingErrors = {
      */
     401: ProblemDetail;
     /**
-     * 403 forbidden (role not allowed, FR-81; no data is returned), csrf-token (missing or invalid CSRF token), or email-not-confirmed (Unconfirmed customer booking or joining, FR-30)
+     * 403 forbidden (role not allowed, FR-81; no data is returned) or csrf-token (missing or invalid CSRF token)
      */
     403: ProblemDetail;
     /**
@@ -1471,7 +1477,7 @@ export type JoinWaitlistErrors = {
      */
     401: ProblemDetail;
     /**
-     * 403 forbidden (role not allowed, FR-81; no data is returned), csrf-token (missing or invalid CSRF token), or email-not-confirmed (Unconfirmed customer booking or joining, FR-30)
+     * 403 forbidden (role not allowed, FR-81; no data is returned) or csrf-token (missing or invalid CSRF token)
      */
     403: ProblemDetail;
     /**
@@ -1518,7 +1524,7 @@ export type GetMyWaitlistEntryErrors = {
      */
     401: ProblemDetail;
     /**
-     * 403 forbidden (role not allowed, FR-81; no data is returned), csrf-token (missing or invalid CSRF token), or email-not-confirmed (Unconfirmed customer booking or joining, FR-30)
+     * 403 forbidden (role not allowed, FR-81; no data is returned) or csrf-token (missing or invalid CSRF token)
      */
     403: ProblemDetail;
     /**
@@ -1553,7 +1559,7 @@ export type LeaveWaitlistErrors = {
      */
     401: ProblemDetail;
     /**
-     * 403 forbidden (role not allowed, FR-81; no data is returned), csrf-token (missing or invalid CSRF token), or email-not-confirmed (Unconfirmed customer booking or joining, FR-30)
+     * 403 forbidden (role not allowed, FR-81; no data is returned) or csrf-token (missing or invalid CSRF token)
      */
     403: ProblemDetail;
     /**
@@ -1586,6 +1592,7 @@ export type ListStaffClassesData = {
     path?: never;
     query: {
         period: ClassPeriod;
+        teacherId?: string;
         /**
          * Zero-based. A page whose offset (page times size) exceeds 2147483647 answers 400
          */
@@ -1605,7 +1612,7 @@ export type ListStaffClassesErrors = {
      */
     401: ProblemDetail;
     /**
-     * 403 forbidden (role not allowed, FR-81; no data is returned), csrf-token (missing or invalid CSRF token), or email-not-confirmed (Unconfirmed customer booking or joining, FR-30)
+     * 403 forbidden (role not allowed, FR-81; no data is returned) or csrf-token (missing or invalid CSRF token)
      */
     403: ProblemDetail;
 };
@@ -1638,7 +1645,7 @@ export type CreateClassErrors = {
      */
     401: ProblemDetail;
     /**
-     * 403 forbidden (role not allowed, FR-81; no data is returned), csrf-token (missing or invalid CSRF token), or email-not-confirmed (Unconfirmed customer booking or joining, FR-30)
+     * 403 forbidden (role not allowed, FR-81; no data is returned) or csrf-token (missing or invalid CSRF token)
      */
     403: ProblemDetail;
     /**
@@ -1673,7 +1680,7 @@ export type DeleteClassErrors = {
      */
     401: ProblemDetail;
     /**
-     * 403 forbidden (role not allowed, FR-81; no data is returned), csrf-token (missing or invalid CSRF token), or email-not-confirmed (Unconfirmed customer booking or joining, FR-30)
+     * 403 forbidden (role not allowed, FR-81; no data is returned) or csrf-token (missing or invalid CSRF token)
      */
     403: ProblemDetail;
     /**
@@ -1716,7 +1723,7 @@ export type GetStaffClassErrors = {
      */
     401: ProblemDetail;
     /**
-     * 403 forbidden (role not allowed, FR-81; no data is returned), csrf-token (missing or invalid CSRF token), or email-not-confirmed (Unconfirmed customer booking or joining, FR-30)
+     * 403 forbidden (role not allowed, FR-81; no data is returned) or csrf-token (missing or invalid CSRF token)
      */
     403: ProblemDetail;
     /**
@@ -1761,7 +1768,7 @@ export type UpdateClassErrors = {
      */
     401: ProblemDetail;
     /**
-     * 403 forbidden (role not allowed, FR-81; no data is returned), csrf-token (missing or invalid CSRF token), or email-not-confirmed (Unconfirmed customer booking or joining, FR-30)
+     * 403 forbidden (role not allowed, FR-81; no data is returned) or csrf-token (missing or invalid CSRF token)
      */
     403: ProblemDetail;
     /**
@@ -1812,7 +1819,7 @@ export type CancelClassErrors = {
      */
     401: ProblemDetail;
     /**
-     * 403 forbidden (role not allowed, FR-81; no data is returned), csrf-token (missing or invalid CSRF token), or email-not-confirmed (Unconfirmed customer booking or joining, FR-30)
+     * 403 forbidden (role not allowed, FR-81; no data is returned) or csrf-token (missing or invalid CSRF token)
      */
     403: ProblemDetail;
     /**
@@ -1855,7 +1862,7 @@ export type GetRosterErrors = {
      */
     401: ProblemDetail;
     /**
-     * 403 forbidden (role not allowed, FR-81; no data is returned), csrf-token (missing or invalid CSRF token), or email-not-confirmed (Unconfirmed customer booking or joining, FR-30)
+     * 403 forbidden (role not allowed, FR-81; no data is returned) or csrf-token (missing or invalid CSRF token)
      */
     403: ProblemDetail;
     /**
@@ -1900,7 +1907,7 @@ export type GetClassWaitlistErrors = {
      */
     401: ProblemDetail;
     /**
-     * 403 forbidden (role not allowed, FR-81; no data is returned), csrf-token (missing or invalid CSRF token), or email-not-confirmed (Unconfirmed customer booking or joining, FR-30)
+     * 403 forbidden (role not allowed, FR-81; no data is returned) or csrf-token (missing or invalid CSRF token)
      */
     403: ProblemDetail;
     /**
@@ -1939,7 +1946,7 @@ export type BookForCustomerErrors = {
      */
     401: ProblemDetail;
     /**
-     * 403 forbidden (role not allowed, FR-81; no data is returned), csrf-token (missing or invalid CSRF token), or email-not-confirmed (Unconfirmed customer booking or joining, FR-30)
+     * 403 forbidden (role not allowed, FR-81; no data is returned) or csrf-token (missing or invalid CSRF token)
      */
     403: ProblemDetail;
     /**
@@ -1990,7 +1997,7 @@ export type AddToWaitlistForCustomerErrors = {
      */
     401: ProblemDetail;
     /**
-     * 403 forbidden (role not allowed, FR-81; no data is returned), csrf-token (missing or invalid CSRF token), or email-not-confirmed (Unconfirmed customer booking or joining, FR-30)
+     * 403 forbidden (role not allowed, FR-81; no data is returned) or csrf-token (missing or invalid CSRF token)
      */
     403: ProblemDetail;
     /**
@@ -2037,7 +2044,7 @@ export type CancelBookingForCustomerErrors = {
      */
     401: ProblemDetail;
     /**
-     * 403 forbidden (role not allowed, FR-81; no data is returned), csrf-token (missing or invalid CSRF token), or email-not-confirmed (Unconfirmed customer booking or joining, FR-30)
+     * 403 forbidden (role not allowed, FR-81; no data is returned) or csrf-token (missing or invalid CSRF token)
      */
     403: ProblemDetail;
     /**
@@ -2084,7 +2091,7 @@ export type MarkAttendanceErrors = {
      */
     401: ProblemDetail;
     /**
-     * 403 forbidden (role not allowed, FR-81; no data is returned), csrf-token (missing or invalid CSRF token), or email-not-confirmed (Unconfirmed customer booking or joining, FR-30)
+     * 403 forbidden (role not allowed, FR-81; no data is returned) or csrf-token (missing or invalid CSRF token)
      */
     403: ProblemDetail;
     /**
@@ -2131,7 +2138,7 @@ export type SearchCustomersErrors = {
      */
     401: ProblemDetail;
     /**
-     * 403 forbidden (role not allowed, FR-81; no data is returned), csrf-token (missing or invalid CSRF token), or email-not-confirmed (Unconfirmed customer booking or joining, FR-30)
+     * 403 forbidden (role not allowed, FR-81; no data is returned) or csrf-token (missing or invalid CSRF token)
      */
     403: ProblemDetail;
 };
@@ -2160,7 +2167,7 @@ export type ListTeachersErrors = {
      */
     401: ProblemDetail;
     /**
-     * 403 forbidden (role not allowed, FR-81; no data is returned), csrf-token (missing or invalid CSRF token), or email-not-confirmed (Unconfirmed customer booking or joining, FR-30)
+     * 403 forbidden (role not allowed, FR-81; no data is returned) or csrf-token (missing or invalid CSRF token)
      */
     403: ProblemDetail;
 };
@@ -2201,7 +2208,7 @@ export type ListStaffAccountsErrors = {
      */
     401: ProblemDetail;
     /**
-     * 403 forbidden (role not allowed, FR-81; no data is returned), csrf-token (missing or invalid CSRF token), or email-not-confirmed (Unconfirmed customer booking or joining, FR-30)
+     * 403 forbidden (role not allowed, FR-81; no data is returned) or csrf-token (missing or invalid CSRF token)
      */
     403: ProblemDetail;
 };
@@ -2234,7 +2241,7 @@ export type InviteStaffErrors = {
      */
     401: ProblemDetail;
     /**
-     * 403 forbidden (role not allowed, FR-81; no data is returned), csrf-token (missing or invalid CSRF token), or email-not-confirmed (Unconfirmed customer booking or joining, FR-30)
+     * 403 forbidden (role not allowed, FR-81; no data is returned) or csrf-token (missing or invalid CSRF token)
      */
     403: ProblemDetail;
     /**
@@ -2273,7 +2280,7 @@ export type GetStaffAccountErrors = {
      */
     401: ProblemDetail;
     /**
-     * 403 forbidden (role not allowed, FR-81; no data is returned), csrf-token (missing or invalid CSRF token), or email-not-confirmed (Unconfirmed customer booking or joining, FR-30)
+     * 403 forbidden (role not allowed, FR-81; no data is returned) or csrf-token (missing or invalid CSRF token)
      */
     403: ProblemDetail;
     /**
@@ -2318,7 +2325,7 @@ export type ChangeStaffRoleErrors = {
      */
     401: ProblemDetail;
     /**
-     * 403 forbidden (role not allowed, FR-81; no data is returned), csrf-token (missing or invalid CSRF token), or email-not-confirmed (Unconfirmed customer booking or joining, FR-30)
+     * 403 forbidden (role not allowed, FR-81; no data is returned) or csrf-token (missing or invalid CSRF token)
      */
     403: ProblemDetail;
     /**
@@ -2369,7 +2376,7 @@ export type DeactivateStaffErrors = {
      */
     401: ProblemDetail;
     /**
-     * 403 forbidden (role not allowed, FR-81; no data is returned), csrf-token (missing or invalid CSRF token), or email-not-confirmed (Unconfirmed customer booking or joining, FR-30)
+     * 403 forbidden (role not allowed, FR-81; no data is returned) or csrf-token (missing or invalid CSRF token)
      */
     403: ProblemDetail;
     /**

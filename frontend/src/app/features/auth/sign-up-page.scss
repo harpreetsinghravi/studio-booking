@@ -49,15 +49,14 @@
   font-size: 0.9375rem;
 }
 
-.address {
+.address,
+.resent {
   overflow-wrap: anywhere;
 }
 
-.next {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-3) var(--space-4);
+// Stays in the page while empty, so that what arrives in it is announced.
+.resent:empty {
+  margin: 0;
 }
 
 .other {

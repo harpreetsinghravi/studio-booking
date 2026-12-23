@@ -23,8 +23,6 @@ export class AuthStore {
     return role === 'TEACHER' || role === 'ADMIN';
   });
   readonly isCustomer = computed(() => this.#user()?.role === 'CUSTOMER');
-  /** A customer who has not confirmed their email address yet (RULE-19). */
-  readonly isUnconfirmed = computed(() => this.isCustomer() && this.#user()?.status === 'UNCONFIRMED');
   /** Where this person lands after signing in (navigation.md §2, SCR-04). */
   readonly homeUrl = computed(() => {
     if (this.isStaff()) return '/office/classes';

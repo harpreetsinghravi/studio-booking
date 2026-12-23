@@ -50,15 +50,6 @@ describe('AuthStore', () => {
     expect(store.isStaff()).toBe(false);
     // SCR-04: a customer's home is their bookings.
     expect(store.homeUrl()).toBe('/my/bookings');
-    expect(store.isUnconfirmed()).toBe(false);
-  });
-
-  it('knows an unconfirmed customer', async () => {
-    const init = store.init();
-    await respond('/api/v1/auth/csrf', null, 204);
-    await respond('/api/v1/auth/me', { ...admin, role: 'CUSTOMER', status: 'UNCONFIRMED' });
-    await init;
-    expect(store.isUnconfirmed()).toBe(true);
   });
 
   it('drops a re-read that arrives after this tab signed out', async () => {

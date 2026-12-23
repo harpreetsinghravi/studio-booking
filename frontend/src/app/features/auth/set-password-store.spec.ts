@@ -2,7 +2,7 @@ import { HttpClient, provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { client } from '../../api/client.gen';
-import { SetPasswordStore } from './set-password-store';
+import { LINK_SENT, RESEND_FAILED, RESEND_UNKNOWN, SetPasswordStore } from './set-password-store';
 
 /** Shape of a real token: 43 base64url characters. */
 const TOKEN = 'a'.repeat(43);
@@ -12,7 +12,9 @@ describe('SetPasswordStore', () => {
   let backend: HttpTestingController;
 
   beforeEach(() => {
-    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });
+    TestBed.configureTestingModule({
+      providers: [provideHttpClient(), provideHttpClientTesting(), SetPasswordStore],
+    });
     client.setConfig({ httpClient: TestBed.inject(HttpClient) });
     store = TestBed.inject(SetPasswordStore);
     backend = TestBed.inject(HttpTestingController);
@@ -59,11 +61,32 @@ describe('SetPasswordStore', () => {
     expect(store.status()).toBe(state);
   });
 
-  it('does not offer the form for a confirmation link', async () => {
+  it('takes a sign-up link, and says whom the password is for (AC-16.1)', async () => {
     const check = store.check(TOKEN);
-    await respond('/api/v1/auth/link-checks', { state: 'VALID', purpose: 'CONFIRM_EMAIL' });
+    await respond('/api/v1/auth/link-checks', { state: 'VALID', purpose: 'CONFIRM_EMAIL', email: 'eve@example.com' });
+    await check;
+    expect(store.status()).toBe('VALID');
+    expect(store.isSignUpLink()).toBe(true);
+    expect(store.email()).toBe('eve@example.com');
+  });
+
+  it('does not offer the form for an email-change link', async () => {
+    const check = store.check(TOKEN);
+    await respond('/api/v1/auth/link-checks', { state: 'VALID', purpose: 'CHANGE_EMAIL' });
     await check;
     expect(store.status()).toBe('INVALID');
+  });
+
+  it('drops the answer about a link that has been replaced meanwhile', async () => {
+    const first = store.check(TOKEN);
+    await new Promise((resolve) => setTimeout(resolve));
+    const late = backend.expectOne('/api/v1/auth/link-checks');
+    const second = store.check('b'.repeat(43));
+    await respond('/api/v1/auth/link-checks', { state: 'EXPIRED', purpose: 'CONFIRM_EMAIL' });
+    late.flush({ state: 'VALID', purpose: 'RESET_PASSWORD', email: 'ana@example.com' });
+    await Promise.all([first, second]);
+    expect(store.status()).toBe('EXPIRED');
+    expect(store.email()).toBeNull();
   });
 
   it('reports a failed check as unavailable', async () => {
@@ -166,5 +189,34 @@ describe('SetPasswordStore', () => {
   it('does not re-check the link after a refusal that says nothing was done', async () => {
     const { save } = await lost(429);
     expect((await save)?.message).toContain('Nothing was changed');
+  });
+
+  describe('a new sign-up link (AC-16.2, AC-16.3)', () => {
+    async function ask(status: number, body: object | null, headers?: Record<string, string>) {
+      const sending = store.sendNewLink(TOKEN);
+      await new Promise((resolve) => setTimeout(resolve));
+      const request = backend.expectOne('/api/v1/auth/email-confirmations/resend');
+      expect(request.request.body).toEqual({ token: TOKEN });
+      if (status === 0) request.error(new ProgressEvent('error'));
+      else request.flush(body, { status, statusText: 'x', headers });
+      return sending;
+    }
+
+    it('says where the link went', async () => {
+      expect(await ask(202, null)).toBe(LINK_SENT);
+    });
+
+    it('gives the server’s wait when the connection has asked too often', async () => {
+      const message = await ask(429, { type: 'x/rate-limited', title: 'x', status: 429 }, { 'Retry-After': '120' });
+      expect(message).toBe('Too many requests. Try again in 2 minutes.');
+    });
+
+    it.each([
+      [503, 'x/busy', RESEND_FAILED],
+      [500, 'x', RESEND_UNKNOWN],
+      [0, 'x', RESEND_UNKNOWN],
+    ])('claims nothing it does not know after a %i', async (status, type, message) => {
+      expect(await ask(status, { type, title: 'x', status })).toBe(message);
+    });
   });
 });

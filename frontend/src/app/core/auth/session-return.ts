@@ -7,7 +7,7 @@ import { AuthStore } from './auth-store';
 const SIGNED_IN_ONLY = /^\/(office|my)([/?#]|$)/;
 
 /**
- * Signing in or out, or confirming an email address, in another tab changes what this one should show (OI-B2): the
+ * Signing in or out in another tab changes what this one should show (OI-B2): the
  * session is re-read when the tab comes back. A page that shows the previous person's data is taken away, also when the
  * same person has another role by now. Run as an app initializer.
  */

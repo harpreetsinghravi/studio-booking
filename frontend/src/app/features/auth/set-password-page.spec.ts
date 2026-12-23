@@ -6,9 +6,13 @@ import { TestBed } from '@angular/core/testing';
 import { MatFormFieldHarness } from '@angular/material/form-field/testing';
 import { MatInputHarness } from '@angular/material/input/testing';
 import { ActivatedRoute, Router, provideRouter } from '@angular/router';
+import { HttpClient, provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { BehaviorSubject } from 'rxjs';
 import type { LinkPurpose } from '../../api/types.gen';
+import { client } from '../../api/client.gen';
 import { AuthStore } from '../../core/auth/auth-store';
+import { ReturnClass } from '../../core/auth/return-class';
 import { ShellState } from '../../core/layout/shell-state';
 import { StudioStore } from '../../core/studio/studio-store';
 import { LinkStatus, SetPasswordStore } from './set-password-store';
@@ -17,12 +21,16 @@ import { SetPasswordPage } from './set-password-page';
 describe('SetPasswordPage', () => {
   const status = signal<LinkStatus>('VALID');
   const purpose = signal<LinkPurpose | null>('SET_PASSWORD');
+  const email = signal<string | null>(null);
   const store = {
     status,
     purpose,
+    email,
     isStaffLink: () => purpose() === 'SET_PASSWORD',
+    isSignUpLink: () => purpose() === 'CONFIRM_EMAIL',
     check: vi.fn(),
     setPassword: vi.fn(),
+    sendNewLink: vi.fn(),
   };
   const fragment$ = new BehaviorSubject<string | null>('token=tok-123');
   const shell = { setPlainHeader: vi.fn() };
@@ -30,18 +38,21 @@ describe('SetPasswordPage', () => {
   let element: HTMLElement;
   let loader: HarnessLoader;
   let fixture: ReturnType<typeof TestBed.createComponent<SetPasswordPage>>;
+  let navigate: ReturnType<typeof vi.spyOn>;
 
   beforeEach(async () => {
     vi.clearAllMocks();
+    store.check.mockReset();
+    store.setPassword.mockReset();
     status.set('VALID');
     auth.isAuthenticated.set(false);
     purpose.set('SET_PASSWORD');
+    email.set(null);
     fragment$.next('token=tok-123');
     TestBed.configureTestingModule({
       imports: [SetPasswordPage],
       providers: [
         provideRouter([]),
-        { provide: SetPasswordStore, useValue: store },
         { provide: ShellState, useValue: shell },
         { provide: AuthStore, useValue: auth },
         {
@@ -51,6 +62,8 @@ describe('SetPasswordPage', () => {
         { provide: ActivatedRoute, useValue: { fragment: fragment$ } },
       ],
     });
+    TestBed.overrideProvider(SetPasswordStore, { useValue: store });
+    navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
     fixture = TestBed.createComponent(SetPasswordPage);
     element = fixture.nativeElement;
     loader = TestbedHarnessEnvironment.loader(fixture);
@@ -73,10 +86,26 @@ describe('SetPasswordPage', () => {
     expect(store.check).toHaveBeenCalledWith('tok-123');
   });
 
-  it('ignores a token that is not in the fragment', async () => {
+  it('takes the token out of the address at once, and keeps it for the save', () => {
+    expect(navigate).toHaveBeenCalledWith('/set-password', { replaceUrl: true });
+  });
+
+  it('keeps the link when the address loses its fragment, and checks a new one pasted in', async () => {
     fragment$.next(null);
     await fixture.whenStable();
-    expect(store.check).toHaveBeenLastCalledWith(null);
+    expect(store.check).toHaveBeenCalledTimes(1);
+    fragment$.next('token=tok-456');
+    await fixture.whenStable();
+    expect(store.check).toHaveBeenLastCalledWith('tok-456');
+  });
+
+  it('ignores a token that is not in the fragment', async () => {
+    fixture.destroy();
+    store.check.mockClear();
+    fragment$.next(null);
+    const bare = TestBed.createComponent(SetPasswordPage);
+    await bare.whenStable();
+    expect(store.check).toHaveBeenCalledExactlyOnceWith(null);
   });
 
   it('uses the plain header for a staff link', () => {
@@ -212,7 +241,6 @@ describe('SetPasswordPage', () => {
 
   it('ends another person’s session before going to sign in (F-06)', async () => {
     auth.isAuthenticated.set(true);
-    vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
     status.set('done');
     await fixture.whenStable();
     expect((fixture.nativeElement as HTMLElement).querySelector('a[href="/sign-in"]')).toBeNull();
@@ -290,5 +318,223 @@ describe('SetPasswordPage', () => {
     store.check.mockClear();
     element.querySelector<HTMLButtonElement>('section button')?.click();
     expect(store.check).toHaveBeenCalledWith('tok-123');
+  });
+
+  describe('a sign-up link (AC-16.1 to AC-16.4)', () => {
+    const line =
+      'By setting a password you confirm that you are 18 or older, agree to the Terms of booking and have read the Privacy notice.';
+    const squashed = () => element.textContent?.replace(/\s+/g, ' ') ?? '';
+
+    async function signUpLink(state: LinkStatus = 'VALID') {
+      purpose.set('CONFIRM_EMAIL');
+      email.set(state === 'VALID' ? 'eve@example.com' : null);
+      status.set(state);
+      await fixture.whenStable();
+    }
+
+    it('shows the address as a read-only user name, and keeps the site header', async () => {
+      await signUpLink();
+      const input = element.querySelector('#set-password-email') as HTMLInputElement;
+      expect(input.value).toBe('eve@example.com');
+      expect(input.readOnly).toBe(true);
+      expect(input.autocomplete).toBe('username');
+      expect(element.querySelector('label[for="set-password-email"]')?.textContent).toBe('Email');
+      expect(shell.setPlainHeader).toHaveBeenLastCalledWith(false);
+      expect(squashed()).toContain('Didn’t sign up? Close this page. Nothing happens until a password is set.');
+    });
+
+    it('states the 18+ confirmation and the terms before the button, as its description (AC-16.1)', async () => {
+      await signUpLink();
+      expect(squashed()).toContain(line);
+      const consent = element.querySelector('#set-password-consent') as HTMLElement;
+      const button = element.querySelector('button[type=submit]') as HTMLElement;
+      expect(consent.compareDocumentPosition(button) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      expect(button.getAttribute('aria-describedby')).toBe('set-password-consent');
+      expect([...consent.querySelectorAll('a')].map((a) => [a.getAttribute('href'), a.target])).toEqual([
+        ['/terms', '_blank'],
+        ['/privacy', '_blank'],
+      ]);
+    });
+
+    it.each(['RESET_PASSWORD', 'SET_PASSWORD'] as const)(
+      'shows the address but not the line for a %s link',
+      async (other) => {
+        purpose.set(other);
+        email.set('ana@example.com');
+        await fixture.whenStable();
+        expect((element.querySelector('#set-password-email') as HTMLInputElement).value).toBe('ana@example.com');
+        expect(element.querySelector('#set-password-consent')).toBeNull();
+        expect(squashed()).not.toContain('18 or older');
+      },
+    );
+
+    it('leads back to the class after the password is set (FR-19)', async () => {
+      fixture.destroy();
+      TestBed.inject(ReturnClass).remember({ path: '/classes/k1', title: 'Pinch pots' });
+      purpose.set('CONFIRM_EMAIL');
+      status.set('done');
+      const next = TestBed.createComponent(SetPasswordPage);
+      await next.whenStable();
+      const root = next.nativeElement as HTMLElement;
+      expect(root.querySelector('h1')?.textContent).toBe('Your account is ready');
+      expect(root.querySelector('section a')?.getAttribute('href')).toBe('/sign-in?return=%2Fclasses%2Fk1');
+      TestBed.inject(ReturnClass).forget();
+    });
+
+    it('says an already used link’s account is ready (AC-16.4)', async () => {
+      await signUpLink('USED');
+      expect(element.querySelector('h1')?.textContent).toBe('Your account is ready');
+      expect(element.textContent).toContain('You’ve already chosen a password.');
+      expect(element.querySelector('a[href="/sign-in"]')).not.toBeNull();
+      expect(element.querySelector('a[href="/forgot-password"]')?.textContent?.trim()).toBe('Forgot your password?');
+    });
+
+    it.each([
+      ['EXPIRED', 'Sign-up links work for 24 hours.'],
+      ['SUPERSEDED', 'Use the most recent email.'],
+    ] as const)('offers a new link for a dead one (%s), and keeps the focus on the button', async (state, text) => {
+      await signUpLink(state);
+      expect(element.textContent).toContain(text);
+      expect(element.querySelector('#set-password-email')).toBeNull();
+      expect(store.setPassword).not.toHaveBeenCalled();
+      let answer: (message: string) => void = () => undefined;
+      store.sendNewLink.mockReturnValue(new Promise<string>((resolve) => (answer = resolve)));
+      document.body.append(element);
+      const button = [...element.querySelectorAll('button')].find(
+        (b) => b.textContent?.trim() === 'Send a new link',
+      ) as HTMLButtonElement;
+      button.focus();
+      button.click();
+      await fixture.whenStable();
+      expect(button.getAttribute('aria-disabled')).toBe('true');
+      button.click();
+      expect(store.sendNewLink).toHaveBeenCalledExactlyOnceWith('tok-123');
+      answer('We’ve sent a new link to the address the old one went to. It works for 24 hours.');
+      await new Promise((resolve) => setTimeout(resolve));
+      await fixture.whenStable();
+      expect(element.querySelector('[role=status].resent')?.textContent).toContain('We’ve sent a new link');
+      expect(document.activeElement).toBe(button);
+      element.remove();
+    });
+
+    it('offers to sign up again for a link it does not know', async () => {
+      purpose.set(null);
+      status.set('INVALID');
+      await fixture.whenStable();
+      expect(element.querySelector('a[href="/sign-up"]')?.textContent).toBe('sign up again');
+    });
+  });
+});
+
+// With the real store: what an answer that comes late may do (nothing).
+describe('SetPasswordPage, late answers', () => {
+  const fragment$ = new BehaviorSubject<string | null>(null);
+  const TOKEN = 'a'.repeat(43);
+  const wait = () => new Promise((resolve) => setTimeout(resolve));
+  let backend: HttpTestingController;
+  let fixture: ReturnType<typeof TestBed.createComponent<SetPasswordPage>>;
+  let element: HTMLElement;
+
+  async function settle() {
+    await wait();
+    TestBed.tick();
+    await wait();
+  }
+
+  beforeEach(async () => {
+    fragment$.next(`token=${TOKEN}`);
+    TestBed.configureTestingModule({
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        provideRouter([]),
+        { provide: ActivatedRoute, useValue: { fragment: fragment$ } },
+      ],
+    });
+    client.setConfig({ httpClient: TestBed.inject(HttpClient) });
+    backend = TestBed.inject(HttpTestingController);
+    vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+    fixture = TestBed.createComponent(SetPasswordPage);
+    element = fixture.nativeElement;
+    document.body.append(element);
+    await settle();
+  });
+
+  afterEach(() => {
+    element.remove();
+    // The page asks for the studio's details; nothing else may be left open.
+    backend.match('/api/v1/studio');
+    backend.verify();
+  });
+
+  const answer = (url: string) => backend.expectOne(`/api/v1/auth/${url}`);
+
+  async function open(state = 'VALID') {
+    answer('link-checks').flush({ state, purpose: 'CONFIRM_EMAIL', email: 'eve@example.com' });
+    await settle();
+  }
+
+  async function choose() {
+    for (const id of ['set-password-new', 'set-password-confirm']) {
+      const input = element.querySelector(`#${id}`) as HTMLInputElement;
+      input.value = 'a long enough passphrase';
+      input.dispatchEvent(new Event('input'));
+    }
+    element.querySelector<HTMLButtonElement>('button[type=submit]')?.click();
+    await settle();
+  }
+
+  it('only checks a link that is opened: nothing else is sent', async () => {
+    await open();
+    backend.expectNone('/api/v1/auth/password-sets');
+    expect(element.querySelector('h1')?.textContent).toBe('Set your password');
+  });
+
+  it('sets the first password and says the account is ready (AC-16.1)', async () => {
+    await open();
+    await choose();
+    const sent = answer('password-sets');
+    expect(sent.request.body).toEqual({ token: TOKEN, newPassword: 'a long enough passphrase' });
+    sent.flush(null, { status: 204, statusText: 'x' });
+    await settle();
+    expect(document.activeElement?.textContent).toBe('Your account is ready');
+  });
+
+  it.each([204, 500])('leaves the next page alone when a save answers %i after it has gone', async (status) => {
+    await open();
+    await choose();
+    const sent = answer('password-sets');
+    fixture.destroy();
+    document.title = 'Elsewhere';
+    sent.flush(null, { status, statusText: 'x' });
+    await settle();
+    if (status === 500) answer('link-checks').flush({ state: 'USED', purpose: 'CONFIRM_EMAIL' });
+    await settle();
+    expect(document.title).toBe('Elsewhere');
+  });
+
+  it('says nothing about an old link’s save once another link is open', async () => {
+    await open();
+    await choose();
+    const late = answer('password-sets');
+    fragment$.next(`token=${'b'.repeat(43)}`);
+    await settle();
+    await open('SUPERSEDED');
+    late.flush(null, { status: 204, statusText: 'x' });
+    await settle();
+    expect(element.querySelector('h1')?.textContent).toBe('This link has been replaced');
+  });
+
+  it('drops what asking for a new link answered once another link is open', async () => {
+    await open('EXPIRED');
+    element.querySelector<HTMLButtonElement>('section button')?.click();
+    await settle();
+    const late = answer('email-confirmations/resend');
+    fragment$.next(`token=${'b'.repeat(43)}`);
+    await settle();
+    await open('EXPIRED');
+    late.flush(null, { status: 202, statusText: 'x' });
+    await settle();
+    expect(element.querySelector('.resent')?.textContent?.trim()).toBe('');
   });
 });

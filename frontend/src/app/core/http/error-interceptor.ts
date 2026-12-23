@@ -14,10 +14,10 @@ const SELF_HANDLED = ['/api/v1/auth/login', '/api/v1/auth/logout', '/api/v1/auth
  * second, global message is shown. 401 and 403 are still handled here.
  */
 const OWN_FAILURE =
-  /^\/api\/v1\/(auth\/(password-resets|password-sets|link-checks|sign-up|email-confirmations(\/resend)?)|admin\/staff-accounts(\/[^/]+\/(role|deactivate))?|staff\/classes(\/[^/]+)?)$/;
+  /^\/api\/v1\/(auth\/(password-resets|password-sets|link-checks|sign-up|email-confirmations\/resend)|admin\/staff-accounts(\/[^/]+\/(role|deactivate))?|staff\/classes(\/[^/]+)?)$/;
 
-/** Refusals the page words itself: a staff member opens a customer's confirmation link, or someone signed in signs up. */
-const OWN_REFUSAL = /^\/api\/v1\/auth\/(email-confirmations|sign-up)$/;
+/** A refusal the page words itself: someone who is signed in by now signs up. */
+const OWN_REFUSAL = /^\/api\/v1\/auth\/sign-up$/;
 
 /**
  * Cross-cutting HTTP error handling:

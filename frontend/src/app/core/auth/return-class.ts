@@ -15,10 +15,10 @@ export function isClassPath(path: string | undefined): path is string {
 }
 
 /**
- * The class someone was looking at when they created an account, for the page their emailed link opens (SCR-05): that
+ * The class someone was looking at when they created an account, for the page their emailed link opens (SCR-07): that
  * is usually another tab, so it is kept in this browser, for as long as the link works, and removed on sign-out or the
  * next time the site is opened after that ({@link forgetExpiredClass}). The privacy notice says so.
- * Storage that is refused (private windows, full quota) only means the button is not offered.
+ * Storage that is refused (private windows, full quota) only means that signing in does not return to the class.
  */
 @Service()
 export class ReturnClass {

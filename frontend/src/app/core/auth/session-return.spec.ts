@@ -7,7 +7,7 @@ import { UnsavedWork } from '../unsaved/unsaved-work';
 import { AuthStore } from './auth-store';
 import { watchSessionOnReturn } from './session-return';
 
-const customer = { id: 'c1', email: 'ana@example.com', name: 'Ana Ruiz', role: 'CUSTOMER', status: 'UNCONFIRMED' };
+const customer = { id: 'c1', email: 'ana@example.com', name: 'Ana Ruiz', role: 'CUSTOMER', status: 'ACTIVE' };
 const wait = () => new Promise((resolve) => setTimeout(resolve));
 
 describe('the session is re-read when the tab comes back (OI-B2)', () => {
@@ -33,9 +33,9 @@ describe('the session is re-read when the tab comes back (OI-B2)', () => {
 
   it('shows what another tab changed', async () => {
     await comeBack(customer);
-    expect(auth.isUnconfirmed()).toBe(true);
-    await comeBack({ ...customer, status: 'ACTIVE' });
-    expect(auth.isUnconfirmed()).toBe(false);
+    expect(auth.user()?.name).toBe('Ana Ruiz');
+    await comeBack({ ...customer, name: 'Ana Ruiz-Ortiz' });
+    expect(auth.user()?.name).toBe('Ana Ruiz-Ortiz');
   });
 
   it('leaves a signed-in page when the session ended elsewhere, keeping the way back', async () => {

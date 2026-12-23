@@ -26,7 +26,7 @@ export const getCsrfToken = <ThrowOnError extends boolean = false>(options?: Opt
 /**
  * Sign in with email and password
  *
- * Starts a session for an Active or Unconfirmed customer or an Active staff member (FR-15). Any other case answers invalid-credentials with the same timing (FR-16). Five consecutive failures for one address within 15 minutes block that address for 15 minutes, known or unknown, even with the right password (FR-17, ADR-007). A password set through an emailed link ends the block. Rotates the session id and the CSRF token.
+ * Starts a session for an Active customer or an Active staff member (FR-15). Any other case, an Unconfirmed customer included, answers invalid-credentials with the same timing (FR-16). Five consecutive failures for one address within 15 minutes block that address for 15 minutes, known or unknown, even with the right password (FR-17, ADR-007). A password set through an emailed link ends the block. Rotates the session id and the CSRF token.
  */
 export const login = <ThrowOnError extends boolean = false>(options: Options<LoginData, ThrowOnError>): RequestResult<LoginResponses, LoginErrors, ThrowOnError> => (options.client ?? client).post<LoginResponses, LoginErrors, ThrowOnError>({
     url: '/auth/login',
@@ -66,9 +66,9 @@ export const getCurrentUser = <ThrowOnError extends boolean = false>(options?: O
 });
 
 /**
- * Create a customer account (status Unconfirmed) and send a confirmation link
+ * Create a customer account (status Unconfirmed, no password) and send a confirmation link
  *
- * Field rules per 02-requirements.md. Duplicate email in any letter case, customer or staff, answers 409 email-in-use with the FR-11 message (ASSUMPTION-19 accepts that this reveals registration). Does not start a session.
+ * Field rules per 02-requirements.md. The password is chosen later, through the link (setPasswordWithLink, FR-12). An address in any letter case that belongs to an Active customer or to staff answers 409 email-in-use with the FR-11 message (ASSUMPTION-19 accepts that this reveals registration). An address that is itself Unconfirmed answers 201 like a new one: the details are replaced and a new link is sent. The address is judged first; only a new or unconfirmed one counts towards the limit of 5 confirmation emails per address per hour, with one shared count of 5 for all "+" variants of a mailbox (NFR-12, ADR-007). A sign-up that fails doesn't count. Over the limit nothing is stored or sent and the answer is the same 201; 429 is the per-IP limit only. Does not start a session. Location is the profile, readable after sign-in.
  */
 export const signUp = <ThrowOnError extends boolean = false>(options: Options<SignUpData, ThrowOnError>): RequestResult<SignUpResponses, SignUpErrors, ThrowOnError> => (options.client ?? client).post<SignUpResponses, SignUpErrors, ThrowOnError>({
     url: '/auth/sign-up',
@@ -82,7 +82,7 @@ export const signUp = <ThrowOnError extends boolean = false>(options: Options<Si
 /**
  * Check an emailed link's token before showing its form
  *
- * The token travels in the link's URL fragment and is posted here, so it never appears in a URL that reaches a server log (ADR-004). Unknown tokens answer state INVALID, never 404.
+ * The token travels in the link's URL fragment and is posted here, so it never appears in a URL that reaches a server log (ADR-004). Unknown tokens answer state INVALID, never 404. Every CONFIRM_EMAIL link of an account that is already Active answers USED (AC-16.4). A VALID link that sets a password also returns the account's email, which its holder can already take over; no other answer names an address. Checking changes nothing.
  */
 export const checkLink = <ThrowOnError extends boolean = false>(options: Options<CheckLinkData, ThrowOnError>): RequestResult<CheckLinkResponses, CheckLinkErrors, ThrowOnError> => (options.client ?? client).post<CheckLinkResponses, CheckLinkErrors, ThrowOnError>({
     url: '/auth/link-checks',
@@ -94,9 +94,9 @@ export const checkLink = <ThrowOnError extends boolean = false>(options: Options
 });
 
 /**
- * Use an email-confirmation link (sign-up or email change)
+ * Use an email-change link
  *
- * CONFIRM_EMAIL sets an Unconfirmed account to Active (FR-12); CHANGE_EMAIL replaces the email address (FR-24, Should). Expired, used or superseded links answer 422 with type link-expired, link-used or link-superseded (FR-13); a link for an already confirmed account answers 200 ALREADY_CONFIRMED (AC-16.4). Confirmation counts as account activity (RULE-17).
+ * CHANGE_EMAIL replaces the email address (FR-24, Should). Expired, used or superseded links answer 422 with type link-expired, link-used or link-superseded; a password set or changed since then supersedes the link (AC-34.5). An Unconfirmed account with the new address is removed in the same transaction; an Active customer or staff account with it answers 409 email-in-use and changes nothing (AC-34.6). A sign-up link (CONFIRM_EMAIL) answers 422 link-invalid here: it needs a password and goes to setPasswordWithLink (FR-12). The web app calls this only when the person presses the button, never on page load.
  */
 export const confirmEmail = <ThrowOnError extends boolean = false>(options: Options<ConfirmEmailData, ThrowOnError>): RequestResult<ConfirmEmailResponses, ConfirmEmailErrors, ThrowOnError> => (options.client ?? client).post<ConfirmEmailResponses, ConfirmEmailErrors, ThrowOnError>({
     url: '/auth/email-confirmations',
@@ -110,19 +110,14 @@ export const confirmEmail = <ThrowOnError extends boolean = false>(options: Opti
 /**
  * Send a new confirmation link and invalidate earlier ones
  *
- * Either a signed-in Unconfirmed customer (no body needed) or the holder of an expired or superseded confirmation token. Always answers 202 with the same body; at most 5 per address per hour (NFR-12), excess requests send nothing.
+ * For the holder of an expired or superseded confirmation token. Always answers 202 with the same body; at most 5 confirmation emails per address per hour, sign-ups included, with one shared count of 5 for all "+" variants of a mailbox (NFR-12); excess requests send nothing and the last link keeps working. Without a token, sign up again or ask for a password reset.
  */
-export const resendEmailConfirmation = <ThrowOnError extends boolean = false>(options?: Options<ResendEmailConfirmationData, ThrowOnError>): RequestResult<ResendEmailConfirmationResponses, ResendEmailConfirmationErrors, ThrowOnError> => (options?.client ?? client).post<ResendEmailConfirmationResponses, ResendEmailConfirmationErrors, ThrowOnError>({
-    security: [{
-            in: 'cookie',
-            name: 'SESSION',
-            type: 'apiKey'
-        }],
+export const resendEmailConfirmation = <ThrowOnError extends boolean = false>(options: Options<ResendEmailConfirmationData, ThrowOnError>): RequestResult<ResendEmailConfirmationResponses, ResendEmailConfirmationErrors, ThrowOnError> => (options.client ?? client).post<ResendEmailConfirmationResponses, ResendEmailConfirmationErrors, ThrowOnError>({
     url: '/auth/email-confirmations/resend',
     ...options,
     headers: {
         'Content-Type': 'application/json',
-        ...options?.headers
+        ...options.headers
     }
 });
 
@@ -139,9 +134,9 @@ export const requestPasswordReset = <ThrowOnError extends boolean = false>(optio
 });
 
 /**
- * Set a password through a reset link or a staff set-password link
+ * Set a password through a sign-up link, a reset link or a staff set-password link
  *
- * RESET_PASSWORD replaces the password, consumes the link and ends all of the account's sessions (FR-21). SET_PASSWORD activates an Invited staff account (FR-75). Password rules per FR-22 (15 to 64 characters, blocklist). Success also ends a sign-in block on the account's address and clears its failed attempts (FR-17). Invalid links answer 422 link-expired, link-used, link-superseded or link-invalid. Does not start a session.
+ * CONFIRM_EMAIL sets the first password of an Unconfirmed customer and makes the account Active (FR-12; counts as activity, RULE-17). It also confirms that the holder is 18 or older, agrees to the terms of booking and has read the privacy notice, as the page says before the button, and stores that time (AC-16.1). RESET_PASSWORD replaces the password, consumes the link, cancels a pending email change and ends all of the account's sessions (FR-21). SET_PASSWORD activates an Invited staff account (FR-75). Password rules per FR-22 (15 to 64 characters, blocklist). Success also ends a sign-in block on the account's address and clears its failed attempts (FR-17). Invalid links answer 422 link-expired, link-used, link-superseded or link-invalid. Does not start a session.
  */
 export const setPasswordWithLink = <ThrowOnError extends boolean = false>(options: Options<SetPasswordWithLinkData, ThrowOnError>): RequestResult<SetPasswordWithLinkResponses, SetPasswordWithLinkErrors, ThrowOnError> => (options.client ?? client).post<SetPasswordWithLinkResponses, SetPasswordWithLinkErrors, ThrowOnError>({
     url: '/auth/password-sets',
@@ -153,7 +148,7 @@ export const setPasswordWithLink = <ThrowOnError extends boolean = false>(option
 });
 
 /**
- * Change the signed-in user's password (ends their other sessions)
+ * Change the signed-in user's password (ends their other sessions and cancels a pending email change)
  */
 export const changePassword = <ThrowOnError extends boolean = false>(options: Options<ChangePasswordData, ThrowOnError>): RequestResult<ChangePasswordResponses, ChangePasswordErrors, ThrowOnError> => (options.client ?? client).post<ChangePasswordResponses, ChangePasswordErrors, ThrowOnError>({
     security: [{
@@ -220,6 +215,8 @@ export const updateMyProfile = <ThrowOnError extends boolean = false>(options: O
 
 /**
  * Send a confirmation link to a new email address (old address kept until it is used)
+ *
+ * An address that an Active customer or a staff account has answers 409 email-in-use. One that only an Unconfirmed account has is accepted, and that account stays until the change is confirmed (AC-34.6). At most 5 of these emails per new address per hour, with one shared count of 5 for all "+" variants of a mailbox, counted apart from sign-ups (NFR-12, ADR-007). Over the limit the answer is the same 202, nothing is stored or sent and the last link keeps working; 429 is the per-IP limit only.
  */
 export const requestEmailChange = <ThrowOnError extends boolean = false>(options: Options<RequestEmailChangeData, ThrowOnError>): RequestResult<RequestEmailChangeResponses, RequestEmailChangeErrors, ThrowOnError> => (options.client ?? client).post<RequestEmailChangeResponses, RequestEmailChangeErrors, ThrowOnError>({
     security: [{
@@ -298,7 +295,7 @@ export const getMyClassState = <ThrowOnError extends boolean = false>(options: O
 /**
  * Book one seat in a class for oneself
  *
- * Decided under the class lock with the transaction's own time (ADR-001, time rule 1). Refusals: 403 email-not-confirmed (FR-30); 409 already-booked or already-waiting with existingId (FR-29; a double submit within 2 s lands here and the SPA shows the booked state, NFR-05); 409 class-full with waitlistOpen (FR-28); 422 class-started or class-cancelled (FR-31). From the cut-off a still Waiting entry of the caller becomes Not promoted in the same operation (FR-26). The request has no customer field; unknown properties are rejected with 400 (AC-18.8).
+ * Decided under the class lock with the transaction's own time (ADR-001, time rule 1). Refusals: 409 already-booked or already-waiting with existingId (FR-29; a double submit within 2 s lands here and the SPA shows the booked state, NFR-05); 409 class-full with waitlistOpen (FR-28); 422 class-started or class-cancelled (FR-31). From the cut-off a still Waiting entry of the caller becomes Not promoted in the same operation (FR-26). The request has no customer field; unknown properties are rejected with 400 (AC-18.8).
  */
 export const createMyBooking = <ThrowOnError extends boolean = false>(options: Options<CreateMyBookingData, ThrowOnError>): RequestResult<CreateMyBookingResponses, CreateMyBookingErrors, ThrowOnError> => (options.client ?? client).post<CreateMyBookingResponses, CreateMyBookingErrors, ThrowOnError>({
     security: [{
@@ -345,7 +342,7 @@ export const cancelMyBooking = <ThrowOnError extends boolean = false>(options: O
 /**
  * Join the waitlist of a full class for oneself
  *
- * Refusals: 403 email-not-confirmed (FR-30); 409 already-booked or already-waiting with existingId (FR-29, NFR-05); 409 seats-available (FR-41); 422 waitlist-closed at or after the cut-off (FR-42), class-started or class-cancelled. Position is returned (FR-40).
+ * Refusals: 409 already-booked or already-waiting with existingId (FR-29, NFR-05); 409 seats-available (FR-41); 422 waitlist-closed at or after the cut-off (FR-42), class-started or class-cancelled. Position is returned (FR-40).
  */
 export const joinWaitlist = <ThrowOnError extends boolean = false>(options: Options<JoinWaitlistData, ThrowOnError>): RequestResult<JoinWaitlistResponses, JoinWaitlistErrors, ThrowOnError> => (options.client ?? client).post<JoinWaitlistResponses, JoinWaitlistErrors, ThrowOnError>({
     security: [{
@@ -392,7 +389,7 @@ export const leaveWaitlist = <ThrowOnError extends boolean = false>(options: Opt
 /**
  * Back-office class list (upcoming, or started in the last 30 days)
  *
- * period=UPCOMING lists classes that have not started, by start ascending; period=RECENT lists classes that started within the last 30 calendar days, by start descending (FR-57, ASSUMPTION-29).
+ * period=UPCOMING lists classes that have not started, by start ascending; period=RECENT lists classes that started within the last 30 calendar days, by start descending (FR-57, ASSUMPTION-29). teacherId narrows the list to one teacher; an id without classes gives an empty page. Fixed sort.
  */
 export const listStaffClasses = <ThrowOnError extends boolean = false>(options: Options<ListStaffClassesData, ThrowOnError>): RequestResult<ListStaffClassesResponses, ListStaffClassesErrors, ThrowOnError> => (options.client ?? client).get<ListStaffClassesResponses, ListStaffClassesErrors, ThrowOnError>({
     security: [{
@@ -629,7 +626,7 @@ export const listStaffAccounts = <ThrowOnError extends boolean = false>(options?
 /**
  * Invite a staff member (status Invited, 72-hour set-password link emailed)
  *
- * An email already used by any account, in any letter case, answers 409 email-in-use (FR-76).
+ * An email that an Active customer or a staff account has, in any letter case, answers 409 email-in-use (FR-76). An Unconfirmed customer account with it is removed, with its links, in the same transaction (AC-03.8); the account's status is read under its row lock.
  */
 export const inviteStaff = <ThrowOnError extends boolean = false>(options: Options<InviteStaffData, ThrowOnError>): RequestResult<InviteStaffResponses, InviteStaffErrors, ThrowOnError> => (options.client ?? client).post<InviteStaffResponses, InviteStaffErrors, ThrowOnError>({
     security: [{

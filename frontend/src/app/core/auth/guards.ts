@@ -54,6 +54,6 @@ export function safeReturnUrl(url: string | undefined | null, fallback = '/'): s
     !url.includes('\\') &&
     // Browsers drop tabs and line breaks from an address, which could turn a path into another host.
     ![...url].some((character) => character.charCodeAt(0) < 32) &&
-    !/^\/(sign-in|sign-up|confirm-email|signed-out|set-password|forgot-password)(?:[/?#]|$)/.test(url);
+    !/^\/(sign-in|sign-up|signed-out|set-password|forgot-password)(?:[/?#]|$)/.test(url);
   return ok ? url : fallback;
 }

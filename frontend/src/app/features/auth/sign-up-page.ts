@@ -13,11 +13,11 @@ import {
 import { FormField, type ValidationError, form, validate } from '@angular/forms/signals';
 import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
-import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { Title } from '@angular/platform-browser';
 import { Router, RouterLink } from '@angular/router';
+import type { SignUpRequest } from '../../api/types.gen';
 import { AuthStore } from '../../core/auth/auth-store';
 import { safeReturnUrl } from '../../core/auth/guards';
 import { ReturnClass } from '../../core/auth/return-class';
@@ -30,27 +30,34 @@ import { EMAIL_FORMAT, emailAddress } from '../../shared/util/email-rules';
 import { type ErrorSummaryItem, FieldErrors } from '../../shared/util/field-errors';
 import { injectFormSubmit } from '../../shared/util/form-submit';
 import { textLength } from '../../shared/util/text-length';
+import { tryAgainIn } from '../../shared/util/wait-minutes';
 import { ReturnClassStore } from './return-class-store';
-import { NOT_CREATED, SignUpStore } from './sign-up-store';
+import { type SignUpRefusal, SignUpStore } from './sign-up-store';
 
-const MIN = 15;
-const MAX = 64;
 const PHONE = /^[0-9 +()-]{7,20}$/;
 
 export const SIGN_UP_MESSAGES = {
   name: 'Enter your name',
   nameLength: 'Use 100 characters or fewer',
-  password: 'Enter a password',
-  short: `Use at least ${MIN} characters`,
-  long: `Use ${MAX} characters or fewer`,
-  common: 'That password is too common. Try a few unrelated words.',
   phone: 'Enter a phone number, for example 555-0142',
   adult: 'You must be 18 or older to book classes',
   inUse: 'An account with this email already exists.',
-  inUseAfterNoAnswer: 'Your earlier attempt may have created it: check your email.',
+  notCreated: 'We couldn’t create your account. Nothing was saved. Try again in a moment.',
+  unknown:
+    'We couldn’t confirm whether your account was created. Check your email for a link from us. If none arrives, try again.',
 } as const;
 
-/** SCR-03 sign up (US-15). It starts no session: the account is used after signing in (OI-5). */
+/** What "Send it again" says afterwards. Never "sent": over the hourly limit the answer is the same (AC-15.6). */
+export const RESEND_MESSAGES = {
+  done: 'If nothing arrives in a few minutes, try again in an hour.',
+  failed: 'We couldn’t send it again. Try again in a moment.',
+  unknown: 'We couldn’t confirm whether another email was sent. Check your inbox and spam folder.',
+} as const;
+
+/**
+ * SCR-03 sign up (US-15). No password here: it is chosen through the emailed link (CR-2), and nothing is signed in
+ * (OI-5).
+ */
 @Component({
   selector: 'app-sign-up-page',
   imports: [
@@ -59,7 +66,6 @@ export const SIGN_UP_MESSAGES = {
     MatFormFieldModule,
     MatInputModule,
     MatButtonModule,
-    MatIconModule,
     MatProgressBarModule,
     ErrorSummary,
     Field,
@@ -90,10 +96,13 @@ export class SignUpPage {
     return path ? { return: path } : {};
   });
 
-  /** The address the link went to, once the account exists. */
-  protected readonly sentTo = signal<string | null>(null);
+  /** The sign-up the server accepted: the page then says to check the inbox. */
+  protected readonly accepted = signal<SignUpRequest | null>(null);
+  protected readonly sending = signal(false);
+  /** What "Send it again" came to; `taken` offers the two ways into an account that exists by now. */
+  protected readonly resent = signal<{ readonly text: string; readonly taken?: boolean } | null>(null);
 
-  protected readonly model = signal({ name: '', email: '', password: '', phone: '', adult: false });
+  protected readonly model = signal({ name: '', email: '', phone: '', adult: false });
   protected readonly signUpForm = form(this.model, (path) => {
     validate(path.name, ({ value }) => {
       const name = value().trim();
@@ -101,12 +110,6 @@ export class SignUpPage {
       return textLength(name) > 100 ? { kind: 'max-length', message: SIGN_UP_MESSAGES.nameLength } : null;
     });
     emailAddress(path.email, 'store', EMAIL_FORMAT);
-    validate(path.password, ({ value }) => {
-      const length = textLength(value());
-      if (!length) return { kind: 'required', message: SIGN_UP_MESSAGES.password };
-      if (length < MIN) return { kind: 'min-length', message: SIGN_UP_MESSAGES.short };
-      return length > MAX ? { kind: 'max-length', message: SIGN_UP_MESSAGES.long } : null;
-    });
     validate(path.phone, ({ value }) => {
       const phone = value().trim();
       return phone && !PHONE.test(phone) ? { kind: 'pattern', message: SIGN_UP_MESSAGES.phone } : null;
@@ -115,12 +118,10 @@ export class SignUpPage {
   });
 
   protected readonly submitAttempted = signal(false);
-  protected readonly hidePassword = signal(true);
   protected readonly errors = new FieldErrors(this.submitAttempted);
   protected readonly matchers = {
     name: this.errors.matcher(this.signUpForm.name),
     email: this.errors.matcher(this.signUpForm.email),
-    password: this.errors.matcher(this.signUpForm.password),
     phone: this.errors.matcher(this.signUpForm.phone),
   };
   protected readonly summaryItems = computed((): readonly ErrorSummaryItem[] => {
@@ -130,7 +131,6 @@ export class SignUpPage {
       [
         ['sign-up-name', fields.name],
         ['sign-up-email', fields.email],
-        ['sign-up-password', fields.password],
         ['sign-up-phone', fields.phone],
         ['sign-up-adult', fields.adult],
       ],
@@ -154,6 +154,7 @@ export class SignUpPage {
   });
   private readonly summary = viewChild(ErrorSummary);
   private readonly heading = viewChild.required<ElementRef<HTMLElement>>('heading');
+  private readonly emailInput = viewChild<ElementRef<HTMLInputElement>>('emailInput');
 
   /** The field shows the whole sentence; in the summary its two ways on are links. */
   protected emailError(): string | null {
@@ -169,39 +170,37 @@ export class SignUpPage {
     event.preventDefault();
     if (this.signUpForm().submitting()) return;
     this.submitAttempted.set(true);
-    const address = this.model().email.trim();
+    let request: SignUpRequest | undefined;
     const created = await this.#submit(this.model, this.signUpForm, 'Creating account…', async (fields) => {
       const value = fields().value();
-      const refusal = await this.#store.create({
+      request = {
         name: value.name.trim(),
         email: value.email.trim(),
-        password: value.password,
         phone: value.phone.trim() || null,
         adultConfirmed: value.adult,
-      });
+      };
+      const refusal = await this.#store.create(request);
       if (refusal === null) return undefined;
       switch (refusal.kind) {
-        case 'email-in-use': {
-          const message = refusal.maybeOwn
-            ? `${SIGN_UP_MESSAGES.inUse} ${SIGN_UP_MESSAGES.inUseAfterNoAnswer}`
-            : SIGN_UP_MESSAGES.inUse;
-          return { kind: 'email-in-use', message, fieldTree: fields.email };
-        }
+        case 'email-in-use':
+          return { kind: 'email-in-use', message: SIGN_UP_MESSAGES.inUse, fieldTree: fields.email };
         case 'signed-in':
           await this.#auth.refresh();
-          return { kind: 'signed-in', message: NOT_CREATED };
+          return { kind: 'signed-in', message: SIGN_UP_MESSAGES.notCreated };
+        case 'rate-limited':
+          return { kind: 'server', message: tooMany(refusal.retryAfter) };
+        case 'unknown':
+          return { kind: 'server', message: SIGN_UP_MESSAGES.unknown };
         case 'failed':
-          return { kind: 'server', message: refusal.message };
+          return { kind: 'server', message: SIGN_UP_MESSAGES.notCreated };
         case 'fields': {
           const targets = {
             name: fields.name,
             email: fields.email,
-            password: fields.password,
             phone: fields.phone,
             adultConfirmed: fields.adult,
           };
           const wording: Record<string, string> = {
-            'common-password': SIGN_UP_MESSAGES.common,
             email: EMAIL_FORMAT,
             'adult-required': SIGN_UP_MESSAGES.adult,
           };
@@ -214,23 +213,80 @@ export class SignUpPage {
       }
     });
     // Remembered for the emailed link's page, whether or not this one is still here.
-    const from = this.#class();
-    if (created && from) this.#returnClass.remember(from);
+    if (created) this.#rememberClass();
     // The person went to another page while waiting: its title and focus are no longer this page's to change.
     if (this.#destroyRef.destroyed) return;
-    const signedIn = this.#auth.user();
-    if (!created && signedIn) {
-      this.#notifier.info(`You’re already signed in as ${signedIn.name}.`);
-      await this.#router.navigateByUrl(this.#auth.homeUrl());
-      return;
-    }
+    if (!created && (await this.#leftAsSignedIn())) return;
     if (created) {
-      this.sentTo.set(address);
+      this.accepted.set(request ?? null);
       this.#title.setTitle(`Check your email | ${this.#studio.name()}`);
-      afterNextRender(() => this.heading().nativeElement.focus(), { injector: this.#injector });
+      this.#afterRender(() => this.heading().nativeElement.focus());
     } else {
       this.#title.setTitle(`Error: Create an account | ${this.#studio.name()}`);
-      afterNextRender(() => this.summary()?.focus(), { injector: this.#injector });
+      this.#afterRender(() => this.summary()?.focus());
     }
+  }
+
+  /** The same sign-up again: the server replaces the unfinished one and sends a new link (AC-15.6). */
+  protected async sendAgain(): Promise<void> {
+    const request = this.accepted();
+    if (!request || this.sending()) return;
+    this.sending.set(true);
+    // Cleared first, so that the same words are announced a second time.
+    this.resent.set(null);
+    const refusal = await this.#store.create(request);
+    if (refusal === null) this.#rememberClass();
+    if (refusal?.kind === 'signed-in') await this.#auth.refresh();
+    // Left, or gone back to the form meanwhile: the answer is about a page that is no longer there.
+    if (this.#destroyRef.destroyed || this.accepted() !== request) return;
+    this.sending.set(false);
+    if (refusal?.kind === 'signed-in' && (await this.#leftAsSignedIn())) return;
+    this.resent.set(resendResult(refusal));
+  }
+
+  /** "Wrong address?": the form again, with what was typed still in it. */
+  protected correct(): void {
+    this.accepted.set(null);
+    this.sending.set(false);
+    this.resent.set(null);
+    this.submitAttempted.set(false);
+    this.#title.setTitle(`Create an account | ${this.#studio.name()}`);
+    this.#afterRender(() => this.emailInput()?.nativeElement.focus());
+  }
+
+  async #leftAsSignedIn(): Promise<boolean> {
+    const signedIn = this.#auth.user();
+    if (!signedIn) return false;
+    this.#notifier.info(`You’re already signed in as ${signedIn.name}.`);
+    await this.#router.navigateByUrl(this.#auth.homeUrl());
+    return true;
+  }
+
+  #rememberClass(): void {
+    const from = this.#class();
+    if (from) this.#returnClass.remember(from);
+  }
+
+  #afterRender(action: () => void): void {
+    afterNextRender(action, { injector: this.#injector });
+  }
+}
+
+function tooMany(retryAfter: number | undefined): string {
+  return `Too many attempts. ${tryAgainIn(retryAfter)}`;
+}
+
+function resendResult(refusal: SignUpRefusal | null): { readonly text: string; readonly taken?: boolean } {
+  switch (refusal?.kind) {
+    case undefined:
+      return { text: RESEND_MESSAGES.done };
+    case 'email-in-use':
+      return { text: SIGN_UP_MESSAGES.inUse, taken: true };
+    case 'rate-limited':
+      return { text: tooMany(refusal.retryAfter) };
+    case 'unknown':
+      return { text: RESEND_MESSAGES.unknown };
+    default:
+      return { text: RESEND_MESSAGES.failed };
   }
 }

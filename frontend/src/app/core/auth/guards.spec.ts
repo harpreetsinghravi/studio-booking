@@ -28,7 +28,6 @@ describe('safeReturnUrl', () => {
     '/\n/evil.example',
     'classes/1',
     '/sign-up',
-    '/confirm-email#token=x',
     '/signed-out',
   ])('refuses %j as a return path', (value) => expect(safeReturnUrl(value, '/home')).toBe('/home'));
 

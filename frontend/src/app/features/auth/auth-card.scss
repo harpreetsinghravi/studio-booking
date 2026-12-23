@@ -34,3 +34,17 @@
   min-height: 24px;
   padding-block: var(--space-1);
 }
+
+// An action on this page that reads as a link.
+.inline-link {
+  min-height: 24px; // WCAG 2.5.8 target size
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--c-accent);
+  font: inherit;
+  text-align: start;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}

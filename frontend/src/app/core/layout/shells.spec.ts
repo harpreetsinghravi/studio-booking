@@ -27,7 +27,6 @@ function setup(user: { name: string; role: 'ADMIN' | 'TEACHER' | 'CUSTOMER' } | 
     isAuthenticated: signal(user !== null),
     isStaff: signal(user !== null && user.role !== 'CUSTOMER'),
     isCustomer: signal(user?.role === 'CUSTOMER'),
-    isUnconfirmed: signal(false),
     hasRole: (role: string) => user?.role === role,
     signOut: vi.fn().mockResolvedValue(undefined),
   };

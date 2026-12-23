@@ -1,18 +1,35 @@
 <section class="card" aria-labelledby="sign-up-title">
   <h1 #heading id="sign-up-title" class="title" tabindex="-1">
-    {{ sentTo() ? 'Check your email' : 'Create an account' }}
+    {{ accepted() ? 'Check your email' : 'Create an account' }}
   </h1>
 
-  @if (sentTo(); as address) {
-    <p class="lead address">We’ve sent a link to {{ address }}. It works for 24 hours.</p>
-    <p>Nothing arrived? Check your spam folder, or sign in and ask for a new link.</p>
-    <div class="next">
-      <a matButton="filled" routerLink="/sign-in" [queryParams]="returnQuery()">Sign in</a>
-      <a class="quiet-link" routerLink="/">See the schedule</a>
-    </div>
+  @if (accepted(); as sent) {
+    <p class="lead address">
+      We’ve sent a link to {{ sent.email }}. Open it to choose your password. It works for 24 hours.
+    </p>
+    <p>Nothing arrived? Check your spam folder.</p>
+    <!-- No filled button: the next step is in the inbox (SCR-03). -->
+    <button matButton="outlined" type="button" [disabled]="sending()" disabledInteractive (click)="sendAgain()">
+      {{ sending() ? 'Sending…' : 'Send it again' }}
+    </button>
+    <p class="resent" role="status">
+      @if (resent(); as result) {
+        @if (result.taken) {
+          {{ result.text }}
+          <a routerLink="/sign-in" [queryParams]="returnQuery()">Sign in</a> or
+          <a routerLink="/forgot-password">reset your password</a>.
+        } @else {
+          {{ result.text }}
+        }
+      }
+    </p>
+    <p><button type="button" class="inline-link" (click)="correct()">Wrong address? Go back and correct it</button></p>
+    <p><a class="quiet-link" routerLink="/">See the schedule</a></p>
   } @else {
-    <p class="lead">You need an account to book. It’s free. You’ll confirm your email next.</p>
-    <p>Online booking isn’t open yet.</p>
+    <p class="lead">
+      Online booking isn’t open yet. Create a free account now and you’ll be ready when it opens. We’ll email you a link
+      to choose your password.
+    </p>
 
     @if (summaryItems().length > 0) {
       <app-error-summary [items]="summaryItems()" />
@@ -37,6 +54,7 @@
       <app-field label="Email address" controlId="sign-up-email">
         <mat-form-field>
           <input
+            #emailInput
             matInput
             appEmailInput
             id="sign-up-email"
@@ -45,35 +63,6 @@
             [errorStateMatcher]="matchers.email"
           />
           @if (emailError(); as message) {
-            <mat-error>{{ message }}</mat-error>
-          }
-        </mat-form-field>
-      </app-field>
-
-      <app-field label="Password" controlId="sign-up-password" hint="15 to 64 characters. A phrase works well.">
-        <mat-form-field>
-          <input
-            matInput
-            id="sign-up-password"
-            aria-describedby="sign-up-password-hint"
-            [type]="hidePassword() ? 'password' : 'text'"
-            autocomplete="new-password"
-            autocapitalize="none"
-            spellcheck="false"
-            [formField]="signUpForm.password"
-            [errorStateMatcher]="matchers.password"
-          />
-          <button
-            matIconSuffix
-            matIconButton
-            type="button"
-            (click)="hidePassword.set(!hidePassword())"
-            aria-label="Show password"
-            [attr.aria-pressed]="!hidePassword()"
-          >
-            <mat-icon aria-hidden="true" [fontIcon]="hidePassword() ? 'visibility' : 'visibility_off'" />
-          </button>
-          @if (errors.inline(signUpForm.password); as message) {
             <mat-error>{{ message }}</mat-error>
           }
         </mat-form-field>

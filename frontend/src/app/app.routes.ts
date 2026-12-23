@@ -76,12 +76,6 @@ export const routes: Routes = [
         loadComponent: () => import('./features/auth/sign-up-page').then((m) => m.SignUpPage),
       },
       {
-        // The link token travels in the URL fragment (#token=…) and is taken out of the address at once (SCR-05).
-        path: 'confirm-email',
-        title: 'Confirm your email',
-        loadComponent: () => import('./features/auth/confirm-email-page').then((m) => m.ConfirmEmailPage),
-      },
-      {
         // SCR-08 arrives in increment 2c; until then the page says that there is nothing to list.
         path: 'my/bookings',
         title: 'My bookings',
@@ -95,7 +89,8 @@ export const routes: Routes = [
         loadComponent: () => import('./features/auth/forgot-password-page').then((m) => m.ForgotPasswordPage),
       },
       {
-        // The link token travels in the URL fragment (#token=…), never the query string (C-1, ADR-004).
+        // SCR-07: sign-up, reset and staff links. The token travels in the URL fragment (#token=…), never the query
+        // string (C-1, ADR-004), and the page takes it out of the address at once.
         path: 'set-password',
         title: 'Set your password',
         loadComponent: () => import('./features/auth/set-password-page').then((m) => m.SetPasswordPage),
