@@ -21,6 +21,9 @@ export type { ErrorSummaryItem };
           } @else {
             {{ item.message }}
           }
+          @if (item.link; as link) {
+            <a class="inline" [href]="link.href" target="_blank" rel="noopener">{{ link.text }}</a>{{ link.after }}
+          }
         </li>
       }
     </ul>
@@ -56,6 +59,10 @@ export type { ErrorSummaryItem };
       padding-block: 2px;
       color: inherit;
       font-weight: 600;
+    }
+    /* Part of its sentence, so that it wraps with it (2.5.8 exempts a link in text). */
+    a.inline {
+      display: inline;
     }
   `,
 })

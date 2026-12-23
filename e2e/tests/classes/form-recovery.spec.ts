@@ -57,6 +57,55 @@ test.describe('the class form keeps what was entered', () => {
     await expect(page.getByLabel('Length')).toHaveValue('120');
   });
 
+  test.describe('and what of it was already sent', () => {
+    test.use({ expectedHttpErrors: [401, 503] });
+
+    test('so a class is not created twice', { tag: ['@US-08'] }, async ({ page }) => {
+      const { endSession } = await openForm(page);
+      let sent = 0;
+      let listed = false;
+      let signedOut = false;
+      await page.route('**/api/v1/staff/classes', (route) => {
+        sent++;
+        const status = signedOut ? 401 : 503;
+        return route.fulfill({ status, contentType: 'application/problem+json', body: `{"status":${status}}` });
+      });
+      await page.route(/\/api\/v1\/classes(\?|$)/, (route) => {
+        const found = {
+          id: 'c9',
+          title: 'Pinch pots',
+          startLocal: '2030-01-15T18:30',
+          teacherName: 'Mira Chen',
+          durationMinutes: 120,
+          capacity: 8,
+        };
+        return route.fulfill({ json: { content: listed ? [found] : [], page: { totalPages: 1 } } });
+      });
+      const create = page.getByRole('button', { name: 'Create class' });
+      await fill(page);
+      await create.click();
+      await expect(page.getByRole('alert')).toContainText('We couldn’t confirm whether the class was saved.');
+
+      // The session ends, and the next press finds that out.
+      endSession();
+      signedOut = true;
+      await create.click();
+      await page.getByRole('main').getByRole('link', { name: 'Sign in' }).click();
+      await page.getByLabel('Email').fill(mira.email);
+      await page.getByLabel('Password', { exact: true }).fill('any words will do');
+      await page.getByRole('button', { name: 'Sign in' }).click();
+      await expect(page.getByLabel('Title')).toHaveValue('Pinch pots');
+
+      // The first request turns out to have been saved: it is found, and nothing more is sent.
+      signedOut = false;
+      listed = true;
+      const before = sent;
+      await create.click();
+      await expect(page.getByRole('link', { name: 'See that class (opens in a new tab)' })).toBeVisible();
+      expect(sent).toBe(before);
+    });
+  });
+
   test('when Sign out is pressed, unless the person agrees to lose it', { tag: ['@US-08'] }, async ({ page }) => {
     await openForm(page);
     await page.getByLabel('Title').fill('Pinch pots');

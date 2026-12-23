@@ -1,6 +1,10 @@
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, TestRequest, provideHttpClientTesting } from '@angular/common/http/testing';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
+import { client } from '../../api/client.gen';
+import { provideHeyApiClient } from '../../api/client/client.gen';
 import { AuthStore } from '../../core/auth/auth-store';
 import { ApiError } from '../../core/http/api-error';
 import { UnconfirmedChange } from '../../core/http/outcome';
@@ -38,6 +42,8 @@ async function renderWith(work: UnsavedWork | undefined, userId: string) {
       reload: vi.fn(),
     },
     create: vi.fn().mockResolvedValue('c1'),
+    attempts: { unanswered: new Map(), found: new Map() },
+    resume: vi.fn(),
   };
   const notifier = { success: vi.fn(), error: vi.fn(), announce: vi.fn() };
   TestBed.configureTestingModule({
@@ -166,6 +172,17 @@ describe('ClassFormPage (SCR-12, create)', () => {
     expect(fixture.componentInstance.unsavedChanges()).not.toBeNull();
   });
 
+  it('puts the link to the schedule inside the summary, in its sentence (D2a-4)', async () => {
+    const { fixture, element, store } = await render();
+    store.create.mockRejectedValue(new UnconfirmedChange());
+    await fill(fixture, FILLED);
+    await submit(fixture);
+    expect(summary(element)[0]?.replace(/\s+/g, ' ')).toBe(
+      'We couldn’t confirm whether the class was saved. Check the public schedule (opens in a new tab) before you try again.',
+    );
+    expect(element.querySelector('app-error-summary a[href="/"]')?.getAttribute('target')).toBe('_blank');
+  });
+
   it('links to a like class after a lost answer instead of reporting success (R-3)', async () => {
     const { fixture, element, store, notifier, navigate } = await render();
     store.create.mockRejectedValue(new SimilarClass('c9'));
@@ -285,6 +302,85 @@ describe('ClassFormPage (SCR-12, create)', () => {
     ]);
     expect(element.querySelector('.preview')).toBeNull();
   });
+});
+
+/** The page with its real store: what was sent has to outlive the page along with the entries. */
+describe('ClassFormPage, an unanswered create and an ended session (N-2)', () => {
+  afterEach(() => document.body.replaceChildren());
+
+  async function open(work?: UnsavedWork) {
+    const auth = { isAuthenticated: signal(true), user: signal({ id: 'u1' }), refreshCsrfToken: vi.fn() };
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter([]),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        provideHeyApiClient(client),
+        { provide: Notifier, useValue: { success: vi.fn(), error: vi.fn(), announce: vi.fn() } },
+        { provide: AuthStore, useValue: auth },
+        ...(work ? [{ provide: UnsavedWork, useValue: work }] : []),
+      ],
+    });
+    const http = TestBed.inject(HttpTestingController);
+    const request = async (method: string, path: string) => {
+      let found: TestRequest | undefined;
+      await vi.waitFor(() => {
+        TestBed.tick();
+        found ??= http.match((r) => r.method === method && r.urlWithParams.split('?')[0].endsWith(path))[0];
+        expect(found, `${method} ${path}`).toBeDefined();
+      });
+      return found as TestRequest;
+    };
+    const fixture = TestBed.createComponent(ClassFormPage);
+    document.body.append(fixture.nativeElement);
+    fixture.detectChanges();
+    (await request('GET', '/staff/teachers')).flush({ content: [{ id: 't1', name: 'Mira Chen', role: 'TEACHER' }] });
+    await fixture.whenStable();
+    const element = fixture.nativeElement as HTMLElement;
+    const press = () => element.querySelector<HTMLButtonElement>('button[type="submit"]')?.click();
+    return { fixture, element, http, request, press, auth };
+  }
+
+  const listed = {
+    id: 'c9',
+    title: 'Wheel throwing basics',
+    startLocal: '2027-01-12T18:30',
+    teacherName: 'Mira Chen',
+    durationMinutes: 120,
+    capacity: 8,
+  };
+
+  it.each(['the answer was lost before it ended', 'the answer was still on its way when it ended'])(
+    'looks for the class before sending it again: %s',
+    async (when) => {
+      const first = await open();
+      await fill(first.fixture, FILLED);
+      first.press();
+      const sent = await first.request('POST', '/staff/classes');
+      const lose = () => sent.flush('', { status: 503, statusText: 'Unavailable' });
+      const early = when.includes('lost before');
+      if (early) {
+        lose();
+        (await first.request('GET', '/api/v1/classes')).flush({ content: [], page: { totalPages: 0 } });
+        await first.fixture.whenStable();
+        await new Promise((resolve) => setTimeout(resolve));
+      }
+      first.auth.isAuthenticated.set(false);
+      first.fixture.destroy();
+      const work = TestBed.inject(UnsavedWork);
+      TestBed.resetTestingModule();
+
+      const second = await open(work);
+      expect(second.element.querySelector<HTMLInputElement>('#class-title')?.value).toBe('Wheel throwing basics');
+      second.press();
+      (await second.request('GET', '/api/v1/classes')).flush({ content: [listed], page: { totalPages: 1 } });
+      await vi.waitFor(() => {
+        TestBed.tick();
+        expect(second.element.querySelector('a[href="/classes/c9"]')).not.toBeNull();
+      });
+      expect(second.http.match((r) => r.method === 'POST')).toHaveLength(0);
+    },
+  );
 });
 
 describe('toClassInput', () => {

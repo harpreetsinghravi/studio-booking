@@ -14,6 +14,8 @@ export interface ErrorSummaryItem {
   /** id of the input to focus, or undefined for form-level errors. */
   readonly targetId?: string;
   readonly message: string;
+  /** A link that belongs to the message, set right after it, and `after` closes the sentence. A new tab. */
+  readonly link?: { readonly href: string; readonly text: string; readonly after?: string };
 }
 
 /**

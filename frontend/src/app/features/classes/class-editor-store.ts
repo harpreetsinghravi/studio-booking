@@ -1,4 +1,4 @@
-import { Service } from '@angular/core';
+import { DestroyRef, Service, inject } from '@angular/core';
 import { listTeachersResource } from '../../api/@angular/common.gen';
 import { createClass, listSchedule } from '../../api/sdk.gen';
 import type { ClassInput } from '../../api/types.gen';
@@ -25,13 +25,33 @@ interface Attempt {
   readonly teacherName: string;
 }
 
+/** What may already be on the schedule. Kept with the form's entries when the session ends, and given back with them. */
+export interface Attempts {
+  /** Requests with no answer yet: they may have been saved, or still be waiting to be. */
+  readonly unanswered: Map<string, Attempt>;
+  /** Those since found on the schedule: the same class is not sent again. */
+  readonly found: Map<string, Attempt>;
+}
+
 /** Creating a class (SCR-12). Provided by the page. */
 @Service({ autoProvided: false })
 export class ClassEditorStore {
-  /** Requests that got no answer: they may have been saved, or still be waiting to be. */
-  readonly #unanswered = new Map<string, Attempt>();
-  /** Those since found on the schedule: the same class is not sent again. */
-  readonly #found = new Map<string, Attempt>();
+  #attempts: Attempts = { unanswered: new Map(), found: new Map() };
+  #pageGone = false;
+
+  constructor() {
+    inject(DestroyRef).onDestroy(() => (this.#pageGone = true));
+  }
+
+  /** The live record, not a copy: an answer that comes after the page has gone still changes what was kept. */
+  get attempts(): Attempts {
+    return this.#attempts;
+  }
+
+  /** Carries on from the attempts of a page that was taken away. */
+  resume(attempts: Attempts): void {
+    this.#attempts = attempts;
+  }
 
   /** Active staff only (AC-08.5). */
   readonly teachers = listTeachersResource(() => ({}));
@@ -44,20 +64,28 @@ export class ClassEditorStore {
   async create(input: ClassInput, teacherName: string): Promise<string> {
     const attempt: Attempt = { input, teacherName };
     const key = identity(attempt);
-    const same = this.#found.get(key);
-    for (const [sentKey, sent] of [...this.#unanswered, ...(same ? [[key, same] as const] : [])]) {
+    const { unanswered, found: known } = this.#attempts;
+    const same = known.get(key);
+    for (const [sentKey, sent] of [...unanswered, ...(same ? [[key, same] as const] : [])]) {
       const found = await this.#find(sent).catch(() => {
         throw new UnconfirmedChange();
       });
       if (found) this.#report(sentKey, sent, found);
     }
+    // Recorded before it is sent: the page can be taken away while the answer is still on its way.
+    const wasUnanswered = unanswered.has(key);
+    unanswered.set(key, attempt);
     try {
       const { data } = await unwrap(createClass({ body: input }));
-      this.#unanswered.delete(key);
+      unanswered.delete(key);
+      // Nobody saw this answer, and the entries may have been kept: they are not to be sent a second time.
+      if (this.#pageGone) known.set(key, attempt);
       return data.id;
     } catch (error) {
-      if (!isOutcomeUnknown(error)) throw error;
-      this.#unanswered.set(key, attempt);
+      if (!isOutcomeUnknown(error)) {
+        if (!wasUnanswered) unanswered.delete(key);
+        throw error;
+      }
       const found = await readBack(error, () => this.#find(attempt));
       if (found) this.#report(key, attempt, found);
       // Not there yet is not "not saved": the request may still be waiting its turn on the server.
@@ -66,8 +94,8 @@ export class ClassEditorStore {
   }
 
   #report(key: string, attempt: Attempt, id: string): never {
-    this.#unanswered.delete(key);
-    this.#found.set(key, attempt);
+    this.#attempts.unanswered.delete(key);
+    this.#attempts.found.set(key, attempt);
     throw new SimilarClass(id);
   }
 

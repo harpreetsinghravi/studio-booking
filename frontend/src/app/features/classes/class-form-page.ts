@@ -21,25 +21,34 @@ import { ApiError } from '../../core/http/api-error';
 import { UnconfirmedChange } from '../../core/http/outcome';
 import { Notifier } from '../../core/notifications/notifier';
 import { UnsavedPage, UnsavedWork } from '../../core/unsaved/unsaved-work';
-import { ErrorSummary } from '../../shared/ui/error-summary/error-summary';
+import { ErrorSummary, ErrorSummaryItem } from '../../shared/ui/error-summary/error-summary';
 import { Field } from '../../shared/ui/field/field';
 import { PageHeader } from '../../shared/ui/page-header/page-header';
 import { formatDurationInWords } from '../../shared/util/class-format';
 import { FieldErrors } from '../../shared/util/field-errors';
 import { injectFormSubmit } from '../../shared/util/form-submit';
 import { formatStudioDate, keepTogether, studioInstant } from '../../shared/util/studio-date';
-import { ClassEditorStore, SimilarClass } from './class-editor-store';
+import { Attempts, ClassEditorStore, SimilarClass } from './class-editor-store';
 import { ClassFormModel, DURATIONS, EMPTY_CLASS, classSchema, toClassInput } from './class-form-model';
 
 export const CLASS_CREATED = 'Class created. It’s on the public schedule.';
 const NOT_SAVED = 'We couldn’t save this class. Nothing was changed. Try again.';
-const UNCONFIRMED = 'We couldn’t confirm whether the class was saved. Check the schedule before you try again.';
+// In the summary the link to the schedule sits inside the sentence; in a notice the same words have no link.
+const UNCONFIRMED_LEAD = 'We couldn’t confirm whether the class was saved. Check the';
+const UNCONFIRMED_END = ' before you try again.';
+const UNCONFIRMED = `${UNCONFIRMED_LEAD} public schedule${UNCONFIRMED_END}`;
 const SIMILAR =
   'We couldn’t confirm whether this was saved. A class with this title, time and teacher is already on the schedule. ' +
   'Check it before you create another.';
 /** The class page's words for a booking made after the cancel-by time. */
 const TOO_LATE_TO_CANCEL = 'This class starts in less than 24 hours, so this booking can’t be cancelled online.';
 const DAY_MS = 86_400_000;
+
+/** What outlives the page when the session ends: the entries, and what of them may already have been saved. */
+interface KeptClassForm {
+  readonly model: ClassFormModel;
+  readonly attempts: Attempts;
+}
 
 /** SCR-12, create (US-08). Edit and copy arrive in 1b. */
 @Component({
@@ -82,12 +91,12 @@ export class ClassFormPage implements UnsavedPage {
     label: formatDurationInWords(minutes),
   }));
 
-  /** What this person had entered when their session ended, if anything. */
-  protected readonly model = signal(this.#work.take<ClassFormModel>(this.#ownerId) ?? structuredClone(EMPTY_CLASS));
+  /** What this person had entered, and sent, when their session ended, if anything. */
+  readonly #kept = this.#work.take<KeptClassForm>(this.#ownerId);
+  protected readonly model = signal(this.#kept?.model ?? structuredClone(EMPTY_CLASS));
   protected readonly classForm = form(this.model, (path) => apply(path, classSchema));
 
   protected readonly submitAttempted = signal(false);
-  protected readonly unconfirmed = signal(false);
   /** A class that may be the one just sent: linked to, never claimed as the new one. */
   protected readonly similarId = signal<string | null>(null);
   /** Safari draws no picker button on a date field, so the field gets one. Elsewhere the browser's own is used. */
@@ -127,11 +136,23 @@ export class ClassFormPage implements UnsavedPage {
       .errors()
       .filter((error) => error.kind.endsWith('-local-time'))
       .map((error) => error.message);
-    return items.map((item) =>
-      clock.includes(item.message) ? { ...item, message: `Start time: ${item.message}` } : item,
-    );
+    return items.map((item) => this.#forSummary(item, clock));
   });
   private readonly summary = viewChild(ErrorSummary);
+
+  /** A new tab for both links: looking must not cost the form. */
+  #forSummary(item: ErrorSummaryItem, clock: readonly (string | undefined)[]): ErrorSummaryItem {
+    if (clock.includes(item.message)) return { ...item, message: `Start time: ${item.message}` };
+    if (item.message === UNCONFIRMED) {
+      const link = { href: '/', text: 'public schedule (opens in a new tab)', after: UNCONFIRMED_END };
+      return { message: UNCONFIRMED_LEAD, link };
+    }
+    const id = this.similarId();
+    if (item.message === SIMILAR && id) {
+      return { ...item, link: { href: `/classes/${id}`, text: 'See that class (opens in a new tab)' } };
+    }
+    return item;
+  }
 
   /** "Ends …" under the time fields, only for a start that exists exactly once (the server says why otherwise). */
   protected readonly preview = computed(() => {
@@ -149,13 +170,14 @@ export class ClassFormPage implements UnsavedPage {
   });
 
   constructor() {
+    if (this.#kept) this.#store.resume(this.#kept.attempts);
     const release = this.#work.register(this);
     inject(DestroyRef).onDestroy(() => {
       this.#left = true;
       release();
       // Taken away because the session ended, not left by choice: keep the entries for the next sign-in.
       if (!this.#auth.isAuthenticated() && !this.#discarded && this.unsavedChanges()) {
-        this.#work.keep(this.#ownerId, this.model());
+        this.#work.keep(this.#ownerId, { model: this.model(), attempts: this.#store.attempts });
       }
     });
   }
@@ -206,7 +228,6 @@ export class ClassFormPage implements UnsavedPage {
     event.preventDefault();
     if (this.classForm().submitting()) return;
     this.submitAttempted.set(true);
-    this.unconfirmed.set(false);
     this.similarId.set(null);
     const created = await this.#submit(this.model, this.classForm, 'Saving…', async (fields) => {
       const input = toClassInput(fields().value());
@@ -224,7 +245,6 @@ export class ClassFormPage implements UnsavedPage {
           return { kind: 'server', message: SIMILAR };
         }
         if (error instanceof UnconfirmedChange) {
-          this.unconfirmed.set(true);
           if (this.#left) this.#notifier.error(UNCONFIRMED);
           return { kind: 'server', message: UNCONFIRMED };
         }

@@ -5,13 +5,6 @@
 
 @if (summaryItems().length > 0) {
   <app-error-summary [items]="summaryItems()" />
-  <!-- A new tab: looking must not cost the form. -->
-  @if (unconfirmed()) {
-    <p><a href="/" target="_blank" rel="noopener">Check the public schedule (opens in a new tab)</a></p>
-  }
-  @if (similarId(); as id) {
-    <p><a href="/classes/{{ id }}" target="_blank" rel="noopener">See that class (opens in a new tab)</a></p>
-  }
 }
 
 <form novalidate (submit)="create($event)">
