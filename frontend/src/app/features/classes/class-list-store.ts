@@ -3,7 +3,7 @@ import { listStaffClassesResource } from '../../api/@angular/common.gen';
 import { deleteClass, getStaffClass } from '../../api/sdk.gen';
 import type { ClassPeriod, StaffClass } from '../../api/types.gen';
 import { ApiError, unwrap } from '../../core/http/api-error';
-import { UnconfirmedChange, isOutcomeUnknown, readBack } from '../../core/http/outcome';
+import { UnconfirmedChange, isBusy, isOutcomeUnknown, readBack } from '../../core/http/outcome';
 
 export const PAGE_SIZE = 10;
 
@@ -46,7 +46,7 @@ export class ClassListStore {
       return 'deleted';
     } catch (error) {
       if (error instanceof ApiError && error.status === 404) return 'gone';
-      if (!isOutcomeUnknown(error)) throw error;
+      if (isBusy(error) || !isOutcomeUnknown(error)) throw error;
       if ((await readBack(error, () => this.read(classId))) === null) return 'deleted';
       throw new UnconfirmedChange();
     }

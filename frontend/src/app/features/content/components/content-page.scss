@@ -137,6 +137,7 @@ app-content-page {
     }
     // Two columns have no room here: each row's cells under each other, with their headings.
     table,
+    caption,
     tbody,
     tr,
     th,
@@ -159,6 +160,11 @@ app-content-page {
     }
     td:last-child {
       border-bottom-width: 1px;
+    }
+    // The column headings are out of sight here: each value says which it is.
+    td::before {
+      content: attr(data-label) ': ';
+      font-weight: 600;
     }
   }
 }

@@ -43,6 +43,14 @@ describe('ClassListStore.delete', () => {
     await refused;
   });
 
+  it('takes "busy" as not deleted, without reading anything back', async () => {
+    const { store, answer } = setup();
+    const result = store.delete('k1');
+    const refused = expect(result).rejects.toMatchObject({ status: 503 });
+    await answer('DELETE', 503, { type: 'x/busy', title: 'x', status: 503 });
+    await refused;
+  });
+
   it('reads back after a lost answer: gone means deleted', async () => {
     const { store, answer } = setup();
     const result = store.delete('k1');

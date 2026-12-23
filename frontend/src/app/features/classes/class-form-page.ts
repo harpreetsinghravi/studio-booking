@@ -21,7 +21,7 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import type { StaffClass } from '../../api/types.gen';
 import { AuthStore } from '../../core/auth/auth-store';
 import { ApiError } from '../../core/http/api-error';
-import { UnconfirmedChange } from '../../core/http/outcome';
+import { UnconfirmedChange, isBusy } from '../../core/http/outcome';
 import { Notifier } from '../../core/notifications/notifier';
 import { UnsavedPage, UnsavedWork } from '../../core/unsaved/unsaved-work';
 import { ErrorState } from '../../shared/ui/error-state/error-state';
@@ -61,7 +61,8 @@ const UPDATE_UNCONFIRMED =
   'We couldn’t confirm whether your changes were saved. Your entries are still here: press Save changes to try again.';
 const TIME_LOCKED = 'People are booked on this class. Cancel it and create a new one to change the time.';
 const STARTED = 'This class has started and can’t be edited.';
-const CANCELLED = 'This class is cancelled and can’t be edited.';
+const CANCELLED = 'This class has been cancelled and can’t be edited.';
+const BUSY = 'This class was busy, so your changes weren’t saved. Your entries are still here: try again in a moment.';
 const DELETED = 'This class has been deleted. Your changes were not saved.';
 const DAY_MS = 86_400_000;
 
@@ -472,7 +473,7 @@ export class ClassFormPage implements UnsavedPage {
           }
         }
         if (error.status === 400 && error.fieldErrors.length > 0) return this.#fieldErrors(error, fields);
-        return { kind: 'server', message: NOT_SAVED };
+        return { kind: 'server', message: isBusy(error) ? BUSY : NOT_SAVED };
       }
     });
     if (!saved || this.problem()) this.#focusSummary();

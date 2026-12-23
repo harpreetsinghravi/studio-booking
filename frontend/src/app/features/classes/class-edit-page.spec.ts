@@ -230,7 +230,7 @@ describe('ClassFormPage (SCR-12, edit)', () => {
 
   it.each([
     [{ ...wheel, started: true }, 'This class has started and can’t be edited.'],
-    [{ ...wheel, status: 'CANCELLED' as const }, 'This class is cancelled and can’t be edited.'],
+    [{ ...wheel, status: 'CANCELLED' as const }, 'This class has been cancelled and can’t be edited.'],
   ])('is read-only for a class that can no longer change (AC-12.4) %#', async (item, reason) => {
     const { root, control, page } = await open(item);
     expect(root.textContent).toContain(reason);
@@ -318,6 +318,19 @@ describe('ClassFormPage (SCR-12, edit)', () => {
     expect(summary()[0]).toContain('We couldn’t confirm whether your changes were saved.');
     expect(control('title').value).toBe('New title');
     expect(notifier.success).not.toHaveBeenCalled();
+  });
+
+  it('says nothing was saved when the class was busy, and neither reads nor sends again by itself', async () => {
+    const { control, type, save, request, settle, summary, http } = await open();
+    await type('title', 'New title');
+    await save();
+    const put = await request('PUT', '/staff/classes/k1');
+    // The button stays busy for as long as the server takes (about 9 s before it gives up).
+    expect(control('title').closest('form')?.textContent).toContain('Saving…');
+    put.flush(...problem(503, 'busy'));
+    await settle();
+    expect(summary()[0]).toContain('your changes weren’t saved');
+    http.expectNone((r) => r.url.includes('/staff/classes/k1'));
   });
 
   it('says the class is gone when it was deleted meanwhile', async () => {

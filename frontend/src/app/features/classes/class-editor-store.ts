@@ -3,7 +3,7 @@ import { getStaffClassResource, listTeachersResource } from '../../api/@angular/
 import { createClass, getStaffClass, listSchedule, updateClass } from '../../api/sdk.gen';
 import type { ClassInput, StaffClass } from '../../api/types.gen';
 import { ApiError, unwrap } from '../../core/http/api-error';
-import { UnconfirmedChange, isOutcomeUnknown, readBack } from '../../core/http/outcome';
+import { UnconfirmedChange, isBusy, isOutcomeUnknown, readBack } from '../../core/http/outcome';
 
 const READ_BACK_SIZE = 100;
 /** Far more classes than a studio schedules; a search that long counts as failed rather than "not there". */
@@ -90,6 +90,8 @@ export class ClassEditorStore {
         if (!read) throw error;
         return matches(read.item) ? { kind: 'saved' } : { kind: 'stale', latest: read.item, etag: read.etag };
       }
+      // Nothing to read back, and nothing is sent again: the person decides.
+      if (isBusy(error)) throw error;
       const { item } = await readBack(error, () => this.read(classId));
       if (matches(item)) return { kind: 'saved' };
       // Not showing yet is not "not saved": the request may still be waiting its turn on the server.

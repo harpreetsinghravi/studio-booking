@@ -1,7 +1,16 @@
+@use '@angular/material' as mat;
+
 // SCR-12 (prototype/office/class-form.html): grouped cards, two columns from 860px, actions that stay in reach.
 :host {
   display: block;
   max-width: 72rem;
+  // A locked or finished class is still there to be read.
+  @include mat.form-field-overrides(
+    (
+      outlined-disabled-input-text-color: var(--mat-sys-on-surface-variant),
+      outlined-disabled-outline-color: var(--mat-sys-outline-variant),
+    )
+  );
 }
 
 .crumb {

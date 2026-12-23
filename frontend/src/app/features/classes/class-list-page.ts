@@ -19,7 +19,7 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
-import { MatMenuModule } from '@angular/material/menu';
+import { MatMenuModule, MatMenuTrigger } from '@angular/material/menu';
 import { MatPaginatorModule, PageEvent } from '@angular/material/paginator';
 import { MatTableModule } from '@angular/material/table';
 import { RouterLink } from '@angular/router';
@@ -173,8 +173,9 @@ export class ClassListPage {
     this.#focusHeading();
   }
 
-  protected confirmDelete(row: ClassRow): void {
-    this.#dialog.open<DeleteClassDialog, DeleteClassData>(DeleteClassDialog, {
+  /** `opener`: the row's menu button. The menu item that was pressed is gone by the time the dialog closes. */
+  protected confirmDelete(row: ClassRow, opener: MatMenuTrigger): void {
+    const dialog = this.#dialog.open<DeleteClassDialog, DeleteClassData>(DeleteClassDialog, {
       data: {
         classId: row.id,
         title: row.title,
@@ -183,9 +184,12 @@ export class ClassListPage {
       },
       // So that the dialog sees this page's store.
       viewContainerRef: this.#viewContainer,
+      restoreFocus: false,
       width: '32rem',
       maxWidth: 'calc(100vw - 32px)',
     });
+    // A removed row moves the focus on to the list (see `#removed`).
+    dialog.afterClosed().subscribe(() => opener.focus());
   }
 
   /** The answer can come after the person has left: then there is nothing here to change or to focus. */
