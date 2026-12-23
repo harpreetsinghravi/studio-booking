@@ -269,6 +269,27 @@ class ClassScheduleIT {
         assertThat(stored()).isZero();
     }
 
+    @Test
+    @DisplayName("AC-08.3 invisible padding doesn't reach the minimum; spaces at the ends are removed like the form's")
+    void should_countOnlyReadableText() {
+        var teacher = signedIn("mira@example.com");
+
+        assertThat(errors(create(
+                        teacher,
+                        input("title", "a\u200B\u200B", "description", "Clay.\u00A0\u00A0\u00A0\u00A0\u00A0"))))
+                .containsOnlyKeys("title", "description");
+        assertThat(errors(create(teacher, input("title", "a\u00A0\u00A0"))).get("title"))
+                .startsWith("min-length:");
+        assertThat(stored()).isZero();
+
+        // Joiners and a direction mark inside real text stay.
+        var title = "\u0645\u06CC\u200C\u0634\u0648\u062F pots\u200F";
+        var created = create(teacher, input("title", "\u00A0\u202F" + title + "\u2007\uFEFF"));
+
+        assertThat(created.status()).isEqualTo(201);
+        assertThat(created.json().get("title").asString()).isEqualTo(title);
+    }
+
     @ParameterizedTest
     @CsvSource({"1", "30"})
     @DisplayName("AC-08.4 capacity 1 and capacity 30 are both saved")

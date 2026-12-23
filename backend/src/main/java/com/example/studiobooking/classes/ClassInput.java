@@ -3,6 +3,7 @@ package com.example.studiobooking.classes;
 import com.example.studiobooking.common.validation.MaxCharacters;
 import com.example.studiobooking.common.validation.MinCharacters;
 import com.example.studiobooking.common.validation.MultipleOf;
+import com.example.studiobooking.common.validation.UnicodeSpaces;
 import com.example.studiobooking.common.validation.VisibleText;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.Max;
@@ -71,7 +72,7 @@ record ClassInput(
 
     private static String tidy(String text) {
         // Null arrives here from a request without the property; @NotBlank reports it.
-        return text == null ? null : text.replace("\r\n", "\n").strip();
+        return text == null ? null : UnicodeSpaces.trim(text.replace("\r\n", "\n"));
     }
 
     @Override

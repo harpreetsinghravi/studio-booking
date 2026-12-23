@@ -35,7 +35,21 @@ public @interface VisibleText {
             return value == null || value.trim().isEmpty() || value.codePoints().anyMatch(Validator::isVisible);
         }
 
-        private static boolean isVisible(int codePoint) {
+        /** A mark that changes what is on screen, unlike a variation selector or the grapheme joiner. */
+        static boolean isDrawnMark(int codePoint) {
+            if (codePoint == 0x034F
+                    || (codePoint >= 0x180B && codePoint <= 0x180F)
+                    || (codePoint >= 0xFE00 && codePoint <= 0xFE0F)
+                    || (codePoint >= 0xE0100 && codePoint <= 0xE01EF)) {
+                return false;
+            }
+            int type = Character.getType(codePoint);
+            return type == Character.NON_SPACING_MARK
+                    || type == Character.ENCLOSING_MARK
+                    || type == Character.COMBINING_SPACING_MARK;
+        }
+
+        static boolean isVisible(int codePoint) {
             // Classed as letters or symbols by Unicode, but drawn as blank space: Hangul fillers, blank braille.
             if (codePoint == 0x115F
                     || codePoint == 0x1160
