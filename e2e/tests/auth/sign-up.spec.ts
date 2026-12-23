@@ -1,15 +1,14 @@
-import { signedInApi, TEST_PASSWORD, uniqueEmail } from '../../support/api';
-import { signedUpCustomer } from '../../support/customers';
+import { post, TEST_PASSWORD, uniqueEmail } from '../../support/api';
+import { activeCustomer, signUpLink } from '../../support/customers';
 import { expectNoSidewaysScroll } from '../../support/layout';
 import { newestMailTo } from '../../support/mailpit';
 import { expect, tabKey, test } from '../../fixtures';
-import type { Page } from '@playwright/test';
+import { request as playwrightRequest, type Page } from '@playwright/test';
 
-async function fillIn(page: Page, email: string, changes: { password?: string; phone?: string } = {}): Promise<void> {
-  await page.getByLabel('Name').fill('Eve Novak');
+async function fillIn(page: Page, email: string, changes: { name?: string; phone?: string } = {}): Promise<void> {
+  await page.getByLabel('Name').fill(changes.name ?? 'Eve Novak');
   await page.getByLabel('Email address').fill(email);
-  await page.getByLabel('Password', { exact: true }).fill(changes.password ?? TEST_PASSWORD);
-  if (changes.phone) await page.getByLabel('Phone (optional)').fill(changes.phone);
+  if (changes.phone !== undefined) await page.getByLabel('Phone (optional)').fill(changes.phone);
   await page.getByLabel('I’m 18 or older').check();
 }
 
@@ -18,31 +17,81 @@ const heading = (page: Page, name: string) => page.getByRole('heading', { level:
 
 test.describe('US-15 sign up for a customer account', () => {
   test(
-    'creates an Unconfirmed account and emails a 24-hour link',
+    'takes no password, creates an Unconfirmed account and emails a 24-hour link to choose one',
     { tag: ['@US-15', '@AC-15.1', '@a11y', '@smoke'] },
     async ({ page, baseURL, expectAccessible }) => {
       const email = uniqueEmail('eve');
       await page.goto('/sign-up');
       await expect(page).toHaveTitle(/^Create an account \| /);
+      await expect(page.locator('input[type="password"]')).toHaveCount(0);
       await expectAccessible();
       await fillIn(page, email);
       await create(page);
 
       await expect(heading(page, 'Check your email')).toBeFocused();
-      await expect(page.getByRole('main')).toContainText(`We’ve sent a link to ${email}. It works for 24 hours.`);
+      await expect(page.getByRole('main')).toContainText(
+        `We’ve sent a link to ${email}. Open it to choose your password. It works for 24 hours.`,
+      );
+      await expect(page.getByRole('main').getByRole('link', { name: 'Sign in' })).toHaveCount(0);
       await expectAccessible();
-      const mail = await newestMailTo(email);
-      expect(mail.text).toMatch(/\/confirm-email#token=/);
-      expect(mail.text).toContain('24 hours');
-      // The account exists, starts Unconfirmed, and signing up started no session (OI-5).
+      await signUpLink(email);
+      expect((await newestMailTo(email)).text).toContain('24 hours');
+      // Nothing is signed in (OI-5), and no password signs in before one is chosen.
       expect((await page.request.get('/api/v1/auth/me')).status()).toBe(401);
-      const api = await signedInApi(baseURL!, email, TEST_PASSWORD);
-      expect(await (await api.get('/api/v1/auth/me')).json()).toMatchObject({
-        role: 'CUSTOMER',
-        status: 'UNCONFIRMED',
-      });
+      const api = await playwrightRequest.newContext({ baseURL });
+      await post(api, '/auth/login', { email, password: TEST_PASSWORD }, 401);
       await api.dispose();
       await expectNoSidewaysScroll(page, 'check your email');
+    },
+  );
+
+  test(
+    'signing up again, or "Send it again", replaces the first link and the details',
+    { tag: ['@US-15', '@AC-15.6', '@US-16', '@AC-16.3', '@a11y'] },
+    async ({ page, expectAccessible }) => {
+      test.setTimeout(90_000);
+      const email = uniqueEmail('eve');
+      await page.goto('/sign-up');
+      await fillIn(page, email);
+      await create(page);
+      await expect(heading(page, 'Check your email')).toBeVisible();
+      const first = await signUpLink(email);
+
+      const again = page.getByRole('button', { name: 'Send it again' });
+      await again.click();
+      await expect(page.getByRole('main').getByRole('status')).toHaveText(
+        'If nothing arrives in a few minutes, try again in an hour.',
+      );
+      await expect(again).toBeFocused();
+      await expectAccessible();
+      const second = await signUpLink(email, first.token);
+
+      // The same result for an address that is already waiting.
+      await page.getByRole('button', { name: 'Wrong address? Go back and correct it' }).click();
+      await expect(page.getByLabel('Email address')).toBeFocused();
+      await expect(page.getByLabel('Email address')).toHaveValue(email);
+      await fillIn(page, email, { name: 'Eva Novak' });
+      await create(page);
+      await expect(heading(page, 'Check your email')).toBeFocused();
+      const third = await signUpLink(email, first.token, second.token);
+
+      await page.goto(first.path);
+      await expect(heading(page, 'This link has been replaced')).toBeVisible();
+      await expectAccessible();
+      await page.goto('about:blank');
+      await page.goto(third.path);
+      await expect(page.getByLabel('Email', { exact: true })).toHaveValue(email);
+      await page.getByLabel('New password').fill(TEST_PASSWORD);
+      await page.getByLabel('Confirm password').fill(TEST_PASSWORD);
+      await page.getByRole('button', { name: 'Set password' }).click();
+      await expect(heading(page, 'Your account is ready')).toBeVisible();
+      // The details entered last are the account's.
+      const signIn = page.waitForResponse('**/api/v1/auth/login');
+      await page.getByRole('main').getByRole('link', { name: 'Sign in' }).click();
+      await page.getByLabel('Email address').fill(email);
+      await page.getByLabel('Password', { exact: true }).fill(TEST_PASSWORD);
+      await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+      expect(await (await signIn).json()).toMatchObject({ name: 'Eva Novak', status: 'ACTIVE' });
     },
   );
 
@@ -68,11 +117,11 @@ test.describe('US-15 sign up for a customer account', () => {
       await expect(page.getByRole('alert')).toContainText('Enter your name');
       await expectAccessible();
 
-      await fillIn(page, 'eve@example', { password: 'glaze kiln 22!', phone: 'abc' });
+      await fillIn(page, 'eve@example', { name: '', phone: 'abc' });
       await create(page);
       for (const message of [
         'Error: Enter an email address like name@example.com',
-        'Error: Use at least 15 characters',
+        'Error: Enter your name',
         'Error: Enter a phone number, for example 555-0142',
       ]) {
         await expect(page.getByRole('main').getByText(message)).toBeVisible();
@@ -90,7 +139,7 @@ test.describe('US-15 sign up for a customer account', () => {
       { tag: ['@US-15', '@AC-15.4', '@a11y'] },
       async ({ page, baseURL, expectAccessible }) => {
         const email = uniqueEmail('ana');
-        await signedUpCustomer(baseURL!, email, 'Ana Ruiz');
+        await activeCustomer(baseURL!, 'Ana Ruiz', email);
         await page.goto('/sign-up');
         await fillIn(page, email.toUpperCase());
         await create(page);
@@ -152,7 +201,7 @@ test.describe('US-15 sign up for a customer account', () => {
     { tag: ['@US-15', '@US-17'] },
     async ({ page, baseURL }) => {
       const email = uniqueEmail('eve').replace('@example.com', '@xn--bcher-kva.example');
-      await signedUpCustomer(baseURL!, email);
+      await activeCustomer(baseURL!, 'Eve Novak', email);
       await page.goto('/sign-in');
       await page.getByLabel('Email address').pressSequentially(`  ${email} `);
       await page.getByLabel('Password', { exact: true }).fill(TEST_PASSWORD);

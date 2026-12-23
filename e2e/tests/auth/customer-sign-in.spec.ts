@@ -30,13 +30,13 @@ async function choosePassword(page: Page, password: string): Promise<void> {
   await page.getByRole('button', { name: 'Set password' }).click();
 }
 
-/** Asks for a reset on the page and returns the emailed link (not the older confirmation link). */
+/** Asks for a reset on the page and returns the emailed link (not the older sign-up link). */
 async function resetLink(page: Page, email: string) {
   await page.goto('/forgot-password');
   await page.getByLabel('Email address').fill(email);
   await page.getByRole('button', { name: 'Send the link' }).click();
   await expect(page.getByRole('status').filter({ hasText: 'we’ve sent a link' })).toBeFocused();
-  return linkIn(await newestMailTo(email, (mail) => mail.text.includes('/set-password#token=')));
+  return linkIn(await newestMailTo(email, (mail) => mail.subject.startsWith('Reset your password')));
 }
 
 test.describe('US-17 customer sign-in and sign-out', () => {

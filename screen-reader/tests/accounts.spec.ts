@@ -10,7 +10,6 @@ const problem = (status: number, slug: string) => ({
 async function fillSignUp(page: Page): Promise<void> {
   await page.locator('#sign-up-name').fill('Eve Novak');
   await page.locator('#sign-up-email').fill('eve@example.com');
-  await page.locator('#sign-up-password').fill('a long enough phrase');
   await page.locator('#sign-up-adult').check();
 }
 
@@ -42,41 +41,64 @@ test('an address that already has an account is said, with both ways on', async 
   expect(said).toMatch(/reset your password/);
 });
 
-test('an accepted sign-up says where the link went', async ({ page, listening }) => {
+test('check your email: where the link went, what to do with it, and sending it again', async ({ page, listening }) => {
   await page.route('**/api/v1/auth/sign-up', (route) =>
-    route.fulfill({ status: 201, json: { id: 'c1', status: 'UNCONFIRMED' } }),
+    route.fulfill({ status: 201, json: { status: 'UNCONFIRMED' } }),
   );
   await listening.open('/sign-up', 'Create an account');
   await fillSignUp(page);
   expect(await listening.heard(() => createAccount(page))).toMatch(/Check your email/);
   const said = await listening.readTo(/See the schedule/);
   expect(said).toMatch(/eve at example/i);
+  expect(said).toMatch(/choose your password/);
   expect(said).toMatch(/24 hours/);
+  expect(await listening.heard(() => page.getByRole('button', { name: 'Send it again' }).click())).toMatch(
+    /try again in an hour/,
+  );
 });
 
-test('a confirmed address is said without being asked for', async ({ page, listening }) => {
-  // Held back until the screen reader is listening: the answer is what the check is about.
-  let answer = (): void => undefined;
-  const ready = new Promise<void>((resolve) => (answer = resolve));
-  await page.route('**/api/v1/auth/email-confirmations', async (route) => {
-    await ready;
-    await route.fulfill({ json: { outcome: 'CONFIRMED', purpose: 'CONFIRM_EMAIL' } });
-  });
-  await listening.open(`/confirm-email#token=${'a'.repeat(43)}`, 'Confirm your email');
-  expect(await listening.heard(async () => answer())).toMatch(/Your email is confirmed/);
+const signUpLink = `/set-password#token=${'a'.repeat(43)}`;
+
+async function stubLink(page: Page): Promise<void> {
+  await page.route('**/api/v1/auth/link-checks', (route) =>
+    route.fulfill({ json: { state: 'VALID', purpose: 'CONFIRM_EMAIL', email: 'eve@example.com' } }),
+  );
+}
+
+test('choosing the password: the address, and the 18+ and terms line before the button', async ({
+  page,
+  listening,
+}) => {
+  await stubLink(page);
+  await listening.open(signUpLink, 'Set your password');
+  const said = await listening.readTo(/Set password, button|button, Set password/);
+  expect(said).toMatch(/Nothing happens until a password is set/);
+  expect(said).toMatch(/eve at example|eve@example/i);
+  expect(said).toMatch(/18 or older/);
+  expect(said).toMatch(/Terms of booking/);
+  expect(said).toMatch(/Privacy notice/);
 });
 
-test('the reminder to confirm: its words, its button and what asking again did', async ({ page, listening }) => {
-  await page.route('**/api/v1/auth/me', (route) =>
-    route.fulfill({
-      json: { id: 'c1', email: 'eve@example.com', name: 'Eve Novak', role: 'CUSTOMER', status: 'UNCONFIRMED' },
-    }),
+test('choosing the password: a refused one, then the account is ready', async ({ page, listening }) => {
+  await stubLink(page);
+  await page.route('**/api/v1/auth/password-sets', (route) => route.fulfill({ status: 204, body: '' }));
+  await listening.open(signUpLink, 'Set your password');
+  const submit = page.getByRole('button', { name: 'Set password' });
+  const refused = await listening.heard(() => submit.click());
+  expect(refused).toMatch(/There is a problem/);
+  expect(refused).toMatch(/Enter a new password/);
+  await page.locator('#set-password-new').fill('a long enough phrase');
+  await page.locator('#set-password-confirm').fill('a long enough phrase');
+  expect(await listening.heard(() => submit.click())).toMatch(/Your account is ready/);
+});
+
+test('an expired sign-up link: what happened, and what asking for a new one did', async ({ page, listening }) => {
+  await page.route('**/api/v1/auth/link-checks', (route) =>
+    route.fulfill({ json: { state: 'EXPIRED', purpose: 'CONFIRM_EMAIL' } }),
   );
   await page.route('**/api/v1/auth/email-confirmations/resend', (route) => route.fulfill({ status: 202, body: '' }));
-  await listening.open('/', 'Clay classes in Brooklyn. Pick a class, pay at the studio.');
-  const read = await listening.readTo(/Send the link again/);
-  expect(read).toMatch(/Confirm your email address/);
-  expect(read).toMatch(/Eve Novak/);
-  const said = await listening.heard(() => page.getByRole('button', { name: 'Send the link again' }).click());
+  await listening.open(signUpLink, 'This link has expired');
+  expect(await listening.readTo(/Send a new link/)).toMatch(/24 hours/);
+  const said = await listening.heard(() => page.getByRole('button', { name: 'Send a new link' }).click());
   expect(said).toMatch(/We.ve sent a new link/);
 });
