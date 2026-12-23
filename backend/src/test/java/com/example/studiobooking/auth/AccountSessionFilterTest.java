@@ -21,6 +21,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.mock.web.MockFilterChain;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
+import org.springframework.mock.web.MockHttpSession;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
 
@@ -88,6 +89,25 @@ class AccountSessionFilterTest {
         accounts.put(id, account(Role.TEACHER, 1));
 
         assertThat(ended(run())).isTrue();
+    }
+
+    @Test
+    @DisplayName("a session that a parallel request has just ended is over, not an error")
+    void should_acceptASessionThatHasAlreadyEnded() throws Exception {
+        accounts.clear();
+        var request = new MockHttpServletRequest();
+        request.setSession(new MockHttpSession() {
+            @Override
+            public void invalidate() {
+                throw new IllegalStateException("Session already invalidated");
+            }
+        });
+        var chain = new MockFilterChain();
+
+        filter.doFilter(request, new MockHttpServletResponse(), chain);
+
+        assertThat(ended(request)).isTrue();
+        assertThat(chain.getRequest()).as("the request goes on, signed out").isNotNull();
     }
 
     @Test
