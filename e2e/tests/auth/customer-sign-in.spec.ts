@@ -61,7 +61,8 @@ test.describe('US-17 customer sign-in and sign-out', () => {
 
       await expect(heading(page, item.title)).toBeFocused();
       await openMenu(page);
-      await expect(page.getByRole('banner').getByRole('button', { name: ana.name })).toBeVisible();
+      // The name is the menu's button beside the links, and plain text in the list that a handset opens.
+      await expect(page.getByRole('banner').getByText(ana.name).filter({ visible: true })).toBeVisible();
       await expect(card.getByRole('link', { name: 'Sign in', exact: true })).toHaveCount(0);
       await expect(page.getByRole('link', { name: 'Back to classes' })).toHaveCount(0);
       await expectAccessible();
