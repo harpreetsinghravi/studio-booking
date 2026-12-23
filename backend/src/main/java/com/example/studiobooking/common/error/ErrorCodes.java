@@ -25,7 +25,7 @@ final class ErrorCodes {
             case "MaxCharacters" -> "max-length";
             case "MinCharacters" -> "min-length";
             case "MultipleOf" -> "step";
-            case "Email" -> "email";
+            case "Email", "NewEmail" -> "email";
             case "Pattern" -> "pattern";
             case "Min", "Max", "Positive", "PositiveOrZero", "DecimalMin", "DecimalMax" -> "range";
             case "Size" -> sizeCode(error);
