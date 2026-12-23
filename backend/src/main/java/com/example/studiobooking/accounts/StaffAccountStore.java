@@ -204,7 +204,7 @@ public class StaffAccountStore {
     }
 
     private static NotFoundException notFound() {
-        return new NotFoundException("This staff account doesn't exist.");
+        return new NotFoundException("This staff account doesn’t exist.");
     }
 
     static ConflictException emailInUse() {

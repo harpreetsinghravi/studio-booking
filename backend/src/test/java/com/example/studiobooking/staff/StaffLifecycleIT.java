@@ -238,7 +238,7 @@ class StaffLifecycleIT {
         assertThat(answer.status()).isEqualTo(422);
         assertThat(answer.json().get("type").asString()).endsWith("/self-deactivation");
         assertThat(answer.json().get("detail").asString())
-                .isEqualTo("You can't deactivate yourself while you're the only admin.");
+                .isEqualTo("You can’t deactivate yourself while you’re the only admin.");
         assertThat(accounts.statusOf(id)).isEqualTo("ACTIVE");
         assertThat(olu.get(BASE).status()).isEqualTo(200);
     }

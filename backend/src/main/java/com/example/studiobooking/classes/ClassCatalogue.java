@@ -48,6 +48,6 @@ public class ClassCatalogue {
     }
 
     static NotFoundException notFound() {
-        return new NotFoundException("This class doesn't exist. It may have been removed.");
+        return new NotFoundException("This class doesn’t exist. It may have been removed.");
     }
 }

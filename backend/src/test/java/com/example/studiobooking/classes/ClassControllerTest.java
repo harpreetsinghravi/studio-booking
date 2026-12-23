@@ -61,7 +61,7 @@ class ClassControllerTest {
     @DisplayName("AC-10.3 an unknown or malformed class id answers 404 as a problem")
     void should_answer404() throws Exception {
         var id = UUID.randomUUID();
-        when(catalogue.details(id)).thenThrow(new NotFoundException("This class doesn't exist."));
+        when(catalogue.details(id)).thenThrow(new NotFoundException("This class doesn’t exist."));
 
         for (var address : new String[] {id.toString(), "no-such-class"}) {
             mvc.perform(get("/api/v1/classes/" + address))

@@ -87,7 +87,7 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
 
     @ExceptionHandler(AccessDeniedException.class)
     ResponseEntity<ProblemDetail> handleAccessDenied() {
-        return respond(HttpStatus.FORBIDDEN, "forbidden", "You don't have permission to do this.");
+        return respond(HttpStatus.FORBIDDEN, "forbidden", "You don’t have permission to do this.");
     }
 
     @ExceptionHandler(ObjectOptimisticLockingFailureException.class)
@@ -159,7 +159,7 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
             problem.setProperty("correlationId", MDC.get(CorrelationIdFilter.MDC_KEY));
             if (statusCode.value() == 400) {
                 problem.setType(problems.type("bad-request"));
-                problem.setDetail("The request couldn't be read. Check its format.");
+                problem.setDetail("The request couldn’t be read. Check its format.");
             }
         }
         return super.handleExceptionInternal(ex, body, headers, statusCode, request);

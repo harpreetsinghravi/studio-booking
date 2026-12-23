@@ -27,7 +27,7 @@ record ClassInput(
         // No controls (NUL would fail in the database), line breaks, unpaired surrogates or text-reordering marks.
         @Pattern(
                 regexp = "^[^\\p{Cc}\\p{Cs}\\u2028\\u2029\\u202A-\\u202E\\u2066-\\u2069]*$",
-                message = "Title can't contain control characters")
+                message = "Title can’t contain control characters")
         @Schema(minLength = 3, maxLength = 80)
         String title,
 
@@ -37,7 +37,7 @@ record ClassInput(
         @MaxCharacters(value = 1000, message = ClassInput.DESCRIPTION_RULE)
         @Pattern(
                 regexp = "^(?:[^\\p{Cc}\\p{Cs}\\u202A-\\u202E\\u2066-\\u2069]|[\\n\\t])*$",
-                message = "Description can't contain control characters")
+                message = "Description can’t contain control characters")
         @Schema(minLength = 10, maxLength = 1000)
         String description,
 

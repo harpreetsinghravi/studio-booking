@@ -23,7 +23,7 @@ record InviteStaffRequest(
         // them. The plain direction marks (U+200E, U+200F) and joiners stay allowed: real names carry them.
         @Pattern(
                 regexp = "^[^\\p{Cc}\\u2028\\u2029\\u202A-\\u202E\\u2066-\\u2069]*$",
-                message = "Name can't contain control characters")
+                message = "Name can’t contain control characters")
         @Schema(maxLength = 100)
         String name,
 
