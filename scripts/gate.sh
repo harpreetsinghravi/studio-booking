@@ -31,15 +31,23 @@ GATE_MAILPIT_PORT="${GATE_MAILPIT_PORT:-18025}"
 MAILPIT_URL="http://localhost:$GATE_MAILPIT_PORT"
 ADMIN_PASSWORD="" # set by ensure_admin_password from the set-password email; shell variable only, never written down
 STACK_UP=0
+STACK_OURS=0 # 1 = this run started the stack, so this run takes it down
 RAN_INTEGRATION=0
 REDOCLY_CLI="@redocly/cli@2.97.0" # pinned; bump deliberately
 NODE_ENGINES_FILE="frontend/package.json" # preflight: Angular CLI's supported Node range
 
+npm_ci() {
+  local dir="$1"
+  shift
+  (cd "$dir" && npm ci --no-audit --no-fund "$@")
+}
+
+# As a check: a failed install must be in the report, not end the gate before there is one.
 node_deps() {
-  local dir="$ROOT/$1"
+  local dir="$ROOT/$1" name="$1"
+  shift # the rest goes to npm ci
   if [ ! -d "$dir/node_modules" ] || [ "$dir/package-lock.json" -nt "$dir/node_modules/.package-lock.json" ]; then
-    log "npm ci ($1)"
-    (cd "$dir" && npm ci --no-audit --no-fund >"$LOGS/npm-ci-$1.log" 2>&1)
+    check "deps-$name" "Dependencies installed (npm ci in $name/)" npm_ci "$dir" "$@"
   fi
 }
 
@@ -66,17 +74,26 @@ stack_up() {
   [ "$STACK_UP" = 1 ] && return 0
   need docker
   log "starting gate stack ($GATE_PROJECT on :$GATE_PORT)"
+  # A stack that is there before this run (kept for debugging, another run of this gate) is not ours to remove on a
+  # failed start. Set before `up`, so that an interrupted start is cleaned up too.
+  [ -n "$(compose --profile full ps -a -q 2>/dev/null || true)" ] || STACK_OURS=1
   if compose --profile full up -d --build --wait --wait-timeout 300 >"$LOGS/stack-up.log" 2>&1; then
     STACK_UP=1
+    STACK_OURS=1
   else
+    # Into the gate report: why it failed, not only that it did. Before the container logs, which have errors of their own.
+    echo "The stack did not start (whole log: .factory/logs/stack-up.log)"
+    grep -E 'server returned error|Failed to fetch|ERROR|failed to solve|unhealthy|exited \(' "$LOGS/stack-up.log" | tail -n 20 || true
     compose --profile full logs --no-color --tail 200 >>"$LOGS/stack-up.log" 2>&1 || true
+    stack_down # the containers, ports and database volume would outlive the run
     return 1
   fi
 }
 
 stack_down() {
-  if [ "$STACK_UP" = 1 ] && [ "${GATE_KEEP_STACK:-0}" != 1 ]; then
+  if [ "$STACK_OURS" = 1 ] && [ "${GATE_KEEP_STACK:-0}" != 1 ]; then
     compose --profile full --profile perf down -v --remove-orphans >/dev/null 2>&1 || true
+    STACK_OURS=0
   fi
 }
 trap stack_down EXIT
@@ -100,9 +117,16 @@ gate_lint() {
   check G2-frontend-lint "Frontend lint (angular-eslint, Sheriff boundaries)" bash -c 'cd frontend && npm run lint'
   check G2-frontend-arch "Frontend architecture rules" bash -c 'cd frontend && npm run test:arch'
   check G2-tooling-format "E2E, perf and gate scripts formatting (Prettier)" \
-    frontend/node_modules/.bin/prettier --check "e2e/**/*.ts" "perf/*.js" "scripts/lib/*.mjs"
+    frontend/node_modules/.bin/prettier --check "e2e/**/*.ts" "perf/*.js" "scripts/lib/*.mjs" "screen-reader/**/*.{ts,mjs}"
   node_deps e2e
   check G2-e2e-types "E2E TypeScript check" bash -c 'cd e2e && npm run typecheck'
+  if [ -d screen-reader ]; then
+    # No install scripts, as in its workflow: a dependency would download a video encoder that a type check doesn't need.
+    node_deps screen-reader --ignore-scripts
+    check G2-screen-reader-types "Screen reader tests TypeScript check" bash -c 'cd screen-reader && npm run typecheck'
+  else
+    skip G2-screen-reader-types "No screen-reader folder"
+  fi
 }
 
 # ---------------------------------------------------------------- G3 unit
@@ -165,12 +189,16 @@ gate_security() {
   check G6-trivy-image "Trivy: container images (HIGH/CRITICAL)" scan_images
   check G6-licenses "Dependency licences: no forbidden/restricted (policy: core/gates)" scan_licenses
   check G6-stack "Full stack starts healthy for DAST" stack_up
-  [ "$STACK_UP" = 1 ] && check G6-dast "OWASP ZAP baseline scan: no FAIL/WARN outside .zap/rules.tsv" scan_dast "${GATE_PROJECT}_default" "http://web:8080/"
+  if [ "$STACK_UP" = 1 ]; then
+    check G6-dast "OWASP ZAP baseline scan: no FAIL/WARN outside .zap/rules.tsv" scan_dast "${GATE_PROJECT}_default" "http://web:8080/"
+  else
+    skip G6-dast "DAST: stack did not start"
+  fi
 }
 
 scan_images() {
   # --pull: scan what a fresh build ships (current base image patches), not a stale local base layer.
-  compose --profile full build --pull --quiet api web &&
+  compose --profile full build --pull api web &&
     scan_trivy_images "$GATE_PROJECT-api" "$GATE_PROJECT-web"
 }
 
@@ -203,8 +231,12 @@ gate_e2e() {
 gate_a11y() {
   node_deps e2e
   check G7-stack "Full stack starts healthy (docker compose)" stack_up
-  [ "$STACK_UP" = 1 ] && check G7-admin "First admin activated through the set-password email in Mailpit" ensure_admin_password
-  [ "$STACK_UP" = 1 ] && check G7-a11y "Accessibility scans (axe WCAG 2.2 A/AA)" run_playwright --grep @a11y
+  if [ "$STACK_UP" = 1 ]; then
+    check G7-admin "First admin activated through the set-password email in Mailpit" ensure_admin_password
+    check G7-a11y "Accessibility scans (axe WCAG 2.2 A/AA)" run_playwright --grep @a11y
+  else
+    skip G7-a11y "Accessibility scans: stack did not start"
+  fi
 }
 
 # ---------------------------------------------------------------- G8 performance
@@ -221,10 +253,14 @@ run_k6() {
 
 gate_perf() {
   check G8-stack "Full stack starts healthy (docker compose)" stack_up
-  [ "$STACK_UP" = 1 ] && check G8-admin "First admin activated through the set-password email in Mailpit" ensure_admin_password
-  [ "$STACK_UP" = 1 ] && check G8-seed "Data volume loaded (perf/seed.sql)" seed_perf
-  [ "$STACK_UP" = 1 ] && check G8-lighthouse "Lighthouse budgets (lighthouserc.json)" scan_lighthouse "${GATE_PROJECT}-web-1"
-  [ "$STACK_UP" = 1 ] && check G8-k6 "k6 ${PERF_PROFILE:-load}: read p95<500ms, write p95<800ms, errors<1%, checks>99%" run_k6
+  if [ "$STACK_UP" = 1 ]; then
+    check G8-admin "First admin activated through the set-password email in Mailpit" ensure_admin_password
+    check G8-seed "Data volume loaded (perf/seed.sql)" seed_perf
+    check G8-lighthouse "Lighthouse budgets (lighthouserc.json)" scan_lighthouse "${GATE_PROJECT}-web-1"
+    check G8-k6 "k6 ${PERF_PROFILE:-load}: read p95<500ms, write p95<800ms, errors<1%, checks>99%" run_k6
+  else
+    skip G8-k6 "Lighthouse and k6: stack did not start"
+  fi
 }
 
 # ---------------------------------------------------------------- G10 docs & operability

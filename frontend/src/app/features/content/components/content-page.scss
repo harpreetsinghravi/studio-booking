@@ -1,0 +1,201 @@
+// SCR-10. Not encapsulated: every rule starts with app-content-page.
+app-content-page {
+  display: block;
+  overflow-wrap: anywhere;
+
+  h1 {
+    margin: var(--space-5) 0 var(--space-4);
+    font: 600 2rem/1.15 var(--font-display);
+    outline: none;
+  }
+
+  .draft {
+    margin: 0;
+    padding: var(--space-3) var(--space-4);
+    border-left: 6px solid var(--c-focus);
+    background: var(--c-surface);
+  }
+
+  .lead {
+    margin: 0 0 var(--space-4);
+  }
+
+  .print {
+    margin-top: var(--space-5);
+  }
+
+  .layout {
+    display: grid;
+    grid-template-columns: minmax(0, var(--measure)) minmax(0, 16rem);
+    grid-template-areas:
+      'summary contents'
+      'text contents';
+    grid-template-rows: auto 1fr;
+    justify-content: space-between;
+    column-gap: var(--space-7);
+  }
+
+  .summary {
+    grid-area: summary;
+    padding: var(--space-3) var(--space-4);
+    border: 1px solid var(--c-line);
+    border-radius: 12px;
+    background: var(--c-surface);
+    p {
+      margin: 0 0 var(--space-2);
+    }
+    ul {
+      margin: 0;
+      padding-left: var(--space-5);
+    }
+  }
+
+  .contents {
+    grid-area: contents;
+    align-self: start;
+    position: sticky;
+    top: var(--space-4);
+    max-height: calc(100dvh - 2 * var(--space-4));
+    overflow-y: auto;
+    ol {
+      margin: 0;
+      padding-left: var(--space-5);
+    }
+    a {
+      display: inline-block;
+      min-height: 24px;
+      padding-block: var(--space-1);
+    }
+  }
+
+  .contents-title {
+    margin: 0 0 var(--space-2);
+    font-weight: 700;
+  }
+
+  .toggle {
+    display: none;
+  }
+
+  .text {
+    grid-area: text;
+    min-width: 0;
+    font-size: 1.0625rem;
+    line-height: 1.65;
+    h2 {
+      margin: var(--space-6) 0 var(--space-3);
+      font: 600 1.375rem/1.3 var(--font-display);
+      outline: none;
+    }
+    h3 {
+      margin: var(--space-4) 0 var(--space-2);
+      font-size: 1.0625rem;
+    }
+    ul {
+      padding-left: var(--space-5);
+    }
+  }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 1rem;
+  }
+  caption {
+    padding-bottom: var(--space-2);
+    text-align: left;
+    font-weight: 700;
+  }
+  th,
+  td {
+    padding: var(--space-2) var(--space-3);
+    border: 1px solid var(--c-line);
+    text-align: left;
+    vertical-align: top;
+  }
+}
+
+// Three columns of equal width: sized by their words, the middle one is left a word or two wide.
+@media (min-width: 860px) {
+  app-content-page table {
+    table-layout: fixed;
+  }
+}
+
+@media (max-width: 859.98px) {
+  app-content-page {
+    .layout {
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-areas:
+        'summary'
+        'contents'
+        'text';
+      grid-template-rows: auto;
+    }
+    .contents {
+      position: static;
+      max-height: none;
+      margin-top: var(--space-4);
+      ol {
+        display: none;
+        margin-top: var(--space-3);
+      }
+      ol.open {
+        display: block;
+      }
+    }
+    .contents-title {
+      display: none;
+    }
+    .toggle {
+      display: inline-flex;
+    }
+    // Two columns have no room here: each row's cells under each other, with their headings.
+    table,
+    caption,
+    tbody,
+    tr,
+    th,
+    td {
+      display: block;
+    }
+    thead {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip: rect(0 0 0 0);
+    }
+    tr {
+      margin-bottom: var(--space-3);
+    }
+    th,
+    td {
+      border-bottom-width: 0;
+    }
+    td:last-child {
+      border-bottom-width: 1px;
+    }
+    // The column headings are out of sight here: each value says which it is.
+    td::before {
+      content: attr(data-label) ': ';
+      font-weight: 600;
+    }
+  }
+}
+
+@media print {
+  app-content-page {
+    .contents,
+    .print {
+      display: none;
+    }
+    .layout {
+      display: block;
+    }
+    // Paper has no links: the address is written out.
+    .text a[href]::after {
+      content: ' (' attr(href) ')';
+    }
+  }
+}

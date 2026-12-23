@@ -13,7 +13,7 @@ import { AuthStore } from '../auth/auth-store';
       heading="We can’t find that page"
       message="The link may be old or mistyped. Classes that have finished are removed from the schedule."
     >
-      <a matButton="filled" [routerLink]="auth.isStaff() ? '/office' : '/'">{{
+      <a matButton="filled" [routerLink]="auth.isStaff() ? '/office/classes' : '/'">{{
         auth.isStaff() ? 'Back to overview' : 'See the schedule'
       }}</a>
     </app-system-message>

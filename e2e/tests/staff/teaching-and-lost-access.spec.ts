@@ -38,6 +38,13 @@ test.describe('US-04 a teacher with upcoming classes', () => {
       await expectAccessible();
       await dialog.getByRole('button', { name: 'Close' }).click();
       await expect(row(page, teacher.name)).toContainText('Active');
+
+      // AC-04.3, K7: the refusal leads to the classes.
+      await page.getByRole('button', { name: `Deactivate ${teacher.name}` }).click();
+      await dialog.getByRole('button', { name: `Deactivate ${teacher.name}` }).click();
+      await dialog.getByRole('link', { name: 'See classes' }).click();
+      await expect(page.getByRole('heading', { level: 1, name: 'Classes' })).toBeFocused();
+      await expect(page.getByRole('dialog')).toHaveCount(0);
     },
   );
 });

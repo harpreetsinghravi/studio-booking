@@ -12,6 +12,11 @@ export function isOutcomeUnknown(error: unknown): boolean {
   return error instanceof ApiError && (error.status === 0 || error.status >= 500);
 }
 
+/** 503 `busy`: the server gave up waiting for a lock and says it changed nothing. Not an unknown outcome. */
+export function isBusy(error: unknown): boolean {
+  return error instanceof ApiError && error.status === 503 && (error.problem?.type.endsWith('/busy') ?? false);
+}
+
 /**
  * Answers with what `read` finds, for the caller to judge whether the change happened. Rethrows `error` when it already
  * says that nothing was done, and throws {@link UnconfirmedChange} when the read fails.

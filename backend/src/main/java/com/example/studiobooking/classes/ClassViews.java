@@ -43,6 +43,21 @@ class ClassViews {
                 studioTime.promotionCutoff(row.startAt()));
     }
 
+    StaffClassListItem listItem(StaffClassRow row, String teacherName, Instant now) {
+        return new StaffClassListItem(
+                row.id(),
+                row.title(),
+                row.startAt(),
+                studioTime.local(row.startAt()),
+                row.durationMinutes(),
+                teacherName,
+                row.capacity(),
+                row.confirmedCount(),
+                row.waitingCount(),
+                row.status(),
+                !row.startAt().isAfter(now));
+    }
+
     ClassDetails details(StudioClass found, String teacherName, Instant now) {
         var start = found.getStartAt();
         var seatsLeft = found.getCapacity() - found.getConfirmedCount();

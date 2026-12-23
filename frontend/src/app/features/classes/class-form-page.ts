@@ -5,31 +5,50 @@ import {
   Injector,
   afterNextRender,
   computed,
+  effect,
   inject,
   signal,
+  untracked,
   viewChild,
 } from '@angular/core';
-import { FormField, apply, form } from '@angular/forms/signals';
+import { FieldTree, FormField, apply, disabled, form, validate } from '@angular/forms/signals';
 import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
-import { Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import type { StaffClass } from '../../api/types.gen';
 import { AuthStore } from '../../core/auth/auth-store';
 import { ApiError } from '../../core/http/api-error';
-import { UnconfirmedChange } from '../../core/http/outcome';
+import { UnconfirmedChange, isBusy } from '../../core/http/outcome';
+import { AppTitleStrategy } from '../../core/layout/app-title-strategy';
 import { Notifier } from '../../core/notifications/notifier';
 import { UnsavedPage, UnsavedWork } from '../../core/unsaved/unsaved-work';
+import { ErrorState } from '../../shared/ui/error-state/error-state';
 import { ErrorSummary, ErrorSummaryItem } from '../../shared/ui/error-summary/error-summary';
 import { Field } from '../../shared/ui/field/field';
 import { PageHeader } from '../../shared/ui/page-header/page-header';
-import { formatDurationInWords } from '../../shared/util/class-format';
+import { SlowNotice } from '../../shared/ui/slow-notice/slow-notice';
+import { formatDurationInWords, formatPrice } from '../../shared/util/class-format';
 import { FieldErrors } from '../../shared/util/field-errors';
 import { injectFormSubmit } from '../../shared/util/form-submit';
 import { formatStudioDate, keepTogether, studioInstant } from '../../shared/util/studio-date';
 import { Attempts, ClassEditorStore, SimilarClass } from './class-editor-store';
-import { ClassFormModel, DURATIONS, EMPTY_CLASS, classSchema, toClassInput } from './class-form-model';
+import {
+  ClassFormModel,
+  DURATIONS,
+  EMPTY_CLASS,
+  FIELD_LABELS,
+  FieldKey,
+  StaleMerge,
+  classSchema,
+  mergeStale,
+  sameClass,
+  toClassInput,
+  toClassModel,
+} from './class-form-model';
+import { ClassListPlace } from './class-list-place';
 
 export const CLASS_CREATED = 'Class created. It’s on the public schedule.';
 const NOT_SAVED = 'We couldn’t save this class. Nothing was changed. Try again.';
@@ -42,15 +61,55 @@ const SIMILAR =
   'Check it before you create another.';
 /** The class page's words for a booking made after the cancel-by time. */
 const TOO_LATE_TO_CANCEL = 'This class starts in less than 24 hours, so this booking can’t be cancelled online.';
+export const CHANGES_SAVED = 'Changes saved.';
+const UPDATE_UNCONFIRMED =
+  'We couldn’t confirm whether your changes were saved. Your entries are still here: press Save changes to try again.';
+const TIME_LOCKED = 'People are booked on this class. Cancel it and create a new one to change the time.';
+const STARTED = 'This class has started and can’t be edited.';
+const CANCELLED = 'This class has been cancelled and can’t be edited.';
+const BUSY = 'This class was busy, so your changes weren’t saved. Your entries are still here: try again in a moment.';
+const DELETED = 'This class has been deleted. Your changes were not saved.';
+const STALE = 'Someone else changed this class while you were editing. Your changes aren’t saved yet.';
+const OWN_SAVE = 'Your earlier save did go through. Your later changes aren’t saved yet. Save again to keep them.';
+const PUT_BACK = 'The time and length were put back.';
+/** The control that each field of the form is known by. */
+const CONTROL_IDS: Record<FieldKey, string> = {
+  title: 'class-title',
+  description: 'class-description',
+  start: 'class-date',
+  durationMinutes: 'class-duration',
+  teacherId: 'class-teacher',
+  capacity: 'class-capacity',
+  price: 'class-price',
+};
 const DAY_MS = 86_400_000;
+
+/** What the form started from: the class being edited or copied. */
+interface Loaded {
+  readonly title: string;
+  readonly teacherId: string;
+  readonly teacherName: string;
+  /** What "no changes" looks like. */
+  readonly baseline: ClassFormModel;
+  readonly etag: string;
+  /** Someone is booked or waiting: date, start time and length stay (FR-60). */
+  readonly timeLocked: boolean;
+  /** Why nothing can be changed any more, or null. */
+  readonly closed: string | null;
+}
 
 /** What outlives the page when the session ends: the entries, and what of them may already have been saved. */
 interface KeptClassForm {
+  /** Which form it was: "new", "copy:<id>" or "edit:<id>". Only that one gets it back. */
+  readonly form: string;
   readonly model: ClassFormModel;
+  readonly baseline: ClassFormModel;
+  readonly etag: string;
   readonly attempts: Attempts;
+  readonly unconfirmed: ClassFormModel[];
 }
 
-/** SCR-12, create (US-08). Edit and copy arrive in 1b. */
+/** SCR-12: create (US-08), edit (US-12) and copy (US-13). */
 @Component({
   selector: 'app-class-form-page',
   imports: [
@@ -61,9 +120,11 @@ interface KeptClassForm {
     MatIconModule,
     MatInputModule,
     MatProgressBarModule,
+    ErrorState,
     ErrorSummary,
     Field,
     PageHeader,
+    SlowNotice,
   ],
   providers: [ClassEditorStore],
   host: { '(window:beforeunload)': 'warnBeforeUnload($event)', '(keyup)': 'revealFocused($event)' },
@@ -72,6 +133,7 @@ interface KeptClassForm {
 })
 export class ClassFormPage implements UnsavedPage {
   readonly #store = inject(ClassEditorStore);
+  readonly #place = inject(ClassListPlace);
   readonly #document = inject(DOCUMENT);
   readonly #router = inject(Router);
   readonly #notifier = inject(Notifier);
@@ -83,6 +145,32 @@ export class ClassFormPage implements UnsavedPage {
   #discarded = false;
   #left = false;
   #saved = false;
+  readonly #route = inject(ActivatedRoute).snapshot;
+  /** `/office/classes/:id/edit`. */
+  readonly #editId: string | null = this.#route.paramMap.get('id');
+  /** `?copyOf=:id` on the new-class form. */
+  readonly #copyId: string | null = this.#editId ? null : this.#route.queryParamMap.get('copyOf');
+  readonly #formKey = this.#editId ? `edit:${this.#editId}` : this.#copyId ? `copy:${this.#copyId}` : 'new';
+
+  protected readonly editing = this.#editId !== null;
+  protected readonly copying = this.#copyId !== null;
+  protected readonly source = this.#store.source;
+  protected readonly loaded = signal<Loaded | null>(null);
+  /** The form waits for the class it starts from. */
+  protected readonly ready = computed(() => (!this.editing && !this.copying) || this.loaded() !== null);
+  protected readonly notFound = computed(() => {
+    const error = this.source.error();
+    // A made-up id is refused as a bad request, a deleted one as not found.
+    return !!error && [400, 404].includes((error as { status?: number }).status ?? 0);
+  });
+  protected readonly closed = computed(() => this.loaded()?.closed ?? null);
+  protected readonly timeLocked = computed(() => this.editing && (this.loaded()?.timeLocked ?? false));
+  protected readonly crumbTitle = computed(() => this.loaded()?.title);
+  /**
+   * What stopped an edit from being saved, where no form error can say it: a disabled form holds none, and after a
+   * stale save the list of what changed stays while the form is gone over.
+   */
+  protected readonly problems = signal<readonly ErrorSummaryItem[]>([]);
 
   protected readonly teachers = this.#store.teachers;
   protected readonly teacherOptions = computed(() => (this.teachers.hasValue() ? this.teachers.value().content : []));
@@ -91,10 +179,39 @@ export class ClassFormPage implements UnsavedPage {
     label: formatDurationInWords(minutes),
   }));
 
+  /** What the class's teacher is offered as while the list has no entry for them. */
+  protected readonly unlistedTeacher = computed(() => {
+    const loaded = this.loaded();
+    if (!loaded || this.teacherOptions().some((option) => option.id === loaded.teacherId)) return null;
+    // Only a list that has answered can say they have left (SCR-12).
+    const left = this.teachers.hasValue();
+    return {
+      id: loaded.teacherId,
+      left,
+      label: left ? `${loaded.teacherName} (no longer on the team)` : loaded.teacherName,
+    };
+  });
+
   /** What this person had entered, and sent, when their session ended, if anything. */
-  readonly #kept = this.#work.take<KeptClassForm>(this.#ownerId);
+  readonly #kept = this.#work.take<KeptClassForm>(this.#ownerId, (kept) => kept.form === this.#formKey);
+  /**
+   * Edits that were sent and never answered for: any of them may be what a later 412 ran into. Emptied once a save is
+   * confirmed or a 412 has been dealt with; kept with the entries over a session end.
+   */
+  #unconfirmed: ClassFormModel[] = this.#kept?.unconfirmed ?? [];
   protected readonly model = signal(this.#kept?.model ?? structuredClone(EMPTY_CLASS));
-  protected readonly classForm = form(this.model, (path) => apply(path, classSchema));
+  protected readonly classForm = form(this.model, (path) => {
+    apply(path, classSchema);
+    validate(path.teacherId, ({ value }) => {
+      const unlisted = this.unlistedTeacher();
+      return unlisted?.left && value() === unlisted.id
+        ? { kind: 'left', message: 'Choose a teacher who is still on the team' }
+        : null;
+    });
+    disabled(path, () => this.closed() !== null);
+    disabled(path.start, () => this.timeLocked());
+    disabled(path.durationMinutes, () => this.timeLocked());
+  });
 
   protected readonly submitAttempted = signal(false);
   /** A class that may be the one just sent: linked to, never claimed as the new one. */
@@ -114,8 +231,9 @@ export class ClassFormPage implements UnsavedPage {
   };
 
   protected readonly summaryItems = computed(() => {
-    if (!this.submitAttempted()) return [];
+    const problems = this.problems();
     const fields = this.classForm;
+    if (!this.submitAttempted()) return problems;
     const items = this.errors.summary(
       [
         ['class-title', fields.title],
@@ -136,7 +254,8 @@ export class ClassFormPage implements UnsavedPage {
       .errors()
       .filter((error) => error.kind.endsWith('-local-time'))
       .map((error) => error.message);
-    return items.map((item) => this.#forSummary(item, clock));
+    const all = items.map((item) => this.#forSummary(item, clock));
+    return [...problems, ...all];
   });
   private readonly summary = viewChild(ErrorSummary);
 
@@ -171,13 +290,43 @@ export class ClassFormPage implements UnsavedPage {
 
   constructor() {
     if (this.#kept) this.#store.resume(this.#kept.attempts);
+    const sourceId = this.#editId ?? this.#copyId;
+    if (sourceId) this.#store.open(sourceId);
+    effect(() => {
+      if (this.closed()) untracked(() => this.#injector.get(AppTitleStrategy).setOfficeTitle('Class details'));
+    });
+    // Once: a later read of the class never overwrites what is being typed.
+    effect(() => {
+      if (!sourceId || !this.source.hasValue() || this.loaded()) return;
+      const item = this.source.value();
+      const etag = this.source.headers()?.get('ETag') ?? '';
+      untracked(() => this.#start(item, etag));
+    });
+    // A chosen teacher who has left is in no list any more: the choice is empty and asks to be made again.
+    effect(() => {
+      if (!this.ready() || !this.teachers.hasValue() || this.teachers.isLoading()) return;
+      const options = this.teacherOptions();
+      untracked(() => {
+        const chosen = this.model().teacherId;
+        // The class's own teacher stays, marked as gone (see `unlistedTeacher`).
+        if (!chosen || chosen === this.loaded()?.teacherId || options.some((option) => option.id === chosen)) return;
+        this.model.update((model) => ({ ...model, teacherId: '' }));
+      });
+    });
     const release = this.#work.register(this);
     inject(DestroyRef).onDestroy(() => {
       this.#left = true;
       release();
       // Taken away because the session ended, not left by choice: keep the entries for the next sign-in.
       if (!this.#auth.isAuthenticated() && !this.#discarded && this.unsavedChanges()) {
-        this.#work.keep(this.#ownerId, { model: this.model(), attempts: this.#store.attempts });
+        this.#work.keep(this.#ownerId, {
+          form: this.#formKey,
+          model: this.model(),
+          baseline: this.#baseline(),
+          etag: this.loaded()?.etag ?? '',
+          attempts: this.#store.attempts,
+          unconfirmed: this.#unconfirmed,
+        });
       }
     });
   }
@@ -192,9 +341,47 @@ export class ClassFormPage implements UnsavedPage {
   }
 
   unsavedChanges(): string | null {
-    const untouched = JSON.stringify(this.model()) === JSON.stringify(EMPTY_CLASS);
-    const title = this.model().title.trim();
-    return this.#saved || untouched ? null : `what you’ve entered for ${title || 'this class'}`;
+    if (this.#saved || !this.ready() || this.closed()) return null;
+    if (JSON.stringify(this.model()) === JSON.stringify(this.#baseline())) return null;
+    if (this.editing) return `your changes to ${this.loaded()?.title}`;
+    return `what you’ve entered for ${this.model().title.trim() || 'this class'}`;
+  }
+
+  #baseline(): ClassFormModel {
+    return this.loaded()?.baseline ?? EMPTY_CLASS;
+  }
+
+  /** Fills the form from the class being edited or copied. */
+  #start(item: StaffClass, etag: string): void {
+    const current = toClassModel(item);
+    // A copy starts without a date and time (AC-13.1).
+    const fresh = this.editing ? current : { ...current, start: { date: '', time: '' } };
+    const locked = this.editing && item.timeLocked;
+    const closed = this.editing ? closedReason(item) : null;
+    this.loaded.set({
+      title: item.title,
+      teacherId: item.teacherId,
+      teacherName: item.teacherName,
+      baseline: closed ? current : (this.#kept?.baseline ?? fresh),
+      // Entries that come back keep the version they were made against: saving them says if it has moved on.
+      etag: this.#kept?.etag || etag,
+      timeLocked: locked,
+      closed,
+    });
+    if (!this.#kept) this.model.set(fresh);
+    else if (closed) {
+      // Entries that can't be saved any more are not shown as the class (R-4).
+      this.model.set(current);
+      if (!sameClass(this.#kept.model, current)) {
+        this.problems.set([{ message: `${closed} Your changes were not saved.` }]);
+      }
+    } else if (locked)
+      this.model.update((model) => ({ ...model, start: current.start, durationMinutes: current.durationMinutes }));
+  }
+
+  protected reloadClass(): void {
+    this.source.reload();
+    this.#document.querySelector<HTMLElement>('main h1')?.focus();
   }
 
   protected openDatePicker(event: Event): void {
@@ -210,8 +397,15 @@ export class ClassFormPage implements UnsavedPage {
     (event.target as HTMLElement).closest('app-field')?.scrollIntoView?.({ block: 'nearest' });
   }
 
+  /** The tab and page of the list that was left. */
+  protected readonly listParams = this.#place.params();
+
   protected cancel(): void {
-    void this.#router.navigateByUrl('/office');
+    void this.#toList();
+  }
+
+  #toList(): Promise<boolean> {
+    return this.#router.navigate(['/office/classes'], { queryParams: this.listParams });
   }
 
   protected reloadTeachers(): void {
@@ -224,11 +418,17 @@ export class ClassFormPage implements UnsavedPage {
     if (this.unsavedChanges()) event.preventDefault();
   }
 
-  protected async create(event: Event): Promise<void> {
+  protected async save(event: Event): Promise<void> {
     event.preventDefault();
-    if (this.classForm().submitting()) return;
+    if (this.classForm().submitting() || this.closed()) return;
     this.submitAttempted.set(true);
     this.similarId.set(null);
+    this.problems.set([]);
+    if (this.editing) await this.#update(this.#editId as string);
+    else await this.#create();
+  }
+
+  async #create(): Promise<void> {
     const created = await this.#submit(this.model, this.classForm, 'Saving…', async (fields) => {
       const input = toClassInput(fields().value());
       const teacher = this.teacherOptions().find((option) => option.id === input.teacherId);
@@ -257,27 +457,205 @@ export class ClassFormPage implements UnsavedPage {
           this.#notifier.error(NOT_SAVED);
           return undefined;
         }
-        if (error.status === 400 && error.fieldErrors.length > 0) {
-          const targets = {
-            title: fields.title,
-            description: fields.description,
-            startLocal: fields.start,
-            durationMinutes: fields.durationMinutes,
-            teacherId: fields.teacherId,
-            capacity: fields.capacity,
-            priceUsd: fields.price,
-          };
-          // The person who was chosen may have left the team since the list was read.
-          if (error.fieldErrors.some((e) => e.field === 'teacherId')) this.teachers.reload();
-          return error.fieldErrors.map((fieldError) => ({
-            kind: fieldError.code,
-            message: fieldError.message,
-            fieldTree: targets[fieldError.field as keyof typeof targets] ?? fields,
-          }));
-        }
+        if (error.status === 400 && error.fieldErrors.length > 0) return this.#fieldErrors(error, fields);
         return { kind: 'server', message: NOT_SAVED };
       }
     });
-    if (!created && !this.#left) afterNextRender(() => this.summary()?.focus(), { injector: this.#injector });
+    if (!created) this.#focusSummary();
   }
+
+  #focusSummary(): void {
+    if (!this.#left) afterNextRender(() => this.summary()?.focus(), { injector: this.#injector });
+  }
+
+  async #update(id: string): Promise<void> {
+    const saved = await this.#submit(this.model, this.classForm, 'Saving…', async (fields) => {
+      const loaded = this.loaded() as Loaded;
+      const model = fields().value();
+      const notSaved = `Your changes to ${loaded.title} were not saved.`;
+      // Counted as possibly saved until the server says it was not: the answer may never come.
+      const attempt = structuredClone(model);
+      this.#unconfirmed.push(attempt);
+      const refused = () => {
+        const at = this.#unconfirmed.indexOf(attempt);
+        if (at >= 0) this.#unconfirmed.splice(at, 1);
+      };
+      try {
+        const outcome = await this.#store.update(id, toClassInput(model), loaded.etag, (current) =>
+          sameClass(model, toClassModel(current)),
+        );
+        if (outcome.kind === 'saved') {
+          this.#saved = true;
+          this.#unconfirmed.length = 0;
+          this.#notifier.success(this.#left ? `Changes to ${loaded.title} saved.` : CHANGES_SAVED);
+          if (!this.#left) await this.#toList();
+          return undefined;
+        }
+        refused();
+        if (this.#left) {
+          this.#notifier.error(`${notSaved} Someone else had changed the class.`);
+          return undefined;
+        }
+        this.#merge(loaded, outcome.latest, outcome.etag);
+        return undefined;
+      } catch (error) {
+        if (error instanceof UnconfirmedChange) {
+          if (this.#left)
+            this.#notifier.error(`We couldn’t confirm whether your changes to ${loaded.title} were saved.`);
+          return { kind: 'server', message: UPDATE_UNCONFIRMED };
+        }
+        if (!(error instanceof ApiError)) throw error;
+        refused();
+        if (error.isCsrfRefusal) await this.#auth.refreshCsrfToken();
+        else if (error.status === 401 || error.status === 403) return undefined;
+        if (this.#left) {
+          this.#notifier.error(notSaved);
+          return undefined;
+        }
+        if (error.status === 404) {
+          this.#close(DELETED);
+          this.problems.set([{ message: DELETED, link: { route: '/office/classes', text: 'Go to classes' } }]);
+          return undefined;
+        }
+        switch (error.problem?.type.split('/').pop()) {
+          case 'time-locked':
+            this.#lockTime(loaded);
+            return {
+              kind: 'server',
+              message: `${error.problem.detail ?? TIME_LOCKED} The time and length were put back. Your other changes are not saved yet.`,
+            };
+          case 'class-started':
+            await this.#showAsItIs(id, STARTED);
+            return undefined;
+          case 'class-cancelled':
+            await this.#showAsItIs(id, CANCELLED);
+            return undefined;
+          case 'capacity-below-booked': {
+            const lowest = error.problem.lowestAllowed ?? 1;
+            const booked = lowest === 1 ? '1 person is' : `${lowest} people are`;
+            return {
+              kind: 'capacity',
+              message: error.problem.detail ?? `${booked} booked. Lowest allowed: ${lowest}`,
+              fieldTree: fields.capacity,
+            };
+          }
+        }
+        if (error.status === 400 && error.fieldErrors.length > 0) return this.#fieldErrors(error, fields);
+        return { kind: 'server', message: isBusy(error) ? BUSY : NOT_SAVED };
+      }
+    });
+    if (!saved || this.problems().length > 0) this.#focusSummary();
+  }
+
+  /**
+   * A 412: keeps what was typed, takes in what changed meanwhile and says which is which. A class that holds what
+   * this person sent and never heard about is their own save, not somebody else's change.
+   */
+  #merge(loaded: Loaded, latest: StaffClass, etag: string): void {
+    const theirs = toClassModel(latest);
+    const own = this.#unconfirmed.some((sent) => sameClass(sent, theirs));
+    this.#unconfirmed.length = 0;
+    const locked = latest.timeLocked;
+    const closed = closedReason(latest);
+    // Against their own save every entry stands: nothing in it is someone else's.
+    const merged = mergeStale(own ? theirs : loaded.baseline, this.model(), theirs, locked);
+    this.loaded.set({
+      title: latest.title,
+      teacherId: latest.teacherId,
+      teacherName: latest.teacherName,
+      baseline: theirs,
+      etag,
+      timeLocked: locked,
+      closed,
+    });
+    if (closed) {
+      this.model.set(theirs);
+      this.problems.set([{ message: `${closed} Your changes were not saved.` }]);
+      return;
+    }
+    this.model.set(merged.model);
+    const lead = { message: own ? OWN_SAVE : STALE };
+    const changes = own ? [] : staleNotes(merged, latest);
+    this.problems.set([lead, ...changes, ...(merged.putBack ? [{ message: PUT_BACK }] : [])]);
+  }
+
+  #lockTime(loaded: Loaded): void {
+    const { start, durationMinutes } = loaded.baseline;
+    this.model.update((model) => ({ ...model, start: { ...start }, durationMinutes }));
+    this.loaded.set({ ...loaded, timeLocked: true });
+  }
+
+  #close(reason: string): void {
+    const loaded = this.loaded();
+    if (loaded) this.loaded.set({ ...loaded, closed: reason });
+  }
+
+  /** Nothing can be changed any more: shows the class as it is, not the entries that were refused. */
+  async #showAsItIs(id: string, reason: string): Promise<void> {
+    const read = await this.#store.read(id).catch(() => null);
+    if (this.#left) return;
+    if (read) this.model.set(toClassModel(read.item));
+    this.#close(reason);
+    this.problems.set([{ message: `${reason} Your changes were not saved.` }]);
+  }
+
+  #fieldErrors(error: ApiError, fields: FieldTree<ClassFormModel>) {
+    const targets = {
+      title: fields.title,
+      description: fields.description,
+      startLocal: fields.start,
+      durationMinutes: fields.durationMinutes,
+      teacherId: fields.teacherId,
+      capacity: fields.capacity,
+      priceUsd: fields.price,
+    };
+    // The person who was chosen may have left the team since the list was read.
+    if (error.fieldErrors.some((e) => e.field === 'teacherId')) this.teachers.reload();
+    return error.fieldErrors.map((fieldError) => ({
+      kind: fieldError.code,
+      message: fieldError.message,
+      fieldTree: targets[fieldError.field as keyof typeof targets] ?? fields,
+    }));
+  }
+}
+
+function closedReason(item: StaffClass): string | null {
+  if (item.status === 'CANCELLED') return CANCELLED;
+  return item.started ? STARTED : null;
+}
+
+/** A value as a sentence gives it. */
+function inWords(item: StaffClass, key: FieldKey): string {
+  switch (key) {
+    case 'title':
+      return `“${item.title}”`;
+    case 'description':
+      return 'their text';
+    case 'start':
+      return formatStudioDate(item.startAt);
+    case 'durationMinutes':
+      return formatDurationInWords(item.durationMinutes);
+    case 'teacherId':
+      return item.teacherName;
+    case 'capacity':
+      return String(item.capacity);
+    case 'price':
+      return item.priceUsd ? formatPrice(item.priceUsd) : 'no price';
+  }
+}
+
+/** One line for each field someone else changed, linked to it. */
+function staleNotes(merged: StaleMerge, latest: StaffClass): ErrorSummaryItem[] {
+  const note = (key: FieldKey, text: string) => ({
+    targetId: CONTROL_IDS[key],
+    message: `${FIELD_LABELS[key]}: ${text}`,
+  });
+  return [
+    ...merged.conflicting.map((key) => {
+      // A description is too long to repeat.
+      const theirs = key === 'description' ? '' : ` Theirs is ${inWords(latest, key)}.`;
+      return note(key, `you both changed it.${theirs} Saving replaces it with yours.`);
+    }),
+    ...merged.updated.map((key) => note(key, `now ${inWords(latest, key)}, their change.`)),
+  ];
 }

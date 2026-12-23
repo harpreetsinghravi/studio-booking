@@ -1,0 +1,27 @@
+<app-content-page heading="Visit" path="/visit" [sections]="sections">
+  <section>
+    <h2 id="find" tabindex="-1">Where we are</h2>
+    @if (studio.details(); as details) {
+      <p>{{ details.name }}, {{ details.addressLines.join(', ') }}.</p>
+      <p>
+        Call <a class="nowrap" [href]="telHref(details.phone)">{{ details.phone }}</a> or write to
+        <a [href]="'mailto:' + details.email">{{ details.email }}</a>.
+      </p>
+    }
+  </section>
+
+  <section>
+    <h2 id="access" tabindex="-1">Getting in</h2>
+    <p>The studio is step-free from the street, and the accessible washroom is on the same floor.</p>
+  </section>
+
+  <section>
+    <h2 id="paying" tabindex="-1">Class times and paying</h2>
+    <p>
+      Class times are on the <a routerLink="/">schedule</a>. You pay the class price at the studio.
+      @if (studio.details(); as details) {
+        To ask how you can pay, call <a class="nowrap" [href]="telHref(details.phone)">{{ details.phone }}</a>.
+      }
+    </p>
+  </section>
+</app-content-page>

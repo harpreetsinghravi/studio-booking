@@ -22,3 +22,18 @@
 - Worked well: all browsers from the first gate; a fresh reviewer for the last round found what the long-running one had not; stopping at a clean point to repair the factory.
 - Cost: the plan's 5-hour limit stopped all reviewers once (PD-20).
 - Improvement: when a fix keeps state (rows, entries), list in its hand-off when that state must be forgotten, and test it.
+
+## 1a-fix (2026-12-23)
+- Gate: green before review; the first final run failed on lint in a test the orchestrator had just written and not linted. CI failed once on Maven Central's rate limit (PD-27), not on the code.
+- Review: 1 round, 7 findings, all minor (1a: 22, 6 major). 4 fixed and verified, 3 open issues (OI-E1 to OI-E3).
+- Root causes: a regex checked for time but not for stack depth; a page that went on after the person had left it (also in the pack, PD-26).
+- Worked well: a small increment with one theme; fixes with tests shown failing first; reviews and factory work side by side.
+- Improvement: lint every test file before committing it; a form page's tests include leaving while the request is open.
+
+## 1b (2026-12-23)
+- Gate: first run failed one outdated E2E address; then green, last in four browsers. The orchestrator's own title fix broke three unit tests; repeated with and without it, the cause was the fix, not machine load.
+- Review: 2 rounds, 33 findings (5 major, 0 blockers): booking wording against the new pages, an accessibility statement that claimed too much, focus lost when paging, missing list filters not recorded, an old test address.
+- New: a real screen reader (NVDA, by tool). Its first run found an error summary that never said the error, passed by axe and two reviews, in the factory template too.
+- Root causes: text that describes the finished app shown in the unfinished one; claims written before the check; controls that vanish while their page loads.
+- Worked well: a fresh developer for the fixes; proving the summary fix on NVDA against the old version before building it in.
+- Improvement: a statement about checks is written after them, from the reports; every control that disappears on use has a test for where the focus goes.

@@ -1,0 +1,50 @@
+@if (draft(); as date) {
+  <p class="draft"><strong>This text is a draft awaiting legal review.</strong> Draft of {{ date }}.</p>
+}
+
+<h1 tabindex="-1">{{ heading() }}</h1>
+<!-- What has to be known before anything else on the page is read. -->
+<ng-content select="[contentLead]" />
+
+<div class="layout">
+  @if (summary().length > 0) {
+    <div class="summary">
+      <p><strong>In short</strong></p>
+      <ul>
+        @for (point of summary(); track point) {
+          <li>{{ point }}</li>
+        }
+      </ul>
+    </div>
+  }
+
+  @if (sections().length >= 5) {
+    <nav class="contents" aria-label="On this page">
+      <button
+        type="button"
+        class="quiet-button toggle"
+        [attr.aria-expanded]="contentsOpen()"
+        aria-controls="contents-list"
+        (click)="contentsOpen.set(!contentsOpen())"
+      >
+        On this page
+      </button>
+      <p class="contents-title" aria-hidden="true">On this page</p>
+      <ol id="contents-list" [class.open]="contentsOpen()">
+        @for (section of sections(); track section.id) {
+          <li>
+            <a [href]="path() + '#' + section.id" (click)="goTo($event, section.id)">{{ section.title }}</a>
+          </li>
+        }
+      </ol>
+    </nav>
+  }
+
+  <div class="text">
+    <ng-content />
+
+    <p class="print">
+      <button type="button" class="quiet-button" (click)="print()">Print this page</button>
+    </p>
+  </div>
+</div>

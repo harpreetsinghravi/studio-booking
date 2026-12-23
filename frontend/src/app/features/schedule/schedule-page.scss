@@ -177,6 +177,9 @@
   margin: 0;
   min-width: 0;
   overflow-wrap: anywhere; // the email address at large text
+  + .contact {
+    margin-top: var(--space-2);
+  }
 }
 
 .small-print {
@@ -264,8 +267,14 @@
     font-size: 2.25rem;
   }
   // The teacher on a line of their own, so that no line begins with a dot.
+  // Out of sight, not out of the text: without it a screen reader joins the time to the length (SR-01).
   .separator {
-    display: none;
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
   }
   .teacher {
     display: block;

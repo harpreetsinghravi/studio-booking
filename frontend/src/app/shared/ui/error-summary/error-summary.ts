@@ -1,3 +1,4 @@
+import { _IdGenerator } from '@angular/cdk/a11y';
 import { Component, ElementRef, inject, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
@@ -12,10 +13,16 @@ export type { ErrorSummaryItem };
 @Component({
   selector: 'app-error-summary',
   imports: [RouterLink],
-  host: { class: 'error-summary', tabindex: '-1', role: 'alert', 'aria-labelledby': 'error-summary-title' },
+  host: {
+    class: 'error-summary',
+    tabindex: '-1',
+    role: 'alert',
+    '[attr.aria-labelledby]': 'titleId',
+    '[attr.aria-describedby]': 'listId',
+  },
   template: `
-    <h2 id="error-summary-title" class="title">There is a problem</h2>
-    <ul class="list">
+    <h2 [id]="titleId" class="title">There is a problem</h2>
+    <ul class="list" [id]="listId">
       @for (item of items(); track item.message) {
         <li>
           @if (item.targetId) {
@@ -75,6 +82,10 @@ export type { ErrorSummaryItem };
 export class ErrorSummary {
   readonly items = input.required<readonly ErrorSummaryItem[]>();
   readonly #host = inject<ElementRef<HTMLElement>>(ElementRef);
+
+  // Unique per instance: a page with two forms has two summaries, each described by its own errors.
+  protected readonly titleId = inject(_IdGenerator).getId('error-summary-title-');
+  protected readonly listId = inject(_IdGenerator).getId('error-summary-list-');
 
   focus(): void {
     this.#host.nativeElement.focus();

@@ -96,6 +96,24 @@ describe('SchedulePage (SCR-01)', () => {
     );
   });
 
+  // D-1.
+  it('does not invite a booking that cannot be made yet', async () => {
+    const { element } = await render({ classes: [summary({})] });
+    expect(text(element.querySelector('h1'))).toBe('Clay classes in Brooklyn. Pick a class, pay at the studio.');
+    expect(text(element.querySelector('.intro p'))).toBe(
+      'Small groups of up to eight at the wheel, a teacher at your elbow, and a kiln we fire for you. Online booking isn’t open yet. When it opens, booking will be free, and you’ll be able to cancel online up to 24 hours before.',
+    );
+    expect(text(element.querySelector('.small-print'))).toBe(
+      'Times are New York time. Classes are for adults, 18 and over. Questions? Call the studio on (212) 555-0147.',
+    );
+  });
+
+  it('leads from an empty schedule to the booking rules', async () => {
+    const { element } = await render({ classes: [] });
+    const link = element.querySelector('app-empty-state a[href="/booking-rules"]');
+    expect(link?.textContent?.trim()).toBe('Read the booking rules');
+  });
+
   it('shows each price under the seats, and none without one or on a cancelled row (SCR-01)', async () => {
     const { element } = await render({
       classes: [
@@ -105,6 +123,11 @@ describe('SchedulePage (SCR-01)', () => {
         summary({ id: 'c4', status: 'CANCELLED', availability: 'CANCELLED' }),
       ],
     });
+    // SR-01: the price is a paragraph of its own, not text that only CSS sets apart from the seats.
+    expect([...element.querySelectorAll('li.row .seats > *:not(app-seat-indicator)')].map((e) => e.tagName)).toEqual(
+      expect.arrayContaining(['P']),
+    );
+    expect(element.querySelector('li.row .seats > span')).toBeNull();
     const seats = [...element.querySelectorAll('li.row .seats')].map((cell) => text(cell) ?? '');
     expect(seats[0]).toContain('$45, paid at the studio');
     expect(seats[1]).toContain('$35.50, paid at the studio');

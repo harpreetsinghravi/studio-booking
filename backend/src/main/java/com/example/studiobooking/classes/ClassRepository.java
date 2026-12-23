@@ -20,6 +20,25 @@ interface ClassRepository extends JpaRepository<StudioClass, UUID> {
             order by c.startAt, c.id""", countQuery = "select count(c) from StudioClass c where c.startAt > :now")
     Page<ScheduleRow> upcoming(@Param("now") Instant now, Pageable page);
 
+    /** Staff list, not started yet, soonest first (FR-57), served by ix_classes_start_at. */
+    @Query(value = """
+            select new com.example.studiobooking.classes.StaffClassRow(c.id, c.title, c.startAt, c.durationMinutes,
+                    c.teacherId, c.capacity, c.confirmedCount, c.waitingCount, c.status)
+            from StudioClass c
+            where c.startAt > :now
+            order by c.startAt, c.id""", countQuery = "select count(c) from StudioClass c where c.startAt > :now")
+    Page<StaffClassRow> staffUpcoming(@Param("now") Instant now, Pageable page);
+
+    /** Staff list, started from {@code from} up to now, latest first (FR-57), served by ix_classes_start_at. */
+    @Query(value = """
+            select new com.example.studiobooking.classes.StaffClassRow(c.id, c.title, c.startAt, c.durationMinutes,
+                    c.teacherId, c.capacity, c.confirmedCount, c.waitingCount, c.status)
+            from StudioClass c
+            where c.startAt >= :from and c.startAt <= :now
+            order by c.startAt desc, c.id desc""", countQuery = """
+            select count(c) from StudioClass c where c.startAt >= :from and c.startAt <= :now""")
+    Page<StaffClassRow> staffRecent(@Param("from") Instant from, @Param("now") Instant now, Pageable page);
+
     /** FR-78, served by ix_classes_teacher_id_start_at. */
     long countByTeacherIdAndStatusAndStartAtAfter(UUID teacherId, ClassStatus status, Instant now);
 }

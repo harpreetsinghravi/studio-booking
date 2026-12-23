@@ -1,5 +1,5 @@
 import { maxLength, required, schema, validate } from '@angular/forms/signals';
-import type { ClassInput } from '../../api/types.gen';
+import type { ClassInput, StaffClass } from '../../api/types.gen';
 import { textLength } from '../../shared/util/text-length';
 
 export interface ClassFormModel {
@@ -86,4 +86,95 @@ export function toClassInput(model: ClassFormModel): ClassInput {
     capacity: Number(model.capacity.trim()),
     priceUsd: price ? Number(price).toFixed(2) : null,
   };
+}
+
+/** The form's text for a class the server holds. */
+export function toClassModel(item: StaffClass): ClassFormModel {
+  return {
+    title: item.title,
+    description: item.description,
+    start: { date: item.startLocal.slice(0, 10), time: item.startLocal.slice(11, 16) },
+    durationMinutes: String(item.durationMinutes),
+    teacherId: item.teacherId,
+    capacity: String(item.capacity),
+    price: item.priceUsd ? item.priceUsd.replace(/\.00$/, '') : '',
+  };
+}
+
+export const FIELD_LABELS = {
+  title: 'Title',
+  description: 'Description',
+  start: 'Date and start time',
+  durationMinutes: 'Length',
+  teacherId: 'Teacher',
+  capacity: 'Capacity',
+  price: 'Price',
+} as const;
+
+export type FieldKey = keyof typeof FIELD_LABELS;
+const FIELD_KEYS = Object.keys(FIELD_LABELS) as FieldKey[];
+
+/** A value as the server would get it, so that "45" and "45.00" are the same price. */
+function sent(model: ClassFormModel, key: FieldKey): string {
+  const input = toClassInput(model);
+  const value = {
+    title: input.title,
+    description: input.description,
+    start: input.startLocal,
+    durationMinutes: input.durationMinutes,
+    teacherId: input.teacherId,
+    capacity: input.capacity,
+    price: input.priceUsd,
+  }[key];
+  return String(value);
+}
+
+export function sameClass(first: ClassFormModel, second: ClassFormModel): boolean {
+  return FIELD_KEYS.every((key) => sent(first, key) === sent(second, key));
+}
+
+export interface StaleMerge {
+  readonly model: ClassFormModel;
+  /** Fields that now show what someone else saved. */
+  readonly updated: readonly FieldKey[];
+  /** Fields both changed, differently: the person's own entry is shown. */
+  readonly conflicting: readonly FieldKey[];
+  /** The class is time-locked by now, and a time or length the person had entered was replaced. */
+  readonly putBack: boolean;
+}
+
+/** What can no longer be changed once someone is booked (FR-60). */
+const LOCKABLE: readonly FieldKey[] = ['start', 'durationMinutes'];
+
+/**
+ * The entries of a stale edit (412): what the person changed is kept, everything else takes the newer version, so that
+ * saving again doesn't quietly undo someone else's change. On a time-locked class the time and length are theirs.
+ */
+export function mergeStale(
+  base: ClassFormModel,
+  mine: ClassFormModel,
+  theirs: ClassFormModel,
+  timeLocked = false,
+): StaleMerge {
+  const model = structuredClone(mine);
+  const updated: FieldKey[] = [];
+  const conflicting: FieldKey[] = [];
+  let putBack = false;
+  const takeTheirs = (key: FieldKey) => Object.assign(model, { [key]: structuredClone(theirs[key]) });
+  for (const key of FIELD_KEYS) {
+    const changedByThem = sent(theirs, key) !== sent(base, key);
+    const changedByMe = sent(mine, key) !== sent(base, key);
+    const differ = sent(mine, key) !== sent(theirs, key);
+    if (timeLocked && LOCKABLE.includes(key)) {
+      takeTheirs(key);
+      if (changedByThem) updated.push(key);
+      putBack ||= changedByMe && differ;
+    } else if (changedByThem && !changedByMe) {
+      takeTheirs(key);
+      updated.push(key);
+    } else if (changedByThem && differ) {
+      conflicting.push(key);
+    }
+  }
+  return { model, updated, conflicting, putBack };
 }

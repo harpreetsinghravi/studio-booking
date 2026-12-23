@@ -23,6 +23,12 @@ updates:
     groups:
       e2e-minor-patch: { update-types: [minor, patch] }
 
+  - package-ecosystem: npm
+    directory: /screen-reader
+    schedule: { interval: weekly }
+    groups:
+      screen-reader-minor-patch: { update-types: [minor, patch] }
+
   - package-ecosystem: docker
     directories: [/backend, /frontend]
     schedule: { interval: weekly }

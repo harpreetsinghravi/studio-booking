@@ -1,9 +1,10 @@
 <section class="intro">
   <div>
-    <h1 tabindex="-1">Clay classes in Brooklyn. <em>Book a seat,</em> pay at the studio.</h1>
+    <h1 tabindex="-1">Clay classes in Brooklyn. <em>Pick a class,</em> pay at the studio.</h1>
     <p>
-      Small groups of up to eight at the wheel, a teacher at your elbow, and a kiln we fire for you. Booking online is
-      free. You pay the class price when you arrive. Cancel online up to 24 hours before.
+      Small groups of up to eight at the wheel, a teacher at your elbow, and a kiln we fire for you.
+      <strong>Online booking isn’t open yet.</strong> When it opens, booking will be free, and you’ll be able to cancel
+      online up to 24 hours before.
     </p>
   </div>
   <!-- Vessel drawing authored for this project (brand.md, C-18). Decorative; hidden on handsets. -->
@@ -52,12 +53,15 @@
     </div>
   } @else if (isEmpty()) {
     <app-empty-state heading="No classes scheduled yet. Check back soon.">
-      @if (studio.details(); as details) {
-        <p class="contact">
-          Call <a class="nowrap" [href]="telHref(details.phone)">{{ details.phone }}</a> or write to
-          <a [href]="'mailto:' + details.email">{{ details.email }}</a>.
-        </p>
-      }
+      <div>
+        @if (studio.details(); as details) {
+          <p class="contact">
+            Call <a class="nowrap" [href]="telHref(details.phone)">{{ details.phone }}</a> or write to
+            <a [href]="'mailto:' + details.email">{{ details.email }}</a>.
+          </p>
+        }
+        <p class="contact"><a routerLink="/booking-rules">Read the booking rules</a></p>
+      </div>
     </app-empty-state>
   } @else {
     @if (store.outdated()) {
@@ -100,11 +104,11 @@
                 [capacity]="row.item.capacity"
               />
               @if (row.item.availability === 'CANCELLED') {
-                <span class="meta">Not taking place</span>
+                <p class="meta">Not taking place</p>
               }
               <!-- The waitlist line follows here with joining (3a). -->
               @if (row.price; as price) {
-                <span class="meta">{{ price }}, paid at the studio</span>
+                <p class="meta">{{ price }}, paid at the studio</p>
               }
             </div>
             @if (row.item.availability !== 'CANCELLED') {
@@ -137,12 +141,15 @@
       </div>
     }
   }
-</div>
 
-<p class="small-print">
-  Times are New York time. Classes are for adults, 18 and over.
-  @if (studio.details(); as details) {
-    Need to change a booking inside 24 hours? Call the studio on
-    <a class="nowrap" [href]="telHref(details.phone)">{{ details.phone }}</a>.
+  <!-- Only once the answer is in, so that it never moves: right under the list or the message (OI-E3). -->
+  @if (store.loaded() || store.failed()) {
+    <p class="small-print">
+      Times are New York time. Classes are for adults, 18 and over.
+      @if (studio.details(); as details) {
+        Questions? Call the studio on
+        <a class="nowrap" [href]="telHref(details.phone)">{{ details.phone }}</a>.
+      }
+    </p>
   }
-</p>
+</div>

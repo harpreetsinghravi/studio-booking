@@ -124,4 +124,14 @@ describe('errorInterceptor', () => {
     await expect(request).rejects.toMatchObject({ status: 503 });
     expect(notifier.error).not.toHaveBeenCalled();
   });
+
+  it.each([
+    ['PUT', '/api/v1/staff/classes/k1'],
+    ['DELETE', '/api/v1/staff/classes/k1'],
+  ])('leaves a failed %s of a class to its page', async (method, url) => {
+    const request = firstValueFrom(http.request(method, url));
+    backend.expectOne(url).flush(null, { status: 503, statusText: 'x' });
+    await expect(request).rejects.toMatchObject({ status: 503 });
+    expect(notifier.error).not.toHaveBeenCalled();
+  });
 });

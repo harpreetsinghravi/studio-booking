@@ -1,0 +1,63 @@
+<app-content-page
+  heading="Terms of booking"
+  path="/terms"
+  draft="23 December 2026"
+  [summary]="summary"
+  [sections]="sections"
+>
+  <p contentLead class="lead">
+    <strong>Online booking isn’t open yet.</strong> These are the terms that will apply when it opens.
+  </p>
+
+  <section>
+    <h2 id="studio" tabindex="-1">Who we are</h2>
+    @if (studio.details(); as details) {
+      <p>
+        {{ details.name }}, {{ details.addressLines.join(', ') }}. Email
+        <a [href]="'mailto:' + details.email">{{ details.email }}</a> or call
+        <a class="nowrap" [href]="telHref(details.phone)">{{ details.phone }}</a>.
+      </p>
+    }
+  </section>
+
+  <section>
+    <h2 id="booking" tabindex="-1">Booking and paying</h2>
+    <p>
+      Booking online will cost nothing. The class price is paid at the studio. Each customer can hold one seat in a
+      class. Classes are for adults, 18 and over.
+    </p>
+  </section>
+
+  <section>
+    <h2 id="cancelling" tabindex="-1">Cancelling</h2>
+    <p>
+      You will be able to cancel online until 24 hours before the class starts. For example, for Pinch pots on Sat 16
+      Jan 2027 at 10:00 AM EST you can cancel online until Fri 15 Jan 2027 at 10:00 AM EST. After that, call the studio.
+    </p>
+    <p>There is no fee for a late cancellation, or if you don’t come.</p>
+  </section>
+
+  <section>
+    <h2 id="waitlist" tabindex="-1">The waitlist</h2>
+    <p>
+      A full class will have a waitlist. When a seat comes free, the first person waiting gets it and is emailed. The
+      waitlist closes 2 hours before the class starts.
+    </p>
+  </section>
+
+  <section>
+    <h2 id="studio-cancels" tabindex="-1">If the studio cancels</h2>
+    <p>
+      If the studio cancels a class, every booking and waitlist place for it is cancelled and each person is emailed.
+      Nothing is owed for a cancelled class.
+    </p>
+  </section>
+
+  <section>
+    <h2 id="cooling-off" tabindex="-1">No cooling-off period</h2>
+    <p>
+      A booking is for a class on a set date, so no separate cooling-off period applies. These terms don’t take away any
+      right you have by law.
+    </p>
+  </section>
+</app-content-page>

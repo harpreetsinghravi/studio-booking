@@ -21,7 +21,7 @@ export class AuthStore {
     return role === 'TEACHER' || role === 'ADMIN';
   });
   /** Where this person lands after signing in (navigation.md §2). */
-  readonly homeUrl = computed(() => (this.isStaff() ? '/office' : '/'));
+  readonly homeUrl = computed(() => (this.isStaff() ? '/office/classes' : '/'));
 
   hasRole(role: Role): boolean {
     return this.#user()?.role === role;

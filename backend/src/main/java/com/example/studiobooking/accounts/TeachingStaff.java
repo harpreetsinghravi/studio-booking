@@ -47,6 +47,16 @@ public class TeachingStaff {
     }
 
     /**
+     * Locks the caller's row until the transaction ends and says whether they are still Active staff: for a change
+     * that gives no class to anyone.
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public boolean lockCaller(UUID callerId) {
+        return accounts.lockStaff(List.of(callerId)).stream()
+                .anyMatch(account -> account.getStatus() == AccountStatus.ACTIVE);
+    }
+
+    /**
      * Locks the caller's and the teacher's rows (one statement, id order: see {@link AccountRepository}) until the
      * transaction ends, so neither can be deactivated while the class is being stored (FR-78). Whoever waited for a
      * deactivation sees the deactivated row here.

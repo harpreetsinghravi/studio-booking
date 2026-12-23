@@ -88,7 +88,7 @@ test.describe('US-05 change a staff role', () => {
   );
 
   test(
-    'an admin who removes their own admin role lands on the overview',
+    'an admin who removes their own admin role lands on the class list',
     { tag: ['@US-05', '@a11y'] },
     async ({ page, baseURL, expectAccessible }) => {
       const second = await activeStaff(baseURL!, uniqueName('Stepdown'), 'ADMIN');
@@ -99,8 +99,8 @@ test.describe('US-05 change a staff role', () => {
       await expect(dialog).toContainText('you will leave this page');
       await dialog.getByRole('button', { name: 'Save role' }).click();
 
-      await expect(page.getByRole('heading', { level: 1, name: 'Overview' })).toBeFocused();
-      await expect(page).toHaveURL(/\/office$/);
+      await expect(page.getByRole('heading', { level: 1, name: 'Classes' })).toBeFocused();
+      await expect(page).toHaveURL(/\/office\/classes$/);
       await expect(page.getByText('You’re now a teacher.')).toBeVisible();
       await expect(page.getByRole('link', { name: 'Staff accounts' })).toHaveCount(0);
       await expectAccessible();

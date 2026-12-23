@@ -62,6 +62,13 @@ public class TestClasses {
                 .update();
     }
 
+    /** As the booking triggers will leave it once a class has had a booking or waitlist entry. */
+    public void history(UUID id) {
+        jdbc.sql("update classes set has_history = true where id = :id")
+                .param("id", id)
+                .update();
+    }
+
     public void closeWaitlist(UUID id) {
         jdbc.sql("update classes set waitlist_closed_at = now() where id = :id")
                 .param("id", id)

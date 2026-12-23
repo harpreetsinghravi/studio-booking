@@ -1,6 +1,6 @@
 /**
- * Classes and the schedule (architecture §3): creating classes, the public schedule and details, the teacher
- * picker, the class lock and the port through which {@code booking} will take part in class changes.
+ * Classes and the schedule (architecture §3): creating, listing, editing and deleting classes, the public
+ * schedule and details, the teacher picker, the class lock and the port through which {@code booking} will take part in class changes.
  */
 @ApplicationModule(displayName = "classes")
 @NullMarked

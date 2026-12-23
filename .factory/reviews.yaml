@@ -1054,3 +1054,410 @@ slices:
       - security
       - design
       - a11y
+  - slice: 1b
+    author: "a7c25488179620165,a38b7646f6f7693c8"
+    round: 1
+    started: "2026-12-23T17:55:50Z"
+    closed: "2026-12-23T19:51:17Z"
+    skipped_kinds: []
+    findings:
+      - id: F-1
+        round: 1
+        reviewer: gates
+        severity: minor
+        summary: G-1 change-role E2E expects the old staff landing address
+        where: "change-role.spec.ts:103"
+        status: closed
+        fixer: orchestrator
+        verified_by: a36bd2fe40d6b4e40
+        at: "2026-12-23T18:02:10Z"
+        fixed_at: "2026-12-23T18:02:42Z"
+        verified_at: "2026-12-23T19:51:17Z"
+      - id: F-2
+        round: 1
+        reviewer: code
+        severity: major
+        summary: R-1 change-role E2E expects the old landing address (same as F-1)
+        where: "change-role.spec.ts:103"
+        status: closed
+        fixer: orchestrator
+        verified_by: aed477d560576b2bc
+        at: "2026-12-23T18:02:42Z"
+        fixed_at: "2026-12-23T18:02:42Z"
+        verified_at: "2026-12-23T18:43:09Z"
+      - id: F-3
+        round: 1
+        reviewer: code
+        severity: minor
+        summary: "R-2 A person's own lost save is reported as someone else's change"
+        where: "class-form-page.ts:433"
+        status: closed
+        fixer: aa63ef41561ffef9d
+        verified_by: aed477d560576b2bc
+        at: "2026-12-23T18:02:42Z"
+        fixed_at: "2026-12-23T18:41:24Z"
+        verified_at: "2026-12-23T18:43:09Z"
+      - id: F-4
+        round: 1
+        reviewer: code
+        severity: minor
+        summary: R-3 A stale edit on a class locked meanwhile gives a false message about the start
+        where: "class-form-page.ts:486"
+        status: closed
+        fixer: aa63ef41561ffef9d
+        verified_by: aed477d560576b2bc
+        at: "2026-12-23T18:02:42Z"
+        fixed_at: "2026-12-23T18:41:24Z"
+        verified_at: "2026-12-23T18:43:09Z"
+      - id: F-5
+        round: 1
+        reviewer: code
+        severity: minor
+        summary: "R-4 Unsaved entries are shown as the class once it can't be edited"
+        where: "class-form-page.ts:325"
+        status: closed
+        fixer: aa63ef41561ffef9d
+        verified_by: aed477d560576b2bc
+        at: "2026-12-23T18:02:42Z"
+        fixed_at: "2026-12-23T18:41:24Z"
+        verified_at: "2026-12-23T18:43:09Z"
+      - id: F-6
+        round: 1
+        reviewer: code
+        severity: minor
+        summary: "R-5 'Tomorrow' is wrong around clock changes"
+        where: "class-list-page.ts:231"
+        status: closed
+        fixer: aa63ef41561ffef9d
+        verified_by: aed477d560576b2bc
+        at: "2026-12-23T18:02:42Z"
+        fixed_at: "2026-12-23T18:41:24Z"
+        verified_at: "2026-12-23T18:43:09Z"
+      - id: F-7
+        round: 1
+        reviewer: code
+        severity: minor
+        summary: "R-6 Accessibility page: untrue statement about screen reader and keyboard checks"
+        where: "accessibility-page.html:14"
+        status: closed
+        fixer: aa63ef41561ffef9d
+        verified_by: aed477d560576b2bc
+        at: "2026-12-23T18:02:42Z"
+        fixed_at: "2026-12-23T18:41:24Z"
+        verified_at: "2026-12-23T18:43:09Z"
+      - id: F-8
+        round: 1
+        reviewer: security
+        severity: minor
+        summary: R-7 Privacy page leaves out last sign-in time and who changed records
+        where: "privacy-page.html:35"
+        status: closed
+        fixer: aa63ef41561ffef9d
+        verified_by: aed477d560576b2bc
+        at: "2026-12-23T18:02:42Z"
+        fixed_at: "2026-12-23T18:41:24Z"
+        verified_at: "2026-12-23T18:43:09Z"
+      - id: F-9
+        round: 1
+        reviewer: design
+        severity: major
+        summary: "D-1 Schedule and class page speak as if booking were open; the new pages say it isn't"
+        where: "schedule, class-details"
+        status: closed
+        fixer: aa63ef41561ffef9d
+        verified_by: afa775992ba616118
+        at: "2026-12-23T18:04:12Z"
+        fixed_at: "2026-12-23T18:41:24Z"
+        verified_at: "2026-12-23T18:42:25Z"
+      - id: F-10
+        round: 1
+        reviewer: design
+        severity: major
+        summary: D-2 Accessibility statement claims checks that were not made on the new screens
+        where: accessibility-page.html
+        status: closed
+        fixer: aa63ef41561ffef9d
+        verified_by: afa775992ba616118
+        at: "2026-12-23T18:04:12Z"
+        fixed_at: "2026-12-23T18:41:25Z"
+        verified_at: "2026-12-23T18:42:25Z"
+      - id: F-11
+        round: 1
+        reviewer: design
+        severity: major
+        summary: "D-3 SCR-11 search, filters, sort and price are missing and not recorded as an open issue"
+        where: SCR-11
+        status: closed
+        fixer: aa63ef41561ffef9d
+        verified_by: afa775992ba616118
+        at: "2026-12-23T18:04:12Z"
+        fixed_at: "2026-12-23T18:41:25Z"
+        verified_at: "2026-12-23T18:42:25Z"
+      - id: F-12
+        round: 1
+        reviewer: design
+        severity: minor
+        summary: "D-4 Stale-edit message is one dense paragraph without the other person's values"
+        where: edit-stale
+        status: closed
+        fixer: aa63ef41561ffef9d
+        verified_by: afa775992ba616118
+        at: "2026-12-23T18:04:12Z"
+        fixed_at: "2026-12-23T18:41:25Z"
+        verified_at: "2026-12-23T18:42:25Z"
+      - id: F-13
+        round: 1
+        reviewer: design
+        severity: minor
+        summary: D-5 Locked date and time are hard to read in WebKit
+        where: edit-locked-when
+        status: closed
+        fixer: aa63ef41561ffef9d
+        verified_by: afa775992ba616118
+        at: "2026-12-23T18:04:12Z"
+        fixed_at: "2026-12-23T18:41:25Z"
+        verified_at: "2026-12-23T18:42:25Z"
+      - id: F-14
+        round: 1
+        reviewer: design
+        severity: minor
+        summary: "D-6 Lock notice sits below the fold and mentions cancelling, which doesn't exist yet"
+        where: edit-locked
+        status: closed
+        fixer: aa63ef41561ffef9d
+        verified_by: afa775992ba616118
+        at: "2026-12-23T18:04:12Z"
+        fixed_at: "2026-12-23T18:41:25Z"
+        verified_at: "2026-12-23T18:42:26Z"
+      - id: F-15
+        round: 1
+        reviewer: design
+        severity: minor
+        summary: "D-7 Read-only class keeps 'Edit class', entry hints and the resize handle"
+        where: edit-started
+        status: closed
+        fixer: aa63ef41561ffef9d
+        verified_by: afa775992ba616118
+        at: "2026-12-23T18:04:12Z"
+        fixed_at: "2026-12-23T18:41:25Z"
+        verified_at: "2026-12-23T18:42:26Z"
+      - id: F-16
+        round: 1
+        reviewer: design
+        severity: minor
+        summary: D-8 Full and Ended status icons mislead
+        where: class-list
+        status: closed
+        fixer: aa63ef41561ffef9d
+        verified_by: afa775992ba616118
+        at: "2026-12-23T18:04:12Z"
+        fixed_at: "2026-12-23T18:41:25Z"
+        verified_at: "2026-12-23T18:42:26Z"
+      - id: F-17
+        round: 1
+        reviewer: design
+        severity: minor
+        summary: "D-9 Wording: empty list, Visit, booking rules clock change, empty schedule link"
+        where: "class-list-empty, visit, booking-rules, schedule-empty"
+        status: closed
+        fixer: aa63ef41561ffef9d
+        verified_by: afa775992ba616118
+        at: "2026-12-23T18:04:12Z"
+        fixed_at: "2026-12-23T18:41:25Z"
+        verified_at: "2026-12-23T18:42:26Z"
+      - id: F-18
+        round: 1
+        reviewer: design
+        severity: minor
+        summary: "D-10 Content pages: spacing, order of 'isn't open yet', contents list on short pages"
+        where: content pages
+        status: closed
+        fixer: aa63ef41561ffef9d
+        verified_by: afa775992ba616118
+        at: "2026-12-23T18:04:12Z"
+        fixed_at: "2026-12-23T18:41:25Z"
+        verified_at: "2026-12-23T18:42:26Z"
+      - id: F-19
+        round: 1
+        reviewer: a11y
+        severity: minor
+        summary: "SR-03 NVDA says '8 slash 8 booked' in the class list"
+        where: class-list-page.html
+        status: closed
+        fixer: aa63ef41561ffef9d
+        verified_by: nvda-run-51409643299
+        at: "2026-12-23T18:13:01Z"
+        fixed_at: "2026-12-23T18:41:25Z"
+        verified_at: "2026-12-23T18:48:32Z"
+      - id: F-20
+        round: 1
+        reviewer: a11y
+        severity: minor
+        summary: "SR-04 After a delete NVDA reads the whole table before 'Pinch pots deleted'"
+        where: class-list-page.ts
+        status: closed
+        fixer: aa63ef41561ffef9d
+        verified_by: nvda-run-51409643299
+        at: "2026-12-23T18:13:01Z"
+        fixed_at: "2026-12-23T18:41:25Z"
+        verified_at: "2026-12-23T18:48:32Z"
+      - id: F-21
+        round: 1
+        reviewer: a11y
+        severity: major
+        summary: A-01 Next/Previous page drops the focus to the body
+        where: class-list-page.ts
+        status: closed
+        fixer: aa63ef41561ffef9d
+        verified_by: a36bd2fe40d6b4e40
+        at: "2026-12-23T18:26:37Z"
+        fixed_at: "2026-12-23T18:41:25Z"
+        verified_at: "2026-12-23T19:51:17Z"
+      - id: F-22
+        round: 1
+        reviewer: a11y
+        severity: minor
+        summary: A-02 Copy page scrolls sideways with a long unbroken title
+        where: class-form-page
+        status: closed
+        fixer: aa63ef41561ffef9d
+        verified_by: a36bd2fe40d6b4e40
+        at: "2026-12-23T18:26:37Z"
+        fixed_at: "2026-12-23T18:41:25Z"
+        verified_at: "2026-12-23T19:51:17Z"
+      - id: F-23
+        round: 1
+        reviewer: a11y
+        severity: minor
+        summary: "A-03 At 320x256 with 200% text the office toolbar hides the focused field (older)"
+        where: office-shell
+        status: closed
+        fixer: aa63ef41561ffef9d
+        verified_by: a36bd2fe40d6b4e40
+        at: "2026-12-23T18:26:37Z"
+        fixed_at: "2026-12-23T18:41:25Z"
+        verified_at: "2026-12-23T19:51:17Z"
+      - id: F-24
+        round: 1
+        reviewer: code
+        severity: minor
+        summary: "E-02 Page number is lost after edit, cancel or Back"
+        where: class-list-page.ts
+        status: closed
+        fixer: aa63ef41561ffef9d
+        verified_by: a36bd2fe40d6b4e40
+        at: "2026-12-23T18:26:37Z"
+        fixed_at: "2026-12-23T18:41:25Z"
+        verified_at: "2026-12-23T19:51:17Z"
+      - id: F-25
+        round: 1
+        reviewer: code
+        severity: minor
+        summary: E-04 A teacher deactivated while the form is open leaves a blank select
+        where: class-form-page.ts
+        status: closed
+        fixer: aa63ef41561ffef9d
+        verified_by: a36bd2fe40d6b4e40
+        at: "2026-12-23T18:26:37Z"
+        fixed_at: "2026-12-23T18:41:25Z"
+        verified_at: "2026-12-23T19:51:17Z"
+      - id: F-26
+        round: 1
+        reviewer: code
+        severity: minor
+        summary: "E-05 Back then 'Keep editing' rewrites the history (older)"
+        where: unsaved-changes-guard.ts
+        status: closed
+        fixer: aa63ef41561ffef9d
+        verified_by: a36bd2fe40d6b4e40
+        at: "2026-12-23T18:26:37Z"
+        fixed_at: "2026-12-23T18:41:25Z"
+        verified_at: "2026-12-23T19:51:17Z"
+      - id: F-27
+        round: 1
+        reviewer: code
+        severity: minor
+        summary: "E-06 Form hint shown on the 'class doesn't exist' page"
+        where: class-form-page.html
+        status: closed
+        fixer: aa63ef41561ffef9d
+        verified_by: a36bd2fe40d6b4e40
+        at: "2026-12-23T18:26:37Z"
+        fixed_at: "2026-12-23T18:41:25Z"
+        verified_at: "2026-12-23T19:51:17Z"
+      - id: F-28
+        round: 1
+        reviewer: design
+        severity: minor
+        summary: "N-1 Statement says axe ran on every page state; 'the newest pages included' means nothing to visitors"
+        where: accessibility-page.html
+        status: closed
+        fixer: orchestrator
+        verified_by: a36bd2fe40d6b4e40
+        at: "2026-12-23T18:42:26Z"
+        fixed_at: "2026-12-23T18:50:47Z"
+        verified_at: "2026-12-23T19:51:17Z"
+      - id: F-29
+        round: 1
+        reviewer: design
+        severity: minor
+        summary: "N-2 'Read the booking rules' is squeezed beside the contact line on phones"
+        where: schedule-page
+        status: closed
+        fixer: orchestrator
+        verified_by: a36bd2fe40d6b4e40
+        at: "2026-12-23T18:42:26Z"
+        fixed_at: "2026-12-23T18:50:47Z"
+        verified_at: "2026-12-23T19:51:17Z"
+      - id: F-30
+        round: 1
+        reviewer: design
+        severity: minor
+        summary: "N-3 A read-only class has the tab title 'Edit class'"
+        where: class-form-page.ts
+        status: closed
+        fixer: orchestrator
+        verified_by: a36bd2fe40d6b4e40
+        at: "2026-12-23T18:42:26Z"
+        fixed_at: "2026-12-23T18:50:47Z"
+        verified_at: "2026-12-23T19:51:17Z"
+      - id: F-31
+        round: 1
+        reviewer: design
+        severity: minor
+        summary: "N-4 Privacy table: log row is hard to parse"
+        where: privacy-page.html
+        status: closed
+        fixer: orchestrator
+        verified_by: a36bd2fe40d6b4e40
+        at: "2026-12-23T18:42:26Z"
+        fixed_at: "2026-12-23T18:50:47Z"
+        verified_at: "2026-12-23T19:51:17Z"
+      - id: F-32
+        round: 1
+        reviewer: design
+        severity: minor
+        summary: "N-5 Short window at 200% text: the field's label is still cut off"
+        where: office-shell
+        status: open
+        fixer: null
+        verified_by: null
+        at: "2026-12-23T18:42:26Z"
+      - id: F-33
+        round: 1
+        reviewer: code
+        severity: minor
+        summary: R-8 Paging to a page that has just disappeared loses the focus and announces nonsense
+        where: "class-list-page.ts:181"
+        status: closed
+        fixer: orchestrator
+        verified_by: a36bd2fe40d6b4e40
+        at: "2026-12-23T18:43:09Z"
+        fixed_at: "2026-12-23T18:50:47Z"
+        verified_at: "2026-12-23T19:51:17Z"
+    reviewed_by:
+      - gates
+      - code
+      - security
+      - design
+      - a11y

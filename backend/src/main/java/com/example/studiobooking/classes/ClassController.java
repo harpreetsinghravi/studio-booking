@@ -7,7 +7,6 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
-import java.util.UUID;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -37,21 +36,9 @@ class ClassController {
         return catalogue.schedule(page, size);
     }
 
-    /**
-     * The id arrives as text: an address that isn't a UUID is a class that does not exist (AC-10.3), not a bad
-     * request, and the contract lists no 400 here.
-     */
     @GetMapping("/{classId}")
     ClassDetails getClassDetails(
             @PathVariable @Parameter(schema = @Schema(type = "string", format = "uuid")) String classId) {
-        return catalogue.details(parse(classId));
-    }
-
-    private static UUID parse(String classId) {
-        try {
-            return UUID.fromString(classId);
-        } catch (IllegalArgumentException e) {
-            throw ClassCatalogue.notFound();
-        }
+        return catalogue.details(ClassIds.parse(classId));
     }
 }

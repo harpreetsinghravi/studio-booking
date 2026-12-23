@@ -38,6 +38,7 @@ export const options = {
 };
 
 const STAFF = `${BASE_URL}/api/v1/admin/staff-accounts`;
+const STAFF_CLASSES = `${BASE_URL}/api/v1/staff/classes`;
 const SORTS = ['name,asc', 'name,desc', 'createdAt,desc'];
 
 // One sign-in for the whole run: per-VU sign-ins from one IP would (correctly) hit the login rate limit.
@@ -71,7 +72,9 @@ export default function (auth) {
   const json = { 'Content-Type': 'application/json', 'X-XSRF-TOKEN': auth.xsrf };
 
   const roll = Math.random();
-  if (roll < 0.3) {
+  if (roll < 0.35) {
+    staffClasses();
+  } else if (roll < 0.5) {
     const res = http.get(`${BASE_URL}/api/v1/studio`, { tags: { type: 'read', name: 'GET /studio' } });
     check(res, { 'studio 200': (r) => r.status === 200 });
   } else if (roll < 0.9) {
@@ -98,6 +101,23 @@ export default function (auth) {
     check(res, { 'reset 202': (r) => r.status === 202 });
   }
   sleep(1 + Math.random() * 2);
+}
+
+// The staff landing page and one of its classes (SCR-11, SCR-12): both tabs, a few pages deep.
+function staffClasses() {
+  const period = Math.random() < 0.8 ? 'UPCOMING' : 'RECENT';
+  const list = http.get(`${STAFF_CLASSES}?period=${period}&page=${Math.floor(Math.random() * 5)}&size=20`, {
+    tags: { type: 'read', name: 'GET /staff/classes' },
+  });
+  const listed = check(list, {
+    'staff classes 200': (r) => r.status === 200,
+    'staff classes not empty': (r) => r.json('content.#') > 0,
+  });
+  if (!listed) return;
+  const res = http.get(`${STAFF_CLASSES}/${pick(list.json('content.#.id'))}`, {
+    tags: { type: 'read', name: 'GET /staff/classes/{id}' },
+  });
+  check(res, { 'staff class 200': (r) => r.status === 200, 'staff class has ETag': (r) => !!r.headers['Etag'] });
 }
 
 // The public pages, with no session: a page of the schedule, then one of its classes (SCR-01, SCR-02).

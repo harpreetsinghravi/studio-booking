@@ -1,0 +1,52 @@
+<app-content-page
+  heading="Accessibility statement"
+  path="/accessibility"
+  draft="23 December 2026"
+  [sections]="sections"
+>
+  <section>
+    <h2 id="aim" tabindex="-1">What we aim for</h2>
+    <p>We aim for this site to meet the Web Content Accessibility Guidelines (WCAG) 2.2, level AA.</p>
+  </section>
+
+  <section>
+    <h2 id="checked" tabindex="-1">How it was checked</h2>
+    <p>Last checked on 23 December 2026, by software tools and automated agents, not by a person with a disability:</p>
+    <ul>
+      <li>
+        automated checks with axe on the pages and states we tested, in the Chromium, Firefox and WebKit browser
+        engines;
+      </li>
+      <li>
+        journeys with a keyboard only, text at 200%, reflow at a width of 320 pixels and reduced motion, checked by an
+        automated agent;
+      </li>
+      <li>
+        the NVDA screen reader with Chromium, run by a tool: it read the schedule, a class page, signing in, the staff’s
+        class list, deleting a class and the privacy notice.
+      </li>
+    </ul>
+  </section>
+
+  <section>
+    <h2 id="limits" tabindex="-1">Known limitations</h2>
+    <ul>
+      <li>
+        No screen reader user has tried the site. It has not been checked with VoiceOver or any screen reader other than
+        NVDA. If something is read badly, or not at all, please tell us; we can give you the schedule by phone.
+      </li>
+      <li>It has not been checked on a physical phone or tablet, or in Safari itself.</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2 id="report" tabindex="-1">Report a barrier</h2>
+    @if (studio.details(); as details) {
+      <p>
+        Email <a [href]="'mailto:' + details.email">{{ details.email }}</a> or call
+        <a class="nowrap" [href]="telHref(details.phone)">{{ details.phone }}</a>. We reply within 5 business days, and
+        can give you the information in another way if you need it.
+      </p>
+    }
+  </section>
+</app-content-page>

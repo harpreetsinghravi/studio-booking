@@ -1,7 +1,15 @@
 {
   "ci": {
     "collect": {
-      "url": ["http://localhost:8080/", "http://localhost:8080/sign-in"],
+      "url": [
+        "http://localhost:8080/",
+        "http://localhost:8080/sign-in",
+        "http://localhost:8080/privacy",
+        "http://localhost:8080/terms",
+        "http://localhost:8080/accessibility",
+        "http://localhost:8080/booking-rules",
+        "http://localhost:8080/visit"
+      ],
       "numberOfRuns": 3,
       "settings": { "chromeFlags": "--headless=new --no-sandbox --disable-dev-shm-usage" }
     },

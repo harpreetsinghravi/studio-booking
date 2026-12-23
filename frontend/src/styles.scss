@@ -323,3 +323,10 @@ mat-error {
     transition-duration: 0.01ms !important;
   }
 }
+
+// SCR-10: paper gets the text, without the site's chrome.
+@media print {
+  app-public-shell :is(.skip-link, .demo, .head, .foot) {
+    display: none;
+  }
+}

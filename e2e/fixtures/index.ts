@@ -112,7 +112,7 @@ export async function signInAs(page: Page, email: string, password = TEST_PASSWO
   await page.getByLabel('Email address').fill(email);
   await page.getByLabel('Password', { exact: true }).fill(password);
   await page.getByRole('button', { name: 'Sign in', exact: true }).click();
-  await expect(page.getByRole('heading', { level: 1, name: 'Overview' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Classes' })).toBeVisible();
 }
 
 /** The signed-in admin's own row, on whichever page of the staff list it is (other tests add staff all the time). */

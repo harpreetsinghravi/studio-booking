@@ -1,7 +1,30 @@
+@use '@angular/material' as mat;
+
 // SCR-12 (prototype/office/class-form.html): grouped cards, two columns from 860px, actions that stay in reach.
 :host {
   display: block;
   max-width: 72rem;
+  // A locked or finished class is still there to be read.
+  @include mat.form-field-overrides(
+    (
+      outlined-disabled-input-text-color: var(--mat-sys-on-surface-variant),
+      outlined-disabled-outline-color: var(--mat-sys-outline-variant),
+    )
+  );
+}
+
+:host textarea:disabled {
+  resize: none;
+}
+
+// WebKit fades the parts of a locked date or time until they can't be read; staff need these values.
+input:disabled {
+  &::-webkit-datetime-edit,
+  &::-webkit-date-and-time-value {
+    opacity: 1;
+    color: var(--mat-sys-on-surface-variant);
+    -webkit-text-fill-color: var(--mat-sys-on-surface-variant);
+  }
 }
 
 .crumb {
@@ -32,6 +55,29 @@
   grid-template-columns: repeat(2, minmax(0, 1fr));
   column-gap: var(--space-5);
   align-items: start;
+}
+
+.crumb-title {
+  overflow-wrap: anywhere;
+}
+
+.banner {
+  margin: 0 0 var(--space-4);
+  padding: var(--space-3) var(--space-4);
+  border-left: 6px solid var(--c-focus);
+  border-radius: var(--radius-m);
+  background: var(--mat-sys-surface-container);
+}
+
+.skeleton {
+  display: grid;
+  gap: var(--space-5);
+  span {
+    display: block;
+    height: 12rem;
+    border-radius: 12px;
+    background: var(--mat-sys-surface-container);
+  }
 }
 
 .load-error {

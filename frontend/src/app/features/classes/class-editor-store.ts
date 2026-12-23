@@ -1,9 +1,9 @@
-import { DestroyRef, Service, inject } from '@angular/core';
-import { listTeachersResource } from '../../api/@angular/common.gen';
-import { createClass, listSchedule } from '../../api/sdk.gen';
-import type { ClassInput } from '../../api/types.gen';
-import { unwrap } from '../../core/http/api-error';
-import { UnconfirmedChange, isOutcomeUnknown, readBack } from '../../core/http/outcome';
+import { DestroyRef, Service, inject, signal } from '@angular/core';
+import { getStaffClassResource, listTeachersResource } from '../../api/@angular/common.gen';
+import { createClass, getStaffClass, listSchedule, updateClass } from '../../api/sdk.gen';
+import type { ClassInput, StaffClass } from '../../api/types.gen';
+import { ApiError, unwrap } from '../../core/http/api-error';
+import { UnconfirmedChange, isBusy, isOutcomeUnknown, readBack } from '../../core/http/outcome';
 
 const READ_BACK_SIZE = 100;
 /** Far more classes than a studio schedules; a search that long counts as failed rather than "not there". */
@@ -33,7 +33,12 @@ export interface Attempts {
   readonly found: Map<string, Attempt>;
 }
 
-/** Creating a class (SCR-12). Provided by the page. */
+export type UpdateOutcome =
+  | { readonly kind: 'saved' }
+  /** Someone else changed the class meanwhile (412). Nothing was saved by this request. */
+  | { readonly kind: 'stale'; readonly latest: StaffClass; readonly etag: string };
+
+/** Creating, copying and editing a class (SCR-12). Provided by the page. */
 @Service({ autoProvided: false })
 export class ClassEditorStore {
   #attempts: Attempts = { unanswered: new Map(), found: new Map() };
@@ -51,6 +56,52 @@ export class ClassEditorStore {
   /** Carries on from the attempts of a page that was taken away. */
   resume(attempts: Attempts): void {
     this.#attempts = attempts;
+  }
+
+  readonly #sourceId = signal<string | null>(null);
+  /** The class being edited or copied, with its ETag in `headers()`. */
+  readonly source = getStaffClassResource(() => {
+    const classId = this.#sourceId();
+    return classId ? { path: { classId } } : undefined;
+  });
+
+  open(classId: string): void {
+    this.#sourceId.set(classId);
+  }
+
+  /**
+   * Saves an edit against the version `etag` names. Throws ApiError when refused, {@link UnconfirmedChange} when it
+   * cannot be told whether it was saved. `matches` judges whether the class as read holds what was sent: that is all
+   * that lets a lost answer, or a 412 after one, count as saved.
+   */
+  async update(
+    classId: string,
+    body: ClassInput,
+    etag: string,
+    matches: (current: StaffClass) => boolean,
+  ): Promise<UpdateOutcome> {
+    try {
+      await unwrap(updateClass({ path: { classId }, body, headers: { 'If-Match': etag } }));
+      return { kind: 'saved' };
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 412) {
+        // The read failing leaves the 412 to say what is true: this request saved nothing.
+        const read = await this.read(classId).catch(() => null);
+        if (!read) throw error;
+        return matches(read.item) ? { kind: 'saved' } : { kind: 'stale', latest: read.item, etag: read.etag };
+      }
+      // Nothing to read back, and nothing is sent again: the person decides.
+      if (isBusy(error)) throw error;
+      const { item } = await readBack(error, () => this.read(classId));
+      if (matches(item)) return { kind: 'saved' };
+      // Not showing yet is not "not saved": the request may still be waiting its turn on the server.
+      throw new UnconfirmedChange();
+    }
+  }
+
+  async read(classId: string): Promise<{ item: StaffClass; etag: string }> {
+    const { data, etag } = await unwrap(getStaffClass({ path: { classId } }));
+    return { item: data, etag: etag ?? '' };
   }
 
   /** Active staff only (AC-08.5). */

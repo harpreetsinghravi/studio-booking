@@ -153,3 +153,23 @@ export async function createClass(baseURL: string, details: ClassDetails): Promi
 export function uniqueTitle(name: string): string {
   return `${name} ${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`;
 }
+
+/** Changes a class through the staff API, as another staff member would (a newer version of the class). */
+export async function changeClass(baseURL: string, id: string, changes: Record<string, unknown>): Promise<void> {
+  const api = await adminApi(baseURL);
+  try {
+    const current = await api.get(`/api/v1/staff/classes/${id}`);
+    expect(current.status()).toBe(200);
+    const item = (await current.json()) as Record<string, unknown>;
+    await api.get('/api/v1/auth/csrf');
+    const xsrf = (await api.storageState()).cookies.find((c) => c.name === 'XSRF-TOKEN')?.value ?? '';
+    const fields = ['title', 'description', 'startLocal', 'durationMinutes', 'teacherId', 'capacity', 'priceUsd'];
+    const response = await api.put(`/api/v1/staff/classes/${id}`, {
+      headers: { 'X-XSRF-TOKEN': xsrf, 'If-Match': current.headers()['etag'] ?? '' },
+      data: { ...Object.fromEntries(fields.map((field) => [field, item[field] ?? null])), ...changes },
+    });
+    expect(response.status(), await response.text()).toBe(200);
+  } finally {
+    await api.dispose();
+  }
+}

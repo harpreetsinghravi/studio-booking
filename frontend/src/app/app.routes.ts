@@ -37,6 +37,32 @@ export const routes: Routes = [
         title: 'Class details',
         loadComponent: () => import('./features/schedule/class-details-page').then((m) => m.ClassDetailsPage),
       },
+      // SCR-10 and the two content pages that share its layout.
+      {
+        path: 'privacy',
+        title: 'Privacy notice',
+        loadComponent: () => import('./features/content/privacy-page').then((m) => m.PrivacyPage),
+      },
+      {
+        path: 'terms',
+        title: 'Terms of booking',
+        loadComponent: () => import('./features/content/terms-page').then((m) => m.TermsPage),
+      },
+      {
+        path: 'accessibility',
+        title: 'Accessibility statement',
+        loadComponent: () => import('./features/content/accessibility-page').then((m) => m.AccessibilityPage),
+      },
+      {
+        path: 'booking-rules',
+        title: 'Booking rules',
+        loadComponent: () => import('./features/content/booking-rules-page').then((m) => m.BookingRulesPage),
+      },
+      {
+        path: 'visit',
+        title: 'Visit',
+        loadComponent: () => import('./features/content/visit-page').then((m) => m.VisitPage),
+      },
       {
         path: 'sign-in',
         title: 'Sign in',
@@ -73,12 +99,8 @@ export const routes: Routes = [
     loadComponent: () => import('./core/layout/office-shell').then((m) => m.OfficeShell),
     canActivate: [authGuard, staffGuard],
     children: [
-      {
-        path: '',
-        pathMatch: 'full',
-        title: 'Overview',
-        loadComponent: () => import('./features/office/office-home-page').then((m) => m.OfficeHomePage),
-      },
+      // The class list is the staff home (navigation.md §2).
+      { path: '', pathMatch: 'full', redirectTo: 'classes' },
       {
         path: 'classes',
         loadChildren: () => import('./features/classes/classes.routes').then((m) => m.CLASSES_ROUTES),
