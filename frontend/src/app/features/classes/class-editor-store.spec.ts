@@ -5,7 +5,7 @@ import { client } from '../../api/client.gen';
 import { provideHeyApiClient } from '../../api/client/client.gen';
 import type { ClassInput } from '../../api/types.gen';
 import { UnconfirmedChange } from '../../core/http/outcome';
-import { ClassEditorStore } from './class-editor-store';
+import { ClassEditorStore, SimilarClass } from './class-editor-store';
 
 const input: ClassInput = {
   title: 'Pinch pots',
@@ -55,45 +55,59 @@ describe('ClassEditorStore', () => {
     expect(http.match((r) => r.urlWithParams.includes('/api/v1/classes'))).toHaveLength(0);
   });
 
-  it('finds on the schedule a class whose answer was lost', async () => {
-    const { store, expectRequest } = setup();
-    const created = store.create(input, 'Mira Chen');
-    (await expectRequest('POST', '/staff/classes')).flush('', lost);
-    (await expectRequest('GET', '/api/v1/classes')).flush(schedule([listed]));
-    expect(await created).toBe('c9');
+  const loseTheAnswer = async (kit: ReturnType<typeof setup>, found: unknown[] | 'lost') => {
+    const attempt = kit.store.create(input, 'Mira Chen');
+    const settled = attempt.catch((error: unknown) => error);
+    (await kit.expectRequest('POST', '/staff/classes')).flush('', lost);
+    const read = await kit.expectRequest('GET', '/api/v1/classes');
+    if (found === 'lost') read.flush('', lost);
+    else read.flush(schedule(found));
+    return settled;
+  };
+
+  it('points at a like class on the schedule instead of claiming it as the new one (R-3)', async () => {
+    const error = await loseTheAnswer(setup(), [listed]);
+    expect(error).toBeInstanceOf(SimilarClass);
+    expect(error).toMatchObject({ id: 'c9' });
   });
 
-  it('says nothing was saved when the schedule does not have it', async () => {
-    const { store, expectRequest } = setup();
-    const created = store.create(input, 'Mira Chen');
-    (await expectRequest('POST', '/staff/classes')).flush('', lost);
-    (await expectRequest('GET', '/api/v1/classes')).flush(schedule([]));
-    await expect(created).rejects.toMatchObject({ status: 503 });
+  it('cannot tell when the schedule does not have it yet: it may still be saved (R-3)', async () => {
+    expect(await loseTheAnswer(setup(), [])).toBeInstanceOf(UnconfirmedChange);
   });
 
-  it('looks for an unanswered class before sending it again, so a retry never creates a second one', async () => {
-    const { store, http, expectRequest } = setup();
-    const first = store.create(input, 'Mira Chen');
-    (await expectRequest('POST', '/staff/classes')).flush('', lost);
-    (await expectRequest('GET', '/api/v1/classes')).flush('', lost);
-    await expect(first).rejects.toBeInstanceOf(UnconfirmedChange);
+  it('looks for the unanswered class before sending anything, even after an edit (R-3)', async () => {
+    const kit = setup();
+    await loseTheAnswer(kit, []);
 
-    const retry = store.create(input, 'Mira Chen');
-    (await expectRequest('GET', '/api/v1/classes')).flush(schedule([listed]));
-    expect(await retry).toBe('c9');
-    expect(http.match((r) => r.method === 'POST')).toHaveLength(0);
+    const retry = kit.store.create({ ...input, title: 'Pinch pots, again', priceUsd: null }, 'Mira Chen');
+    const settled = retry.catch((error: unknown) => error);
+    (await kit.expectRequest('GET', '/api/v1/classes')).flush(schedule([listed]));
+    expect(await settled).toBeInstanceOf(SimilarClass);
+    expect(kit.http.match((r) => r.method === 'POST')).toHaveLength(0);
+  });
+
+  it('never sends a class it has found again, but does send a different one', async () => {
+    const kit = setup();
+    await loseTheAnswer(kit, [listed]);
+
+    const same = kit.store.create({ ...input, description: 'Another description.' }, 'Mira Chen');
+    const settled = same.catch((error: unknown) => error);
+    (await kit.expectRequest('GET', '/api/v1/classes')).flush(schedule([listed]));
+    expect(await settled).toBeInstanceOf(SimilarClass);
+    expect(kit.http.match((r) => r.method === 'POST')).toHaveLength(0);
+
+    const other = kit.store.create({ ...input, title: 'Tiles' }, 'Mira Chen');
+    (await kit.expectRequest('POST', '/staff/classes')).flush({ id: 'c2' }, { status: 201, statusText: 'Created' });
+    expect(await other).toBe('c2');
   });
 
   it('sends nothing while it still cannot look', async () => {
-    const { store, http, expectRequest } = setup();
-    const first = store.create(input, 'Mira Chen');
-    (await expectRequest('POST', '/staff/classes')).flush('', lost);
-    (await expectRequest('GET', '/api/v1/classes')).flush('', lost);
-    await expect(first).rejects.toBeInstanceOf(UnconfirmedChange);
+    const kit = setup();
+    expect(await loseTheAnswer(kit, 'lost')).toBeInstanceOf(UnconfirmedChange);
 
-    const retry = store.create(input, 'Mira Chen');
-    (await expectRequest('GET', '/api/v1/classes')).flush('', lost);
-    await expect(retry).rejects.toBeInstanceOf(UnconfirmedChange);
-    expect(http.match((r) => r.method === 'POST')).toHaveLength(0);
+    const retry = kit.store.create(input, 'Mira Chen').catch((error: unknown) => error);
+    (await kit.expectRequest('GET', '/api/v1/classes')).flush('', lost);
+    expect(await retry).toBeInstanceOf(UnconfirmedChange);
+    expect(kit.http.match((r) => r.method === 'POST')).toHaveLength(0);
   });
 });

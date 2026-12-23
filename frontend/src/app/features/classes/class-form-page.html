@@ -5,43 +5,48 @@
 
 @if (summaryItems().length > 0) {
   <app-error-summary [items]="summaryItems()" />
+  <!-- A new tab: looking must not cost the form. -->
   @if (unconfirmed()) {
-    <p><a routerLink="/">Check the public schedule</a></p>
+    <p><a href="/" target="_blank" rel="noopener">Check the public schedule (opens in a new tab)</a></p>
+  }
+  @if (similarId(); as id) {
+    <p><a href="/classes/{{ id }}" target="_blank" rel="noopener">See that class (opens in a new tab)</a></p>
   }
 }
 
 <form novalidate (submit)="create($event)">
   <section class="group" aria-labelledby="about-heading">
     <h2 id="about-heading">About the class</h2>
-    <app-field label="Title" controlId="class-title">
+    <app-field label="Title" controlId="class-title" hint="3 to 80 characters. Shown on the public schedule.">
       <mat-form-field>
         <input
           matInput
           id="class-title"
+          aria-describedby="class-title-hint"
           autocomplete="off"
           [formField]="classForm.title"
           [errorStateMatcher]="matchers.title"
         />
-        <mat-hint>3 to 80 characters. Shown on the public schedule.</mat-hint>
         @if (errors.inline(classForm.title); as message) {
           <mat-error>{{ message }}</mat-error>
         }
       </mat-form-field>
     </app-field>
 
-    <app-field label="Description" controlId="class-description">
+    <app-field
+      label="Description"
+      controlId="class-description"
+      hint="What people will make, and what to wear or bring. 10 to 1,000 characters."
+    >
       <mat-form-field>
         <textarea
           matInput
           id="class-description"
+          aria-describedby="class-description-hint"
           rows="6"
           [formField]="classForm.description"
           [errorStateMatcher]="matchers.description"
         ></textarea>
-        <mat-hint
-          >What people will make, and what to wear or bring. 10 to 1,000 characters. Changes are not emailed to people
-          who have booked.</mat-hint
-        >
         @if (errors.inline(classForm.description); as message) {
           <mat-error>{{ message }}</mat-error>
         }
@@ -49,11 +54,12 @@
     </app-field>
 
     <div class="columns">
-      <app-field label="Teacher" controlId="class-teacher">
+      <app-field label="Teacher" controlId="class-teacher" hint="Only active staff are listed.">
         <mat-form-field>
           <select
             matNativeControl
             id="class-teacher"
+            aria-describedby="class-teacher-hint"
             [formField]="classForm.teacherId"
             [errorStateMatcher]="matchers.teacher"
           >
@@ -62,7 +68,6 @@
               <option [value]="teacher.id">{{ teacher.name }}</option>
             }
           </select>
-          <mat-hint>Only active staff are listed.</mat-hint>
           @if (errors.inline(classForm.teacherId); as message) {
             <mat-error>{{ message }}</mat-error>
           }
@@ -89,33 +94,39 @@
             [formField]="classForm.start.date"
             [errorStateMatcher]="matchers.date"
           />
+          @if (needsDateButton) {
+            <button matIconButton matSuffix type="button" aria-label="Open calendar" (click)="openDatePicker($event)">
+              <mat-icon aria-hidden="true" fontIcon="calendar_today" />
+            </button>
+          }
           @if (errors.inline(classForm.start.date); as message) {
             <mat-error>{{ message }}</mat-error>
           }
         </mat-form-field>
       </app-field>
 
-      <app-field label="Start time (New York)" controlId="class-time">
+      <app-field label="Start time (New York)" controlId="class-time" hint="Studio time, in 5-minute steps.">
         <mat-form-field>
           <input
             matInput
             id="class-time"
+            aria-describedby="class-time-hint"
             type="time"
             [formField]="classForm.start.time"
             [errorStateMatcher]="matchers.time"
           />
-          <mat-hint>Studio time, in 5-minute steps.</mat-hint>
           @if (timeError(); as message) {
             <mat-error>Error: {{ message }}</mat-error>
           }
         </mat-form-field>
       </app-field>
 
-      <app-field label="Length" controlId="class-duration">
+      <app-field label="Length" controlId="class-duration" hint="30 minutes to 8 hours.">
         <mat-form-field>
           <select
             matNativeControl
             id="class-duration"
+            aria-describedby="class-duration-hint"
             [formField]="classForm.durationMinutes"
             [errorStateMatcher]="matchers.duration"
           >
@@ -124,7 +135,6 @@
               <option [value]="duration.value">{{ duration.label }}</option>
             }
           </select>
-          <mat-hint>30 minutes to 8 hours.</mat-hint>
           @if (errors.inline(classForm.durationMinutes); as message) {
             <mat-error>{{ message }}</mat-error>
           }
@@ -139,34 +149,38 @@
   <section class="group" aria-labelledby="seats-heading">
     <h2 id="seats-heading">Seats and price</h2>
     <div class="columns">
-      <app-field label="Capacity" controlId="class-capacity">
+      <app-field label="Capacity" controlId="class-capacity" hint="1 to 30 seats.">
         <mat-form-field>
           <input
             matInput
             id="class-capacity"
+            aria-describedby="class-capacity-hint"
             inputmode="numeric"
             autocomplete="off"
             [formField]="classForm.capacity"
             [errorStateMatcher]="matchers.capacity"
           />
-          <mat-hint>1 to 30 seats.</mat-hint>
           @if (errors.inline(classForm.capacity); as message) {
             <mat-error>{{ message }}</mat-error>
           }
         </mat-form-field>
       </app-field>
 
-      <app-field label="Price, paid at the studio (optional)" controlId="class-price">
+      <app-field
+        label="Price, paid at the studio (optional)"
+        controlId="class-price"
+        hint="US dollars. Leave empty to show no price."
+      >
         <mat-form-field>
           <input
             matInput
             id="class-price"
+            aria-describedby="class-price-hint"
             inputmode="decimal"
             autocomplete="off"
             [formField]="classForm.price"
             [errorStateMatcher]="matchers.price"
           />
-          <mat-hint>US dollars. Leave empty to show no price.</mat-hint>
           @if (errors.inline(classForm.price); as message) {
             <mat-error>{{ message }}</mat-error>
           }

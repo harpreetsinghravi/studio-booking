@@ -5,7 +5,8 @@ import { AuthStore } from '../../core/auth/auth-store';
 import { ApiError } from '../../core/http/api-error';
 import { UnconfirmedChange } from '../../core/http/outcome';
 import { Notifier } from '../../core/notifications/notifier';
-import { ClassEditorStore } from './class-editor-store';
+import { UnsavedWork } from '../../core/unsaved/unsaved-work';
+import { ClassEditorStore, SimilarClass } from './class-editor-store';
 import { toClassInput } from './class-form-model';
 import { CLASS_CREATED, ClassFormPage } from './class-form-page';
 
@@ -20,7 +21,14 @@ const FILLED: [string, string][] = [
   ['class-price', '45'],
 ];
 
-async function render() {
+const render = (userId = 'u1') => renderWith(undefined, userId);
+
+async function renderWith(work: UnsavedWork | undefined, userId: string) {
+  const auth = {
+    isAuthenticated: signal(true),
+    user: signal<{ id: string } | null>({ id: userId }),
+    refreshCsrfToken: vi.fn(),
+  };
   const store = {
     teachers: {
       hasValue: () => true,
@@ -36,7 +44,8 @@ async function render() {
     providers: [
       provideRouter([]),
       { provide: Notifier, useValue: notifier },
-      { provide: AuthStore, useValue: { isAuthenticated: signal(true), refreshCsrfToken: vi.fn() } },
+      { provide: AuthStore, useValue: auth },
+      ...(work ? [{ provide: UnsavedWork, useValue: work }] : []),
     ],
   });
   TestBed.overrideComponent(ClassFormPage, { set: { providers: [{ provide: ClassEditorStore, useValue: store }] } });
@@ -44,8 +53,10 @@ async function render() {
   const fixture = TestBed.createComponent(ClassFormPage);
   document.body.append(fixture.nativeElement);
   await fixture.whenStable();
-  return { fixture, element: fixture.nativeElement as HTMLElement, store, notifier, navigate };
+  return { fixture, element: fixture.nativeElement as HTMLElement, store, notifier, navigate, auth };
 }
+
+const TOO_LATE = 'This class starts in less than 24 hours, so this booking can’t be cancelled online.';
 
 async function fill(fixture: ComponentFixture<ClassFormPage>, values: [string, string][]) {
   for (const [id, value] of values) {
@@ -131,7 +142,8 @@ describe('ClassFormPage (SCR-12, create)', () => {
     );
     await fill(fixture, [...FILLED, ['class-date', '2027-03-14'], ['class-time', '02:30']]);
     await submit(fixture);
-    expect(summary(element)).toEqual([message]);
+    // In the list the reason names its field; under the field it stays as the server worded it.
+    expect(summary(element)).toEqual([`Start time: ${message}`]);
     const time = element.querySelector('#class-time') as HTMLElement;
     expect(time.closest('mat-form-field')?.querySelector('mat-error')?.textContent).toBe(`Error: ${message}`);
 
@@ -141,7 +153,7 @@ describe('ClassFormPage (SCR-12, create)', () => {
   });
 
   it.each([
-    [new ApiError(503, null), 'We couldn’t save this class. Nothing was changed. Try again.'],
+    [new ApiError(429, null), 'We couldn’t save this class. Nothing was changed. Try again.'],
     [new UnconfirmedChange(), 'We couldn’t confirm whether the class was saved.'],
   ])('says what happened and sends again on the next press (%o)', async (error, message) => {
     const { fixture, element, store } = await render();
@@ -154,10 +166,117 @@ describe('ClassFormPage (SCR-12, create)', () => {
     expect(fixture.componentInstance.unsavedChanges()).not.toBeNull();
   });
 
+  it('links to a like class after a lost answer instead of reporting success (R-3)', async () => {
+    const { fixture, element, store, notifier, navigate } = await render();
+    store.create.mockRejectedValue(new SimilarClass('c9'));
+    await fill(fixture, FILLED);
+    await submit(fixture);
+    expect(summary(element)[0]).toContain('is already on the schedule');
+    expect(element.querySelector('a[href="/classes/c9"]')?.textContent).toBe('See that class (opens in a new tab)');
+    expect(notifier.success).not.toHaveBeenCalled();
+    expect(navigate).not.toHaveBeenCalled();
+  });
+
+  it.each(['0002', '0027', '0202'])(
+    'keeps working, and shows the server’s refusal, with the year %s (R-1)',
+    async (year) => {
+      const { fixture, element, store } = await render();
+      const message = 'Choose a start time in the future';
+      store.create.mockRejectedValueOnce(
+        new ApiError(400, {
+          type: '/validation',
+          title: 'Invalid',
+          status: 400,
+          errors: [{ field: 'startLocal', code: 'start-in-past', message }],
+        }),
+      );
+      await fill(fixture, [...FILLED, ['class-date', `${year}-01-12`]]);
+      await submit(fixture);
+      expect(summary(element)).toEqual([message]);
+      const time = element.querySelector('#class-time') as HTMLElement;
+      expect(time.closest('mat-form-field')?.querySelector('mat-error')?.textContent).toBe(`Error: ${message}`);
+      expect(document.activeElement?.tagName).toBe('APP-ERROR-SUMMARY');
+    },
+  );
+
+  it('keeps each hint under its error', async () => {
+    const { fixture, element } = await render();
+    await submit(fixture);
+    const title = element.querySelector('#class-title') as HTMLInputElement;
+    expect(element.querySelector('#class-title-hint')?.textContent).toBe(
+      '3 to 80 characters. Shown on the public schedule.',
+    );
+    expect(title.getAttribute('aria-describedby')?.split(' ')).toContain('class-title-hint');
+    expect(element.textContent).not.toContain('emailed');
+  });
+
+  it('names the class that leaving would lose', async () => {
+    const { fixture } = await render();
+    await fill(fixture, [['class-title', 'Pinch pots']]);
+    expect(fixture.componentInstance.unsavedChanges()).toBe('what you’ve entered for Pinch pots');
+  });
+
+  it.each([
+    ['u1', 'Pinch pots'],
+    ['u2', ''],
+  ])('after the session ended, gives the entries back to their owner only (E-04): %s', async (next, title) => {
+    const first = await render('u1');
+    await fill(first.fixture, [['class-title', 'Pinch pots']]);
+    first.auth.isAuthenticated.set(false);
+    first.fixture.destroy();
+    const work = TestBed.inject(UnsavedWork);
+
+    TestBed.resetTestingModule();
+    const second = await renderWith(work, next);
+    expect(second.element.querySelector<HTMLInputElement>('#class-title')?.value).toBe(title);
+  });
+
+  it('keeps nothing of a form that was left by choice (E-04)', async () => {
+    const { fixture } = await render();
+    await fill(fixture, [['class-title', 'Pinch pots']]);
+    fixture.destroy();
+    expect(TestBed.inject(UnsavedWork).take('u1')).toBeUndefined();
+  });
+
+  it.each([
+    ['9999-12-31', 'Enter a start date and time'],
+    ['0027-01-12', 'Choose a start time in the future'],
+  ])('lists the server’s refusal of the date %s (E-01)', async (date, message) => {
+    const { fixture, element, store } = await render();
+    store.create.mockRejectedValueOnce(
+      new ApiError(400, {
+        type: '/validation',
+        title: 'Invalid',
+        status: 400,
+        errors: [{ field: 'startLocal', code: 'range', message }],
+      }),
+    );
+    await fill(fixture, [...FILLED, ['class-date', date], ['class-time', '23:00']]);
+    await submit(fixture);
+    expect(summary(element)).toEqual([message]);
+    expect(element.querySelector('#class-time')?.getAttribute('aria-invalid')).toBe('true');
+  });
+
+  it.each([
+    // Two hours ahead: too late to cancel online. A day ago: nothing to say about cancelling.
+    ['2027-01-04T15:00:00Z', 'Ends Mon 4 Jan 2027, 2:00 PM EST. ' + TOO_LATE],
+    ['2027-01-05T15:00:00Z', 'Ends Mon 4 Jan 2027, 2:00 PM EST.'],
+  ])('never promises cancellation until a time that has passed (E-03), at %s', async (now, preview) => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(now));
+    try {
+      const { fixture, element } = await render();
+      await fill(fixture, [...FILLED, ['class-date', '2027-01-04'], ['class-time', '12:00']]);
+      expect(element.querySelector('.preview')?.textContent?.replace(/\s+/g, ' ')).toBe(preview);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('previews the end and the cancel-by time of a start that exists', async () => {
     const { fixture, element } = await render();
     await fill(fixture, FILLED);
-    expect(element.querySelector('.preview')?.textContent).toBe(
+    expect(element.querySelector('.preview')?.textContent?.replace(/\s+/g, ' ')).toBe(
       'Ends Tue 12 Jan 2027, 8:30 PM EST. Customers can cancel online until Mon 11 Jan 2027, 6:30 PM EST.',
     );
     await fill(fixture, [

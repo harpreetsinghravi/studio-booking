@@ -51,7 +51,9 @@
   color: var(--mat-sys-on-surface-variant);
 }
 
+// The bar's colour and top line reach across the whole scrolling area (shadows paint without adding scroll width).
 .actions {
+  --bar: var(--mat-sys-surface-container-low);
   position: sticky;
   bottom: 0;
   z-index: 2;
@@ -60,20 +62,16 @@
   justify-content: flex-end;
   gap: var(--space-3);
   padding: var(--space-3) 0;
-  border-top: 1px solid var(--mat-sys-outline-variant);
-  background: var(--mat-sys-surface);
+  background: var(--bar);
+  box-shadow:
+    0 0 0 100vmax var(--bar),
+    0 -1px 0 100vmax var(--mat-sys-outline-variant);
+  clip-path: inset(-1px -100vmax 0);
 }
 
 .progress {
   position: absolute;
   inset: 0 0 auto;
-}
-
-// The sticky actions never cover the focused field (WCAG 2.4.11).
-input,
-select,
-textarea {
-  scroll-margin-bottom: 6rem;
 }
 
 @media (max-width: 859.98px) {

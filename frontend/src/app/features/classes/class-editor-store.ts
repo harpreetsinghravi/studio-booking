@@ -9,47 +9,70 @@ const READ_BACK_SIZE = 100;
 /** Far more classes than a studio schedules; a search that long counts as failed rather than "not there". */
 const READ_BACK_PAGES = 20;
 
+/**
+ * After a lost answer a class with what was sent is on the schedule. It may be the one just sent, or an older one that
+ * looks the same (the schedule shows neither price nor description), so it is pointed at, not claimed.
+ */
+export class SimilarClass extends Error {
+  constructor(readonly id: string) {
+    super('A similar class is on the schedule');
+  }
+}
+
+/** What was sent, as far as the public schedule can show it. */
+interface Attempt {
+  readonly input: ClassInput;
+  readonly teacherName: string;
+}
+
 /** Creating a class (SCR-12). Provided by the page. */
 @Service({ autoProvided: false })
 export class ClassEditorStore {
-  /** Inputs whose request got no answer: they may have been saved. */
-  readonly #unanswered = new Set<string>();
+  /** Requests that got no answer: they may have been saved, or still be waiting to be. */
+  readonly #unanswered = new Map<string, Attempt>();
+  /** Those since found on the schedule: the same class is not sent again. */
+  readonly #found = new Map<string, Attempt>();
 
   /** Active staff only (AC-08.5). */
   readonly teachers = listTeachersResource(() => ({}));
 
   /**
-   * Creates the class and answers its id. Throws ApiError (400 per field, 403, …), or UnconfirmedChange when it
-   * cannot be told whether the class was saved. An attempt that got no answer is looked for before anything is sent
-   * again, so a retry never creates a second class.
+   * Creates the class and answers its id. Throws ApiError (400 per field, 403, …); UnconfirmedChange when it cannot be
+   * told whether a class was saved; SimilarClass when one that may be it is on the schedule. While a request is
+   * unanswered it is looked for before anything is sent again, whatever has been edited since.
    */
   async create(input: ClassInput, teacherName: string): Promise<string> {
-    const key = JSON.stringify(input);
-    if (this.#unanswered.has(key)) {
-      const found = await this.#find(input, teacherName).catch(() => {
+    const attempt: Attempt = { input, teacherName };
+    const key = identity(attempt);
+    const same = this.#found.get(key);
+    for (const [sentKey, sent] of [...this.#unanswered, ...(same ? [[key, same] as const] : [])]) {
+      const found = await this.#find(sent).catch(() => {
         throw new UnconfirmedChange();
       });
-      if (found) return this.#done(key, found);
+      if (found) this.#report(sentKey, sent, found);
     }
     try {
       const { data } = await unwrap(createClass({ body: input }));
-      return this.#done(key, data.id);
+      this.#unanswered.delete(key);
+      return data.id;
     } catch (error) {
       if (!isOutcomeUnknown(error)) throw error;
-      this.#unanswered.add(key);
-      const found = await readBack(error, () => this.#find(input, teacherName));
-      if (found) return this.#done(key, found);
-      throw error;
+      this.#unanswered.set(key, attempt);
+      const found = await readBack(error, () => this.#find(attempt));
+      if (found) this.#report(key, attempt, found);
+      // Not there yet is not "not saved": the request may still be waiting its turn on the server.
+      throw new UnconfirmedChange();
     }
   }
 
-  #done(key: string, id: string): string {
+  #report(key: string, attempt: Attempt, id: string): never {
     this.#unanswered.delete(key);
-    return id;
+    this.#found.set(key, attempt);
+    throw new SimilarClass(id);
   }
 
   /** The class on the public schedule (start order) with what was sent, if there is one. */
-  async #find(input: ClassInput, teacherName: string): Promise<string | undefined> {
+  async #find({ input, teacherName }: Attempt): Promise<string | undefined> {
     for (let page = 0; page < READ_BACK_PAGES; page++) {
       const { data } = await unwrap(listSchedule({ query: { page, size: READ_BACK_SIZE } }));
       const found = data.content.find(
@@ -66,4 +89,9 @@ export class ClassEditorStore {
     }
     throw new Error('The schedule is too long to search');
   }
+}
+
+/** The parts of a class that the schedule shows, and so all a search of it can go by. */
+function identity({ input, teacherName }: Attempt): string {
+  return JSON.stringify([input.startLocal, input.title, teacherName, input.durationMinutes, input.capacity]);
 }
