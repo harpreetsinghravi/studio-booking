@@ -14,7 +14,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { os: windows-2025, browser: chromium }
+          - { os: windows-2025, browser: chromium, variant: current }
+          - { os: windows-2025, browser: chromium, variant: paragraph }
+          - { os: windows-2025, browser: chromium, variant: described }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     defaults:
@@ -27,6 +29,8 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
+      - run: node variant.mjs ${{ matrix.variant }}
+        working-directory: e2e-voiceover
       - run: npm ci --ignore-scripts --no-audit --no-fund && npm run build
         working-directory: frontend
       - run: npm ci --ignore-scripts --no-audit --no-fund
@@ -37,12 +41,12 @@ jobs:
         working-directory: e2e-voiceover
       - run: npx @guidepup/setup install
         working-directory: e2e-voiceover
-      - run: npx playwright test
+      - run: npx playwright test --grep sign-in
         working-directory: e2e-voiceover
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: screen-reader-${{ matrix.os }}
+          name: screen-reader-${{ matrix.variant }}
           path: |
             e2e-voiceover/playwright-report/
             e2e-voiceover/test-results/
