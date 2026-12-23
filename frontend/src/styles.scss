@@ -272,6 +272,12 @@ input.mat-mdc-input-element:is([type='date'], [type='time'])::-webkit-calendar-p
   }
 }
 
+// D2a-1: nothing follows the bar, or it would lift off the bottom at the end of the form. The space above it is the
+// last card's margin. (The class is doubled to outrank the shell's own padding.)
+main.content.content:has(app-class-form-page) {
+  padding-bottom: 0;
+}
+
 // The control inside app-field fills the field.
 app-field mat-form-field {
   width: 100%;

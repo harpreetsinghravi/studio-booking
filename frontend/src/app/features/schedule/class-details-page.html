@@ -107,7 +107,11 @@
         }
       </aside>
     } @else if (!failed()) {
-      <div class="card card-skeleton" aria-hidden="true"></div>
+      <div class="card card-skeleton" aria-hidden="true">
+        @for (fact of ['when', 'seats', 'price']; track fact) {
+          <div class="fact"><span class="label-bar"></span><span class="value-bar"></span></div>
+        }
+      </div>
     }
   </div>
 }

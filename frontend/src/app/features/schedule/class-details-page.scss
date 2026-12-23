@@ -163,9 +163,38 @@
   background: var(--c-surface-2);
 }
 
+// G5: the card's own facts (When, Seats, Price) as bars, so that it doesn't look like a card with nothing in it.
 .card-skeleton {
+  display: grid;
+  align-content: start;
+  gap: var(--space-5);
   height: 25rem;
   box-sizing: border-box;
+}
+
+.fact {
+  display: grid;
+  gap: var(--space-2);
+  span {
+    display: block;
+    border-radius: var(--radius-m);
+    background: var(--c-surface-2);
+  }
+}
+
+.label-bar {
+  width: 4rem;
+  height: 0.75rem;
+}
+
+.value-bar {
+  width: 75%;
+  height: 2.75rem;
+}
+
+// Space under the slow message, held from the start so that nothing moves when it appears.
+app-slow-notice {
+  margin-bottom: var(--space-4);
 }
 
 // Reading order is visual order (WCAG 1.3.2): title, text, then the card, which the jump link reaches.

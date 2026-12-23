@@ -25,7 +25,12 @@
   overflow: hidden;
 }
 
+// Rows are 56px (tokens.md §5); only the taller one, with help under an invitation, needs more room around it (D1a-17).
 td.mat-mdc-cell {
+  padding-block: var(--space-1); // room for a wrapped name, without raising a row with a 40px button
+}
+
+td.mat-mdc-cell:has(.invite-help) {
   padding-block: var(--space-3);
 }
 
