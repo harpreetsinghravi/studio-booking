@@ -184,9 +184,10 @@ export class DeactivateStaffDialog {
     switch (slugOf(error)) {
       case 'teaches-upcoming-classes': {
         const count = error.problem?.upcomingClassCount ?? 1;
+        // 3b: interim until a class can be cancelled; restore "Reassign or cancel it/them first." (AC-04.3).
         return count === 1
-          ? `${this.name} teaches 1 upcoming class. Reassign or cancel it first.`
-          : `${this.name} teaches ${count} upcoming classes. Reassign or cancel them first.`;
+          ? `${this.name} teaches 1 upcoming class. Reassign it first.`
+          : `${this.name} teaches ${count} upcoming classes. Reassign them first.`;
       }
       case 'self-deactivation':
         return 'You can’t deactivate yourself while you’re the only admin.';
