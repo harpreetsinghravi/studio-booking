@@ -19,6 +19,7 @@ import { AuthStore } from '../../core/auth/auth-store';
 import { toProblem } from '../../core/http/api-error';
 import { StudioStore } from '../../core/studio/studio-store';
 import { ErrorState } from '../../shared/ui/error-state/error-state';
+import { EmailText } from '../../shared/ui/email-text/email-text';
 import { SeatIndicator } from '../../shared/ui/seat-indicator/seat-indicator';
 import { SlowNotice } from '../../shared/ui/slow-notice/slow-notice';
 import { StatusChip } from '../../shared/ui/status-chip/status-chip';
@@ -39,6 +40,7 @@ import { ClassDetailsStore } from './class-details-store';
 @Component({
   selector: 'app-class-details-page',
   imports: [
+    EmailText,
     RouterLink,
     NgTemplateOutlet,
     MatButtonModule,
@@ -217,8 +219,11 @@ export class ClassDetailsPage {
       if (!card || (active !== this.#document.body && !card.contains(active))) return;
       if (kind === 'confirming') this.#find('#confirm-question')?.focus();
       // The button stays after a failure, and keeps the focus it has.
-      else if (kind === 'failed') (this.#find('.book-button') ?? card).focus();
-      else if (kind !== 'idle') {
+      else if (kind === 'failed') {
+        (this.#find('.book-button') ?? card).focus();
+        // At large text on a phone the button's focus scrolled past what went wrong (D12).
+        this.#showOutcome();
+      } else if (kind !== 'idle') {
         card.focus();
         this.#showOutcome();
       }

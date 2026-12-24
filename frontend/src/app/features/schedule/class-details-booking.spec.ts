@@ -281,7 +281,7 @@ describe('ClassDetailsPage booking (SCR-02; US-18, US-19)', () => {
 
   it.each([
     ['busy', 503, 'The booking system is busy, so your seat wasn’t booked. Try again in a moment.'],
-    ['bad-request', 400, 'We couldn’t complete that. Your booking has not been changed.'],
+    ['bad-request', 400, 'Something went wrong, so your seat wasn’t booked.'],
   ])('keeps the button and its focus after %s, and one press sends once more', async (slug, status, message) => {
     await render(ana);
     button()?.focus();
@@ -299,6 +299,39 @@ describe('ClassDetailsPage booking (SCR-02; US-18, US-19)', () => {
     await answer(BOOK, booking, 201);
     await answer(CLASS, details());
     expect(text()).toContain('Your seat is confirmed');
+  });
+
+  it('names nobody else when a refusal can’t be explained because the session can’t be read (R8)', async () => {
+    await render(ana);
+    await press();
+    await precheck();
+    await refuse(BOOK, 403, 'forbidden');
+    await refuse(ME, 500, 'internal-error');
+    expect(heading()).toBe('Not booked');
+    expect(text()).not.toContain('different account');
+  });
+
+  it('names the member of staff who has signed in when a booking is refused for that (R8)', async () => {
+    await render(ana);
+    await press();
+    await precheck();
+    await refuse(BOOK, 403, 'forbidden');
+    await answer(ME, { ...ben, role: 'TEACHER' });
+    expect(alert()).toContain('You’re now signed in as Ben Cole.');
+  });
+
+  it('brings what went wrong into view after the button took the focus (D12)', async () => {
+    const scroll = vi.fn();
+    Element.prototype.scrollIntoView = scroll;
+    await render(ana);
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue({ top: -50, bottom: 80 } as DOMRect);
+    button()?.focus();
+    await press();
+    await precheck();
+    await refuse(BOOK, 503, 'busy');
+    expect(document.activeElement).toBe(button());
+    expect(scroll).toHaveBeenLastCalledWith({ block: 'start' });
+    vi.restoreAllMocks();
   });
 
   it('reads a lost answer back and says it is booked', async () => {

@@ -67,7 +67,7 @@
                   @if (v.price) {
                     Pay {{ v.price }} at the studio.
                   }
-                  We’ve emailed the details to {{ phase.email }}.
+                  We’ve emailed the details to <app-email-text [email]="phase.email" />.
                 </p>
                 @if (booked && !v.started) {
                   <ng-container *ngTemplateOutlet="cancelTerms; context: { $implicit: booked }" />
@@ -209,7 +209,7 @@
                   @if (phase.problem === 'busy') {
                     <p>The booking system is busy, so your seat wasn’t booked. Try again in a moment.</p>
                   } @else {
-                    <p>We couldn’t complete that. Your booking has not been changed.</p>
+                    <p>Something went wrong, so your seat wasn’t booked.</p>
                     <p>
                       Try again,
                       @if (studio.details(); as details) {

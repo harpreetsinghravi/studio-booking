@@ -204,9 +204,12 @@ export class ClassBookingStore {
         if (error.status === 403 && !error.isCsrfRefusal) {
           // Not a customer any more: someone else has signed in between the check above and this request.
           await session.refresh();
-          // Refused, so nothing is unsettled for the person who pressed.
-          if (!left() && session.user()) switched();
-          return;
+          const signedIn = session.user();
+          if (left() || !signedIn) return;
+          // Refused, so nothing is unsettled for the person who pressed. When the read failed too, they are still shown
+          // as signed in: nobody else can be named (R8).
+          const changed = signedIn.id !== user.id || signedIn.role !== user.role;
+          return changed ? switched() : failed('failed');
         }
         if (error.isCsrfRefusal) await session.refreshCsrfToken();
         if (!gone()) failed('failed');
