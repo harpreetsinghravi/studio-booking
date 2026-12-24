@@ -182,6 +182,7 @@ class PasswordResetIT {
         var headers = new TreeMap<String, String>(String.CASE_INSENSITIVE_ORDER);
         answer.headers().forEach((name, values) -> headers.put(name, values.toString()));
         headers.remove("Date");
+        headers.remove("Connection"); // "close" on the 100th request of a connection, whatever was asked
         headers.remove("X-Correlation-Id");
         return answer.status() + " " + headers + " " + answer.body();
     }
