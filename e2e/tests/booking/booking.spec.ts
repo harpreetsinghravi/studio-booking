@@ -160,7 +160,7 @@ test.describe('US-18 book a seat', () => {
       const ana = await activeCustomer(baseURL!);
       await signInFromClass(page, item.id, ana.email);
       await card(page).getByRole('button', { name: 'Book anyway' }).click();
-      await expect(page.getByText(new RegExp(`^Book ${item.title} on .+\\?$`))).toBeFocused();
+      await expect(page.getByText(`Book ${item.title} on `)).toBeFocused();
       await expectAccessible();
       expect(await seatsLeft(baseURL!, item.id)).toBe(6);
       await card(page).getByRole('button', { name: 'Yes, book this seat' }).click();

@@ -26,7 +26,8 @@ export async function readUntil(reader: Reader, last: RegExp, transcript: string
     const phrase = await reader.lastSpokenPhrase();
     said.push(phrase);
     transcript.push(phrase);
-    if (last.test(phrase)) return said.join('\n');
+    // The last two together: where a line wraps on screen, a sentence comes in two phrases.
+    if (last.test(phrase) || last.test(said.slice(-2).join(' '))) return said.join('\n');
     if (said.length >= END_REPEATS && said.slice(-END_REPEATS).every((each) => each === phrase))
       throw new Error(`"${last}" was never said: probably the end of the page was reached:\n${said.join('\n')}`);
     if (said.length > maxSteps) throw new Error(`"${last}" was never said:\n${said.join('\n')}`);
