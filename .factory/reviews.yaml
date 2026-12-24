@@ -1606,10 +1606,12 @@ slices:
         severity: major
         summary: "D2 No images of terms, accessibility, booking rules, most errors and link states: design not judged"
         where: screenshots 2a
-        status: open
-        fixer: null
-        verified_by: null
+        status: closed
+        fixer: orchestrator
+        verified_by: a300746e482e8fa1b
         at: "2026-12-23T20:59:25Z"
+        fixed_at: "2026-12-24T20:02:27Z"
+        verified_at: "2026-12-24T20:02:27Z"
       - id: F-13
         round: 1
         reviewer: design
@@ -1700,120 +1702,132 @@ slices:
         severity: major
         summary: "N1 Set password: the address is cut off on phones and at large text"
         where: set-password-page
-        status: fixed
+        status: closed
         fixer: orchestrator
-        verified_by: null
+        verified_by: a300746e482e8fa1b
         at: "2026-12-23T22:17:44Z"
         fixed_at: "2026-12-23T23:56:23Z"
+        verified_at: "2026-12-24T20:02:27Z"
       - id: F-21
         round: 1
         reviewer: design
         severity: major
         summary: "N2 No pictures of the new flow in the real app, nor of the new email"
         where: screenshots
-        status: open
-        fixer: null
-        verified_by: null
+        status: closed
+        fixer: orchestrator
+        verified_by: a300746e482e8fa1b
         at: "2026-12-23T22:17:44Z"
+        fixed_at: "2026-12-24T20:02:27Z"
+        verified_at: "2026-12-24T20:02:27Z"
       - id: F-22
         round: 1
         reviewer: design
         severity: major
         summary: N3 Focused menu item is hardly visible
         where: account-menu
-        status: fixed
+        status: closed
         fixer: orchestrator
-        verified_by: null
+        verified_by: a300746e482e8fa1b
         at: "2026-12-23T22:17:44Z"
         fixed_at: "2026-12-23T23:56:23Z"
+        verified_at: "2026-12-24T20:02:27Z"
       - id: F-23
         round: 1
         reviewer: design
         severity: minor
         summary: "N4 Set password: intro speaks to someone who never signed up as the owner"
         where: set-password-page
-        status: fixed
+        status: closed
         fixer: orchestrator
-        verified_by: null
+        verified_by: a300746e482e8fa1b
         at: "2026-12-23T22:17:44Z"
         fixed_at: "2026-12-23T23:56:23Z"
+        verified_at: "2026-12-24T20:02:27Z"
       - id: F-24
         round: 1
         reviewer: design
         severity: minor
         summary: "N5 Replaced link: the filled button makes the latest email stop working"
         where: set-password-page
-        status: fixed
+        status: closed
         fixer: orchestrator
-        verified_by: null
+        verified_by: a300746e482e8fa1b
         at: "2026-12-23T22:17:44Z"
         fixed_at: "2026-12-23T23:56:23Z"
+        verified_at: "2026-12-24T20:02:27Z"
       - id: F-25
         round: 1
         reviewer: design
         severity: minor
         summary: "N6 Resend results: failure looks like success, next step missing"
         where: "sign-up-page, set-password-page"
-        status: fixed
+        status: closed
         fixer: orchestrator
-        verified_by: null
+        verified_by: a300746e482e8fa1b
         at: "2026-12-23T22:17:44Z"
         fixed_at: "2026-12-23T23:56:23Z"
+        verified_at: "2026-12-24T20:02:32Z"
       - id: F-26
         round: 1
         reviewer: design
         severity: minor
         summary: "N7 Address taken meanwhile: contradicting texts together"
         where: sign-up-page
-        status: fixed
+        status: closed
         fixer: orchestrator
-        verified_by: null
+        verified_by: a300746e482e8fa1b
         at: "2026-12-23T22:17:44Z"
         fixed_at: "2026-12-23T23:56:23Z"
+        verified_at: "2026-12-24T20:02:27Z"
       - id: F-27
         round: 1
         reviewer: design
         severity: minor
         summary: N8 Forgot password promises 60 minutes to someone whose link works 24 hours
         where: forgot-password-page
-        status: fixed
+        status: closed
         fixer: orchestrator
-        verified_by: null
+        verified_by: a300746e482e8fa1b
         at: "2026-12-23T22:17:44Z"
         fixed_at: "2026-12-23T23:56:23Z"
+        verified_at: "2026-12-24T20:02:27Z"
       - id: F-28
         round: 1
         reviewer: design
         severity: minor
         summary: "N9 'Already changed' for a first password; invalid link after a reload"
         where: set-password-page
-        status: fixed
+        status: closed
         fixer: orchestrator
-        verified_by: null
+        verified_by: a300746e482e8fa1b
         at: "2026-12-23T22:17:44Z"
         fixed_at: "2026-12-23T23:56:23Z"
+        verified_at: "2026-12-24T20:02:32Z"
       - id: F-29
         round: 1
         reviewer: design
         severity: minor
         summary: "N10 Booking rules: 'confirmed email address' no longer matches"
         where: booking-rules
-        status: fixed
+        status: closed
         fixer: orchestrator
-        verified_by: null
+        verified_by: a300746e482e8fa1b
         at: "2026-12-23T22:17:44Z"
         fixed_at: "2026-12-23T23:56:23Z"
+        verified_at: "2026-12-24T20:02:27Z"
       - id: F-30
         round: 1
         reviewer: design
         severity: minor
         summary: "N11 Words split with hyphens at normal text size; label size"
         where: auth-card
-        status: fixed
+        status: closed
         fixer: orchestrator
-        verified_by: null
+        verified_by: a300746e482e8fa1b
         at: "2026-12-23T22:17:44Z"
         fixed_at: "2026-12-23T23:56:23Z"
+        verified_at: "2026-12-24T20:02:27Z"
       - id: F-31
         round: 1
         reviewer: code
@@ -1832,11 +1846,12 @@ slices:
         severity: minor
         summary: A-01 Account menu focus is only a tint (same as N3)
         where: account-menu
-        status: fixed
+        status: closed
         fixer: orchestrator
-        verified_by: null
+        verified_by: a0549731bcc77c54b
         at: "2026-12-23T22:19:04Z"
         fixed_at: "2026-12-23T23:56:23Z"
+        verified_at: "2026-12-24T20:09:14Z"
       - id: F-33
         round: 1
         reviewer: a11y
@@ -1996,8 +2011,30 @@ slices:
         severity: minor
         summary: S8 An open question stays after a sign-out in another tab
         where: "session-return.ts:27"
+        status: closed
+        fixer: orchestrator
+        verified_by: a76ddea8ad1922945
+        at: "2026-12-24T20:01:17Z"
+        fixed_at: "2026-12-24T20:01:17Z"
+        verified_at: "2026-12-24T20:02:29Z"
+      - id: F-47
+        round: 1
+        reviewer: design
+        severity: minor
+        summary: "P2 Address taken meanwhile: heading still says Check your email"
+        where: sign-up-page.html
         status: fixed
         fixer: orchestrator
         verified_by: null
-        at: "2026-12-24T20:01:17Z"
-        fixed_at: "2026-12-24T20:01:17Z"
+        at: "2026-12-24T20:02:27Z"
+        fixed_at: "2026-12-24T20:02:27Z"
+      - id: F-48
+        round: 1
+        reviewer: design
+        severity: minor
+        summary: "Q1 Reloaded sign-up link says it isn't valid (OI-H6)"
+        where: set-password-page.html
+        status: open
+        fixer: null
+        verified_by: null
+        at: "2026-12-24T20:09:14Z"

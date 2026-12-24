@@ -209,3 +209,10 @@ app-content-page {
     }
   }
 }
+
+// Narrow screens with large text: a heading's long word breaks at a hyphen, as in auth-card.scss (Q2).
+@media (max-width: 360px) {
+  app-content-page h1 {
+    hyphens: auto;
+  }
+}
