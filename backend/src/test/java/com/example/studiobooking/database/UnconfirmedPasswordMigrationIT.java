@@ -31,7 +31,13 @@ class UnconfirmedPasswordMigrationIT {
             statement.execute("create database cr2_migration");
         }
         var url = "jdbc:postgresql://" + postgres.getHost() + ":" + postgres.getMappedPort(5432) + "/cr2_migration";
-        Flyway.configure().dataSource(url, user, password).target(BEFORE).load().migrate();
+        // Without the repeatable scripts: they describe the newest schema, and their tables don't exist yet at BEFORE.
+        Flyway.configure()
+                .dataSource(url, user, password)
+                .target(BEFORE)
+                .repeatableSqlMigrationPrefix("NONE")
+                .load()
+                .migrate();
         try (var connection = DriverManager.getConnection(url, user, password);
                 var statement = connection.createStatement()) {
             statement.execute("""

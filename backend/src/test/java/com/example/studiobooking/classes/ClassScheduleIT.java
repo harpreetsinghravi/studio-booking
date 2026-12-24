@@ -402,7 +402,7 @@ class ClassScheduleIT {
     }
 
     private void seats(UUID id, int confirmed) {
-        tx.executeWithoutResult(status -> classes.seats(id, confirmed, 0));
+        classes.book(id, confirmed);
     }
 
     @Test
@@ -632,7 +632,7 @@ class ClassScheduleIT {
         assertThat(answer.status()).isEqualTo(422);
         assertThat(answer.json().get("type").asString()).endsWith("/teaches-upcoming-classes");
         assertThat(answer.json().get("detail").asString())
-                .isEqualTo("Mira Chen teaches 1 upcoming class. Reassign or cancel it first.");
+                .isEqualTo("Mira Chen teaches 1 upcoming class. Reassign it first.");
         assertThat(answer.json().get("upcomingClassCount").asInt()).isEqualTo(1);
         assertThat(accounts.statusOf(mira)).isEqualTo("ACTIVE");
     }

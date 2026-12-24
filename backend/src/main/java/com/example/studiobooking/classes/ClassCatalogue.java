@@ -47,6 +47,13 @@ public class ClassCatalogue {
         return views.details(found, names.getOrDefault(found.getTeacherId(), ""), clock.instant());
     }
 
+    /** The class as a booking shows it; 404 if there is none. For the {@code booking} module. */
+    public ClassRef reference(UUID id) {
+        var found = classes.findById(id).orElseThrow(ClassCatalogue::notFound);
+        var names = staff.names(Set.of(found.getTeacherId()));
+        return views.reference(found, names.getOrDefault(found.getTeacherId(), ""));
+    }
+
     static NotFoundException notFound() {
         return new NotFoundException("This class doesn’t exist. It may have been removed.");
     }

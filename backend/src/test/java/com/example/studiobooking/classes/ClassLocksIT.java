@@ -48,7 +48,8 @@ class ClassLocksIT {
         accounts.reset();
         var mira = accounts.active(TestAccounts.uniqueEmail("mira"), "Mira Chen", Role.TEACHER);
         id = classes.scheduled(mira, "Pinch pots", "2027-01-16T10:00", 6);
-        classes.seats(id, 4, 2);
+        classes.book(id, 4);
+        tx.executeWithoutResult(status -> classes.waitingCountWithoutEntries(id, 2));
     }
 
     private UUID lockWithoutWaiting() {
@@ -90,8 +91,11 @@ class ClassLocksIT {
     }
 
     @Test
-    @DisplayName("ADR-001 until bookings exist the seat port is the one no-op")
-    void should_haveTheNoOpPort() {
-        assertThat(hooks).hasSize(1);
+    @DisplayName("ADR-001 the booking module is the one seat port")
+    void should_haveOnePort() {
+        assertThat(hooks)
+                .singleElement()
+                .satisfies(hook ->
+                        assertThat(hook.getClass().getPackageName()).isEqualTo("com.example.studiobooking.booking"));
     }
 }

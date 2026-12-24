@@ -2,7 +2,9 @@ package com.example.studiobooking.notifications;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.example.studiobooking.common.time.StudioTime;
 import com.example.studiobooking.studio.StudioInfo;
+import java.time.ZoneId;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.DisplayName;
@@ -11,12 +13,14 @@ import org.junit.jupiter.api.Test;
 /** Hostile input in every interpolated value (threat T-4, ADR-005 §3): HTML is escaped, headers have no CR or LF. */
 class EmailRendererTest {
 
-    private final EmailRenderer renderer = new EmailRenderer(new StudioInfo(
-            "Fig Street Pottery",
-            List.of("41 Fig Street", "Brooklyn, NY 11201"),
-            "(212) 555-0147",
-            "hello@example.com",
-            "America/New_York"));
+    private final EmailRenderer renderer = new EmailRenderer(
+            new StudioInfo(
+                    "Fig Street Pottery",
+                    List.of("41 Fig Street", "Brooklyn, NY 11201"),
+                    "(212) 555-0147",
+                    "hello@example.com",
+                    "America/New_York"),
+            new StudioTime(ZoneId.of("America/New_York")));
 
     @Test
     @DisplayName("AC-03.1 the set-password email carries the link, the 72-hour lifetime and the studio footer")
@@ -70,8 +74,14 @@ class EmailRendererTest {
     @Test
     @DisplayName("T-4 the subject never contains CR or LF, whatever the studio name holds")
     void should_keepHeadersFreeOfLineBreaks() {
-        var hostile = new EmailRenderer(new StudioInfo(
-                "Fig\r\nBcc: attacker@example.com", List.of("1 Fig St"), "555-0100", "hello@example.com", "UTC"));
+        var hostile = new EmailRenderer(
+                new StudioInfo(
+                        "Fig\r\nBcc: attacker@example.com",
+                        List.of("1 Fig St"),
+                        "555-0100",
+                        "hello@example.com",
+                        "UTC"),
+                new StudioTime(ZoneId.of("UTC")));
 
         var email = hostile.render(EmailTemplate.SET_PASSWORD, Map.of("name", "A", "link", "http://x"));
 
@@ -137,7 +147,10 @@ class EmailRendererTest {
     @DisplayName("A-03 every email's HTML is a document that names its language and, as its title, its subject")
     void should_declareLanguageAndTitle() {
         for (var template : EmailTemplate.values()) {
-            var mail = renderer.render(template, Map.of("link", "https://studio.example/set-password#token=abc"));
+            // Every payload has its link or its times; a template ignores the rest.
+            var payload = new java.util.HashMap<>(booking("2027-01-04T15:00:00Z", "Pinch pots"));
+            payload.put("link", "https://studio.example/set-password#token=abc");
+            var mail = renderer.render(template, payload);
 
             var title = org.springframework.web.util.HtmlUtils.htmlEscape(mail.subject());
             assertThat(mail.html())
@@ -146,5 +159,68 @@ class EmailRendererTest {
                     .contains("<title>" + title + "</title>")
                     .endsWith("</body>\n</html>\n");
         }
+    }
+
+    private static Map<String, String> booking(String bookedAt, String title) {
+        return Map.of(
+                "name", "Ana Ruiz",
+                "classTitle", title,
+                "teacherName", "Mira Chen",
+                "startAt", "2027-01-16T15:00:00Z",
+                "bookedAt", bookedAt,
+                "cancelBy", "2027-01-15T15:00:00Z");
+    }
+
+    @Test
+    @DisplayName("AC-18.1 AC-18.9 the confirmation holds the class, teacher, cancel-by time, contacts and footer only")
+    void should_renderBookingConfirmed() {
+        var email = renderer.render(EmailTemplate.BOOKING_CONFIRMED, booking("2027-01-04T15:00:00Z", "Pinch pots"));
+
+        assertThat(email.subject()).isEqualTo("Booking confirmed: Pinch pots, Sat 16 Jan 2027, 10:00 AM EST");
+        assertThat(email.text()).isEqualTo("""
+                Hello Ana Ruiz,
+
+                Your seat is confirmed.
+
+                Pinch pots
+                Sat 16 Jan 2027, 10:00 AM EST
+                Teacher: Mira Chen
+
+                You can cancel until Fri 15 Jan 2027, 10:00 AM EST. Cancelling online isn’t available yet: call the studio on (212) 555-0147.
+
+                Questions? Call (212) 555-0147 or write to hello@example.com.
+
+                Fig Street Pottery
+                41 Fig Street
+                Brooklyn, NY 11201
+                """);
+        assertThat(email.html())
+                .contains("You can cancel until Fri 15 Jan 2027, 10:00 AM EST.")
+                .contains("Fig Street Pottery<br>41 Fig Street<br>Brooklyn, NY 11201")
+                .doesNotContain("<a ");
+    }
+
+    // 2c: the confirmation's interim wording about cancelling.
+    @Test
+    @DisplayName("FR-32 a seat booked at the cancel-by time is cancellable; one second later the email says it is not")
+    void should_sayWhenItCantBeCancelled() {
+        var atTheLine = renderer.render(EmailTemplate.BOOKING_CONFIRMED, booking("2027-01-15T15:00:00Z", "Pinch pots"));
+        var late = renderer.render(EmailTemplate.BOOKING_CONFIRMED, booking("2027-01-15T15:00:01Z", "Pinch pots"));
+
+        assertThat(atTheLine.text()).contains("You can cancel until");
+        assertThat(late.text())
+                .contains("This class starts in less than 24 hours, so this booking can’t be cancelled online.")
+                .contains("Call the studio on (212) 555-0147 if you can’t come.")
+                .doesNotContain("You can cancel until");
+    }
+
+    @Test
+    @DisplayName("T-4 a hostile title breaks neither the subject header nor the HTML")
+    void should_neutraliseAHostileTitle() {
+        var email = renderer.render(
+                EmailTemplate.BOOKING_CONFIRMED, booking("2027-01-04T15:00:00Z", "<b>Pots</b>\r\nBcc: x@example.com"));
+
+        assertThat(email.subject()).doesNotContain("\r").doesNotContain("\n");
+        assertThat(email.html()).doesNotContain("<b>").contains("&lt;b&gt;");
     }
 }

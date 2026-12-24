@@ -55,6 +55,22 @@ class PerfSeedIT {
     }
 
     @Test
+    @DisplayName("NFR-01 the seed's bookings are real rows that its seat counts agree with, and can be seeded again")
+    void should_seedBookingsThatMatchTheCounters() {
+        seed();
+        var counts = tx.execute(status -> jdbc.sql("""
+                        select (select count(*) from bookings) as bookings,
+                               count(*) filter (where c.confirmed_count <> (select count(*) from bookings b
+                                   where b.class_id = c.id and b.status = 'CONFIRMED')) as wrong,
+                               count(*) filter (where c.confirmed_count = c.capacity) as full_classes
+                        from classes c""").query().singleRow());
+
+        assertThat((Long) counts.get("bookings")).isGreaterThan(10_000L);
+        assertThat(counts).containsEntry("wrong", 0L);
+        assertThat((Long) counts.get("full_classes")).isGreaterThan(0L);
+    }
+
+    @Test
     @DisplayName("NFR-01 the schedule and the teacher check are answered from their indexes at that volume")
     void should_useTheClassIndexes() {
         assertThat(plan("select id from classes where start_at > now() order by start_at, id limit 20"))

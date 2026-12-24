@@ -5,11 +5,13 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.example.studiobooking.accounts.StaffAccountStore;
 import com.example.studiobooking.accounts.dto.StaffRole;
 import com.example.studiobooking.support.IntegrationTest;
+import com.example.studiobooking.support.MutableClock;
 import com.example.studiobooking.support.TestAccounts;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -47,6 +49,12 @@ class EmailDeliveryIT {
 
     @Autowired
     EmailSender sender;
+
+    @Autowired
+    Notifications notifications;
+
+    @Autowired
+    MutableClock clock;
 
     @Autowired
     StaffAccountStore store;
@@ -95,5 +103,35 @@ class EmailDeliveryIT {
         assertThat(message.get("HTML").asString())
                 .contains("Hello Mira &lt;Chen&gt;,")
                 .containsPattern("href=\"http://localhost:8080/set-password#token=[A-Za-z0-9_-]{43}\"");
+    }
+
+    @Test
+    @DisplayName("AC-18.9 the confirmation arrives from the studio's name with the class in its subject and footer")
+    void should_deliverTheBookingConfirmation() throws Exception {
+        clock.reset();
+        var email = TestAccounts.uniqueEmail("ana");
+        tx.executeWithoutResult(status -> notifications.enqueue(new EmailRequest(
+                EmailTemplate.BOOKING_CONFIRMED,
+                email,
+                Map.of(
+                        "name", "Ana Ruiz",
+                        "classTitle", "Pinch pots",
+                        "teacherName", "Mira Chen",
+                        "startAt", "2027-01-16T15:00:00Z",
+                        "bookedAt", "2027-01-04T15:00:00Z",
+                        "cancelBy", "2027-01-15T15:00:00Z"))));
+
+        assertThat(sender.sendDue()).isEqualTo(1);
+
+        var list = json.readTree(get("/api/v1/search?query=" + java.net.URLEncoder.encode("to:" + email, "UTF-8")));
+        var summary = list.get("messages").get(0);
+        assertThat(summary.get("From").get("Name").asString()).isEqualTo("Fig Street Pottery");
+        assertThat(summary.get("Subject").asString()).contains("Booking confirmed", "Pinch pots");
+        var text = json.readTree(get("/api/v1/message/" + summary.get("ID").asString()))
+                .get("Text")
+                .asString();
+        assertThat(text)
+                .contains("You can cancel until Fri 15 Jan 2027, 10:00 AM EST.")
+                .contains("41 Fig Street");
     }
 }

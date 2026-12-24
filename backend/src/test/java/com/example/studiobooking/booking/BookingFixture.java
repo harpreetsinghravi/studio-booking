@@ -1,0 +1,121 @@
+package com.example.studiobooking.booking;
+
+import static com.example.studiobooking.support.TestClasses.studioTime;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+
+import com.example.studiobooking.accounts.Role;
+import com.example.studiobooking.support.MutableClock;
+import com.example.studiobooking.support.TestPrincipals;
+import java.util.UUID;
+import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import org.springframework.transaction.support.TransactionTemplate;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
+
+/** Requests and reads the booking tests share: the whole application through MockMvc, security included. */
+record BookingFixture(MockMvc mvc, MutableClock clock, JdbcClient jdbc, TransactionTemplate tx) {
+
+    private static final JsonMapper JSON = JsonMapper.builder().build();
+
+    record Answer(int status, String body, String location, String retryAfter) {
+
+        JsonNode json() {
+            return JSON.readTree(body);
+        }
+
+        String type() {
+            var type = json().get("type").asString();
+            return type.substring(type.lastIndexOf('/') + 1);
+        }
+    }
+
+    void now(String studioLocal) {
+        clock.set(studioTime(studioLocal).toInstant());
+    }
+
+    Answer send(MockHttpServletRequestBuilder request) {
+        try {
+            var response = mvc.perform(request).andReturn().getResponse();
+            return new Answer(
+                    response.getStatus(),
+                    response.getContentAsString(java.nio.charset.StandardCharsets.UTF_8),
+                    response.getHeader("Location"),
+                    response.getHeader("Retry-After"));
+        } catch (Exception e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    Answer book(UUID customer, UUID classId) {
+        return book(customer, "{\"classId\":\"" + classId + "\"}");
+    }
+
+    Answer book(UUID customer, String body) {
+        return send(post("/api/v1/me/bookings")
+                .with(TestPrincipals.signedInAt(customer, Role.CUSTOMER, clock.instant()))
+                .with(csrf())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body));
+    }
+
+    Answer state(UUID customer, Object classId) {
+        return send(get("/api/v1/me/class-states/" + classId)
+                .with(TestPrincipals.signedInAt(customer, Role.CUSTOMER, clock.instant())));
+    }
+
+    Answer details(UUID classId) {
+        return send(get("/api/v1/classes/" + classId));
+    }
+
+    Answer edit(UUID teacher, UUID classId, String startLocal, int duration) {
+        var body = """
+                {"title":"Pinch pots","description":"A fixture class for tests.","startLocal":"%s",
+                 "durationMinutes":%d,"teacherId":"%s","capacity":6}""".formatted(startLocal, duration, teacher);
+        return send(put("/api/v1/staff/classes/" + classId)
+                .with(TestPrincipals.signedInAt(teacher, Role.TEACHER, clock.instant()))
+                .with(csrf())
+                .header("If-Match", "\"0\"")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body));
+    }
+
+    Answer remove(UUID teacher, UUID classId) {
+        return send(delete("/api/v1/staff/classes/" + classId)
+                .with(TestPrincipals.signedInAt(teacher, Role.TEACHER, clock.instant()))
+                .with(csrf()));
+    }
+
+    /** Holds the class row, as a command in progress does. */
+    void lockClass(UUID classId) {
+        jdbc.sql("select id from classes where id = :id for update")
+                .param("id", classId)
+                .query(UUID.class)
+                .single();
+    }
+
+    long bookingsOf(UUID customer) {
+        return tx.execute(status -> jdbc.sql("select count(*) from bookings where customer_id = :id")
+                .param("id", customer)
+                .query(Long.class)
+                .single());
+    }
+
+    /** The counter and the rows it stands for, which must always agree. */
+    void assertSeats(UUID classId, int expected) {
+        var row =
+                tx.execute(status -> jdbc.sql("""
+                        select confirmed_count,
+                               (select count(*) from bookings b where b.class_id = c.id and b.status = 'CONFIRMED') as held
+                        from classes c where c.id = :id""").param("id", classId).query().singleRow());
+        assertThat(((Number) row.get("confirmed_count")).intValue()).isEqualTo(expected);
+        assertThat(((Number) row.get("held")).intValue()).isEqualTo(expected);
+    }
+}

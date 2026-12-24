@@ -128,6 +128,13 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
             }
         }
         log.warn("Data integrity violation: sqlState={} constraint={}", sqlState, constraint);
+        // The last line of defence behind the booking rules (data-model.md): the same answers the rules give.
+        if ("uq_bookings_class_customer_confirmed".equals(constraint)) {
+            return respond(HttpStatus.CONFLICT, "already-booked", "You’re already booked for this class.");
+        }
+        if ("ck_classes_confirmed_within_capacity".equals(constraint)) {
+            return respond(HttpStatus.CONFLICT, "class-full", "This class has just filled up.");
+        }
         return respond(HttpStatus.CONFLICT, "conflict", "This change conflicts with existing data.");
     }
 

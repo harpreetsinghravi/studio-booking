@@ -32,6 +32,16 @@ public final class TestPrincipals {
                 UsernamePasswordAuthenticationToken.authenticated(principal, null, principal.authorities()));
     }
 
+    /**
+     * For full-application MockMvc tests, where the session filter reads the real account: signed in at this moment
+     * of the application clock, so a test that moves the clock doesn't run into the 12 h limit.
+     */
+    public static RequestPostProcessor signedInAt(UUID id, Role role, Instant authenticatedAt) {
+        var principal = new AppUserPrincipal(id, role.authorityNames(), 0, authenticatedAt);
+        return authentication(
+                UsernamePasswordAuthenticationToken.authenticated(principal, null, principal.authorities()));
+    }
+
     public static RequestPostProcessor admin() {
         return as(UUID.randomUUID(), Role.ADMIN);
     }

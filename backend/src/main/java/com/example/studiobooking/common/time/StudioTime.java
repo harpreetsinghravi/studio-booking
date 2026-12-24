@@ -36,6 +36,8 @@ public final class StudioTime {
         record Repeated(String message) implements ClassStart {}
     }
 
+    private static final DateTimeFormatter SHOWN = DateTimeFormatter.ofPattern("EEE d MMM uuuu, h:mm a z", Locale.US);
+
     private final ZoneId zone;
 
     public StudioTime(ZoneId zone) {
@@ -61,6 +63,11 @@ public final class StudioTime {
     /** The studio wall-clock form of an instant, as the contract writes it (StudioLocalDateTime). */
     public String local(Instant instant) {
         return LOCAL.format(instant.atZone(zone));
+    }
+
+    /** An instant as people read it, in studio time: "Fri 15 Jan 2027, 10:00 AM EST" (FR-06). */
+    public String display(Instant instant) {
+        return SHOWN.format(instant.atZone(zone));
     }
 
     /** The latest moment a booking can be cancelled online: 24 elapsed hours before the start (RULE-04). */

@@ -1,0 +1,208 @@
+package com.example.studiobooking.booking;
+
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import com.example.studiobooking.classes.ClassRef;
+import com.example.studiobooking.classes.ClassStatus;
+import com.example.studiobooking.common.error.BusinessRuleException;
+import com.example.studiobooking.common.error.NotFoundException;
+import com.example.studiobooking.common.error.ProblemSecurityHandlers;
+import com.example.studiobooking.common.error.SessionEndedException;
+import com.example.studiobooking.config.TestSecurityImports;
+import com.example.studiobooking.support.TestPrincipals;
+import java.sql.SQLException;
+import java.time.Instant;
+import java.util.UUID;
+import org.hibernate.exception.ConstraintViolationException;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.context.annotation.Import;
+import org.springframework.dao.CannotAcquireLockException;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.http.MediaType;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+
+/** Web slice of the customer's booking endpoints: access per role, CSRF, validation and each refusal's shape. */
+@WebMvcTest(MyBookingController.class)
+@Import({TestSecurityImports.class, ProblemSecurityHandlers.class})
+class MyBookingControllerTest {
+
+    private static final UUID CLASS = UUID.fromString("0192f0a0-0000-7000-8000-000000000002");
+    private static final UUID BOOKING = UUID.fromString("0192f0a0-0000-7000-8000-000000000003");
+    private static final String VALID = "{\"classId\":\"" + CLASS + "\"}";
+    private static final String STATE = "/api/v1/me/class-states/" + CLASS;
+
+    @Autowired
+    MockMvc mvc;
+
+    @MockitoBean
+    CustomerBookings bookings;
+
+    private static MockHttpServletRequestBuilder book(String body) {
+        return post("/api/v1/me/bookings")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body);
+    }
+
+    private static MyBooking booking() {
+        var start = Instant.parse("2027-01-16T15:00:00Z");
+        return new MyBooking(
+                BOOKING,
+                new ClassRef(CLASS, "Pinch pots", start, start.plusSeconds(7200), "Mira Chen", ClassStatus.SCHEDULED),
+                BookingStatus.CONFIRMED,
+                BookingSource.SELF,
+                Instant.parse("2027-01-04T15:00:00Z"),
+                start.minusSeconds(86_400),
+                true,
+                null,
+                null);
+    }
+
+    @Test
+    @DisplayName("AC-18.1 a customer gets 201 with Location and the booking")
+    void should_book() throws Exception {
+        when(bookings.book(CLASS)).thenReturn(booking());
+
+        mvc.perform(book(VALID).with(TestPrincipals.customer()).with(csrf()))
+                .andExpect(status().isCreated())
+                .andExpect(header().string("Location", "http://localhost/api/v1/me/bookings/" + BOOKING))
+                .andExpect(jsonPath("$.status").value("CONFIRMED"))
+                .andExpect(jsonPath("$.classInfo.title").value("Pinch pots"))
+                .andExpect(jsonPath("$.cancelBy").value("2027-01-15T15:00:00Z"))
+                .andExpect(jsonPath("$.cancellableOnline").value(true));
+    }
+
+    @ParameterizedTest
+    @ValueSource(
+            strings = {
+                "{}",
+                "{\"classId\":null}",
+                "{\"classId\":\"pots\"}",
+                "{\"classId\":\"1-1-1-1-1\"}",
+                "{\"classId\":7}",
+                "{\"classId\":\"0192f0a0-0000-7000-8000-000000000002\",\"customerId\":\"0192f0a0-0000-7000-8000-000000000009\"}",
+                "[]",
+                "not json"
+            })
+    @DisplayName("AC-18.8 a missing or odd class id, or any other property such as a customer, is 400")
+    void should_refuseBadInput(String body) throws Exception {
+        mvc.perform(book(body).with(TestPrincipals.customer()).with(csrf())).andExpect(status().isBadRequest());
+
+        verifyNoInteractions(bookings);
+    }
+
+    @Test
+    @DisplayName("AC-18.3 NFR-13 a visitor gets 401 and staff get 403; no CSRF token is 403")
+    void should_refuseOthers() throws Exception {
+        mvc.perform(book(VALID).with(csrf())).andExpect(status().isUnauthorized());
+        mvc.perform(get(STATE)).andExpect(status().isUnauthorized());
+        for (var staff : new org.springframework.test.web.servlet.request.RequestPostProcessor[] {
+            TestPrincipals.teacher(), TestPrincipals.admin()
+        }) {
+            mvc.perform(book(VALID).with(staff).with(csrf())).andExpect(status().isForbidden());
+            mvc.perform(get(STATE).with(staff)).andExpect(status().isForbidden());
+        }
+        mvc.perform(book(VALID).with(TestPrincipals.customer()))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.type").value("https://example.com/problems/csrf-token"));
+        verifyNoInteractions(bookings);
+    }
+
+    @Test
+    @DisplayName("AC-18.2 AC-19.1 the 409 answers carry existingId and waitlistOpen")
+    void should_answerConflicts() throws Exception {
+        when(bookings.book(CLASS)).thenThrow(new AlreadyBookedException(BOOKING), new ClassFullException(false));
+
+        mvc.perform(book(VALID).with(TestPrincipals.customer()).with(csrf()))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.type").value("https://example.com/problems/already-booked"))
+                .andExpect(jsonPath("$.existingId").value(BOOKING.toString()));
+        mvc.perform(book(VALID).with(TestPrincipals.customer()).with(csrf()))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.type").value("https://example.com/problems/class-full"))
+                .andExpect(jsonPath("$.detail").value("This class has just filled up."))
+                .andExpect(jsonPath("$.waitlistOpen").value(false));
+    }
+
+    @Test
+    @DisplayName("AC-18.5 FR-30 a business refusal is 422 and an ended session 401")
+    void should_answerRefusals() throws Exception {
+        when(bookings.book(CLASS))
+                .thenThrow(
+                        new BusinessRuleException("class-started", "This class has already started."),
+                        new SessionEndedException());
+
+        mvc.perform(book(VALID).with(TestPrincipals.customer()).with(csrf()))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.type").value("https://example.com/problems/class-started"));
+        mvc.perform(book(VALID).with(TestPrincipals.customer()).with(csrf()))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.type").value("https://example.com/problems/session-ended"));
+    }
+
+    @Test
+    @DisplayName("ADR-001 a lock that stays busy is 503 busy with Retry-After")
+    void should_answerBusy() throws Exception {
+        when(bookings.book(CLASS)).thenThrow(new CannotAcquireLockException("lock timeout"));
+
+        mvc.perform(book(VALID).with(TestPrincipals.customer()).with(csrf()))
+                .andExpect(status().isServiceUnavailable())
+                .andExpect(header().string("Retry-After", "2"))
+                .andExpect(jsonPath("$.type").value("https://example.com/problems/busy"));
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+        "uq_bookings_class_customer_confirmed, already-booked",
+        "ck_classes_confirmed_within_capacity, class-full",
+        "uq_something_else, conflict"
+    })
+    @DisplayName("FR-29 FR-27 if the database refuses what the rules let through, the answer is the same")
+    void should_mapTheBackstopConstraints(String constraint, String type) throws Exception {
+        when(bookings.book(CLASS))
+                .thenThrow(new DataIntegrityViolationException(
+                        "refused",
+                        new ConstraintViolationException("refused", new SQLException("x", "23505"), constraint)));
+
+        mvc.perform(book(VALID).with(TestPrincipals.customer()).with(csrf()))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.type").value("https://example.com/problems/" + type));
+    }
+
+    @Test
+    @DisplayName("FR-33 the class state is the caller's booking or two nulls; no such class is 404")
+    void should_readTheState() throws Exception {
+        when(bookings.stateFor(CLASS))
+                .thenReturn(new MyClassState(CLASS, null, null))
+                .thenThrow(new NotFoundException("This class doesn’t exist. It may have been removed."));
+
+        mvc.perform(get(STATE).with(TestPrincipals.customer()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.booking").value((Object) null))
+                .andExpect(jsonPath("$.waitlistEntry").value((Object) null));
+        mvc.perform(get(STATE).with(TestPrincipals.customer())).andExpect(status().isNotFound());
+        mvc.perform(get("/api/v1/me/class-states/pots").with(TestPrincipals.customer()))
+                .andExpect(status().isNotFound());
+        verifyNoMore();
+    }
+
+    private void verifyNoMore() {
+        org.mockito.Mockito.verify(bookings, org.mockito.Mockito.times(2)).stateFor(CLASS);
+        org.mockito.Mockito.verify(bookings, org.mockito.Mockito.never()).book(any());
+    }
+}

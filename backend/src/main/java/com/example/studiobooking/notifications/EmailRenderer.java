@@ -1,6 +1,8 @@
 package com.example.studiobooking.notifications;
 
+import com.example.studiobooking.common.time.StudioTime;
 import com.example.studiobooking.studio.StudioInfo;
+import java.time.Instant;
 import java.util.Map;
 import org.springframework.stereotype.Component;
 import org.springframework.web.util.HtmlUtils;
@@ -15,8 +17,11 @@ class EmailRenderer {
 
     private final StudioInfo studio;
 
-    EmailRenderer(StudioInfo studio) {
+    private final StudioTime studioTime;
+
+    EmailRenderer(StudioInfo studio, StudioTime studioTime) {
         this.studio = studio;
+        this.studioTime = studioTime;
     }
 
     RenderedEmail render(EmailTemplate template, Map<String, String> payload) {
@@ -24,6 +29,7 @@ class EmailRenderer {
             case SET_PASSWORD -> setPassword(payload);
             case RESET_PASSWORD -> resetPassword(payload);
             case CONFIRM_EMAIL -> confirmEmail(payload);
+            case BOOKING_CONFIRMED -> bookingConfirmed(payload);
         };
         return new RenderedEmail(email.subject(), email.text(), document(email.subject(), email.html()));
     }
@@ -131,6 +137,74 @@ class EmailRenderer {
                 <p>%s</p>
                 """.formatted(escape(studio.name()), escape(link), escape(hours), footerHtml());
         return new RenderedEmail(subject, text, html);
+    }
+
+    /** The booking, the cancel-by time and how to reach the studio; nothing else (FR-94, AC-18.9). */
+    private RenderedEmail bookingConfirmed(Map<String, String> payload) {
+        var name = payload.getOrDefault("name", "");
+        var title = payload.getOrDefault("classTitle", "");
+        var teacher = payload.getOrDefault("teacherName", "");
+        var start = Instant.parse(payload.getOrDefault("startAt", ""));
+        var cancelBy = Instant.parse(payload.getOrDefault("cancelBy", ""));
+        var bookedAt = Instant.parse(payload.getOrDefault("bookedAt", ""));
+        // Booked after the cancel-by time: a deadline in the past would read as a chance to cancel (FR-32).
+        var cancelling = cancellingBy(bookedAt, cancelBy);
+        var when = studioTime.display(start);
+        var subject = headerValue("Booking confirmed: " + title + ", " + when);
+        var text = """
+                Hello %s,
+
+                Your seat is confirmed.
+
+                %s
+                %s
+                Teacher: %s
+
+                %s
+
+                Questions? Call %s or write to %s.
+
+                %s
+                """.formatted(
+                        plain(name),
+                        plain(title),
+                        when,
+                        plain(teacher),
+                        cancelling,
+                        plain(studio.phone()),
+                        plain(studio.email()),
+                        footerText());
+        var html = """
+                <p>Hello %s,</p>
+                <p>Your seat is confirmed.</p>
+                <p><strong>%s</strong><br>%s<br>Teacher: %s</p>
+                <p>%s</p>
+                <p>Questions? Call %s or write to %s.</p>
+                <p>%s</p>
+                """.formatted(
+                        escape(name),
+                        escape(title),
+                        escape(when),
+                        escape(teacher),
+                        escape(cancelling),
+                        escape(studio.phone()),
+                        escape(studio.email()),
+                        footerHtml());
+        return new RenderedEmail(subject, text, html);
+    }
+
+    /**
+     * What the confirmation says about cancelling. Interim until 2c, which builds online cancelling (restore
+     * "Cancel online until {time}" of AC-18.1 then): until then only the studio can be asked.
+     */
+    private String cancellingBy(Instant bookedAt, Instant cancelBy) {
+        // 2c: interim text.
+        if (bookedAt.isAfter(cancelBy)) {
+            return "This class starts in less than 24 hours, so this booking can’t be cancelled online. Call the studio on "
+                    + plain(studio.phone()) + " if you can’t come.";
+        }
+        return "You can cancel until " + studioTime.display(cancelBy)
+                + ". Cancelling online isn’t available yet: call the studio on " + plain(studio.phone()) + ".";
     }
 
     /** "a Teacher" or "an Admin" (the label is a fixed word chosen by the server, never user input). */

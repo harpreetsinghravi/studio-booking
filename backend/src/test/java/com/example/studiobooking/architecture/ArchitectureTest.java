@@ -82,6 +82,7 @@ class ArchitectureTest {
             .resideInAnyPackage(
                     "com.example.studiobooking.accounts..",
                     "com.example.studiobooking.auth..",
+                    "com.example.studiobooking.booking..",
                     "com.example.studiobooking.classes..",
                     "com.example.studiobooking.staff..",
                     "com.example.studiobooking.studio..",
