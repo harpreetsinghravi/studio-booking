@@ -92,20 +92,25 @@ describe('SchedulePage (SCR-01)', () => {
     expect(rows[2].querySelector('.action')).toBeNull();
     // The action is named for the class, so that links read apart from each other.
     expect(text(rows[0].querySelector('.action a'))).toBe(
-      'See class: Wheel throwing basics, Tue 15 Jan 2030, 6:30 PM EST',
+      'Book a seat: Wheel throwing basics, Tue 15 Jan 2030, 6:30 PM EST',
     );
   });
 
-  // D-1.
-  it('does not invite a booking that cannot be made yet', async () => {
+  // US-09, US-18; what doesn't work yet (cancelling online, 2c) is not offered.
+  it('invites booking, and says that cancelling is by phone for now', async () => {
     const { element } = await render({ classes: [summary({})] });
-    expect(text(element.querySelector('h1'))).toBe('Clay classes in Brooklyn. Pick a class, pay at the studio.');
+    expect(text(element.querySelector('h1'))).toBe('Clay classes in Brooklyn. Book a seat, pay at the studio.');
     expect(text(element.querySelector('.intro p'))).toBe(
-      'Small groups at the wheel, a teacher at your elbow, and a kiln we fire for you. Online booking isn’t open yet. When it opens, booking will be free, and you’ll be able to cancel online up to 24 hours before.',
+      'Small groups at the wheel, a teacher at your elbow, and a kiln we fire for you. Booking online is free, and you pay the class price at the studio. Cancelling online isn’t available yet: to cancel, call the studio.',
     );
     expect(text(element.querySelector('.small-print'))).toBe(
-      'Times are New York time. Classes are for adults, 18 and over. Questions? Call the studio on (212) 555-0147.',
+      'Times are New York time. Classes are for adults, 18 and over. Need to cancel a booking? Call the studio on (212) 555-0147.',
     );
+  });
+
+  it('offers no "Book a seat" for a full class: joining its waitlist arrives in 3a', async () => {
+    const { element } = await render({ classes: [summary({ seatsLeft: 0, availability: 'FULL' })] });
+    expect(text(element.querySelector('.action a'))).toContain('See class: ');
   });
 
   it('leads from an empty schedule to the booking rules', async () => {

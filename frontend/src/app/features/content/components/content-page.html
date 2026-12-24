@@ -2,7 +2,7 @@
   <p class="draft"><strong>This text is a draft awaiting legal review.</strong> Draft of {{ date }}.</p>
 }
 
-<h1 tabindex="-1">{{ heading() }}</h1>
+<h1 tabindex="-1" [attr.aria-label]="shownHeading() ? heading() : null">{{ shownHeading() ?? heading() }}</h1>
 <!-- What has to be known before anything else on the page is read. -->
 <ng-content select="[contentLead]" />
 

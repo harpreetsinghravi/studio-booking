@@ -38,7 +38,10 @@ describe('content pages (SCR-10)', () => {
 
   it.each(PAGES)('%s has one h1 and a section for every entry of "On this page"', async (title, component, draft) => {
     const { element } = await render(component);
-    expect([...element.querySelectorAll('h1')].map((h) => h.textContent)).toEqual([title]);
+    // OI-H7: a soft hyphen may be in the heading as shown, never in its name.
+    const headings1 = [...element.querySelectorAll('h1')];
+    expect(headings1.map((h) => h.getAttribute('aria-label') ?? h.textContent)).toEqual([title]);
+    expect(headings1.map((h) => h.textContent?.replaceAll('\u00AD', ''))).toEqual([title]);
     const links = [...element.querySelectorAll('nav[aria-label="On this page"] a')];
     // A contents list only where there is enough to find one's way in.
     const all = [...element.querySelectorAll('h2[id]')];
@@ -70,15 +73,21 @@ describe('content pages (SCR-10)', () => {
     vi.unstubAllGlobals();
   });
 
-  it.each([BookingRulesPage, TermsPage])('says first that online booking isn’t open yet %#', async (component) => {
+  it.each([BookingRulesPage, TermsPage])('says first what doesn’t work online yet %#', async (component) => {
     const { element } = await render(component);
     const text = element.textContent?.replace(/\s+/g, ' ') ?? '';
-    const notice = text.indexOf('Online booking isn’t open yet.');
+    const notice = text.indexOf('Cancelling online and the waitlist aren’t available yet.');
     expect(notice).toBeGreaterThan(-1);
-    for (const later of ['You can cancel online', 'On this page', 'Pick a class']) {
-      const at = text.indexOf(later);
-      if (at > -1) expect(notice).toBeLessThan(at);
-    }
+    expect(notice).toBeLessThan(text.indexOf('24 hours'));
+    expect(text).not.toContain('Online booking isn’t open');
+    for (const offer of ['You can cancel online', 'You can join the waitlist']) expect(text).not.toContain(offer);
+  });
+
+  it('breaks "Accessibility" with a hyphen, only in the heading as shown (OI-H7)', async () => {
+    const { element } = await render(AccessibilityPage);
+    const heading = element.querySelector('h1');
+    expect(heading?.textContent).toBe('Accessib\u00ADility statement');
+    expect(heading?.getAttribute('aria-label')).toBe('Accessibility statement');
   });
 
   it('says what a clock change does in the words of the day before the class', async () => {
@@ -135,7 +144,7 @@ describe('content pages (SCR-10)', () => {
       'changes',
       'adults',
     ]);
-    expect(element.textContent).toContain('Effective date: 23 December 2026.');
+    expect(element.textContent).toContain('Effective date: 24 December 2026.');
   });
 
   it('states the retention periods, and that nothing deletes by itself yet (AC-40.2)', async () => {
@@ -156,7 +165,7 @@ describe('content pages (SCR-10)', () => {
     const { element } = await render(TermsPage);
     const text = element.textContent?.replace(/\s+/g, ' ') ?? '';
     for (const part of [
-      'Booking online will cost nothing',
+      'Booking online costs nothing',
       'paid at the studio',
       'one seat in a class',
       'until 24 hours before the class starts',

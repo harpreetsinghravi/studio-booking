@@ -41,8 +41,8 @@
     <p class="banner">{{ reason }}</p>
   } @else if (timeLocked()) {
     <p class="banner" id="time-lock">
-      The start time and length are locked. People are booked or waiting on this class. To change the time, cancel the
-      class and create a new one.
+      The start time and length are locked. People are booked or waiting on this class, and cancelling a class isn’t
+      possible yet, so its time can’t be changed.
     </p>
   }
   @if (summaryItems().length > 0) {

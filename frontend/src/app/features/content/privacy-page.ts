@@ -16,8 +16,8 @@ export class PrivacyPage {
   protected readonly studio = inject(StudioStore);
   protected readonly telHref = telHref;
   protected readonly summary = [
-    'You can read the schedule without an account. You can create an account now; online booking isn’t open yet.',
-    'If you create an account, we keep your name, your email address and, if you give it, your phone number.',
+    'You can read the schedule without an account. You need an account to book.',
+    'If you create an account, we keep your name, your email address, your phone number if you give it, and your bookings.',
     'We don’t sell or share information about you, and we don’t track you.',
     'The only cookies are the ones the site needs to work.',
   ];

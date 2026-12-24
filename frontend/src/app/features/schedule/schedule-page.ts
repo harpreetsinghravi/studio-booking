@@ -13,6 +13,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
 import { Router, RouterLink, Scroll } from '@angular/router';
 import { filter, take } from 'rxjs';
+import { AuthStore } from '../../core/auth/auth-store';
 import { Notifier } from '../../core/notifications/notifier';
 import { StudioStore } from '../../core/studio/studio-store';
 import { EmptyState } from '../../shared/ui/empty-state/empty-state';
@@ -36,6 +37,7 @@ export const OUTDATED = 'We couldn’t check for changes, so this list may be ou
 export class SchedulePage {
   protected readonly store = inject(ScheduleStore);
   protected readonly studio = inject(StudioStore);
+  protected readonly auth = inject(AuthStore);
   readonly #announcer = inject(LiveAnnouncer);
   readonly #injector = inject(Injector);
   readonly #document = inject(DOCUMENT);

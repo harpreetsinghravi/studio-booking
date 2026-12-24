@@ -12,6 +12,7 @@ import {
 } from '@angular/core';
 import { DOCUMENT } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
+import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { Meta, Title } from '@angular/platform-browser';
 import { RouterLink } from '@angular/router';
 import { AuthStore } from '../../core/auth/auth-store';
@@ -31,15 +32,17 @@ import {
   studioParts,
 } from '../../shared/util/studio-date';
 import { telHref } from '../../shared/util/tel-href';
+import { ClassBookingStore } from './class-booking-store';
 import { ClassDetailsStore } from './class-details-store';
 
-/** SCR-02 class details, information state: no booking action until customers exist (US-10). */
+/** SCR-02 class details and booking (US-10, US-18, US-19). Joining the waitlist arrives in 3a, cancelling in 2c. */
 @Component({
   selector: 'app-class-details-page',
   imports: [
     RouterLink,
     NgTemplateOutlet,
     MatButtonModule,
+    MatProgressBarModule,
     SeatIndicator,
     StatusChip,
     SlowNotice,
@@ -48,7 +51,7 @@ import { ClassDetailsStore } from './class-details-store';
   ],
   // Only the h1 takes focus without being asked for it, so this remembers whether the person was on it.
   host: { '(focusin)': 'headingHadFocus = isHeading($event)' },
-  providers: [ClassDetailsStore],
+  providers: [ClassDetailsStore, ClassBookingStore],
   templateUrl: './class-details-page.html',
   styleUrl: './class-details-page.scss',
 })
@@ -62,9 +65,16 @@ export class ClassDetailsPage {
   readonly #meta = inject(Meta);
   readonly #document = inject(DOCUMENT);
   readonly #host = inject<ElementRef<HTMLElement>>(ElementRef);
+  readonly #injector = inject(Injector);
   protected readonly telHref = telHref;
 
   protected readonly resource = inject(ClassDetailsStore).read(this.id);
+  protected readonly booking = inject(ClassBookingStore).open(this.id, this.resource, this.auth);
+  /** Teachers and admins cannot book; a visitor is offered signing in. */
+  protected readonly viewer = computed(() => {
+    if (this.auth.isStaff()) return 'staff';
+    return this.auth.isAuthenticated() ? 'customer' : 'visitor';
+  });
   protected readonly details = computed(() => (this.resource.hasValue() ? this.resource.value() : null));
   /** AC-10.3: 404 for an unknown id; 400 for an address that cannot be an id at all (an encoded slash). */
   protected readonly notFound = computed(
@@ -97,7 +107,7 @@ export class ClassDetailsPage {
       time: keepTogether(formatTimeRange(item.startAt, item.endAt)),
       day: `, ${day.weekday} ${day.day} ${day.month}`,
       price: item.priceUsd ? formatPrice(item.priceUsd) : null,
-      cardHeading: `${item.title}${keepTogether(`, ${day.weekday} ${day.day} ${day.month}`)}`,
+      cardDay: keepTogether(`, ${day.weekday} ${day.day} ${day.month}`),
       cancelBy: keepTogether(formatStudioDate(item.cancelByIfBookedNow)),
       // "If you book now" says nothing about a class that can't be booked.
       bookable: !cancelled && !item.started && !full,
@@ -105,13 +115,39 @@ export class ClassDetailsPage {
     };
   });
 
-  /** DI-07: the handset's jump to the card says what is there, not what the (later) button says. */
+  /** A seat is there to be had by this viewer: the card then says "Book". */
+  protected readonly offered = computed(() => {
+    const view = this.view();
+    if (!view?.bookable || this.viewer() === 'staff') return false;
+    if (this.viewer() === 'visitor') return true;
+    // Not before it is known that this person hasn't booked it already.
+    return this.booking.state.hasValue() && !this.booking.booking() && this.booking.phase().kind !== 'refused';
+  });
+
+  /** DI-07: the handset's jump to the card says what is there. */
   protected readonly jumpLabel = computed(() => {
     const view = this.view();
     if (!view) return '';
     const { availability, seatsLeft } = view.item;
     const seats = availability === 'FULL' ? 'Full' : `${seatsLeft} left`;
-    return view.price ? `Seats and price: ${seats}, ${view.price}` : `Seats: ${seats}`;
+    const facts = view.price ? `${seats}, ${view.price}` : seats;
+    if (this.booking.booking()) return 'You’ve booked this class';
+    if (this.offered()) return `Book a seat: ${facts}`;
+    return view.price ? `Seats and price: ${facts}` : `Seats: ${facts}`;
+  });
+
+  /** The card's one button: what a press does now. */
+  protected readonly actionLabel = computed(() => {
+    const phase = this.booking.phase();
+    if (phase.kind === 'sending') return 'Booking…';
+    if (phase.kind === 'failed') return 'Try again';
+    return this.view()?.item.cancellableOnlineIfBookedNow ? 'Book a seat' : 'Book anyway';
+  });
+
+  /** The FR-32 question is open, also while its answer is being sent. */
+  protected readonly asking = computed(() => {
+    const phase = this.booking.phase();
+    return phase.kind === 'confirming' || (phase.kind === 'sending' && phase.confirmed);
   });
 
   constructor() {
@@ -136,7 +172,7 @@ export class ClassDetailsPage {
     });
 
     // "Class not found" replaces the loading page and its h1: focus that was on it moves to the new one.
-    const injector = inject(Injector);
+    const injector = this.#injector;
     effect(() => {
       if (!this.notFound()) return;
       afterNextRender(
@@ -159,6 +195,41 @@ export class ClassDetailsPage {
 
   protected isHeading(event: Event): boolean {
     return (event.target as HTMLElement).tagName === 'H1';
+  }
+
+  /** The booking goes on when the page is left; focus is only moved on the page itself. */
+  protected async book(): Promise<void> {
+    if (this.booking.phase().kind === 'sending') return;
+    await this.booking.book();
+    const { kind } = this.booking.phase();
+    this.#afterRender(() => {
+      // Where the person has gone elsewhere meanwhile, focus stays there.
+      const active = this.#document.activeElement;
+      const card = this.#find('#seats');
+      if (!card || (active !== this.#document.body && !card.contains(active))) return;
+      if (kind === 'confirming') this.#find('#confirm-question')?.focus();
+      // The button stays after a failure, and keeps the focus it has.
+      else if (kind === 'failed') (this.#find('.book-button') ?? card).focus();
+      else if (kind !== 'idle') card.focus();
+    });
+  }
+
+  protected goBack(): void {
+    this.booking.goBack();
+    this.#afterRender(() => this.#find('.book-button')?.focus());
+  }
+
+  protected checkBooking(): void {
+    this.booking.state.reload();
+    this.#find('#seats')?.focus();
+  }
+
+  #afterRender(run: () => void): void {
+    afterNextRender(run, { injector: this.#injector });
+  }
+
+  #find(selector: string): HTMLElement | null {
+    return this.#host.nativeElement.querySelector<HTMLElement>(selector);
   }
 
   protected retry(): void {

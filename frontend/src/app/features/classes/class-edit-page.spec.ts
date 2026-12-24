@@ -203,7 +203,9 @@ describe('ClassFormPage (SCR-12, edit)', () => {
     const { root, control, type, save, request } = await open({ ...wheel, timeLocked: true, confirmedCount: 1 });
     expect(['date', 'time', 'duration'].map((id) => control(id).disabled)).toEqual([true, true, true]);
     expect(control('title').disabled).toBe(false);
-    expect(root.querySelector('#time-lock')?.textContent).toContain('People are booked or waiting on this class.');
+    expect(root.querySelector('#time-lock')?.textContent).toContain(
+      'People are booked or waiting on this class, and cancelling a class isn’t possible yet',
+    );
     expect(control('date').getAttribute('aria-describedby')).toContain('time-lock');
     await type('title', 'Wheel throwing');
     await save();
@@ -225,7 +227,7 @@ describe('ClassFormPage (SCR-12, edit)', () => {
       }),
     );
     await settle();
-    expect(summary()[0]).toContain('Cancel it and create a new one to change the time.');
+    expect(summary()[0]).toContain('Cancelling a class isn’t possible yet.');
     expect(control('time').value).toBe('18:30');
     expect(control('time').disabled).toBe(true);
     expect(control('title').value).toBe('Wheel throwing');

@@ -90,7 +90,7 @@ export class SignUpPage {
   /** The page to come back to after signing in (`?return=`). */
   readonly return = input<string>();
   readonly #returnPath = computed(() => safeReturnUrl(this.return(), '') || undefined);
-  readonly #class = inject(ReturnClassStore).read(this.#returnPath);
+  protected readonly returnClass = inject(ReturnClassStore).read(this.#returnPath);
   protected readonly returnQuery = computed((): Record<string, string> => {
     const path = this.#returnPath();
     return path ? { return: path } : {};
@@ -269,7 +269,7 @@ export class SignUpPage {
   }
 
   #rememberClass(): void {
-    const from = this.#class();
+    const from = this.returnClass();
     if (from) this.#returnClass.remember(from);
   }
 

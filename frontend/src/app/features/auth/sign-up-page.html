@@ -27,10 +27,13 @@
     <p><button type="button" class="inline-link" (click)="correct()">Wrong address? Go back and correct it</button></p>
     <p><a class="quiet-link" routerLink="/">See the schedule</a></p>
   } @else {
-    <p class="lead">
-      Online booking isn’t open yet. Create a free account now and you’ll be ready when it opens. We’ll email you a link
-      to choose your password.
-    </p>
+    <p class="lead">You need an account to book. It’s free. We’ll email you a link to choose your password.</p>
+    @if (returnClass(); as from) {
+      <!-- The class is kept in this browser only (ReturnClass). -->
+      <p class="return-note">
+        After you sign up, we’ll take you back to {{ from.title }}, if you open our email’s link in this browser.
+      </p>
+    }
 
     @if (summaryItems().length > 0) {
       <app-error-summary [items]="summaryItems()" />

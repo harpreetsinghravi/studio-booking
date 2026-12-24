@@ -1,9 +1,12 @@
+import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Title } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
 import type { ClassDetails } from '../../api/types.gen';
 import { StudioStore } from '../../core/studio/studio-store';
+import { ClassBookingStore } from './class-booking-store';
 import { ClassDetailsPage } from './class-details-page';
 import { ClassDetailsStore } from './class-details-store';
 
@@ -41,6 +44,8 @@ async function render(value: ClassDetails | undefined, errorStatus?: number) {
   TestBed.configureTestingModule({
     providers: [
       provideRouter([]),
+      provideHttpClient(),
+      provideHttpClientTesting(),
       {
         provide: StudioStore,
         useValue: { name: signal('Fig Street Pottery'), details: signal({ phone: '(212) 555-0147' }) },
@@ -48,7 +53,7 @@ async function render(value: ClassDetails | undefined, errorStatus?: number) {
     ],
   });
   TestBed.overrideComponent(ClassDetailsPage, {
-    set: { providers: [{ provide: ClassDetailsStore, useValue: { read: () => resource } }] },
+    set: { providers: [{ provide: ClassDetailsStore, useValue: { read: () => resource } }, ClassBookingStore] },
   });
   const fixture = TestBed.createComponent(ClassDetailsPage);
   fixture.componentRef.setInput('id', 'c1');
@@ -64,29 +69,25 @@ describe('ClassDetailsPage (SCR-02)', () => {
     expect(text()).toContain('Tue 12 Jan 20276:30 PM – 8:30 PM EST');
     expect(text()).toContain('3 seats left of 8');
     expect(text()).toContain('$45, paid at the studio');
-    expect(text()).toContain('If you book now, you can cancel online until Mon 11 Jan 2027, 6:30 PM EST.');
+    expect(text()).toContain('If you book now, you can cancel until Mon 11 Jan 2027, 6:30 PM EST.');
     expect(text()).toContain('Mira Chen');
     expect(element.querySelectorAll('.paragraph')).toHaveLength(2);
-    expect(element.querySelector('.jump')?.textContent).toBe('Seats and price: 3 left, $45');
+    expect(element.querySelector('.jump')?.textContent).toBe('Book a seat: 3 left, $45');
     expect(TestBed.inject(Title).getTitle()).toBe('Wheel throwing basics, Tue 12 Jan | Fig Street Pottery');
   });
 
-  const NOT_OPEN = 'Online booking isn’t open yet.';
-
-  // D-1: said above the cancellation rule, which stays as AC-10.1 words it.
-  it.each([
-    ['a free-to-cancel card', {}, `${NOT_OPEN} The cancellation rule below applies once it opens.`],
-    [
-      'a too-late-to-cancel card',
-      { cancellableOnlineIfBookedNow: false },
-      `${NOT_OPEN} The cancellation rule below applies once it opens.`,
-    ],
-    ['a full card', { seatsLeft: 0, availability: 'FULL' as const }, NOT_OPEN],
-    ['a started class', { started: true }, NOT_OPEN],
-  ])('says online booking isn’t open yet on %s', async (_name, over, expected) => {
-    const { element } = await render(details(over));
-    const note = element.querySelector('aside .not-open');
-    expect(note?.textContent?.replace(/\s+/g, ' ').trim()).toBe(expected);
+  // US-18: a visitor is offered signing in, with the way back to this class.
+  it('offers a visitor "Sign in to book", and names the class on the card', async () => {
+    const { element, text } = await render(details());
+    const action = element.querySelector('.account-action a');
+    expect(action?.textContent?.trim()).toBe('Sign in to book');
+    expect(action?.getAttribute('href')).toBe('/sign-in?return=%2Fclasses%2Fc1');
+    expect(element.querySelector('aside h2')?.textContent?.replace(/\s+/g, ' ').trim()).toBe(
+      'Book Wheel throwing basics, Tue 12 Jan',
+    );
+    // Cancelling online arrives in 2c: nothing says it can be done now.
+    expect(text()).toContain('Cancelling online isn’t available yet, so to cancel, call the studio on (212) 555-0147.');
+    expect(text()).not.toContain('you can cancel online');
   });
 
   it('promises only what holds for every class (D1a-2)', async () => {
@@ -118,7 +119,7 @@ describe('ClassDetailsPage (SCR-02)', () => {
   it('gives the note’s heading and text to a screen reader as two paragraphs (SR-01)', async () => {
     const { element } = await render(details({ priceUsd: null }));
     const parts = [...element.querySelectorAll('.note > p')].map((p) => p.textContent?.trim());
-    expect(parts).toHaveLength(2);
+    expect(parts).toHaveLength(3);
     expect(parts[0]).toBe('Free to cancel');
   });
 
