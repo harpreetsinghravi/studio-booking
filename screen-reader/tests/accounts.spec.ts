@@ -18,7 +18,7 @@ const createAccount = (page: Page) => page.getByRole('button', { name: 'Create a
 test('sign-up: the form, with the terms and the privacy notice before the button', async ({ listening }) => {
   await listening.open('/sign-up', 'Create an account');
   const said = await listening.readTo(/Already have an account/);
-  expect(said).toMatch(/Online booking isn.t open yet/);
+  expect(said).toMatch(/You need an account to book/);
   expect(said).toMatch(/18 or older/);
   expect(said).toMatch(/Terms of booking/);
   expect(said).toMatch(/Privacy notice/);
