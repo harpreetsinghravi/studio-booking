@@ -2070,3 +2070,197 @@ slices:
       - gates
       - design
       - a11y
+  - slice: 2b
+    author: "a794971fc1a26e455,a74b33be3977c56d1"
+    round: 1
+    started: "2026-12-24T21:24:37Z"
+    closed: null
+    skipped_kinds: []
+    findings:
+      - id: F-1
+        round: 1
+        reviewer: design
+        severity: major
+        summary: D1 Two pictures show a state in between
+        where: class-details-page
+        status: fixed
+        fixer: a470064b6cf72efbf
+        verified_by: null
+        at: "2026-12-24T21:26:06Z"
+        fixed_at: "2026-12-24T21:35:51Z"
+      - id: F-2
+        round: 1
+        reviewer: design
+        severity: major
+        summary: "D2 Confirmed seat is not unmistakable; cancel deadline gone"
+        where: class-details-page
+        status: fixed
+        fixer: a470064b6cf72efbf
+        verified_by: null
+        at: "2026-12-24T21:26:07Z"
+        fixed_at: "2026-12-24T21:35:51Z"
+      - id: F-3
+        round: 1
+        reviewer: design
+        severity: minor
+        summary: "D3 Filled up, busy and unknown look the same"
+        where: class-details-page
+        status: fixed
+        fixer: a470064b6cf72efbf
+        verified_by: null
+        at: "2026-12-24T21:26:07Z"
+        fixed_at: "2026-12-24T21:35:51Z"
+      - id: F-4
+        round: 1
+        reviewer: design
+        severity: minor
+        summary: D4 Green cancel box between problem and Try again
+        where: class-details-page
+        status: fixed
+        fixer: a470064b6cf72efbf
+        verified_by: null
+        at: "2026-12-24T21:26:07Z"
+        fixed_at: "2026-12-24T21:35:51Z"
+      - id: F-5
+        round: 1
+        reviewer: design
+        severity: minor
+        summary: D5 Question does not say what is booked
+        where: class-details-page
+        status: fixed
+        fixer: a470064b6cf72efbf
+        verified_by: null
+        at: "2026-12-24T21:26:07Z"
+        fixed_at: "2026-12-24T21:35:51Z"
+      - id: F-6
+        round: 1
+        reviewer: design
+        severity: minor
+        summary: D6 Cancel-until text contradicts itself
+        where: class-details-page
+        status: fixed
+        fixer: a470064b6cf72efbf
+        verified_by: null
+        at: "2026-12-24T21:26:07Z"
+        fixed_at: "2026-12-24T21:35:51Z"
+      - id: F-7
+        round: 1
+        reviewer: design
+        severity: minor
+        summary: "D7 Account changed: unclear text"
+        where: class-details-page
+        status: fixed
+        fixer: a470064b6cf72efbf
+        verified_by: null
+        at: "2026-12-24T21:26:07Z"
+        fixed_at: "2026-12-24T21:35:51Z"
+      - id: F-8
+        round: 1
+        reviewer: design
+        severity: minor
+        summary: "D8 Cancelled chip without icon; none on desktop"
+        where: class-details-page
+        status: fixed
+        fixer: a470064b6cf72efbf
+        verified_by: null
+        at: "2026-12-24T21:26:07Z"
+        fixed_at: "2026-12-24T21:35:51Z"
+      - id: F-9
+        round: 1
+        reviewer: design
+        severity: minor
+        summary: D9 Cancelling limit twice on the schedule
+        where: class-details-page
+        status: fixed
+        fixer: a470064b6cf72efbf
+        verified_by: null
+        at: "2026-12-24T21:26:07Z"
+        fixed_at: "2026-12-24T21:35:52Z"
+      - id: F-10
+        round: 1
+        reviewer: design
+        severity: minor
+        summary: "D10 Lone full stop; email breaks badly at 320"
+        where: class-details-page
+        status: fixed
+        fixer: a470064b6cf72efbf
+        verified_by: null
+        at: "2026-12-24T21:26:07Z"
+        fixed_at: "2026-12-24T21:35:52Z"
+      - id: F-11
+        round: 1
+        reviewer: design
+        severity: minor
+        summary: D11 Uneven spacing in the card
+        where: class-details-page
+        status: fixed
+        fixer: a470064b6cf72efbf
+        verified_by: null
+        at: "2026-12-24T21:26:07Z"
+        fixed_at: "2026-12-24T21:35:52Z"
+      - id: F-12
+        round: 1
+        reviewer: security
+        severity: major
+        summary: "R1 A late booking answer is shown to, or made for, the next person signed in"
+        where: "class-booking-store.ts:113"
+        status: fixed
+        fixer: a470064b6cf72efbf
+        verified_by: null
+        at: "2026-12-24T21:34:31Z"
+        fixed_at: "2026-12-24T21:35:52Z"
+      - id: F-13
+        round: 1
+        reviewer: code
+        severity: minor
+        summary: R2 Go back while sending does not stop the booking
+        where: "class-booking-store.ts:200"
+        status: fixed
+        fixer: a470064b6cf72efbf
+        verified_by: null
+        at: "2026-12-24T21:34:31Z"
+        fixed_at: "2026-12-24T21:35:52Z"
+      - id: F-14
+        round: 1
+        reviewer: code
+        severity: minor
+        summary: R3 LastSeatConcurrencyIT would pass without the lock
+        where: "LastSeatConcurrencyIT.java:63"
+        status: fixed
+        fixer: orchestrator
+        verified_by: null
+        at: "2026-12-24T21:34:31Z"
+        fixed_at: "2026-12-24T21:35:51Z"
+      - id: F-15
+        round: 1
+        reviewer: code
+        severity: minor
+        summary: "R4 Already booked, state read failed: still offers Book a seat"
+        where: "class-booking-store.ts:168"
+        status: fixed
+        fixer: a470064b6cf72efbf
+        verified_by: null
+        at: "2026-12-24T21:34:31Z"
+        fixed_at: "2026-12-24T21:35:52Z"
+      - id: F-16
+        round: 1
+        reviewer: code
+        severity: minor
+        summary: R5 Counter trigger ignores DELETE
+        where: "R__booking_invariants.sql:50"
+        status: fixed
+        fixer: orchestrator
+        verified_by: null
+        at: "2026-12-24T21:34:31Z"
+        fixed_at: "2026-12-24T21:35:51Z"
+      - id: F-17
+        round: 1
+        reviewer: code
+        severity: minor
+        summary: R6 Backstop 409s omit existingId and waitlistOpen
+        where: "ApiExceptionHandler.java:132"
+        status: fixed
+        fixer: orchestrator
+        verified_by: null
+        at: "2026-12-24T21:34:31Z"
+        fixed_at: "2026-12-24T21:35:51Z"

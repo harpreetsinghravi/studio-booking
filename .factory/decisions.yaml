@@ -277,3 +277,15 @@ decisions:
     answer: null
     agree: null
     resolved_at: null
+  - id: INT-2b
+    category: ui-copy
+    question: "Ship 2b with interim wording while cancelling online doesn't exist?"
+    agent: product-owner
+    prediction: "yes, true texts until 2c, recorded as OI-I1"
+    confidence: 0.9
+    reversibility: easy
+    impact: low
+    predicted_at: "2026-12-24T21:24:37Z"
+    answer: null
+    agree: null
+    resolved_at: null
