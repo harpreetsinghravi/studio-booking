@@ -42,9 +42,9 @@ test('booking a seat: what it costs to cancel, the button, and that it is confir
   );
   await listening.open('/classes/c1', 'Wheel throwing basics');
   const before = await listening.readTo(/Book a seat, button|button, Book a seat/);
-  expect(before).toMatch(/Cancelling online isn.t available yet/);
+  expect(before).toMatch(/For now, call the studio/);
   const said = await listening.heard(() => book(page).click());
-  expect(said).toMatch(/Seat confirmed/i);
+  expect(said).toMatch(/Your seat is confirmed/i);
   expect(said).toMatch(/ana at example/i);
 });
 
@@ -59,5 +59,6 @@ test('a refused booking says why', async ({ page, listening }) => {
   );
   await listening.open('/classes/c1', 'Wheel throwing basics');
   const said = await listening.heard(() => book(page).click());
+  expect(said).toMatch(/Class full/);
   expect(said).toMatch(/This class has just filled up/);
 });

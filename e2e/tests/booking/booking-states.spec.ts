@@ -1,13 +1,5 @@
 import type { Page } from '@playwright/test';
-import {
-  BEN,
-  CLASS_PATH,
-  NOW,
-  classDetails,
-  myBooking,
-  problem,
-  stubClassPage,
-} from '../../support/booking-stubs';
+import { BEN, CLASS_PATH, NOW, classDetails, myBooking, problem, stubClassPage } from '../../support/booking-stubs';
 import { expectNoSidewaysScroll } from '../../support/layout';
 import { expect, test } from '../../fixtures';
 
@@ -36,7 +28,7 @@ test.describe('US-18 booking states', () => {
       await expectAccessible();
 
       await card(page).getByRole('button', { name: 'Book anyway' }).press('Enter');
-      await expect(page.getByText('Book this seat? It can’t be cancelled online.')).toBeFocused();
+      await expect(page.getByText('Book Pinch pots on Sat 16 Jan, 10:00 AM EST?')).toBeFocused();
       await expectAccessible();
       await expectNoSidewaysScroll(page, 'the question before booking');
       await card(page).getByRole('button', { name: 'Go back' }).press('Enter');
@@ -45,7 +37,7 @@ test.describe('US-18 booking states', () => {
 
       await card(page).getByRole('button', { name: 'Book anyway' }).press('Enter');
       await card(page).getByRole('button', { name: 'Yes, book this seat' }).press('Enter');
-      await expect(card(page).getByRole('status')).toContainText('Seat confirmed');
+      await expect(card(page).getByRole('status')).toContainText('Your seat is confirmed');
       await expect(card(page)).toBeFocused();
       expect(stubs.sent).toEqual([{ classId: 'c1' }]);
     },
@@ -73,7 +65,10 @@ test.describe('US-18 booking states', () => {
         };
         await page.goto(CLASS_PATH);
         await book(page).click();
-        await expect(card(page).getByRole('alert')).toHaveText(message);
+        await expect(card(page).getByRole('alert')).toContainText(`${message} You haven’t been booked.`);
+        await expect(card(page).getByRole('heading', { level: 3 })).toHaveText(
+          slug === 'class-full' ? 'Class full' : 'Not booked',
+        );
         await expect(card(page)).toBeFocused();
         // The class is read again, so its seats or its state follow what the refusal said.
         if (slug === 'class-full') await expect(card(page)).toContainText('Full');
@@ -84,6 +79,20 @@ test.describe('US-18 booking states', () => {
         await expectNoSidewaysScroll(page, slug);
       },
     );
+
+  test(
+    'after booking on a small screen with large text, the confirmation is on screen from its heading',
+    { tag: ['@US-18', '@a11y'] },
+    async ({ page }) => {
+      await page.setViewportSize({ width: 320, height: 640 });
+      await stubClassPage(page);
+      await page.goto(CLASS_PATH);
+      await page.evaluate(() => (document.documentElement.style.fontSize = '200%'));
+      await book(page).press('Enter');
+      await expect(card(page).getByRole('heading', { name: 'Your seat is confirmed' })).toBeInViewport({ ratio: 1 });
+      await expect(card(page)).toBeFocused();
+    },
+  );
 
   test(
     'a busy server books nothing; the button keeps focus and one press sends once',
@@ -101,7 +110,7 @@ test.describe('US-18 booking states', () => {
       await expectNoSidewaysScroll(page, 'busy');
       stubs.book = answerDefault;
       await again.press('Enter');
-      await expect(card(page).getByRole('status')).toContainText('Seat confirmed');
+      await expect(card(page).getByRole('status')).toContainText('Your seat is confirmed');
       expect(stubs.sent).toHaveLength(2);
     },
   );
@@ -120,7 +129,8 @@ test.describe('US-18 booking states', () => {
       page.removeAllListeners('console');
       await book(page).click();
       await expect(card(page).getByRole('status')).toContainText('Your seat is booked');
-      await expect(card(page)).toContainText('Booked');
+      await expect(card(page).getByRole('status')).toContainText('You can cancel until');
+      await expect(card(page).getByRole('button')).toHaveCount(0);
       expect(stubs.sent).toHaveLength(1);
     },
   );
@@ -133,7 +143,7 @@ test.describe('US-18 booking states', () => {
       stubs.book = (route) => problem(route, 500, 'internal-error');
       await page.goto(CLASS_PATH);
       await book(page).click();
-      await expect(card(page).getByRole('alert')).toContainText('We found no booking yet.');
+      await expect(card(page).getByRole('alert')).toContainText('We can’t see a booking for you yet.');
       await expectAccessible();
       await expectNoSidewaysScroll(page, 'lost answer');
       stubs.booking = myBooking; // it arrived late
@@ -152,9 +162,37 @@ test.describe('US-18 booking states', () => {
       await expect(book(page)).toBeVisible();
       stubs.user = BEN;
       await book(page).click();
-      await expect(card(page).getByRole('alert')).toContainText('This browser is now signed in as Ben Cole.');
+      await expect(card(page).getByRole('alert')).toContainText('You’re now signed in as Ben Cole.');
       await expectAccessible();
       expect(stubs.sent).toHaveLength(0);
+    },
+  );
+
+  test(
+    'another account signs in while the booking is on its way: nothing of the first person is shown',
+    { tag: ['@US-18', '@a11y'] },
+    async ({ page, expectAccessible }) => {
+      const stubs = await stubClassPage(page);
+      let release = () => {};
+      const held = new Promise<void>((resolve) => (release = resolve));
+      stubs.book = async (route) => {
+        await held;
+        return route.fulfill({ status: 201, json: myBooking });
+      };
+      await page.goto(CLASS_PATH);
+      await book(page).click();
+      await expect.poll(() => stubs.sent.length).toBe(1);
+      stubs.user = BEN;
+      // What a browser fires when a tab comes back: the session is read again.
+      await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+      await expect(card(page).getByRole('alert')).toContainText('You’re now signed in as Ben Cole.');
+      const answered = page.waitForEvent('requestfinished', (request) => request.method() === 'POST');
+      release();
+      await answered;
+      await expect(card(page).getByRole('button', { name: 'Book a seat' })).toBeVisible();
+      await expect(card(page)).not.toContainText('ana@example.com');
+      await expect(card(page)).not.toContainText('Your seat is confirmed');
+      await expectAccessible();
     },
   );
 

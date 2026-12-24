@@ -14,7 +14,8 @@ import { isBusy, isOutcomeUnknown } from '../../core/http/outcome';
 export type BookingPhase =
   | { readonly kind: 'idle' }
   | { readonly kind: 'confirming' }
-  | { readonly kind: 'sending'; readonly confirmed: boolean }
+  /** `unsettled`: the booking has been sent, now or by an earlier press, and whether it booked isn't known yet. */
+  | { readonly kind: 'sending'; readonly confirmed: boolean; readonly unsettled: boolean }
   /** `email` is where the confirmation goes. */
   | { readonly kind: 'booked'; readonly email: string }
   /** The answer was lost, and reading back found the booking. */
@@ -29,15 +30,21 @@ export type BookingPhase =
       readonly kind: 'failed';
       readonly problem: 'failed' | 'busy' | 'unknown' | 'unread';
       readonly confirmed: boolean;
+      /** `unknown` and `unread`: no answer at all, as against a server error. */
+      readonly noAnswer: boolean;
     }
-  /** Another account is signed in in this browser than the one the page was showing. */
-  | { readonly kind: 'switched' };
+  /**
+   * Another account is signed in in this browser than the one the page was showing. `unsure`: whether an earlier press
+   * booked a seat for that other account is unknown.
+   */
+  | { readonly kind: 'switched'; readonly unsure: boolean };
 
 const IDLE: BookingPhase = { kind: 'idle' };
 
 /** The part of the page's class resource that booking brings up to date. */
 export interface ClassOnPage {
   set(value: ClassDetails): void;
+  update(change: (value: ClassDetails | undefined) => ClassDetails | undefined): void;
   reload(): boolean;
 }
 
@@ -67,8 +74,8 @@ export class ClassBookingStore {
       source: () => ({ id: classId(), user: userId() }),
       computation: (now, previous) => {
         const before = previous?.source;
-        return before?.id === now.id && before.user && now.user && before.user !== now.user
-          ? { kind: 'switched' }
+        return previous && before?.id === now.id && before.user && now.user && before.user !== now.user
+          ? { kind: 'switched', unsure: isUnsure(previous.value) }
           : IDLE;
       },
     });
@@ -87,11 +94,14 @@ export class ClassBookingStore {
       }
     };
 
-    /** The booking as the server has it now; `undefined` when it can't be read. */
-    const readBooking = async (id: string): Promise<MyBooking | null | undefined> => {
+    /**
+     * The booking as the server has it now; `undefined` when it can't be read. Kept only while `userId`, who asked for
+     * it, is still the person signed in.
+     */
+    const readBooking = async (id: string, userId: string): Promise<MyBooking | null | undefined> => {
       try {
         const { data } = await unwrap(getMyClassState({ path: { classId: id } }));
-        if (classId() === id) state.set(data);
+        if (classId() === id && session.user()?.id === userId) state.set(data);
         return data.booking;
       } catch {
         return undefined;
@@ -109,31 +119,37 @@ export class ClassBookingStore {
       if (last.kind === 'sending' || !user) return;
       const id = classId();
       const confirmed = last.kind === 'confirming' || (last.kind === 'failed' && last.confirmed);
-      const lost = last.kind === 'failed' && (last.problem === 'unknown' || last.problem === 'unread');
-      const gone = () => this.#destroyRef.destroyed || classId() !== id;
+      const lost = isUnsure(last);
+      let noAnswer = last.kind === 'failed' && last.noAnswer;
+      const left = () => this.#destroyRef.destroyed || classId() !== id;
+      // Asked after every wait: nothing of one person is sent, kept or shown once another is signed in. The phase is
+      // then already `switched` (or idle after a sign-out), by the linkedSignal above.
+      const gone = () => left() || session.user()?.id !== user.id;
       const failed = (problem: 'failed' | 'busy' | 'unknown' | 'unread') =>
-        phase.set({ kind: 'failed', problem, confirmed });
+        phase.set({ kind: 'failed', problem, confirmed, noAnswer });
+      const switched = () => phase.set({ kind: 'switched', unsure: lost });
 
-      phase.set({ kind: 'sending', confirmed });
+      phase.set({ kind: 'sending', confirmed, unsettled: lost });
       void this.#announcer.announce('Booking your seat…', 'polite');
 
       const answered = await session.refresh();
-      if (gone()) return;
+      if (left()) return;
       const now = session.user();
       if (answered && !now) {
         await this.#router.navigate(['/signed-out'], { queryParams: { return: this.#router.url } });
         return;
       }
-      if (now?.id !== user.id) return phase.set({ kind: 'switched' });
+      if (now?.id !== user.id) return switched();
       if (!answered) return failed(lost ? 'unread' : 'failed');
 
       if (lost) {
-        const found = await readBooking(id);
+        const found = await readBooking(id, user.id);
         if (gone()) return;
         if (found === undefined) return failed('unread');
         if (found) {
           await refreshClass(id);
-          return phase.set({ kind: 'found' });
+          if (!gone()) phase.set({ kind: 'found' });
+          return;
         }
       }
 
@@ -143,6 +159,8 @@ export class ClassBookingStore {
       const open = current.status === 'SCHEDULED' && !current.started && current.availability === 'AVAILABLE';
       if (open && !current.cancellableOnlineIfBookedNow && !confirmed) return phase.set({ kind: 'confirming' });
 
+      // From here on a switch of account leaves it open whether this person got the seat.
+      phase.set({ kind: 'sending', confirmed, unsettled: true });
       try {
         const { data } = await unwrap(createMyBooking({ body: { classId: id } }));
         if (gone()) return;
@@ -154,7 +172,8 @@ export class ClassBookingStore {
         if (!(error instanceof ApiError)) throw error;
         if (isBusy(error)) return failed('busy');
         if (isOutcomeUnknown(error)) {
-          const found = await readBooking(id);
+          noAnswer = error.status === 0;
+          const found = await readBooking(id, user.id);
           if (gone()) return;
           if (found === undefined) return failed('unread');
           if (!found) return failed('unknown');
@@ -166,13 +185,15 @@ export class ClassBookingStore {
         if (error.status === 401) return phase.set(IDLE);
         const slug = error.problem?.type.split('/').pop();
         if (slug === 'already-booked') {
-          await readBooking(id);
+          await readBooking(id, user.id);
           if (!gone()) phase.set({ kind: 'already' });
           return;
         }
         const reason = slug ? REFUSALS[slug] : undefined;
         if (reason) {
           phase.set({ kind: 'refused', reason });
+          // The refusal is the newest word on the class: nothing on the page contradicts it, also if the read fails.
+          page.update((shown) => shown && { ...shown, ...REFUSED_FACTS[reason] });
           await refreshClass(id);
           return;
         }
@@ -183,11 +204,12 @@ export class ClassBookingStore {
         if (error.status === 403 && !error.isCsrfRefusal) {
           // Not a customer any more: someone else has signed in between the check above and this request.
           await session.refresh();
-          if (!gone()) phase.set({ kind: 'switched' });
+          // Refused, so nothing is unsettled for the person who pressed.
+          if (!left() && session.user()) switched();
           return;
         }
         if (error.isCsrfRefusal) await session.refreshCsrfToken();
-        failed('failed');
+        if (!gone()) failed('failed');
       }
     };
 
@@ -197,7 +219,10 @@ export class ClassBookingStore {
       booking,
       book,
       /** "Go back" from the FR-32 question: nothing has been sent. */
-      goBack: (): void => phase.set(IDLE),
+      goBack: (): void => {
+        // Material leaves a `disabledInteractive` native button clickable: once the answer is being sent it is too late.
+        if (phase().kind === 'confirming') phase.set(IDLE);
+      },
     };
   }
 }
@@ -207,3 +232,15 @@ const REFUSALS: Partial<Record<string, 'full' | 'started' | 'cancelled'>> = {
   'class-started': 'started',
   'class-cancelled': 'cancelled',
 };
+
+const REFUSED_FACTS: Record<'full' | 'started' | 'cancelled', Partial<ClassDetails>> = {
+  full: { seatsLeft: 0, availability: 'FULL' },
+  started: { started: true },
+  cancelled: { status: 'CANCELLED', availability: 'CANCELLED' },
+};
+
+/** Whether this phase leaves it unknown that a seat was booked. */
+function isUnsure(phase: BookingPhase): boolean {
+  if (phase.kind === 'sending') return phase.unsettled;
+  return phase.kind === 'failed' && (phase.problem === 'unknown' || phase.problem === 'unread');
+}

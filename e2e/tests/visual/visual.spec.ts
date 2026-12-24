@@ -119,7 +119,7 @@ test.describe('visual', { tag: ['@visual'] }, () => {
       await stubClassPage(page);
       await page.goto(CLASS_PATH);
       await card(page).getByRole('button', { name: 'Book a seat' }).click();
-      await expect(card(page)).toContainText('Full');
+      await expect(card(page)).toContainText('Your seat is confirmed');
       await picture(page, 'class-seat-confirmed');
     });
 
@@ -127,7 +127,7 @@ test.describe('visual', { tag: ['@visual'] }, () => {
       await stubClassPage(page, { details: classDetails({ cancellableOnlineIfBookedNow: false }) });
       await page.goto(CLASS_PATH);
       await card(page).getByRole('button', { name: 'Book anyway' }).click();
-      await expect(page.getByText('Book this seat?')).toBeFocused();
+      await expect(page.getByText('Book Pinch pots on')).toBeFocused();
       await picture(page, 'class-booking-question');
     });
 

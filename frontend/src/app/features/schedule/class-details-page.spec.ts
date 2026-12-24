@@ -86,7 +86,7 @@ describe('ClassDetailsPage (SCR-02)', () => {
       'Book Wheel throwing basics, Tue 12 Jan',
     );
     // Cancelling online arrives in 2c: nothing says it can be done now.
-    expect(text()).toContain('Cancelling online isn’t available yet, so to cancel, call the studio on (212) 555-0147.');
+    expect(text()).toContain('For now, call the studio on (212) 555-0147 to cancel.');
     expect(text()).not.toContain('you can cancel online');
   });
 

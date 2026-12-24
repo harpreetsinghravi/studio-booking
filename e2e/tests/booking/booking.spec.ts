@@ -1,13 +1,5 @@
 import { request as playwrightRequest, type Browser, type Page } from '@playwright/test';
-import {
-  TEST_PASSWORD,
-  createClass,
-  farDate,
-  post,
-  signedInApi,
-  studioDateIn,
-  uniqueTitle,
-} from '../../support/api';
+import { TEST_PASSWORD, createClass, farDate, post, signedInApi, studioDateIn, uniqueTitle } from '../../support/api';
 import { activeCustomer, signedUpCustomer, type Customer } from '../../support/customers';
 import { expectNoSidewaysScroll } from '../../support/layout';
 import { mailCountTo, newestMailTo } from '../../support/mailpit';
@@ -79,7 +71,7 @@ test.describe('US-18 book a seat', () => {
       await book(page).click();
       await expect(card(page).getByRole('status')).toContainText(`We’ve emailed the details to ${ana.email}.`);
       await expect(card(page)).toContainText('5 seats left of 6');
-      await expect(card(page)).toContainText('Booked');
+      await expect(card(page).getByRole('status')).toContainText('You can cancel until');
       await expect(card(page)).toBeFocused();
       await expect(card(page).getByRole('button')).toHaveCount(0);
       await expectAccessible();
@@ -109,7 +101,7 @@ test.describe('US-18 book a seat', () => {
         const second = await context.newPage();
         await second.goto(`/classes/${item.id}`);
         await book(second).click();
-        await expect(second.getByRole('status').filter({ hasText: 'Seat confirmed' })).toBeVisible();
+        await expect(second.getByRole('status').filter({ hasText: 'Your seat is confirmed' })).toBeVisible();
 
         await book(page).click();
         await expect(card(page).getByRole('status')).toContainText('You’re already booked for this class.');
@@ -154,7 +146,7 @@ test.describe('US-18 book a seat', () => {
         if (request.method() === 'POST' && request.url().endsWith('/me/bookings')) sent.push(request.url());
       });
       await book(page).dblclick();
-      await expect(card(page).getByRole('status')).toContainText('Seat confirmed');
+      await expect(card(page).getByRole('status')).toContainText('Your seat is confirmed');
       expect(sent).toHaveLength(1);
       expect(await seatsLeft(baseURL!, item.id)).toBe(5);
     },
@@ -168,11 +160,11 @@ test.describe('US-18 book a seat', () => {
       const ana = await activeCustomer(baseURL!);
       await signInFromClass(page, item.id, ana.email);
       await card(page).getByRole('button', { name: 'Book anyway' }).click();
-      await expect(page.getByText('Book this seat? It can’t be cancelled online.')).toBeFocused();
+      await expect(page.getByText(new RegExp(`^Book ${item.title} on .+\\?$`))).toBeFocused();
       await expectAccessible();
       expect(await seatsLeft(baseURL!, item.id)).toBe(6);
       await card(page).getByRole('button', { name: 'Yes, book this seat' }).click();
-      await expect(card(page).getByRole('status')).toContainText('Seat confirmed');
+      await expect(card(page).getByRole('status')).toContainText('Your seat is confirmed');
       expect(await seatsLeft(baseURL!, item.id)).toBe(5);
     },
   );
@@ -219,9 +211,10 @@ test.describe('US-19 the last seat', () => {
       try {
         for (const each of pages) await expect(card(each)).toContainText('1 seat left of 1');
         await Promise.all(pages.map((each) => book(each).click()));
-        const said = () =>
-          Promise.all(pages.map(async (each) => (await card(each).innerText()).replace(/\s+/g, ' ')));
-        await expect.poll(async () => (await said()).filter((text) => /seat confirmed/i.test(text)).length).toBe(1);
+        const said = () => Promise.all(pages.map(async (each) => (await card(each).innerText()).replace(/\s+/g, ' ')));
+        await expect
+          .poll(async () => (await said()).filter((text) => /your seat is confirmed/i.test(text)).length)
+          .toBe(1);
         await expect
           .poll(async () => (await said()).filter((text) => text.includes('This class has just filled up.')).length)
           .toBe(1);

@@ -67,6 +67,7 @@ export class ClassDetailsPage {
   readonly #host = inject<ElementRef<HTMLElement>>(ElementRef);
   readonly #injector = inject(Injector);
   protected readonly telHref = telHref;
+  protected readonly formatDate = (value: string) => keepTogether(formatStudioDate(value));
 
   protected readonly resource = inject(ClassDetailsStore).read(this.id);
   protected readonly booking = inject(ClassBookingStore).open(this.id, this.resource, this.auth);
@@ -108,6 +109,8 @@ export class ClassDetailsPage {
       day: `, ${day.weekday} ${day.day} ${day.month}`,
       price: item.priceUsd ? formatPrice(item.priceUsd) : null,
       cardDay: keepTogether(`, ${day.weekday} ${day.day} ${day.month}`),
+      shortDay: keepTogether(`${day.weekday} ${day.day} ${day.month}`),
+      startClock: keepTogether(`${day.clock} ${day.zone}`),
       cancelBy: keepTogether(formatStudioDate(item.cancelByIfBookedNow)),
       // "If you book now" says nothing about a class that can't be booked.
       bookable: !cancelled && !item.started && !full,
@@ -121,7 +124,8 @@ export class ClassDetailsPage {
     if (!view?.bookable || this.viewer() === 'staff') return false;
     if (this.viewer() === 'visitor') return true;
     // Not before it is known that this person hasn't booked it already.
-    return this.booking.state.hasValue() && !this.booking.booking() && this.booking.phase().kind !== 'refused';
+    const { kind } = this.booking.phase();
+    return this.booking.state.hasValue() && !this.booking.booking() && kind !== 'refused' && kind !== 'already';
   });
 
   /** DI-07: the handset's jump to the card says what is there. */
@@ -131,7 +135,7 @@ export class ClassDetailsPage {
     const { availability, seatsLeft } = view.item;
     const seats = availability === 'FULL' ? 'Full' : `${seatsLeft} left`;
     const facts = view.price ? `${seats}, ${view.price}` : seats;
-    if (this.booking.booking()) return 'You’ve booked this class';
+    if (this.booking.booking() || this.booking.phase().kind === 'already') return 'You’ve booked this class';
     if (this.offered()) return `Book a seat: ${facts}`;
     return view.price ? `Seats and price: ${facts}` : `Seats: ${facts}`;
   });
@@ -214,11 +218,15 @@ export class ClassDetailsPage {
       if (kind === 'confirming') this.#find('#confirm-question')?.focus();
       // The button stays after a failure, and keeps the focus it has.
       else if (kind === 'failed') (this.#find('.book-button') ?? card).focus();
-      else if (kind !== 'idle') card.focus();
+      else if (kind !== 'idle') {
+        card.focus();
+        this.#showOutcome();
+      }
     });
   }
 
   protected goBack(): void {
+    if (this.booking.phase().kind !== 'confirming') return;
     this.booking.goBack();
     this.#afterRender(() => this.#find('.book-button')?.focus());
   }
@@ -226,6 +234,17 @@ export class ClassDetailsPage {
   protected checkBooking(): void {
     this.booking.state.reload();
     this.#find('#seats')?.focus();
+  }
+
+  /** What was said may be above the window: the button that was pressed is at the card's end, the answer at its top. */
+  #showOutcome(): void {
+    const said = this.#find('.outcome > *') ?? this.#find('.problem > *');
+    if (!said) return;
+    const { top, bottom } = said.getBoundingClientRect();
+    const height = this.#document.documentElement.clientHeight;
+    if (top >= 0 && bottom <= height) return;
+    // Its heading first: of something above the window, or taller than it, the top is what must be seen.
+    said.scrollIntoView?.({ block: top < 0 || bottom - top > height ? 'start' : 'nearest' });
   }
 
   #afterRender(run: () => void): void {

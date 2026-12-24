@@ -80,6 +80,10 @@
     display: grid;
     gap: var(--space-3);
     margin: 0 0 var(--space-4);
+    // Nothing below the facts (the alert region after them is empty): the card's padding is enough.
+    &:has(+ .problem:empty:last-child) {
+      margin-bottom: 0;
+    }
   }
   dt {
     color: var(--c-ink-muted);
@@ -112,6 +116,11 @@
   p {
     margin: 0;
   }
+  // The heading of an outcome: what happened, before the details.
+  h3 {
+    margin: 0 0 var(--space-2);
+    font: 600 1.25rem/1.2 var(--font-display);
+  }
   strong {
     display: block;
     font-size: 0.8125rem;
@@ -121,8 +130,12 @@
   &.ok {
     border-color: var(--c-ok);
     background: var(--c-ok-bg);
+    h3,
     strong {
       color: var(--c-ok);
+    }
+    a {
+      color: var(--c-ink);
     }
   }
   &.error {
@@ -131,6 +144,7 @@
   &.warn {
     border-color: var(--c-warn);
     background: var(--c-warn-bg);
+    h3,
     strong {
       color: var(--c-warn);
     }
@@ -142,6 +156,15 @@
 
 .more {
   margin: var(--space-3) 0 0;
+}
+
+// Nothing follows these in the card: no space of their own under them.
+.terms p {
+  margin: 0;
+}
+
+.account-action {
+  margin: 0;
 }
 
 // The card's heading names the class where the card stands alone (handset); beside the h1 it is for screen readers.
@@ -245,7 +268,7 @@ app-slow-notice {
 
 .account-action a,
 .action-button {
-  margin-top: var(--space-3);
+  margin-top: var(--space-4);
   // 200% text on 320px: the label wraps inside the button.
   height: auto;
   min-height: var(--hit);
