@@ -1,7 +1,9 @@
 package com.example.studiobooking.classes;
 
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.UUID;
+import org.jspecify.annotations.Nullable;
 
 /** The columns one back-office row needs: the description stays in the database. */
 record StaffClassRow(
@@ -13,4 +15,5 @@ record StaffClassRow(
         int capacity,
         int confirmedCount,
         int waitingCount,
+        @Nullable BigDecimal priceUsd,
         ClassStatus status) {}

@@ -164,6 +164,7 @@ class ClassEditIT {
                         "capacity",
                         "confirmedCount",
                         "waitingCount",
+                        "priceUsd",
                         "status",
                         "started");
         assertThat(row.get("confirmedCount").asInt()).isEqualTo(8);
@@ -175,6 +176,37 @@ class ClassEditIT {
         var second = teacher.get(LIST + "?period=UPCOMING&page=1&size=2").json();
         assertThat(second.get("content").size()).isEqualTo(1);
         assertThat(second.get("page").get("totalElements").asInt()).isEqualTo(3);
+    }
+
+    @Test
+    @DisplayName(
+            "CR-2 D2 one teacher's classes only, in both periods and in the totals; an id without classes gives none")
+    void should_filterByTeacher() {
+        var jo = accounts.active("jo@example.com", "Jo Park", Role.TEACHER);
+        scheduled("Mira soon", "2027-01-09T10:00");
+        scheduled("Mira past", "2027-01-05T18:30");
+        classes.scheduled(jo, "Jo soon", "2027-01-10T10:00", 8);
+        classes.scheduled(jo, "Jo later", "2027-01-11T10:00", 8);
+        classes.scheduled(jo, "Jo past", "2027-01-04T10:00", 8);
+
+        assertThat(titles("?period=UPCOMING&teacherId=" + jo)).containsExactly("Jo soon", "Jo later");
+        assertThat(titles("?period=RECENT&teacherId=" + jo)).containsExactly("Jo past");
+        assertThat(titles("?period=RECENT")).containsExactly("Mira past", "Jo past");
+        var page = teacher.get(LIST + "?period=UPCOMING&size=1&teacherId=" + jo).json();
+        assertThat(page.get("page").get("totalElements").asInt()).isEqualTo(2);
+        assertThat(titles("?period=UPCOMING&teacherId=" + UUID.randomUUID())).isEmpty();
+    }
+
+    @Test
+    @DisplayName("CR-2 D2 the price is in the list, and null for a class without one")
+    void should_listThePrice() {
+        var priced = pots();
+        scheduled("Free one", "2027-01-20T10:00");
+        assertThat(firstEdit(priced, input("priceUsd", "45.50")).status()).isEqualTo(200);
+
+        var rows = teacher.get(LIST + "?period=UPCOMING").json().get("content");
+        assertThat(rows.get(0).get("priceUsd").asString()).isEqualTo("45.50");
+        assertThat(rows.get(1).get("priceUsd").isNull()).isTrue();
     }
 
     @Test

@@ -49,13 +49,14 @@ class StaffClassController {
     @GetMapping("/classes")
     PageResponse<StaffClassListItem> listStaffClasses(
             @RequestParam ClassPeriod period,
+            @RequestParam(required = false) @Nullable UUID teacherId,
             @RequestParam(defaultValue = "0") @Min(value = 0, message = "Page must be 0 or more") int page,
             @RequestParam(defaultValue = "20")
                     @Min(value = 1, message = "Size must be between 1 and 100")
                     @Max(value = 100, message = "Size must be between 1 and 100")
                     int size) {
         PageBounds.requireReachable(page, size);
-        return management.list(period, page, size);
+        return management.list(period, teacherId, page, size);
     }
 
     @PostMapping("/classes")

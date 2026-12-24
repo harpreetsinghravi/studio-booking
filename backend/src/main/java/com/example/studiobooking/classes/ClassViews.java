@@ -54,6 +54,7 @@ class ClassViews {
                 row.capacity(),
                 row.confirmedCount(),
                 row.waitingCount(),
+                money(row.priceUsd()),
                 row.status(),
                 !row.startAt().isAfter(now));
     }

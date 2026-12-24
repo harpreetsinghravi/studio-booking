@@ -161,7 +161,7 @@ class StaffClassControllerTest {
     @Test
     @DisplayName("AC-11.1 staff read a page of the list; AC-11.4 a customer gets 403 and a visitor 401")
     void should_listForStaffOnly() throws Exception {
-        when(management.list(ClassPeriod.RECENT, 0, 20))
+        when(management.list(ClassPeriod.RECENT, null, 0, 20))
                 .thenReturn(new PageResponse<>(List.of(), new PageResponse.PageMetadata(0, 20, 0, 0)));
         var list = "/api/v1/staff/classes?period=RECENT";
 
@@ -187,7 +187,8 @@ class StaffClassControllerTest {
                 "?period=UPCOMING&page=99999999999",
                 "?period=UPCOMING&page=2147483647&size=100",
                 "?period=UPCOMING&size=0",
-                "?period=UPCOMING&size=101"
+                "?period=UPCOMING&size=101",
+                "?period=UPCOMING&teacherId=mira"
             })
     @DisplayName("AC-11.1 a missing or wrong period and a page or size out of bounds answer 400")
     void should_refuseABadPage(String query) throws Exception {
