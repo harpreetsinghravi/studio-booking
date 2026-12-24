@@ -59,12 +59,10 @@ test.describe('US-17 customer sign-in and sign-out', () => {
       const ana = await activeCustomer(baseURL!);
       await page.goto(`/classes/${item.id}`);
       const card = page.getByRole('complementary');
-      // OI-G2: the button does not promise a booking that isn't open.
-      await expect(card).toContainText('Online booking isn’t open yet.');
-      await expect(card.getByRole('link', { name: 'Sign in to book' })).toHaveCount(0);
+      await expect(card.getByRole('link', { name: 'Sign in to book' })).toBeVisible();
       await expectAccessible();
-      await card.getByRole('link', { name: 'Sign in', exact: true }).click();
-      await expect(page.getByText(`Sign in to go back to ${item.title}.`)).toBeVisible();
+      await card.getByRole('link', { name: 'Sign in to book' }).click();
+      await expect(page.getByText(`Sign in to book ${item.title}.`)).toBeVisible();
       await expectAccessible();
       await submitSignIn(page, ana.email);
 
@@ -72,7 +70,8 @@ test.describe('US-17 customer sign-in and sign-out', () => {
       await openMenu(page);
       // The name is the menu's button beside the links, and plain text in the list that a handset opens.
       await expect(page.getByRole('banner').getByText(ana.name).filter({ visible: true })).toBeVisible();
-      await expect(card.getByRole('link', { name: 'Sign in', exact: true })).toHaveCount(0);
+      await expect(card.getByRole('link', { name: 'Sign in to book' })).toHaveCount(0);
+      await expect(card.getByRole('button', { name: 'Book a seat' })).toBeVisible();
       await expect(page.getByRole('link', { name: 'Back to classes' })).toHaveCount(0);
       await expectAccessible();
     },

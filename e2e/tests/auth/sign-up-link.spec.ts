@@ -75,7 +75,7 @@ test.describe('US-16 choose a password through the emailed link', () => {
       await expect(heading(page, 'Your account is ready')).toBeFocused();
       await expectAccessible();
       await page.getByRole('main').getByRole('link', { name: 'Sign in' }).click();
-      await expect(page.getByText(`Sign in to go back to ${item.title}.`)).toBeVisible();
+      await expect(page.getByText(`Sign in to book ${item.title}.`)).toBeVisible();
       await page.getByLabel('Email address').fill(email);
       await page.getByLabel('Password', { exact: true }).fill(TEST_PASSWORD);
       await page.getByRole('button', { name: 'Sign in', exact: true }).click();

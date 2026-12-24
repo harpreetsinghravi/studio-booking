@@ -1,3 +1,5 @@
+import type { Page } from '@playwright/test';
+import { CLASS_PATH, NOW, classDetails, problem, stubClassPage } from '../../support/booking-stubs';
 import { ADMIN_STATE, expect, test } from '../../fixtures';
 
 // Visual regression (G7): run only inside the Playwright image via `scripts/gate.sh e2e`, so baselines and
@@ -99,6 +101,46 @@ test.describe('visual', { tag: ['@visual'] }, () => {
       await expect(page.getByRole('complementary')).toContainText('3 seats left of 8');
       await expect(page.getByRole('contentinfo')).toContainText('Fig Street Pottery');
       await expect(page).toHaveScreenshot('class-details.png', { fullPage: true });
+    });
+  });
+
+  // US-18, US-19: the class page's booking states, from fixed answers.
+  test.describe('booking', () => {
+    test.use({ expectedHttpErrors: [409] });
+    test.beforeEach(({ page }) => page.clock.setFixedTime(NOW));
+    const card = (page: Page) => page.getByRole('complementary');
+    const picture = async (page: Page, name: string) => {
+      await expect(page.getByRole('contentinfo')).toContainText('Fig Street Pottery');
+      await page.mouse.move(-1, -1);
+      await expect(page).toHaveScreenshot(`${name}.png`, { fullPage: true });
+    };
+
+    test('seat confirmed', async ({ page }) => {
+      await stubClassPage(page);
+      await page.goto(CLASS_PATH);
+      await card(page).getByRole('button', { name: 'Book a seat' }).click();
+      await expect(card(page)).toContainText('Full');
+      await picture(page, 'class-seat-confirmed');
+    });
+
+    test('the question before a booking that can’t be cancelled online', async ({ page }) => {
+      await stubClassPage(page, { details: classDetails({ cancellableOnlineIfBookedNow: false }) });
+      await page.goto(CLASS_PATH);
+      await card(page).getByRole('button', { name: 'Book anyway' }).click();
+      await expect(page.getByText('Book this seat?')).toBeFocused();
+      await picture(page, 'class-booking-question');
+    });
+
+    test('just filled up', async ({ page }) => {
+      const stubs = await stubClassPage(page);
+      stubs.book = (route) => {
+        stubs.details = classDetails({ seatsLeft: 0, availability: 'FULL' });
+        return problem(route, 409, 'class-full');
+      };
+      await page.goto(CLASS_PATH);
+      await card(page).getByRole('button', { name: 'Book a seat' }).click();
+      await expect(card(page)).toContainText('Full');
+      await picture(page, 'class-filled-up');
     });
   });
 

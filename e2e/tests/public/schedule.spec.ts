@@ -56,7 +56,7 @@ test.describe('US-09 the public schedule', () => {
       expect(titles.indexOf(sooner.title)).toBeLessThan(titles.indexOf(later.title));
       await expectAccessible();
 
-      await first.getByRole('link', { name: /^See class ?: / }).click();
+      await first.getByRole('link', { name: /^Book a seat ?: / }).click();
       await expect(page.getByRole('heading', { level: 1, name: sooner.title })).toBeFocused();
       await openSchedule(page);
     },
@@ -200,11 +200,13 @@ test.describe('US-10 class details', () => {
       await expect(card).toContainText('8 seats left of 8');
       await expect(card).toContainText('$45, paid at the studio');
       await expect(card).toContainText(
-        `If you book now, you can cancel online until ${dayText(dayBefore(date))}, 6:30 PM ${zoneOf(date)}.`,
+        // AC-10.1 says "cancel online until": not said until online cancelling exists (2c).
+        `If you book now, you can cancel until ${dayText(dayBefore(date))}, 6:30 PM ${zoneOf(date)}.`,
       );
       const teacher = (await (await page.request.get(`/api/v1/classes/${item.id}`)).json()).teacherName as string;
       await expect(page.getByRole('article')).toContainText(teacher);
-      // No booking until 2b: signing in is a link, and nothing on the page is a button.
+      // A visitor books after signing in: that is a link, and nothing on the page is a button.
+      await expect(card.getByRole('link', { name: 'Sign in to book' })).toBeVisible();
       await expect(page.getByRole('main').getByRole('button')).toHaveCount(0);
       await expectAccessible();
     },
