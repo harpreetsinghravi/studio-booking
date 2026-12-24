@@ -78,7 +78,7 @@ test.describe('US-15 sign up for a customer account', () => {
       await expectAccessible();
       await page.goto('about:blank');
       await page.goto(third.path);
-      await expect(page.getByRole('main')).toContainText(`Email address ${email}`);
+      await expect(page.getByRole('main').getByText(email, { exact: true })).toBeVisible();
       await page.getByLabel('New password').fill(TEST_PASSWORD);
       await page.getByLabel('Confirm password').fill(TEST_PASSWORD);
       await page.getByRole('button', { name: 'Set password' }).click();

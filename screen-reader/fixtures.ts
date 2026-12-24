@@ -26,7 +26,8 @@ const heading = (page: Page, name: string) => page.getByRole('heading', { level:
 
 /**
  * The tool enters a page with a click in its middle. On a form that is a field, where NVDA then stays and says "blank"
- * instead of reading: a cover takes the click.
+ * instead of reading: a cover takes the click. It comes first in the page: the tool's next key is Tab, which after a
+ * cover at the end went on to the browser's own buttons and opened its tab search.
  */
 async function enter(page: Page, reader: { navigateToWebContent: () => Promise<unknown> }): Promise<void> {
   await page.evaluate(() => {
@@ -34,7 +35,7 @@ async function enter(page: Page, reader: { navigateToWebContent: () => Promise<u
     cover.id = 'screen-reader-cover';
     cover.setAttribute('aria-hidden', 'true');
     Object.assign(cover.style, { position: 'fixed', inset: '0', zIndex: '2147483647' });
-    document.body.append(cover);
+    document.body.prepend(cover);
   });
   await reader.navigateToWebContent();
   await page.evaluate(() => document.getElementById('screen-reader-cover')?.remove());

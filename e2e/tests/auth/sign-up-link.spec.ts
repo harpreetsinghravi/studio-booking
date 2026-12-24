@@ -47,7 +47,7 @@ test.describe('US-16 choose a password through the emailed link', () => {
       // The token leaves the address (and the history) at once.
       await expect(page).toHaveURL(/\/set-password$/);
       await expect(page).toHaveTitle(/^Set your password \| /);
-      await expect(page.getByRole('main')).toContainText(`Email address ${email}`);
+      await expect(page.getByRole('main').getByText(email, { exact: true })).toBeVisible();
       // For password managers: there, but not reached or read.
       const address = page.locator('#set-password-email');
       await expect(address).toHaveValue(email);

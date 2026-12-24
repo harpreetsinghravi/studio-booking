@@ -1858,11 +1858,12 @@ slices:
         severity: minor
         summary: "A-02 Headings break mid-word at 320 px with 200% text"
         where: auth-card
-        status: fixed
+        status: reopened
         fixer: orchestrator
-        verified_by: null
+        verified_by: a300746e482e8fa1b
         at: "2026-12-23T22:19:04Z"
         fixed_at: "2026-12-23T23:56:23Z"
+        verified_at: "2026-12-24T20:34:36Z"
       - id: F-34
         round: 1
         reviewer: a11y
@@ -2023,11 +2024,12 @@ slices:
         severity: minor
         summary: "P2 Address taken meanwhile: heading still says Check your email"
         where: sign-up-page.html
-        status: fixed
+        status: closed
         fixer: orchestrator
-        verified_by: null
+        verified_by: a300746e482e8fa1b
         at: "2026-12-24T20:02:27Z"
         fixed_at: "2026-12-24T20:02:27Z"
+        verified_at: "2026-12-24T20:34:36Z"
       - id: F-48
         round: 1
         reviewer: design
