@@ -63,6 +63,20 @@ class BookingsSchemaIT {
                 .single());
     }
 
+    @Test
+    @DisplayName("ADR-001 deleting a Confirmed booking gives its seat back; deleting a cancelled one changes nothing")
+    void should_giveTheSeatBackOnDelete() {
+        assertThat(seats()).startsWith("1|");
+        sql("delete from bookings where id = :booking");
+        assertThat(seats()).startsWith("0|");
+
+        booking = tx.execute(status -> classes.booking(pots, ana));
+        cancelBooking();
+        assertThat(seats()).startsWith("0|");
+        sql("delete from bookings where id = :booking");
+        assertThat(seats()).startsWith("0|");
+    }
+
     private void cancelBooking() {
         sql("update bookings set status = 'CANCELLED_BY_CUSTOMER', cancelled_at = now() where id = :booking");
     }

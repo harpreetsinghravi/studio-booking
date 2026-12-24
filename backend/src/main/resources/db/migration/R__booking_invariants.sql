@@ -47,6 +47,11 @@ $$
 begin
     if tg_op = 'INSERT' then
         update classes set confirmed_count = confirmed_count + 1, has_history = true where id = new.class_id;
+    elsif tg_op = 'DELETE' then
+        -- The application deletes no bookings; plain SQL that does must not lose the seat for good.
+        if old.status = 'CONFIRMED' then
+            update classes set confirmed_count = confirmed_count - 1 where id = old.class_id;
+        end if;
     elsif old.status = 'CONFIRMED' and new.status <> 'CONFIRMED' then
         update classes set confirmed_count = confirmed_count - 1 where id = new.class_id;
     end if;
@@ -55,7 +60,7 @@ end;
 $$;
 
 create or replace trigger trg_bookings_counts
-    after insert or update of status
+    after insert or delete or update of status
     on bookings
     for each row
 execute function bookings_counts();
