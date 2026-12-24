@@ -312,6 +312,17 @@ describe('ClassDetailsPage booking (SCR-02; US-18, US-19)', () => {
     expect(router.navigate).toHaveBeenCalledWith(['/signed-out'], { queryParams: { return: '/' } });
   });
 
+  it('moves no focus and throws nothing when the page is left before the answer', async () => {
+    await render(ana);
+    await press();
+    await precheck();
+    const request = await take(BOOK);
+    fixture.destroy();
+    request.flush(booking, { status: 201, statusText: 'x' });
+    await settle();
+    expect(document.activeElement).toBe(document.body);
+  });
+
   it('offers a teacher nothing to book, and reads no booking state', async () => {
     await render({ ...ana, id: 't1', role: 'TEACHER' });
     expect(element.querySelector('aside button')).toBeNull();

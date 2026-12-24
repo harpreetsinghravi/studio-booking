@@ -186,12 +186,14 @@ export class ClassDetailsPage {
     });
 
     inject(DestroyRef).onDestroy(() => {
+      this.#left = true;
       canonical?.remove();
       if (description) this.#meta.updateTag({ name: 'description', content: description });
     });
   }
 
   protected headingHadFocus = false;
+  #left = false;
 
   protected isHeading(event: Event): boolean {
     return (event.target as HTMLElement).tagName === 'H1';
@@ -201,6 +203,8 @@ export class ClassDetailsPage {
   protected async book(): Promise<void> {
     if (this.booking.phase().kind === 'sending') return;
     await this.booking.book();
+    // Left meanwhile (also to the signed-out page): nothing to focus, and nothing to render after.
+    if (this.#left) return;
     const { kind } = this.booking.phase();
     this.#afterRender(() => {
       // Where the person has gone elsewhere meanwhile, focus stays there.

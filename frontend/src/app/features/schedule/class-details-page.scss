@@ -274,3 +274,13 @@ app-slow-notice {
   border-radius: var(--radius-m);
   background: var(--c-surface-2);
 }
+
+// 200% text on 320px: less padding, so that the phone number, which doesn't break, stays inside its note.
+@media (max-width: 359.98px) {
+  .card {
+    padding: var(--space-3);
+  }
+  .note {
+    padding-inline: var(--space-2);
+  }
+}

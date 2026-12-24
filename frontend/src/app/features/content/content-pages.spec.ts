@@ -86,7 +86,7 @@ describe('content pages (SCR-10)', () => {
   it('breaks "Accessibility" with a hyphen, only in the heading as shown (OI-H7)', async () => {
     const { element } = await render(AccessibilityPage);
     const heading = element.querySelector('h1');
-    expect(heading?.textContent).toBe('Accessib\u00ADility statement');
+    expect(heading?.textContent).toBe('Acces\u00ADsi\u00ADbil\u00ADity statement');
     expect(heading?.getAttribute('aria-label')).toBe('Accessibility statement');
   });
 
