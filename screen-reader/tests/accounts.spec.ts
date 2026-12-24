@@ -48,6 +48,7 @@ test('check your email: where the link went, what to do with it, and sending it 
   await listening.open('/sign-up', 'Create an account');
   await fillSignUp(page);
   expect(await listening.heard(() => createAccount(page))).toMatch(/Check your email/);
+  await listening.fromTop();
   const said = await listening.readTo(/See the schedule/);
   expect(said).toMatch(/eve at example/i);
   expect(said).toMatch(/choose your password/);
@@ -72,8 +73,8 @@ test('choosing the password: the address, and the 18+ and terms line before the 
   await stubLink(page);
   await listening.open(signUpLink, 'Set your password');
   const said = await listening.readTo(/Set password, button|button, Set password/);
-  expect(said).toMatch(/Nothing happens until a password is set/);
-  expect(said).toMatch(/eve at example|eve@example/i);
+  expect(said).toMatch(/nothing happens until a password is set/);
+  expect(said).toMatch(/Email address eve at example/);
   expect(said).toMatch(/18 or older/);
   expect(said).toMatch(/Terms of booking/);
   expect(said).toMatch(/Privacy notice/);

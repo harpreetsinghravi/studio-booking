@@ -2038,3 +2038,25 @@ slices:
         fixer: null
         verified_by: null
         at: "2026-12-24T20:09:14Z"
+      - id: F-49
+        round: 1
+        reviewer: a11y
+        severity: major
+        summary: "SR-1 Set password: NVDA joins the label to the address (Email addresseve at example)"
+        where: set-password-page.html
+        status: fixed
+        fixer: orchestrator
+        verified_by: null
+        at: "2026-12-24T20:25:42Z"
+        fixed_at: "2026-12-24T20:25:42Z"
+      - id: F-50
+        round: 1
+        reviewer: gates
+        severity: minor
+        summary: "G-2 Empty schedule: the results box moves up 16px on handsets when the message comes"
+        where: schedule-page.scss
+        status: fixed
+        fixer: orchestrator
+        verified_by: null
+        at: "2026-12-24T20:25:42Z"
+        fixed_at: "2026-12-24T20:25:42Z"

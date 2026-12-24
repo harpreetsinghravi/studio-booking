@@ -351,9 +351,8 @@ describe('SetPasswordPage', () => {
       // For password managers: neither reached by Tab nor read out a second time (N1).
       expect(input.tabIndex).toBe(-1);
       expect(input.getAttribute('aria-hidden')).toBe('true');
-      expect(element.querySelector('.account')?.textContent?.replace(/\s+/g, ' ').trim()).toBe(
-        'Email address eve@example.com',
-      );
+      expect(element.querySelector('p.account-label')?.textContent).toBe('Email address');
+      expect(element.querySelector('p.account-address')?.textContent).toBe('eve@example.com');
       expect(shell.setPlainHeader).toHaveBeenLastCalledWith(false);
       expect(squashed()).toContain('If not, close this page: nothing happens until a password is set.');
       expect(squashed()).toContain('Someone used this address to sign up at');

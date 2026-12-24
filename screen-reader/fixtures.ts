@@ -11,13 +11,34 @@ interface Listening {
   open: (path: string, heading: string) => Promise<void>;
   /** Everything said while the action runs and just after it: focus moves, alerts, status messages. */
   heard: (action: () => Promise<unknown>) => Promise<string>;
-  /** Reads on from the start of the page until `last` has been said, and returns all of it. Fails if it never is. */
+  /** Back to the start of the page, for reading what an action has changed: focus leaves NVDA where it went. */
+  fromTop: () => Promise<void>;
+  /**
+   * Reads on until `last` has been said, and returns all of it on one line: NVDA pauses where a line wraps on screen, so
+   * a sentence can come in two phrases. Fails if `last` never is said.
+   */
   readTo: (last: RegExp) => Promise<string>;
 }
 
 const SETTLE_MS = 3000;
 
 const heading = (page: Page, name: string) => page.getByRole('heading', { level: 1, name });
+
+/**
+ * The tool enters a page with a click in its middle. On a form that is a field, where NVDA then stays and says "blank"
+ * instead of reading: a cover takes the click.
+ */
+async function enter(page: Page, reader: { navigateToWebContent: () => Promise<unknown> }): Promise<void> {
+  await page.evaluate(() => {
+    const cover = document.createElement('div');
+    cover.id = 'screen-reader-cover';
+    cover.setAttribute('aria-hidden', 'true');
+    Object.assign(cover.style, { position: 'fixed', inset: '0', zIndex: '2147483647' });
+    document.body.append(cover);
+  });
+  await reader.navigateToWebContent();
+  await page.evaluate(() => document.getElementById('screen-reader-cover')?.remove());
+}
 
 /** The transcript of each test is written to spoken/, also when it passes: an agent reads it (README). */
 export const test = screenReaderTest.extend<{ transcript: string[]; listening: Listening }>({
@@ -35,8 +56,9 @@ export const test = screenReaderTest.extend<{ transcript: string[]; listening: L
       open: async (path, name) => {
         await page.goto(path);
         await heading(page, name).waitFor();
-        await screenReader.navigateToWebContent();
+        await enter(page, screenReader);
       },
+      fromTop: () => enter(page, screenReader),
       heard: async (action) => {
         const { spokenPhrase } = await screenReader.capture(async () => {
           await action();
@@ -45,7 +67,7 @@ export const test = screenReaderTest.extend<{ transcript: string[]; listening: L
         transcript.push(`[heard] ${spokenPhrase}`);
         return spokenPhrase;
       },
-      readTo: (last) => readUntil(screenReader, last, transcript),
+      readTo: async (last) => (await readUntil(screenReader, last, transcript)).replaceAll('\n', ' '),
     });
   },
 });
