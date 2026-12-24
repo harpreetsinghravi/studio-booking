@@ -1465,7 +1465,7 @@ slices:
     author: "a5dfbab80f8c503e6,a93c6b2c1f9fb721c"
     round: 1
     started: "2026-12-23T20:50:48Z"
-    closed: null
+    closed: "2026-12-24T21:00:53Z"
     skipped_kinds: []
     findings:
       - id: F-1
@@ -2046,19 +2046,27 @@ slices:
         severity: major
         summary: "SR-1 Set password: NVDA joins the label to the address (Email addresseve at example)"
         where: set-password-page.html
-        status: fixed
+        status: closed
         fixer: orchestrator
-        verified_by: null
+        verified_by: a76ddea8ad1922945
         at: "2026-12-24T20:25:42Z"
         fixed_at: "2026-12-24T20:25:42Z"
+        verified_at: "2026-12-24T20:49:42Z"
       - id: F-50
         round: 1
         reviewer: gates
         severity: minor
         summary: "G-2 Empty schedule: the results box moves up 16px on handsets when the message comes"
         where: schedule-page.scss
-        status: fixed
+        status: closed
         fixer: orchestrator
-        verified_by: null
+        verified_by: a76ddea8ad1922945
         at: "2026-12-24T20:25:42Z"
         fixed_at: "2026-12-24T20:25:42Z"
+        verified_at: "2026-12-24T20:49:42Z"
+    reviewed_by:
+      - code
+      - security
+      - gates
+      - design
+      - a11y

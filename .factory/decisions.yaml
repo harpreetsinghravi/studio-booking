@@ -265,3 +265,15 @@ decisions:
     answer: "approve (CR-2, A1, A2)"
     agree: true
     resolved_at: "2026-12-23T22:02:36Z"
+  - id: ACC-2a
+    category: acceptance
+    question: "Accept increment 2a (US-15, 16, 17, 40)?"
+    agent: product-owner
+    prediction: accept with conditions
+    confidence: 0.86
+    reversibility: easy
+    impact: low
+    predicted_at: "2026-12-24T20:52:00Z"
+    answer: null
+    agree: null
+    resolved_at: null
