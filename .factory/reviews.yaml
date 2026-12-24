@@ -1912,74 +1912,92 @@ slices:
         severity: major
         summary: S1 AC-16.2 browser test expects the old new-link text
         where: "sign-up-link.spec.ts:153"
-        status: fixed
+        status: closed
         fixer: orchestrator
-        verified_by: null
+        verified_by: a76ddea8ad1922945
         at: "2026-12-24T19:43:16Z"
         fixed_at: "2026-12-24T19:46:41Z"
+        verified_at: "2026-12-24T20:01:16Z"
       - id: F-40
         round: 1
         reviewer: code
         severity: minor
         summary: "S2 Expired link: says a new link was sent when the hourly limit stopped it"
         where: "set-password-store.ts:16"
-        status: fixed
+        status: closed
         fixer: orchestrator
-        verified_by: null
+        verified_by: a76ddea8ad1922945
         at: "2026-12-24T19:43:16Z"
         fixed_at: "2026-12-24T19:46:41Z"
+        verified_at: "2026-12-24T20:01:16Z"
       - id: F-41
         round: 1
         reviewer: security
         severity: minor
         summary: "S3 An open leave question outlives a change of person; Leave signs the new person out"
         where: "session-return.ts:34"
-        status: fixed
+        status: closed
         fixer: orchestrator
-        verified_by: null
+        verified_by: a76ddea8ad1922945
         at: "2026-12-24T19:43:16Z"
         fixed_at: "2026-12-24T19:46:41Z"
+        verified_at: "2026-12-24T20:01:16Z"
       - id: F-42
         round: 1
         reviewer: code
         severity: minor
         summary: S4 Sign-out with a failed read-back says still signed in
         where: "auth-store.ts:112"
-        status: fixed
+        status: closed
         fixer: orchestrator
-        verified_by: null
+        verified_by: a76ddea8ad1922945
         at: "2026-12-24T19:43:16Z"
         fixed_at: "2026-12-24T19:46:41Z"
+        verified_at: "2026-12-24T20:01:16Z"
       - id: F-43
         round: 1
         reviewer: code
         severity: minor
         summary: "S5 Staff signed in: Send a new link gives the refused page"
         where: "error-interceptor.ts:22"
-        status: fixed
+        status: closed
         fixer: orchestrator
-        verified_by: null
+        verified_by: a76ddea8ad1922945
         at: "2026-12-24T19:43:16Z"
         fixed_at: "2026-12-24T19:46:41Z"
+        verified_at: "2026-12-24T20:01:17Z"
       - id: F-44
         round: 1
         reviewer: code
         severity: minor
         summary: "S6 Privacy: two logged account events not named"
         where: privacy-page.html
-        status: fixed
+        status: closed
         fixer: orchestrator
-        verified_by: null
+        verified_by: a76ddea8ad1922945
         at: "2026-12-24T19:43:16Z"
         fixed_at: "2026-12-24T19:46:41Z"
+        verified_at: "2026-12-24T20:01:17Z"
       - id: F-45
         round: 1
         reviewer: code
         severity: minor
         summary: S7 Empty or odd teacherId is not refused
         where: "StaffClassController.java:52"
+        status: closed
+        fixer: orchestrator
+        verified_by: a76ddea8ad1922945
+        at: "2026-12-24T19:43:16Z"
+        fixed_at: "2026-12-24T19:46:41Z"
+        verified_at: "2026-12-24T20:01:17Z"
+      - id: F-46
+        round: 1
+        reviewer: security
+        severity: minor
+        summary: S8 An open question stays after a sign-out in another tab
+        where: "session-return.ts:27"
         status: fixed
         fixer: orchestrator
         verified_by: null
-        at: "2026-12-24T19:43:16Z"
-        fixed_at: "2026-12-24T19:46:41Z"
+        at: "2026-12-24T20:01:17Z"
+        fixed_at: "2026-12-24T20:01:17Z"

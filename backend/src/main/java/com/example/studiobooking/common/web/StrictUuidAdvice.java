@@ -7,7 +7,7 @@ import org.springframework.web.bind.annotation.ControllerAdvice;
 import org.springframework.web.bind.annotation.InitBinder;
 
 /**
- * Ids in paths and query strings are whole UUIDs, as the contract says ({@code format: uuid}); anything else answers
+ * Ids that controllers take as {@link UUID} are whole ones, as the contract says ({@code format: uuid}); anything else answers
  * 400. Spring reads an empty value as "not given", so {@code ?teacherId=} would list every teacher's classes, and
  * {@link UUID#fromString} fills up shortened ids such as {@code 1-1-1-1-1}. An editor and not a converter: after a
  * converter's refusal Spring tries its own, lenient editor.

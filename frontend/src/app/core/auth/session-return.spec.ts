@@ -44,9 +44,11 @@ describe('the session is re-read when the tab comes back (OI-B2)', () => {
     const router = TestBed.inject(Router);
     vi.spyOn(router, 'url', 'get').mockReturnValue('/my/bookings');
     const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+    const closeAll = vi.spyOn(TestBed.inject(MatDialog), 'closeAll');
     await comeBack({ type: 'about:blank', title: 'x', status: 401 }, 401);
     expect(auth.isAuthenticated()).toBe(false);
     expect(navigate).toHaveBeenCalledWith(['/signed-out'], { queryParams: { return: '/my/bookings' } });
+    await vi.waitFor(() => expect(closeAll).toHaveBeenCalled()); // a dialog outlives its page (S8)
   });
 
   describe('when another person has signed in in the meantime (R2)', () => {

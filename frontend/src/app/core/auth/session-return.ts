@@ -25,6 +25,7 @@ export function watchSessionOnReturn(): void {
     await auth.refresh();
     if (!signedIn || !SIGNED_IN_ONLY.test(router.url)) return;
     if (!auth.isAuthenticated()) {
+      void closeDialogs(injector); // also when nobody has signed in yet (S8)
       await router.navigate(['/signed-out'], { queryParams: { return: router.url } });
     } else if (who() !== before) {
       work.page?.discard(); // the previous person's entries: nobody is asked whether to keep them
