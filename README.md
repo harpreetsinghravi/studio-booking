@@ -77,6 +77,7 @@ All configuration is environment variables. Defaults suit local development; pro
 | `APP_STUDIO_NAME`, `APP_STUDIO_ADDRESS`, `APP_STUDIO_PHONE`, `APP_STUDIO_EMAIL` | api | Studio identity for `GET /studio` and email footers (address lines separated by `;`). Fictional defaults |
 | `APP_SEARCH_INDEXING` | api, web | `false` (default): every response, API and static, says `X-Robots-Tag: noindex` (NFR-29). `robots.txt` must not block anything, or the header is never read |
 | `APP_LOGIN_IP_LIMIT` | api | Sign-in attempts per IP per 15 minutes (default 30, NFR-12). Raised only for gate and load-test stacks |
+| `APP_CONFIRMATION_EMAIL_LIMIT` | api | Sign-up emails per address per hour (default 5, NFR-12). Raised only for gate stacks |
 | `APP_JOBS_ENABLED` | api | `false` switches the in-process jobs off (email sender, limiter clean-up). Default `true` |
 | `SESSION_COOKIE_SECURE` | api | `true` (default) outside local http |
 | `APP_PROBLEMS_BASE_URI` | api | Base URI of error `type` links in API problem responses |

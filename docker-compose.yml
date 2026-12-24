@@ -58,6 +58,7 @@ services:
       APP_SEARCH_INDEXING: ${APP_SEARCH_INDEXING:-false}
       # Sign-in attempts per IP per 15 min (NFR-12). The gate stack raises it: one E2E or k6 run signs in many times.
       APP_LOGIN_IP_LIMIT: ${APP_LOGIN_IP_LIMIT:-30}
+      APP_CONFIRMATION_EMAIL_LIMIT: ${APP_CONFIRMATION_EMAIL_LIMIT:-5}
       SESSION_COOKIE_SECURE: ${SESSION_COOKIE_SECURE:-false}
     depends_on:
       db:
