@@ -2191,11 +2191,12 @@ slices:
         severity: minor
         summary: "D10 Lone full stop; email breaks badly at 320"
         where: class-details-page
-        status: fixed
+        status: closed
         fixer: a470064b6cf72efbf
-        verified_by: null
+        verified_by: aab7c344d812d9fbe
         at: "2026-12-24T21:26:07Z"
         fixed_at: "2026-12-24T21:35:52Z"
+        verified_at: "2026-12-24T23:26:08Z"
       - id: F-11
         round: 1
         reviewer: design
@@ -2406,19 +2407,21 @@ slices:
         severity: minor
         summary: R9 The late-booking question forgets a lost answer
         where: class-booking-store.ts
-        status: fixed
+        status: closed
         fixer: orchestrator
-        verified_by: null
+        verified_by: aab7c344d812d9fbe
         at: "2026-12-24T23:24:14Z"
         fixed_at: "2026-12-24T23:24:14Z"
+        verified_at: "2026-12-24T23:26:08Z"
       - id: F-29
         round: 1
         reviewer: code
         severity: minor
         summary: R10 Changed class says not booked while unsure
         where: class-details-page.html
-        status: fixed
+        status: closed
         fixer: orchestrator
-        verified_by: null
+        verified_by: aab7c344d812d9fbe
         at: "2026-12-24T23:24:14Z"
         fixed_at: "2026-12-24T23:24:14Z"
+        verified_at: "2026-12-24T23:26:08Z"

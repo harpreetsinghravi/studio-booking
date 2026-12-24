@@ -289,3 +289,15 @@ decisions:
     answer: null
     agree: null
     resolved_at: null
+  - id: ACC-2b
+    category: acceptance
+    question: "Accept increment 2b (US-18, US-19)?"
+    agent: product-owner
+    prediction: accept with conditions
+    confidence: 0.86
+    reversibility: easy
+    impact: low
+    predicted_at: "2026-12-24T23:25:50Z"
+    answer: null
+    agree: null
+    resolved_at: null

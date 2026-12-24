@@ -162,7 +162,7 @@ test.describe('US-18 book a seat', () => {
       await card(page).getByRole('button', { name: 'Book anyway' }).click();
       const question = page.getByRole('group', { name: `Book ${item.title} on ` });
       await expect(question).toBeFocused();
-      await expect(question).toHaveAccessibleDescription(/can’t be cancelled online/);
+      await expect(question).toHaveAccessibleName(/can’t be cancelled online/);
       await expectAccessible();
       expect(await seatsLeft(baseURL!, item.id)).toBe(6);
       await card(page).getByRole('button', { name: 'Yes, book this seat' }).click();

@@ -340,11 +340,13 @@ describe('ClassDetailsPage booking (SCR-02; US-18, US-19)', () => {
     await press();
     await precheck({ cancellableOnlineIfBookedNow: false });
     const asked = document.activeElement;
-    const named = (attribute: string) =>
-      element.querySelector(`#${asked?.getAttribute(attribute)}`)?.textContent?.replace(/\s+/g, ' ');
+    const name = (asked?.getAttribute('aria-labelledby') ?? '')
+      .split(' ')
+      .map((id) => element.querySelector(`#${id}`)?.textContent?.replace(/\s+/g, ' '))
+      .join(' ');
     expect(asked?.getAttribute('role')).toBe('group');
-    expect(named('aria-labelledby')).toContain('Book Pinch pots');
-    expect(named('aria-describedby')).toContain('this booking can’t be cancelled online');
+    // In the name: NVDA doesn't say the description of a group.
+    expect(name).toMatch(/this booking can’t be cancelled online.*Book Pinch pots/);
   });
 
   it('announces progress only when booking takes a moment, never after the outcome (Q1)', async () => {

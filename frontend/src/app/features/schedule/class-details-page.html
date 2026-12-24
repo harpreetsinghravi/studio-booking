@@ -305,14 +305,14 @@
                 >
               </p>
             } @else if (asking()) {
-              <!-- Takes the focus, so it says the warning too: the cut-off may have passed since it was read (AC-18.4). -->
+              <!-- Takes the focus, so its name has the warning too (AC-18.4): the cut-off may have
+              passed since the page was read, and NVDA says no description of a group. -->
               <div
                 class="confirm"
                 id="confirm-question"
                 role="group"
                 tabindex="-1"
-                aria-labelledby="confirm-text"
-                aria-describedby="late-note"
+                aria-labelledby="late-note confirm-text"
               >
                 <p id="confirm-text" class="wrap">Book {{ v.item.title }} on {{ v.shortDay }}, {{ v.startClock }}?</p>
                 <button
