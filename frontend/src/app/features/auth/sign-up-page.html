@@ -1,6 +1,6 @@
 <section class="card" aria-labelledby="sign-up-title">
   <h1 #heading id="sign-up-title" class="title" tabindex="-1">
-    {{ accepted() ? 'Check your email' : 'Create an account' }}
+    {{ !accepted() ? 'Create an account' : resent()?.taken ? 'You already have an account' : 'Check your email' }}
   </h1>
 
   @if (accepted(); as sent) {
@@ -14,7 +14,7 @@
         {{ sending() ? 'Sending…' : 'Send it again' }}
       </button>
     }
-    <p #result class="resent" role="status" tabindex="-1" [class.failed]="resent()?.failed">
+    <p class="resent" role="status" [class.failed]="resent()?.failed">
       @if (resent(); as result) {
         @if (result.taken) {
           {{ sent.email }} already has an account. <a routerLink="/sign-in" [queryParams]="returnQuery()">Sign in</a> or

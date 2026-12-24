@@ -290,12 +290,15 @@ describe('SignUpPage (SCR-03)', () => {
       await sendAgain();
       await refuse(409, 'email-in-use');
       expect(status()).toBe('eve@example.com already has an account. Sign in or reset your password.');
-      // Nothing beside it says that a link is on its way (N7), and the focus is on the answer, not lost.
+      // Nothing beside it says that a link is on its way (N7, P2), and the focus is on the heading, not lost.
+      expect(text()).not.toContain('Check your email');
+      expect(document.title).toContain('You already have an account');
       expect(text()).not.toContain('We’ve sent a link');
       expect([...element.querySelectorAll('button')].map((b) => b.textContent?.trim())).toEqual([
         'Wrong address? Go back and correct it',
       ]);
-      expect(document.activeElement).toBe(element.querySelector('.resent'));
+      expect(document.activeElement).toBe(element.querySelector('h1'));
+      expect(document.activeElement?.textContent?.trim()).toBe('You already have an account');
       expect([...element.querySelectorAll('.resent a')].map((a) => a.getAttribute('href'))).toEqual([
         '/sign-in',
         '/forgot-password',

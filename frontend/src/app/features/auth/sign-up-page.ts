@@ -155,7 +155,6 @@ export class SignUpPage {
   private readonly summary = viewChild(ErrorSummary);
   private readonly heading = viewChild.required<ElementRef<HTMLElement>>('heading');
   private readonly emailInput = viewChild<ElementRef<HTMLInputElement>>('emailInput');
-  private readonly resendAnswer = viewChild<ElementRef<HTMLElement>>('result');
 
   /** The field shows the whole sentence; in the summary its two ways on are links. */
   protected emailError(): string | null {
@@ -244,8 +243,11 @@ export class SignUpPage {
     if (refusal?.kind === 'signed-in' && (await this.#leftAsSignedIn())) return;
     const result = resendResult(refusal);
     this.resent.set(result);
-    // The button that was pressed goes: the answer takes its place, and the focus (N7).
-    if (result.taken) this.#afterRender(() => this.resendAnswer()?.nativeElement.focus());
+    if (result.taken) {
+      // No email is coming, so the heading changes too (P2). It takes the focus of the button, which is gone (N7).
+      this.#title.setTitle(`You already have an account | ${this.#studio.name()}`);
+      this.#afterRender(() => this.heading().nativeElement.focus());
+    }
   }
 
   /** "Wrong address?": the form again, with what was typed still in it. */
