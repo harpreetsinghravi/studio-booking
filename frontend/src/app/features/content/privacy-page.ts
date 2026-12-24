@@ -1,5 +1,6 @@
 import { Component, inject } from '@angular/core';
 import { StudioStore } from '../../core/studio/studio-store';
+import { EmailText } from '../../shared/ui/email-text/email-text';
 import { telHref } from '../../shared/util/tel-href';
 import { ContentPage, ContentSection } from './components/content-page';
 
@@ -9,7 +10,7 @@ import { ContentPage, ContentSection } from './components/content-page';
  */
 @Component({
   selector: 'app-privacy-page',
-  imports: [ContentPage],
+  imports: [EmailText, ContentPage],
   templateUrl: './privacy-page.html',
 })
 export class PrivacyPage {

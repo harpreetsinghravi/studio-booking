@@ -311,3 +311,11 @@
     height: 3.25rem;
   }
 }
+
+// The soft hyphen in "Brooklyn" is for 320px only, where at 200% text the full stop would wrap alone. Wider, the name
+// moves to the next line whole.
+@media (min-width: 360px) {
+  .intro .place {
+    hyphens: none;
+  }
+}

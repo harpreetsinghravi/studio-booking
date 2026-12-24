@@ -99,12 +99,12 @@ describe('SchedulePage (SCR-01)', () => {
   // US-09, US-18; what doesn't work yet (cancelling online, 2c) is not offered.
   it('invites booking, and says that cancelling is by phone for now', async () => {
     const { element } = await render({ classes: [summary({})] });
-    expect(text(element.querySelector('h1'))).toBe('Clay classes in Brooklyn. Book a seat, pay at the studio.');
+    expect(text(element.querySelector('h1'))).toBe('Clay classes in Brook\u00adlyn. Book a seat, pay at the studio.');
     expect(text(element.querySelector('.intro p'))).toBe(
-      'Small groups at the wheel, a teacher at your elbow, and a kiln we fire for you. Booking online is free, and you pay the class price at the studio. Cancelling online isn’t available yet: to cancel, call the studio.',
+      'Small groups at the wheel, a teacher at your elbow, and a kiln we fire for you. Booking online is free, and you pay the class price at the studio.',
     );
     expect(text(element.querySelector('.small-print'))).toBe(
-      'Times are New York time. Classes are for adults, 18 and over. Need to cancel a booking? Call the studio on (212) 555-0147.',
+      'Times are New York time. Classes are for adults, 18 and over. Cancelling online isn’t available yet: to cancel a booking, call the studio on (212) 555-0147.',
     );
   });
 

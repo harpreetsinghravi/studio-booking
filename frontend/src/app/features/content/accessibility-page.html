@@ -45,7 +45,7 @@
     <h2 id="report" tabindex="-1">Report a barrier</h2>
     @if (studio.details(); as details) {
       <p>
-        Email <a [href]="'mailto:' + details.email">{{ details.email }}</a> or call
+        Email <a [href]="'mailto:' + details.email"><app-email-text [email]="details.email" /></a> or call
         <a class="nowrap" [href]="telHref(details.phone)">{{ details.phone }}</a>. We reply within 5 business days, and
         can give you the information in another way if you need it.
       </p>

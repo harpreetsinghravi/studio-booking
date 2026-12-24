@@ -1,12 +1,13 @@
 import { Component, inject } from '@angular/core';
 import { StudioStore } from '../../core/studio/studio-store';
+import { EmailText } from '../../shared/ui/email-text/email-text';
 import { telHref } from '../../shared/util/tel-href';
 import { ContentPage, ContentSection } from './components/content-page';
 
 /** Terms of booking (US-07; AC-40.3 with booking). */
 @Component({
   selector: 'app-terms-page',
-  imports: [ContentPage],
+  imports: [EmailText, ContentPage],
   templateUrl: './terms-page.html',
 })
 export class TermsPage {

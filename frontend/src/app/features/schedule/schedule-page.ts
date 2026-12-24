@@ -20,6 +20,7 @@ import { EmptyState } from '../../shared/ui/empty-state/empty-state';
 import { ErrorState } from '../../shared/ui/error-state/error-state';
 import { SeatIndicator } from '../../shared/ui/seat-indicator/seat-indicator';
 import { SlowNotice } from '../../shared/ui/slow-notice/slow-notice';
+import { EmailText } from '../../shared/ui/email-text/email-text';
 import { telHref } from '../../shared/util/tel-href';
 import { ScheduleStore } from './schedule-store';
 import { scheduleWeeks } from './schedule-weeks';
@@ -29,7 +30,7 @@ export const OUTDATED = 'We couldn’t check for changes, so this list may be ou
 /** SCR-01, the public home: upcoming classes by week, with seats left (US-09). Direction A "Paper & Slip". */
 @Component({
   selector: 'app-schedule-page',
-  imports: [RouterLink, MatButtonModule, SeatIndicator, SlowNotice, EmptyState, ErrorState],
+  imports: [EmailText, RouterLink, MatButtonModule, SeatIndicator, SlowNotice, EmptyState, ErrorState],
   providers: [ScheduleStore],
   templateUrl: './schedule-page.html',
   styleUrl: './schedule-page.scss',

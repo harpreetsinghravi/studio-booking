@@ -26,7 +26,7 @@ async function openSchedule(page: Page): Promise<void> {
   const menu = page.getByRole('button', { name: 'Menu' });
   if (await menu.isVisible()) await menu.click();
   await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Schedule' }).click();
-  await expect(page.getByRole('heading', { level: 1, name: /^Clay classes in Brooklyn/ })).toBeFocused();
+  await expect(page.getByRole('heading', { level: 1, name: /^Clay classes in Brook\u00ad?lyn/ })).toBeFocused();
 }
 
 test.describe('US-09 the public schedule', () => {

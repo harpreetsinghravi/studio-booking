@@ -10,7 +10,7 @@
     @if (studio.details(); as details) {
       <p>
         {{ details.name }}, {{ details.addressLines.join(', ') }}. Email
-        <a [href]="'mailto:' + details.email">{{ details.email }}</a> or call
+        <a [href]="'mailto:' + details.email"><app-email-text [email]="details.email" /></a> or call
         <a class="nowrap" [href]="telHref(details.phone)">{{ details.phone }}</a>.
       </p>
     }

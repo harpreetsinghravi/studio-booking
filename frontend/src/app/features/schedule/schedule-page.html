@@ -1,9 +1,11 @@
 <section class="intro">
   <div>
-    <h1 tabindex="-1">Clay classes in Brooklyn. <em>Book a seat,</em> pay at the studio.</h1>
+    <h1 tabindex="-1">
+      Clay classes in <span class="place">Brook&shy;lyn.</span>&ngsp;<em>Book a seat,</em> pay at the studio.
+    </h1>
     <p>
       Small groups at the wheel, a teacher at your elbow, and a kiln we fire for you. Booking online is free, and you
-      pay the class price at the studio. Cancelling online isn’t available yet: to cancel, call the studio.
+      pay the class price at the studio.
     </p>
   </div>
   <!-- Vessel drawing authored for this project (brand.md, C-18). Decorative; hidden on handsets. -->
@@ -56,7 +58,7 @@
         @if (studio.details(); as details) {
           <p class="contact">
             Call <a class="nowrap" [href]="telHref(details.phone)">{{ details.phone }}</a> or write to
-            <a [href]="'mailto:' + details.email">{{ details.email }}</a>.
+            <a [href]="'mailto:' + details.email"><app-email-text [email]="details.email" /></a>.
           </p>
         }
         <p class="contact"><a routerLink="/booking-rules">Read the booking rules</a></p>
@@ -148,7 +150,8 @@
     <p class="small-print">
       Times are New York time. Classes are for adults, 18 and over.
       @if (studio.details(); as details) {
-        Need to cancel a booking? Call the studio on
+        <!-- 2c: interim until a booking can be cancelled online. -->
+        Cancelling online isn’t available yet: to cancel a booking, call the studio on
         <a class="nowrap" [href]="telHref(details.phone)">{{ details.phone }}</a>.
       }
     </p>
