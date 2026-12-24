@@ -14,6 +14,14 @@ interface AccountTokenRepository extends JpaRepository<AccountToken, UUID> {
 
     Optional<AccountToken> findByTokenHash(byte[] tokenHash);
 
+    /** One query for both, so a link can't be shown with an address its account got in between (ADR-004 §3). */
+    @Query("""
+
+            select new com.example.studiobooking.accounts.LinkedAccount(t, a)
+            from AccountToken t join Account a on a.id = t.accountId
+            where t.tokenHash = :tokenHash""")
+    Optional<LinkedAccount> findWithAccount(@Param("tokenHash") byte[] tokenHash);
+
     /** Row lock: two requests with one link are serialised, so exactly one can use it (TokenSingleUseConcurrencyIT). */
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select t from AccountToken t where t.tokenHash = :tokenHash")

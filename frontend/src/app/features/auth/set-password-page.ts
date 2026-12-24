@@ -1,12 +1,14 @@
 import {
   Component,
   DestroyRef,
+  ElementRef,
   Injector,
   afterNextRender,
   computed,
   effect,
   inject,
   signal,
+  untracked,
   viewChild,
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
@@ -17,8 +19,9 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { Title } from '@angular/platform-browser';
-import { ActivatedRoute, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { AuthStore } from '../../core/auth/auth-store';
+import { ReturnClass } from '../../core/auth/return-class';
 import { injectSignOut } from '../../core/layout/sign-out';
 import { ShellState } from '../../core/layout/shell-state';
 import { StudioStore } from '../../core/studio/studio-store';
@@ -28,7 +31,7 @@ import { FieldErrors } from '../../shared/util/field-errors';
 import { injectFormSubmit } from '../../shared/util/form-submit';
 import { telHref } from '../../shared/util/tel-href';
 import { textLength } from '../../shared/util/text-length';
-import { LinkStatus, SetPasswordStore } from './set-password-store';
+import { LINK_REQUESTED, LinkStatus, SetPasswordStore } from './set-password-store';
 
 const MIN = 15;
 const MAX = 64;
@@ -44,8 +47,10 @@ const HEADINGS: Readonly<Partial<Record<LinkStatus, string>>> = {
 };
 
 /**
- * SCR-07 set password. The token arrives in the URL fragment (`#token=…`, C-1) so it never reaches a server log;
- * a token in the query string is ignored.
+ * SCR-07 set password, for sign-up, reset and staff invitation links. The token arrives in the URL fragment
+ * (`#token=…`, C-1) so it never reaches a server log, and leaves the address at once; a token in the query string is
+ * ignored. Opening a link only checks it: nothing changes until the form or a button is used (mail scanners open
+ * links too).
  */
 @Component({
   selector: 'app-set-password-page',
@@ -60,6 +65,7 @@ const HEADINGS: Readonly<Partial<Record<LinkStatus, string>>> = {
     ErrorSummary,
     Field,
   ],
+  providers: [SetPasswordStore],
   templateUrl: './set-password-page.html',
   styleUrls: ['./auth-card.scss', './set-password-page.scss'],
 })
@@ -69,25 +75,38 @@ export class SetPasswordPage {
   readonly #injector = inject(Injector);
   readonly #studio = inject(StudioStore);
   readonly #submit = injectFormSubmit();
-  #left = false;
+  readonly #destroyRef = inject(DestroyRef);
+  readonly #router = inject(Router);
   readonly #title = inject(Title);
   protected readonly auth = inject(AuthStore);
   /** Signed in as someone else: "Sign in" must end that session first, or it returns to it. */
   protected readonly signOut = injectSignOut();
 
   readonly #fragment = toSignal(inject(ActivatedRoute).fragment, { initialValue: null });
-  readonly #token = computed(() => new URLSearchParams(this.#fragment() ?? '').get('token'));
+  /** The token of the latest link opened here, kept after it has left the address. Undefined until the first. */
+  readonly #token = signal<string | null | undefined>(undefined);
+  /** The class the person was looking at when they signed up, if this browser remembers it (FR-19). */
+  readonly #from = inject(ReturnClass).read();
+  protected readonly signInQuery = computed((): Record<string, string> =>
+    this.isSignUpLink() && this.#from ? { return: this.#from.path } : {},
+  );
 
   protected readonly status = this.#store.status;
   protected readonly studioPhone = computed(() => this.#studio.details()?.phone);
+  protected readonly studioName = this.#studio.name;
   protected readonly telHref = telHref;
   protected readonly isStaffLink = this.#store.isStaffLink;
+  protected readonly isSignUpLink = this.#store.isSignUpLink;
+  protected readonly email = this.#store.email;
   protected readonly min = MIN;
   protected readonly max = MAX;
 
   protected readonly heading = computed(() => {
     const status = this.status();
-    if (status === 'done') return this.isStaffLink() ? 'Your account is ready' : 'Your password is changed';
+    const firstPassword = this.isStaffLink() || this.isSignUpLink();
+    if (status === 'done') return firstPassword ? 'Your account is ready' : 'Your password is changed';
+    if (status === 'USED' && this.isSignUpLink()) return 'Your account is ready';
+    if (status === 'maybe-saved' && firstPassword) return 'Your password may already be set';
     return HEADINGS[status] ?? 'Set your password';
   });
 
@@ -124,33 +143,76 @@ export class SetPasswordPage {
       : [],
   );
   private readonly summary = viewChild(ErrorSummary);
+  private readonly headingElement = viewChild.required<ElementRef<HTMLElement>>('headingElement');
+  protected readonly sending = signal(false);
+  /** What asking for a new link came to. */
+  protected readonly resent = signal('');
+  protected readonly resendFailed = computed(() => this.resent() !== '' && this.resent() !== LINK_REQUESTED);
 
   constructor() {
-    // Re-check whenever the link changes (a new link pasted into the same tab).
+    // The page load itself, and a new link pasted into the same tab.
     effect(() => {
-      const token = this.#token();
-      void this.#store.check(token);
+      const fragment = this.#fragment();
+      untracked(() => this.#open(fragment));
     });
-    // Staff links get a plain header (studio name only); customer links keep the site header.
-    effect(() => this.#shell.setPlainHeader(this.#store.purpose() !== 'RESET_PASSWORD'));
-    inject(DestroyRef).onDestroy(() => {
-      this.#left = true;
-      this.#shell.setPlainHeader(false);
+    // Staff links get a plain header (studio name only); customers keep the site header.
+    effect(() => {
+      const purpose = this.#store.purpose();
+      this.#shell.setPlainHeader(purpose !== 'RESET_PASSWORD' && purpose !== 'CONFIRM_EMAIL');
     });
+    this.#destroyRef.onDestroy(() => this.#shell.setPlainHeader(false));
     // The title is the h1, whatever the link turned out to be (WCAG 2.4.2). A failed save adds "Error: " below.
-    effect(() => this.#title.setTitle(`${this.heading()} | ${this.#studio.name()}`));
+    // Read the fragment too: taking the token out of the address sets the route's own title again.
+    effect(() => {
+      this.#fragment();
+      this.#title.setTitle(`${this.heading()} | ${this.#studio.name()}`);
+    });
+  }
+
+  #open(fragment: string | null): void {
+    // Without a fragment: the address after the token has been taken out of it, or a visit without a link.
+    if (fragment === null) {
+      if (this.#token() === undefined) void this.#use(null);
+      return;
+    }
+    const token = new URLSearchParams(fragment).get('token');
+    void this.#router.navigateByUrl('/set-password', { replaceUrl: true });
+    void this.#use(token);
+  }
+
+  async #use(token: string | null): Promise<void> {
+    const another = this.#token() !== undefined;
+    this.#token.set(token);
+    this.model.set({ password: '', confirm: '' });
+    this.submitAttempted.set(false);
+    this.sending.set(false);
+    this.resent.set('');
+    await this.#store.check(token);
+    // What the check found is said by the heading. On the first visit the page load keeps the focus where it is.
+    if (!this.#destroyRef.destroyed && (another || token !== null)) this.#focusHeading();
   }
 
   /** The pressed button goes: focus the heading while checking, and again for what the check found (WCAG 2.4.3). */
   protected async checkAgain(): Promise<void> {
-    const checked = this.#store.check(this.#token());
-    this.#focusHeading();
-    await checked;
-    if (!this.#left) this.#focusHeading();
+    this.headingElement().nativeElement.focus();
+    await this.#use(this.#token() ?? null);
+  }
+
+  protected async sendNewLink(): Promise<void> {
+    const token = this.#token();
+    if (!token || this.sending()) return;
+    this.sending.set(true);
+    // Cleared first, so that the same words are announced a second time.
+    this.resent.set('');
+    const result = await this.#store.sendNewLink(token);
+    // Left, or another link opened meanwhile: the answer is not about what is shown.
+    if (this.#destroyRef.destroyed || token !== this.#token()) return;
+    this.sending.set(false);
+    this.resent.set(result);
   }
 
   #focusHeading(): void {
-    afterNextRender(() => document.querySelector<HTMLElement>('main h1')?.focus(), { injector: this.#injector });
+    afterNextRender(() => this.headingElement().nativeElement.focus(), { injector: this.#injector });
   }
 
   protected async save(event: Event): Promise<void> {
@@ -172,14 +234,12 @@ export class SetPasswordPage {
       }
       return { kind: 'server', message: refusal.message ?? '' };
     });
-    if (this.status() !== 'VALID') {
-      // A reset ends every session of that account, possibly this browser's: the header must say so (AC-06.3).
-      if (
-        (this.status() === 'done' || this.status() === 'maybe-saved') &&
-        !this.isStaffLink() &&
-        this.auth.isAuthenticated()
-      )
-        void this.auth.refresh();
+    const status = this.status();
+    // A reset ends every session of that account, possibly this browser's: the header must say so (AC-06.3).
+    if ((status === 'done' || status === 'maybe-saved') && !this.isStaffLink() && this.auth.isAuthenticated())
+      void this.auth.refresh();
+    if (this.#destroyRef.destroyed || token !== this.#token()) return;
+    if (status !== 'VALID') {
       // Saved, or the link stopped working meanwhile: the page content changed, so focus its heading.
       this.#focusHeading();
     } else if (!saved) {

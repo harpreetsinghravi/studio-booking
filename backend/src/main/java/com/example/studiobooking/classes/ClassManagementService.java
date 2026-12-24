@@ -86,12 +86,12 @@ public class ClassManagementService {
 
     /** Upcoming classes, or those that started in the last 30 days (FR-57). Three statements whatever the size. */
     @Transactional(readOnly = true)
-    public PageResponse<StaffClassListItem> list(ClassPeriod period, int page, int size) {
+    public PageResponse<StaffClassListItem> list(ClassPeriod period, @Nullable UUID teacherId, int page, int size) {
         var now = clock.instant();
         var request = PageRequest.of(page, size);
         var rows = switch (period) {
-            case UPCOMING -> classes.staffUpcoming(now, request);
-            case RECENT -> classes.staffRecent(studioTime.recentClassesFrom(now), now, request);
+            case UPCOMING -> classes.staffUpcoming(now, teacherId, request);
+            case RECENT -> classes.staffRecent(studioTime.recentClassesFrom(now), now, teacherId, request);
         };
         var names = staff.names(
                 rows.getContent().stream().map(StaffClassRow::teacherId).collect(Collectors.toSet()));

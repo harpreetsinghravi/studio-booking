@@ -1,7 +1,7 @@
 import { inject } from '@angular/core';
 import { Routes } from '@angular/router';
 import { AuthStore } from './core/auth/auth-store';
-import { authGuard, guestGuard, roleGuard, staffGuard } from './core/auth/guards';
+import { authGuard, customerGuard, guestGuard, roleGuard, staffGuard } from './core/auth/guards';
 
 /** Routes follow docs/design/ux/navigation.md §1 (back office under /office, `?return=` after sign-in). */
 export const routes: Routes = [
@@ -70,13 +70,27 @@ export const routes: Routes = [
         loadComponent: () => import('./features/auth/sign-in-page').then((m) => m.SignInPage),
       },
       {
+        path: 'sign-up',
+        title: 'Create an account',
+        canActivate: [guestGuard],
+        loadComponent: () => import('./features/auth/sign-up-page').then((m) => m.SignUpPage),
+      },
+      {
+        // SCR-08 arrives in increment 2c; until then the page says that there is nothing to list.
+        path: 'my/bookings',
+        title: 'My bookings',
+        canActivate: [authGuard, customerGuard],
+        loadComponent: () => import('./features/bookings/my-bookings-page').then((m) => m.MyBookingsPage),
+      },
+      {
         // Not guest-only: a dead link on the set-password page leads here, whoever is signed in.
         path: 'forgot-password',
         title: 'Reset your password',
         loadComponent: () => import('./features/auth/forgot-password-page').then((m) => m.ForgotPasswordPage),
       },
       {
-        // The link token travels in the URL fragment (#token=…), never the query string (C-1, ADR-004).
+        // SCR-07: sign-up, reset and staff links. The token travels in the URL fragment (#token=…), never the query
+        // string (C-1, ADR-004), and the page takes it out of the address at once.
         path: 'set-password',
         title: 'Set your password',
         loadComponent: () => import('./features/auth/set-password-page').then((m) => m.SetPasswordPage),

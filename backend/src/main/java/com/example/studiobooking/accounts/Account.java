@@ -35,6 +35,13 @@ class Account extends BaseEntity {
 
     private @Nullable String passwordHash;
 
+    private @Nullable String phone;
+
+    /** The latest 18+ confirmation; the 7 days of an unfinished sign-up count from it (FR-89). */
+    private @Nullable Instant adultConfirmedAt;
+
+    private @Nullable Instant emailConfirmedAt;
+
     // Written only by AccountRepository.recordSignIn (no version bump); mapped so Hibernate validates the column.
     @SuppressWarnings("unused")
     private @Nullable Instant lastSignInAt;
@@ -64,6 +71,51 @@ class Account extends BaseEntity {
             throw new IllegalArgumentException("Not a staff role: " + role);
         }
         return new Account(role, AccountStatus.INVITED, name, email);
+    }
+
+    /**
+     * A customer who has just signed up and not yet used the emailed link (FR-09): no password until then. {@code now}
+     * is the record of the 18+ confirmation. There is no way to ask for another role or status.
+     */
+    static Account unconfirmedCustomer(String name, String email, @Nullable String phone, Instant now) {
+        var account = new Account(Role.CUSTOMER, AccountStatus.UNCONFIRMED, name, email);
+        account.phone = blankAsNull(phone);
+        account.adultConfirmedAt = now;
+        return account;
+    }
+
+    /** A repeated sign-up replaces what the earlier one stored (FR-11); it may have been a stranger's. */
+    void signUpAgain(String newName, @Nullable String newPhone, Instant now) {
+        requireUnconfirmedCustomer();
+        this.name = newName.strip();
+        this.phone = blankAsNull(newPhone);
+        this.adultConfirmedAt = now;
+    }
+
+    /**
+     * The first password, chosen through the emailed link (FR-12): it proves the mailbox, and whoever chose it has
+     * just confirmed being 18 or older and agreed to the terms.
+     */
+    void activateCustomer(String passwordHash, Instant now) {
+        requireUnconfirmedCustomer();
+        this.passwordHash = passwordHash;
+        this.status = AccountStatus.ACTIVE;
+        this.emailConfirmedAt = now;
+        this.adultConfirmedAt = now;
+    }
+
+    boolean isUnconfirmedCustomer() {
+        return role == Role.CUSTOMER && status == AccountStatus.UNCONFIRMED;
+    }
+
+    private void requireUnconfirmedCustomer() {
+        if (!isUnconfirmedCustomer()) {
+            throw new IllegalStateException("The account is not an Unconfirmed customer");
+        }
+    }
+
+    private static @Nullable String blankAsNull(@Nullable String value) {
+        return value == null || value.isBlank() ? null : value;
     }
 
     static String normalizeEmail(String email) {
@@ -108,10 +160,9 @@ class Account extends BaseEntity {
         this.sessionEpoch++;
     }
 
-    /** Whether the account may sign in at all (FR-15): Active accounts, and Unconfirmed customers. */
+    /** Whether the account may sign in and hold a session (FR-15): Active accounts only. */
     boolean maySignIn() {
-        return passwordHash != null
-                && (status == AccountStatus.ACTIVE || (role == Role.CUSTOMER && status == AccountStatus.UNCONFIRMED));
+        return status == AccountStatus.ACTIVE && passwordHash != null;
     }
 
     /** For accounts read from the database, which always have one. */
@@ -133,6 +184,12 @@ class Account extends BaseEntity {
 
     public @Nullable String getEmail() {
         return email;
+    }
+
+    /** When the customer confirmed the address; counts as account activity (RULE-17). */
+    @Nullable
+    Instant getEmailConfirmedAt() {
+        return emailConfirmedAt;
     }
 
     @Nullable

@@ -1,3 +1,5 @@
+import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { LiveAnnouncer } from '@angular/cdk/a11y';
 import { HarnessLoader } from '@angular/cdk/testing';
 import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
@@ -24,7 +26,7 @@ describe('SignInPage', () => {
   let loader: HarnessLoader;
   let element: HTMLElement;
   let fixture: ReturnType<typeof TestBed.createComponent<SignInPage>>;
-  const auth = { signIn: vi.fn(), homeUrl: signal('/office') };
+  const auth = { signIn: vi.fn(), homeUrl: signal('/office'), isStaff: signal(true) };
 
   beforeEach(async () => {
     vi.clearAllMocks();
@@ -32,6 +34,8 @@ describe('SignInPage', () => {
       imports: [SignInPage],
       providers: [
         provideRouter([]),
+        provideHttpClient(),
+        provideHttpClientTesting(),
         provideAppInitializer(focusClickedControls),
         { provide: AuthStore, useValue: auth },
         { provide: StudioStore, useValue: { name: signal('Fig Street Pottery') } },
@@ -79,6 +83,14 @@ describe('SignInPage', () => {
     },
   );
 
+  it('tells everyone how to finish a sign-up (AC-16.6, AC-18.3)', () => {
+    const line = element.querySelector('.just-signed-up');
+    expect(line?.textContent?.replace(/\s+/g, ' ').trim()).toBe(
+      'Just signed up? Use the link in our email to choose a password. No email? Ask for a new link.',
+    );
+    expect(line?.querySelector('a')?.getAttribute('href')).toBe('/forgot-password');
+  });
+
   it('shows no errors before the user submits', async () => {
     for (const field of await loader.getAllHarnesses(MatFormFieldHarness)) {
       expect(await field.hasErrors()).toBe(false);
@@ -99,9 +111,20 @@ describe('SignInPage', () => {
     await emailInput.setValue('not-an-email');
     await emailInput.blur();
     const [emailField] = await loader.getAllHarnesses(MatFormFieldHarness);
-    expect(await emailField.getTextErrors()).toEqual([
-      'Error: Enter an email address in the correct format, like name@example.com',
-    ]);
+    expect(await emailField.getTextErrors()).toEqual(['Error: Enter an email address like name@example.com']);
+  });
+
+  it('takes a customer to their own page when the return path is in the back office', async () => {
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+    auth.isStaff.set(false);
+    auth.homeUrl.set('/my/bookings');
+    fixture.componentRef.setInput('return', '/office/staff');
+    auth.signIn.mockResolvedValue(undefined);
+    await fill('ana@example.com', 'a long enough passphrase');
+    await submit();
+    auth.isStaff.set(true);
+    auth.homeUrl.set('/office');
+    expect(navigate).toHaveBeenCalledWith('/my/bookings');
   });
 
   it('signs in and goes to the safe return path', async () => {
@@ -130,14 +153,17 @@ describe('SignInPage', () => {
     expect(element.querySelector('.notice')?.textContent).toContain('Sign in to continue.');
   });
 
-  it('shows the generic message for wrong credentials and stays on the page (AC-02.2)', async () => {
-    const navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
-    auth.signIn.mockRejectedValue(new ApiError(401, problem(401)));
-    await fill('mira@example.com', 'wrong password!!!');
-    await submit();
-    expect(summaryText()).toContain(SIGN_IN_MESSAGES.credentials);
-    expect(navigate).not.toHaveBeenCalled();
-  });
+  it.each([401, 400])(
+    'shows the generic message for wrong credentials and stays on the page (AC-02.2): %i',
+    async (status) => {
+      const navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+      auth.signIn.mockRejectedValue(new ApiError(status, problem(status)));
+      await fill('mira@example.com', 'wrong password!!!');
+      await submit();
+      expect(summaryText()).toContain(SIGN_IN_MESSAGES.credentials);
+      expect(navigate).not.toHaveBeenCalled();
+    },
+  );
 
   const locked = (retryAt?: string) => new ApiError(423, problem(423, retryAt ? { retryAt } : {}));
   const lockedUntil = (time: string) =>

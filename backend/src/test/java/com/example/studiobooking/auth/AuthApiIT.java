@@ -163,16 +163,15 @@ class AuthApiIT {
     }
 
     @Test
-    @DisplayName("FR-15 an Unconfirmed customer can sign in")
-    void should_letAnUnconfirmedCustomerSignIn() {
+    @DisplayName("FR-15 an Unconfirmed customer can't sign in")
+    void should_refuseAnUnconfirmedCustomer() {
         var email = TestAccounts.uniqueEmail("ana");
         accounts.customer(email, "Ana Ruiz", false);
 
         var answer = browser().login(email, PASSWORD);
 
-        assertThat(answer.status()).isEqualTo(200);
-        assertThat(answer.json().get("role").asString()).isEqualTo("CUSTOMER");
-        assertThat(answer.json().get("status").asString()).isEqualTo("UNCONFIRMED");
+        assertThat(answer.status()).isEqualTo(401);
+        assertThat(answer.json().get("type").asString()).endsWith("/invalid-credentials");
     }
 
     @Test

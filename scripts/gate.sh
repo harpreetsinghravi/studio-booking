@@ -51,11 +51,12 @@ node_deps() {
   fi
 }
 
-# The gate stack raises the per-IP sign-in limits (one E2E or k6 run signs in many times from one address), points
+# The gate stack raises the per-IP sign-in limits (one E2E or k6 run signs in many times from one address) and the
+# sign-up email limit (E2E customers share one mailbox through "+" addresses), points
 # emailed links at its own port, uses its own Mailpit port and allows more captured messages (L-32 count cap).
 compose() {
   WEB_PORT="$GATE_PORT" DB_PORT="${GATE_DB_PORT:-15432}" LOGIN_RATE_LIMIT=600r/m LOGIN_RATE_BURST=100 \
-    APP_LOGIN_IP_LIMIT=100000 APP_PUBLIC_BASE_URL="$GATE_URL" MAILPIT_PORT="$GATE_MAILPIT_PORT" MAILPIT_MAX_MESSAGES=5000 \
+    APP_LOGIN_IP_LIMIT=100000 APP_CONFIRMATION_EMAIL_LIMIT=100000 APP_PUBLIC_BASE_URL="$GATE_URL" MAILPIT_PORT="$GATE_MAILPIT_PORT" MAILPIT_MAX_MESSAGES=5000 \
     docker compose -p "$GATE_PROJECT" --env-file "$ROOT/.env.example" "$@"
 }
 

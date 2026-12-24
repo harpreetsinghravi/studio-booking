@@ -2,7 +2,7 @@ import { HttpClient, HttpRequest, provideHttpClient } from '@angular/common/http
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { client } from '../../api/client.gen';
-import { AuthStore } from './auth-store';
+import { AuthStore, SignOutUnconfirmed } from './auth-store';
 
 const admin = { id: 'u1', email: 'owner@example.com', name: 'Olu Adeyemi', role: 'ADMIN', status: 'ACTIVE' };
 const path = (url: string) => (r: HttpRequest<unknown>) => r.url.split('?')[0] === url;
@@ -48,7 +48,22 @@ describe('AuthStore', () => {
     await respond('/api/v1/auth/me', { ...admin, role: 'CUSTOMER' });
     await init;
     expect(store.isStaff()).toBe(false);
-    expect(store.homeUrl()).toBe('/');
+    // SCR-04: a customer's home is their bookings.
+    expect(store.homeUrl()).toBe('/my/bookings');
+  });
+
+  it('drops a re-read that arrives after this tab signed out', async () => {
+    const init = store.init();
+    await respond('/api/v1/auth/csrf', null, 204);
+    await respond('/api/v1/auth/me', admin);
+    await init;
+    const late = store.refresh();
+    await new Promise((resolve) => setTimeout(resolve));
+    const read = backend.expectOne(path('/api/v1/auth/me'));
+    store.clear();
+    read.flush(admin);
+    await late;
+    expect(store.isAuthenticated()).toBe(false);
   });
 
   it('treats 401 from /auth/me as signed out', async () => {
@@ -126,19 +141,41 @@ describe('AuthStore', () => {
     await signIn;
   }
 
-  async function signOutAnswered(status: number) {
+  async function signOutAnswered(status: number, session: 'open' | 'over' = 'open') {
     const outcome = store.signOut().then(
       () => 'signed out',
       () => 'failed',
     );
     await respond('/api/v1/auth/logout', { type: 'about:blank', title: 'Error', status }, status);
     await respond('/api/v1/auth/csrf', null, 204); // refreshed either way, so that a retry has a current token
+    if (status >= 500) {
+      if (session === 'open') await respond('/api/v1/auth/me', admin);
+      else await respond('/api/v1/auth/me', { type: 'about:blank', title: 'No', status: 401 }, 401);
+      if (session === 'over') await respond('/api/v1/auth/csrf', null, 204);
+    }
     return outcome;
   }
 
   it.each([500, 403, 429])('stays signed in and reports the failure when sign-out answers %i', async (status) => {
     await signedIn();
     expect(await signOutAnswered(status)).toBe('failed');
+    expect(store.isAuthenticated()).toBe(true);
+  });
+
+  // E-02: the server ended the session, but its answer was lost or replaced by an error on the way.
+  it('is signed out when the session turns out to be over after a sign-out without a usable answer', async () => {
+    await signedIn();
+    expect(await signOutAnswered(502, 'over')).toBe('signed out');
+    expect(store.isAuthenticated()).toBe(false);
+  });
+
+  it('does not claim to know when the read after a lost sign-out fails too (S4)', async () => {
+    await signedIn();
+    const outcome = store.signOut().catch((error: unknown) => error);
+    await respond('/api/v1/auth/logout', { type: 'about:blank', title: 'Error', status: 502 }, 502);
+    await respond('/api/v1/auth/csrf', null, 204);
+    await respond('/api/v1/auth/me', { type: 'about:blank', title: 'Error', status: 502 }, 502);
+    expect(await outcome).toBeInstanceOf(SignOutUnconfirmed);
     expect(store.isAuthenticated()).toBe(true);
   });
 

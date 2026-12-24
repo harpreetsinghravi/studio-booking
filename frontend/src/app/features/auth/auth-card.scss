@@ -34,3 +34,30 @@
   min-height: 24px;
   padding-block: var(--space-1);
 }
+
+// An action on this page that reads as a link.
+.inline-link {
+  min-height: 24px; // WCAG 2.5.8 target size
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--c-accent);
+  font: inherit;
+  text-align: start;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+// Narrow screens with large text (WCAG 1.4.4, 1.4.10): only a heading's long word may break, at a hyphen (N11).
+@media (max-width: 360px) {
+  .title {
+    hyphens: auto;
+  }
+}
+
+// What a "send it again" came to when it came to nothing: as errors look elsewhere (N6).
+.failed {
+  color: var(--mat-sys-error);
+  font-weight: 600;
+}

@@ -14,6 +14,7 @@ import { DOCUMENT } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { Meta, Title } from '@angular/platform-browser';
 import { RouterLink } from '@angular/router';
+import { AuthStore } from '../../core/auth/auth-store';
 import { toProblem } from '../../core/http/api-error';
 import { StudioStore } from '../../core/studio/studio-store';
 import { ErrorState } from '../../shared/ui/error-state/error-state';
@@ -56,6 +57,7 @@ export class ClassDetailsPage {
   readonly id = input.required<string>();
 
   protected readonly studio = inject(StudioStore);
+  protected readonly auth = inject(AuthStore);
   readonly #title = inject(Title);
   readonly #meta = inject(Meta);
   readonly #document = inject(DOCUMENT);

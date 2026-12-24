@@ -23,8 +23,7 @@ Handset: the booking card comes **first** (above the article) so the action is a
 ## Card variants by viewer state (exactly one primary action)
 | State | Card content | Primary action |
 |---|---|---|
-| Visitor, seats left | Facts + free-to-cancel note computed as if booking now | **Sign in to book** (returns here, AC-17.1); secondary text link "New here? Create an account" |
-| Customer, Unconfirmed (RULE-19) | Facts + warn note "Confirm your email address to book." | **Send the link again** (AC-18.3) |
+| Visitor, seats left | Facts + free-to-cancel note computed as if booking now | **Sign in to book** (returns here, AC-17.1); secondary text link "New here? Create an account". The same for someone who hasn't finished signing up: SCR-04 tells everyone how to (AC-18.3, AC-26.7) |
 | Customer, seats left, before cancel-by | Facts + success note | **Book a seat** → success state below |
 | Customer, seats left, after cancel-by (AC-18.4) | Warn note (G3) | **Book anyway** (second step: "Yes, book this seat" and "Go back") |
 | Customer, already booked | Chip "• Booked", "Cancel online until {…}" or "Too late..." (G3) | None filled; outline **Cancel booking** (danger) opens confirm "Cancel your booking for Wheel throwing basics on Tue 12 Jan?" [Keep my seat] [Cancel booking]. Primary = none; page then has no filled button, which is allowed because the booking exists |
@@ -42,7 +41,7 @@ Title, description, what you will make, what to bring, access info, teacher name
 
 ## Actions and results
 Book: `POST` then card swaps to success note "Seat confirmed. We've emailed the details to ana@example.com. Cancel online until {…}" (`role="status"`, focus stays on the card heading), seat text updates, link "See my bookings". Concurrency (AC-19.1/19.2): error note "This class has just filled up." plus [Join the waitlist] if before the cut-off (AC-19.3: none after). Duplicate press ignored (AC-18.7). Already booked (AC-18.2): "You're already booked for this class." Class cancelled mid-flow (AC-18.6): "This class has been cancelled." Started (AC-18.5): "This class has already started."
-Join waitlist: success "You're number 1 on the waitlist" (AC-26.1). Refusals: free seat exists "A seat is free now. Book it instead." + [Book a seat] (AC-26.3); already on it "You're already on the waitlist for this class" (AC-26.6); Unconfirmed "Confirm your email address to join the waitlist" (AC-26.7); closed "The waitlist for this class has closed." (AC-26.5).
+Join waitlist: success "You're number 1 on the waitlist" (AC-26.1). Refusals: free seat exists "A seat is free now. Book it instead." + [Book a seat] (AC-26.3); already on it "You're already on the waitlist for this class" (AC-26.6); closed "The waitlist for this class has closed." (AC-26.5).
 Leave: "You left the waitlist for Pinch pots." Positions of others update on their next view.
 
 ## States

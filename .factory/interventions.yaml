@@ -84,3 +84,19 @@ interventions:
     phase: building
     category: requirement
     summary: "VoiceOver check (NFR-18, OI-B4): owner will not do it by hand; use screen reader tools instead (2026-12-23). Verification wording in 02-requirements, SRS and architecture changes at the next re-approval"
+  - at: "2026-12-23T22:01:14Z"
+    phase: building
+    category: approval
+    summary: "CR-2 approve: Client confirmation: written statement by the owner in the client role, 2026-12-23: \"As the studio owner, I accept CR-2\" (pilot convention, stakeholders.md)."
+  - at: "2026-12-23T22:01:54Z"
+    phase: building
+    category: approval
+    summary: "A1 approve: Re-approval after CR-2 (change proposal 2). Stack and hosting unchanged, $0 a month."
+  - at: "2026-12-23T22:02:36Z"
+    phase: building
+    category: approval
+    summary: "A2 approve: Re-approval after CR-2 (change proposal 2). Direction A unchanged (client choice of 2026-12-21 stands). About 21.1 sessions, inside 16-22; $0. New pages not seen as pictures yet: captures are a merge condition."
+  - at: "2026-12-23T22:03:36Z"
+    phase: building
+    category: approval
+    summary: "X-db-destructive approve: One migration only (change-proposal-2.md section 2, Database): V...__unconfirmed_accounts_have_no_password.sql; erases passwords of UNCONFIRMED accounts in local test databases; $0. Any other data-losing change needs its own approval."

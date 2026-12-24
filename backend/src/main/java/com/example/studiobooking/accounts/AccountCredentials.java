@@ -14,7 +14,7 @@ import org.springframework.transaction.annotation.Transactional;
  * <ul>
  *   <li>unknown emails and accounts that may not sign in still run a hash comparison, so response time doesn't
  *       reveal which emails exist or in what state (FR-16);
- *   <li>sign-in is allowed for Active accounts and Unconfirmed customers only (FR-15, ADR-004 §7);
+ *   <li>sign-in is allowed for Active accounts only (FR-15, ADR-004 §7); an unfinished sign-up has no password;
  *   <li>hashes made with an outdated encoder are upgraded on successful sign-in;
  *   <li>lockout and IP limits are not here: they key on emails and addresses that may not exist (ADR-007).
  * </ul>
@@ -52,8 +52,8 @@ public class AccountCredentials {
     }
 
     /**
-     * The account behind a session if it may still hold one: Active, or an Unconfirmed customer. Gone, Invited and
-     * Deactivated accounts answer empty, which ends their sessions (ADR-004 §5).
+     * The account behind a session if it may still hold one: an Active one. Every other account, and one that is gone,
+     * answers empty, which ends its sessions (ADR-004 §5).
      */
     @Transactional(readOnly = true)
     public Optional<SessionAccount> findSessionAccount(UUID id) {

@@ -49,6 +49,7 @@
 // G5: what follows the schedule starts below the first screen while it loads, and stays there when the answer is short
 // (no classes, or a failed load): nothing that was on screen moves.
 .results {
+  display: flow-root; // a week heading's margin stays inside: outside, the box moved up when a message took its place
   min-height: 60svh;
 }
 

@@ -4,7 +4,7 @@ IEEE 29148-inspired. No TBDs in Must scope; NFRs quantified.
 
 | | |
 |---|---|
-| Version | 1.2 for change request CR-1 · 2026-12-22; before it 1.1 for A1 · 2026-12-21 · product analyst (P3; A1 fix round 1 after the spec-critic, `.factory/reports/product-analyst-a1-fixes.md`) |
+| Version | 1.3 for change request CR-2 · 2026-12-23; before it 1.2 for CR-1 · 2026-12-22 and 1.1 for A1 · 2026-12-21 · product analyst (P3; A1 fix round 1 after the spec-critic, `.factory/reports/product-analyst-a1-fixes.md`) |
 | Status | Draft for the spec-critic and approval A1 |
 | Approved scope | Proposal (A0 approved 2026-12-21), `docs/client/proposal.md` |
 | How to read it | This document consolidates and points. The requirement text lives in one place only: business, functional and non-functional requirements and business rules in `02-requirements.md`, roles in `03-roles-permissions.md`, stories and acceptance criteria in `04-user-stories.md`, state models in `05-workflows.md`, screens in `06-screens.md`. Where this document and those files disagree, those files win and this document is corrected. |
@@ -70,7 +70,7 @@ This is the project's single glossary (ubiquitous language). It supersedes the d
 | Attendance mark | Staff record of Attended or No-show for one Confirmed booking, settable from T until T + 7 days (RULE-12) | Booking status |
 | Attendance window | T to the same local studio time 7 calendar days later, both ends included (RULE-12) | |
 | No-show | A Confirmed customer marked as not attending; no automatic consequence and no fee (ASSUMPTION-12, ASSUMPTION-32) | Late cancellation |
-| Customer account status | Unconfirmed (signed up, email not confirmed; can sign in, can't book) · Active · Warned (Active with a pending deletion date after 23 months without activity; any activity clears it, FR-96) · Closed (identity erased) · Deleted (Unconfirmed account removed after 7 days) | Staff account status |
+| Customer account status | Unconfirmed (signed up, no password chosen yet through the emailed link; can't sign in) · Active · Warned (Active with a pending deletion date after 23 months without activity; any activity clears it, FR-96) · Closed (identity erased) · Deleted (Unconfirmed account removed 7 days after its latest sign-up, or when its address goes to a staff member or to another customer's confirmed email change) | Staff account status |
 | Activity (customer account) | The email confirmation, a sign-in by the customer, or a booking created for the account by anyone (customer, staff, promotion), dated when the booking is made (RULE-17, ASSUMPTION-36) | A class taking place |
 | Staff account status | Invited (set-password link sent) · Active · Deactivated (permanent; email and password erased, name kept) | |
 | Confirmation link / reset link / set-password link | Single-use emailed links valid 24 hours / 60 minutes / 72 hours; a new link supersedes older ones (ASSUMPTION-21) | |
@@ -97,7 +97,7 @@ IDs are stable and never reused: `BR`, `FR` (EARS wording), `NFR` (ISO/IEC 25010
 A new, self-contained web application with no predecessor and no data migration. It has a browser client and a server with a relational database; the server sends email and runs scheduled jobs. It integrates with no third-party service (§6).
 
 ### 2.2 Users and roles
-Full matrix (37 capabilities × 4 roles, every cell decided): `03-roles-permissions.md`.
+Full matrix (39 capabilities × 4 roles, every cell decided): `03-roles-permissions.md`.
 
 | Role | Who | Volume (Q-03) | Main tasks |
 |---|---|---|---|
@@ -158,9 +158,9 @@ Every assumption, with its impact (high: data model or core workflow; medium: a 
 | PA-08 | No deadline; owner answers as questions arrive | — |
 | PA-09 | "UAT on staging" = production-like local environment ⚠️ | — |
 | PA-10 | Owner time ~6–10 hours ⚠️ | — |
-| ASSUMPTION-01 | Adult = 18+; checkbox, no date of birth | low |
+| ASSUMPTION-01 | Adult = 18+; checkbox at sign-up, confirmed again when the password is set (CR-2), no date of birth | low |
 | ASSUMPTION-02 | Email + password sign-in; no social login | medium |
-| ASSUMPTION-03 | Name, email, password, optional phone; email confirmed before first booking | medium |
+| ASSUMPTION-03 | Name, email, optional phone; email confirmed by choosing a password through the emailed link, before the first sign-in (CR-2) | medium |
 | ASSUMPTION-04 | Staff accounts can't book; one email = one account | low |
 | ASSUMPTION-05 | Class fields incl. optional informational price; copy instead of class types | medium |
 | ASSUMPTION-06 | Capacity 1–30; duration 30 min–8 h in 15-min steps | low |
@@ -177,7 +177,7 @@ Every assumption, with its impact (high: data model or core workflow; medium: a 
 | ASSUMPTION-17 | All emails transactional; no marketing | low |
 | ASSUMPTION-18 | My bookings shows upcoming then past/cancelled while retained | low |
 | ASSUMPTION-19 | Duplicate-email sign-up message reveals registration | low |
-| ASSUMPTION-20 | Unconfirmed accounts deleted after 7 days | low |
+| ASSUMPTION-20 | Unconfirmed accounts deleted 7 days after the latest sign-up | low |
 | ASSUMPTION-21 | Link lifetimes 24 h / 60 min / 72 h, single-use | low |
 | ASSUMPTION-22 | Sessions end after 60 min idle or 12 h | low |
 | ASSUMPTION-23 | Bundled password blocklist ≥ 10,000 entries; no online check | low |
@@ -187,7 +187,7 @@ Every assumption, with its impact (high: data model or core workflow; medium: a 
 | ASSUMPTION-27 | No second factor for staff | medium |
 | ASSUMPTION-28 | Staff deactivation is permanent | low |
 | ASSUMPTION-29 | Class list shows upcoming + last 30 days | low |
-| ASSUMPTION-30 | Link requests limited to 5 per address per hour | low |
+| ASSUMPTION-30 | Reset requests limited to 5 per address per hour, confirmation emails to 5 per address per hour, sign-ups included, with one shared count of 5 for a mailbox's "+" variants (CR-2) | low |
 | ASSUMPTION-31 | Studio replies to accessibility reports in 5 business days and to other privacy requests in one month (P3) | low |
 | ASSUMPTION-32 | No fee for late cancellation or no-show; terms say so (P3) | low |
 | ASSUMPTION-33 | Email outbox entries deleted 30 days after sent or final failure (P3) | low |
@@ -226,18 +226,18 @@ Stateful entities and their transitions (who may trigger each, side effects): cl
 | Reliability | NFR-05, NFR-07, NFR-08, NFR-09 | Double submit within 2 s = one change; RPO ≤ 24 h, RTO ≤ 2 h; ≥ 5 email retries over 24 h; waitlist closure ≤ 5 min after cut-off; missed jobs run ≤ 5 min after start-up | API/E2E tests, restore drill, integration tests |
 | Security | NFR-10..NFR-14, NFR-24, NFR-26 | NIST SP 800-63B-4 passwords (15–64, blocklist ≥ 10,000, adaptive hash); secure cookies, CSRF, 60 min idle/12 h sessions; 5 failures/15 min per email and 30/15 min per IP; authz-negative test per restricted cell; audit actor and time; HTTPS + HSTS ≥ 1 year off localhost; security programme and breach procedure in the runbook | Unit, API and security tests (G4/G9), release audit (G10), tabletop |
 | Privacy | NFR-15..NFR-17, NFR-27..NFR-29 | No third-party origins, CSP self only, strictly necessary cookies; logs without PII, 30 days; erased data gone from backups ≤ 30 days; sample data on reserved ranges (0 exceptions); outbox 30 days; 100% of responses carry `X-Robots-Tag: noindex` until A4, robots.txt blocks nothing | E2E network check, log test, restore drill, CI scan, integration test, header test (AC-09.7) |
-| Interaction capability (accessibility, learnability) | NFR-18, NFR-20 | WCAG 2.2 AA: 0 axe violations in every state, keyboard-only key journeys, SC 4.1.3, 2.5.8, reflow at 320 px; UAT tasks without help, schedule → confirmed booking ≤ 5 min | G7 + manual VoiceOver, UAT script |
+| Interaction capability (accessibility, learnability) | NFR-18, NFR-20 | WCAG 2.2 AA: 0 axe violations in every state, keyboard-only key journeys, SC 4.1.3, 2.5.8, reflow at 320 px; UAT tasks without help, schedule → confirmed booking ≤ 5 min | G7 + NVDA run by a tool (limits in NFR-18), UAT script |
 | Compatibility | NFR-19 | Browsers and widths in §2.3 | Playwright browser projects |
 | Flexibility | NFR-21 | One `docker compose up`, env vars only, no paid or external service | Deploy-prep rehearsal |
 | Maintainability | NFR-22 | 0 module-boundary violations; backend line coverage ≥ 70% overall and ≥ 80% per service class; frontend statements and lines ≥ 70%, branches and functions ≥ 60%, ≥ 80% lines per store/service file (pack #1 gate contract) | G2, G3, G4 |
-| Compliance | NFR-23 | Privacy notice linked on sign-up before an account exists; legal pages marked draft until a lawyer reviews them; drafts written in slice 2 (US-40), re-checked at P13 | E2E in slice 2; legal compliance checklist re-check (P13) |
+| Compliance | NFR-23 | Privacy notice linked on sign-up before an account exists and again before a password is set; legal pages marked draft until a lawyer reviews them; drafts written in slice 2 (US-40), re-checked at P13 | E2E in slice 2; legal compliance checklist re-check (P13) |
 | Safety | NFR-25 | Not applicable: no physical equipment, no health or safety instructions beyond class descriptions | Stated |
 
 ### 4.1 Data retention
 | Data | Kept | Then | Source |
 |---|---|---|---|
 | Active customer account | While used; a warning email 23 months after the last activity (email confirmation, sign-in, or a booking made for the account by anyone) | Closed 30 days after the warning unless there is activity first (identity erased) | FR-87, FR-88, FR-96, RULE-17 |
-| Unconfirmed customer account | 7 days after sign-up | Deleted | FR-89, ASSUMPTION-20 |
+| Unconfirmed customer account | 7 days after the latest sign-up | Deleted | FR-89, ASSUMPTION-20 |
 | Closed customer account | — | Name, email, phone and password erased at closure; past records kept without identity | FR-83, FR-84, RULE-18 |
 | Bookings, waitlist entries, attendance marks (incl. their audit actor) | 24 calendar months after the class start, with identity | Anonymised by the first daily run after that moment; counts kept | FR-86, NFR-14 |
 | Staff account after deactivation | Name only, kept on that staff member's classes (Q-09) | Email and password erased at deactivation | FR-77, ASSUMPTION-28 |
@@ -311,7 +311,7 @@ Non-blocking items for A1:
 | 6 | PA-09 (local UAT environment) and PA-10 (owner time) remain ⚠️ | Orchestrator | UAT plan |
 
 ## 9. Traceability summary
-QA owns the full matrix (`traceability.md`, from slice 0). Counts (after CR-1): 11 BR · 96 FR (87 Must, 9 Should) · 29 NFR · 20 RULE · 4 ROLE · 40 US (34 Must, 6 Should) · 189 AC · 17 SCR · 36 ASSUMPTION + 10 PA · 48 legal register rows.
+QA owns the full matrix (`traceability.md`, from slice 0). Counts (after CR-2): 11 BR · 96 FR (87 Must, 9 Should) · 29 NFR · 20 RULE · 4 ROLE · 40 US (34 Must, 6 Should) · 196 AC · 17 SCR · 36 ASSUMPTION + 10 PA · 48 legal register rows.
 
 **BR → FR** (every BR has at least one FR):
 | BR | FRs |

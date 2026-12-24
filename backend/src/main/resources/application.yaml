@@ -141,3 +141,5 @@ app:
   login:
     # Sign-in attempts per IP address per 15 minutes (NFR-12). Raised only for gate and load-test stacks.
     ip-limit: ${APP_LOGIN_IP_LIMIT:30}
+    # Confirmation emails per address per hour (NFR-12). Raised only for gate stacks.
+    confirmation-limit: ${APP_CONFIRMATION_EMAIL_LIMIT:5}

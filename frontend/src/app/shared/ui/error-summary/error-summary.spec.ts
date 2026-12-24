@@ -34,6 +34,13 @@ describe('ErrorSummary', () => {
     expect(description(alert)).toBe(expected);
   });
 
+  // G-1: exactly one space between the message and its link, whether the message is a link too or not.
+  it.each([undefined, 'email'])('sets the link off by one space (message links to: %s)', async (targetId) => {
+    const link = { route: '/forgot-password', text: 'reset your password', after: '.' };
+    const alert = await render([{ message: 'Try again later, or', targetId, link }]);
+    expect(alert.querySelector('li')?.textContent?.trim()).toBe('Try again later, or reset your password.');
+  });
+
   it('describes each of two summaries on a page by its own errors', async () => {
     const profile = await render([{ message: 'Enter your name' }]);
     profile.remove();

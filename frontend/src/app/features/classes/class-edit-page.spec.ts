@@ -43,6 +43,7 @@ const teachers = {
 };
 const STALE = 'Someone else changed this class while you were editing. Your changes aren’t saved yet.';
 const OWN = 'Your earlier save did go through. Your later changes aren’t saved yet. Save again to keep them.';
+const UPDATED = 'This class was updated while you were editing. Your changes aren’t saved yet.';
 const problem = (status: number, slug: string, extra: object = {}) =>
   [
     { type: `https://example.test/problems/${slug}`, title: 'x', status, ...extra },
@@ -369,8 +370,41 @@ describe('ClassFormPage (SCR-12, edit)', () => {
       (await request('PUT', '/staff/classes/k1')).flush(...problem(412, 'stale-version'));
       (await request('GET', '/staff/classes/k1')).flush({ ...wheel, title: 'Title A' }, { headers: { ETag: '"4"' } });
       await settle();
-      expect(summary()).toEqual([OWN]);
+      expect(summary()).toEqual([
+        OWN,
+        'Title: now “Title A”, as you sent earlier. Saving replaces it with what the form shows.',
+      ]);
       expect(control('title').value).toBe(wheel.title);
+    });
+
+    // OI-G5: their change to another field must not turn the lost save into theirs.
+    it('keeps the old title when someone else changed the capacity meanwhile', async () => {
+      const { type, save, request, settle, control, summary } = await open();
+      await type('title', 'A title');
+      await save();
+      (await request('PUT', '/staff/classes/k1')).error(new ProgressEvent('error'));
+      (await request('GET', '/staff/classes/k1')).error(new ProgressEvent('error'));
+      await settle();
+      await type('title', wheel.title);
+      await save();
+      (await request('PUT', '/staff/classes/k1')).flush(...problem(412, 'stale-version'));
+      (await request('GET', '/staff/classes/k1')).flush(
+        { ...wheel, title: 'A title', capacity: 12 },
+        { headers: { ETag: '"4"' } },
+      );
+      await settle();
+      expect(control('title').value).toBe(wheel.title);
+      expect(control('capacity').value).toBe('12');
+      expect(summary()).toEqual([
+        STALE,
+        'Capacity: now 12, their change.',
+        'Title: now “A title”, as you sent earlier. Saving replaces it with what the form shows.',
+      ]);
+      await save();
+      expect((await request('PUT', '/staff/classes/k1')).request.body).toMatchObject({
+        title: wheel.title,
+        capacity: 12,
+      });
     });
 
     it('forgets the lost save once a 412 has been answered for', async () => {
@@ -378,10 +412,10 @@ describe('ClassFormPage (SCR-12, edit)', () => {
       await type('capacity', '9');
       await save();
       (await request('PUT', '/staff/classes/k1')).flush(...problem(412, 'stale-version'));
-      // Someone else's change that happens to equal the first lost save.
+      // The class holds what the lost save had, which by now is what this page started from.
       (await request('GET', '/staff/classes/k1')).flush({ ...wheel, title: 'Title A' }, { headers: { ETag: '"5"' } });
       await settle();
-      expect(summary()[0]).toBe(STALE);
+      expect(summary()).toEqual([UPDATED]);
     });
 
     it('does not count a save that was refused as one that may have happened', async () => {

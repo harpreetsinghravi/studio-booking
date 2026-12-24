@@ -7,6 +7,8 @@ package com.example.studiobooking.notifications;
 public enum EmailTemplate {
     /** Staff invitation and first-admin invitation (FR-73, FR-74). Payload: name, roleLabel, link, validHours. */
     SET_PASSWORD,
+    /** The sign-up link of a new customer, to choose a password (FR-09, FR-14). Payload: link, validHours. */
+    CONFIRM_EMAIL,
     /** A reset link for an Active account (FR-20). Payload: name, link, validMinutes. */
     RESET_PASSWORD
 }

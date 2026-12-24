@@ -29,7 +29,7 @@ class SignInServiceTest {
     @BeforeEach
     void setUp() {
         clock.set(T0);
-        service = new SignInService(manager, new AbuseLimiter(clock, new AbuseLimitProperties(30)), clock);
+        service = new SignInService(manager, new AbuseLimiter(clock, new AbuseLimitProperties(30, 5)), clock);
     }
 
     private void fail() {

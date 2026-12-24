@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Studio Booking API
-  version: 0.2.0
+  version: 0.3.0
   license:
     name: Proprietary
     url: https://example.com/license
@@ -18,6 +18,11 @@ info:
     0.2.0 (change proposal 1, CR-1) ClassSummary gains priceUsd and promotionCutoff; 503 busy on writes that
     wait for a locked row; login lists every role; a password set by link ends a sign-in block; NewEmail for
     stored addresses (dotted domain, ASCII only; narrower input on inviteStaff); descriptions corrected.
+    0.3.0 (change proposal 2, CR-2) BREAKING for older clients: signUp takes no password (sending one answers
+    400) and returns no id, setPasswordWithLink also finishes a sign-up, an Unconfirmed customer can't sign
+    in, confirmEmail is for email changes only, resendEmailConfirmation needs a token, email-not-confirmed
+    is gone. inviteStaff accepts the address of an Unconfirmed customer account. Additive: listStaffClasses
+    filters by teacherId, StaffClassListItem gains priceUsd, LinkCheckResponse gains email.
 servers:
   - url: /api/v1
 security:
@@ -54,11 +59,11 @@ paths:
       operationId: login
       summary: Sign in with email and password
       description: >-
-        Starts a session for an Active or Unconfirmed customer or an Active staff member (FR-15). Any other
-        case answers invalid-credentials with the same timing (FR-16). Five consecutive failures for one
-        address within 15 minutes block that address for 15 minutes, known or unknown, even with the right
-        password (FR-17, ADR-007). A password set through an emailed link ends the block. Rotates the
-        session id and the CSRF token.
+        Starts a session for an Active customer or an Active staff member (FR-15). Any other case, an
+        Unconfirmed customer included, answers invalid-credentials with the same timing (FR-16). Five
+        consecutive failures for one address within 15 minutes block that address for 15 minutes, known or
+        unknown, even with the right password (FR-17, ADR-007). A password set through an emailed link ends
+        the block. Rotates the session id and the CSRF token.
       security: []
       x-roles: [VISITOR, CUSTOMER, TEACHER, ADMIN]
       x-ownership: none
@@ -125,15 +130,21 @@ paths:
     post:
       tags: [auth]
       operationId: signUp
-      summary: Create a customer account (status Unconfirmed) and send a confirmation link
+      summary: Create a customer account (status Unconfirmed, no password) and send a confirmation link
       description: >-
-        Field rules per 02-requirements.md. Duplicate email in any letter case, customer or staff, answers
-        409 email-in-use with the FR-11 message (ASSUMPTION-19 accepts that this reveals registration).
-        Does not start a session.
+        Field rules per 02-requirements.md. The password is chosen later, through the link
+        (setPasswordWithLink, FR-12). An address in any letter case that belongs to an Active customer or to
+        staff answers 409 email-in-use with the FR-11 message (ASSUMPTION-19 accepts that this reveals
+        registration). An address that is itself Unconfirmed answers 201 like a new one: the details are
+        replaced and a new link is sent. The address is judged first; only a new or unconfirmed one counts
+        towards the limit of 5 confirmation emails per address per hour, with one shared count of 5 for all
+        "+" variants of a mailbox (NFR-12, ADR-007). A sign-up that fails doesn't count. Over the limit
+        nothing is stored or sent and the answer is the same 201; 429 is the per-IP limit only. Does not
+        start a session. Location is the profile, readable after sign-in.
       security: []
       x-roles: [VISITOR]
       x-ownership: none
-      x-requirements: [FR-09, FR-10, FR-11, FR-22, NFR-10, NFR-23]
+      x-requirements: [FR-09, FR-10, FR-11, FR-14, NFR-12, NFR-23]
       requestBody:
         required: true
         content:
@@ -142,7 +153,7 @@ paths:
               $ref: '#/components/schemas/SignUpRequest'
       responses:
         '201':
-          description: Account created; confirmation email queued
+          description: Accepted; the answer is the same for a new, a repeated and an over-the-limit sign-up
           headers:
             Location:
               $ref: '#/components/headers/Location'
@@ -167,11 +178,14 @@ paths:
       summary: Check an emailed link's token before showing its form
       description: >-
         The token travels in the link's URL fragment and is posted here, so it never appears in a URL that
-        reaches a server log (ADR-004). Unknown tokens answer state INVALID, never 404.
+        reaches a server log (ADR-004). Unknown tokens answer state INVALID, never 404. Every CONFIRM_EMAIL
+        link of an account that is already Active answers USED (AC-16.4). A VALID link that sets a password
+        also returns the account's email, which its holder can already take over; no other answer names an
+        address. Checking changes nothing.
       security: []
       x-roles: [VISITOR, CUSTOMER, TEACHER, ADMIN]
       x-ownership: holder of the token
-      x-requirements: [FR-13, FR-75, FR-21]
+      x-requirements: [FR-12, FR-13, FR-75, FR-21]
       requestBody:
         required: true
         content:
@@ -195,16 +209,19 @@ paths:
     post:
       tags: [auth]
       operationId: confirmEmail
-      summary: Use an email-confirmation link (sign-up or email change)
+      summary: Use an email-change link
       description: >-
-        CONFIRM_EMAIL sets an Unconfirmed account to Active (FR-12); CHANGE_EMAIL replaces the email address
-        (FR-24, Should). Expired, used or superseded links answer 422 with type link-expired, link-used or
-        link-superseded (FR-13); a link for an already confirmed account answers 200 ALREADY_CONFIRMED
-        (AC-16.4). Confirmation counts as account activity (RULE-17).
+        CHANGE_EMAIL replaces the email address (FR-24, Should). Expired, used or superseded links answer 422
+        with type link-expired, link-used or link-superseded; a password set or changed since then supersedes
+        the link (AC-34.5). An Unconfirmed account with the new address is removed in the same transaction; an
+        Active customer or staff account with it answers 409 email-in-use and changes nothing (AC-34.6). A
+        sign-up link (CONFIRM_EMAIL) answers 422
+        link-invalid here: it needs a password and goes to setPasswordWithLink (FR-12). The web app calls this
+        only when the person presses the button, never on page load.
       security: []
       x-roles: [VISITOR, CUSTOMER]
       x-ownership: holder of the token
-      x-requirements: [FR-12, FR-13, FR-24]
+      x-requirements: [FR-24]
       requestBody:
         required: true
         content:
@@ -236,17 +253,16 @@ paths:
       operationId: resendEmailConfirmation
       summary: Send a new confirmation link and invalidate earlier ones
       description: >-
-        Either a signed-in Unconfirmed customer (no body needed) or the holder of an expired or superseded
-        confirmation token. Always answers 202 with the same body; at most 5 per address per hour
-        (NFR-12), excess requests send nothing.
-      security:
-        - {}
-        - sessionCookie: []
+        For the holder of an expired or superseded confirmation token. Always answers 202 with the same body;
+        at most 5 confirmation emails per address per hour, sign-ups included, with one shared count of 5 for
+        all "+" variants of a mailbox (NFR-12); excess requests send nothing and the last link keeps working.
+        Without a token, sign up again or ask for a password reset.
+      security: []
       x-roles: [VISITOR, CUSTOMER]
-      x-ownership: the caller's own Unconfirmed account, or the account of the posted token
+      x-ownership: the account of the posted token
       x-requirements: [FR-13, FR-14, NFR-12]
       requestBody:
-        required: false
+        required: true
         content:
           application/json:
             schema:
@@ -270,7 +286,7 @@ paths:
       security: []
       x-roles: [VISITOR, CUSTOMER, TEACHER, ADMIN]
       x-ownership: none
-      x-requirements: [FR-20, NFR-12]
+      x-requirements: [FR-14, FR-20, NFR-12]
       requestBody:
         required: true
         content:
@@ -279,7 +295,9 @@ paths:
               $ref: '#/components/schemas/PasswordResetRequest'
       responses:
         '202':
-          description: Accepted; a 60-minute link is sent only to an Active account
+          description: >-
+            Accepted; an Active account gets a 60-minute reset link, an Unconfirmed customer a new 24-hour
+            sign-up link (AC-16.6), anyone else nothing
         '400':
           $ref: '#/components/responses/ValidationProblem'
         '403':
@@ -290,17 +308,21 @@ paths:
     post:
       tags: [auth]
       operationId: setPasswordWithLink
-      summary: Set a password through a reset link or a staff set-password link
+      summary: Set a password through a sign-up link, a reset link or a staff set-password link
       description: >-
-        RESET_PASSWORD replaces the password, consumes the link and ends all of the account's sessions
-        (FR-21). SET_PASSWORD activates an Invited staff account (FR-75). Password rules per FR-22 (15 to 64
+        CONFIRM_EMAIL sets the first password of an Unconfirmed customer and makes the account Active
+        (FR-12; counts as activity, RULE-17). It also confirms that the holder is 18 or older, agrees to the
+        terms of booking and has read the privacy notice, as the page says before the button, and stores that
+        time (AC-16.1). RESET_PASSWORD replaces the password, consumes the
+        link, cancels a pending email change and ends all of the account's sessions (FR-21). SET_PASSWORD activates an
+        Invited staff account (FR-75). Password rules per FR-22 (15 to 64
         characters, blocklist). Success also ends a sign-in block on the account's address and clears its
         failed attempts (FR-17). Invalid links answer 422 link-expired, link-used, link-superseded or
         link-invalid. Does not start a session.
       security: []
       x-roles: [VISITOR, CUSTOMER, TEACHER, ADMIN]
       x-ownership: holder of the token
-      x-requirements: [FR-17, FR-21, FR-22, FR-75, NFR-10]
+      x-requirements: [FR-12, FR-13, FR-17, FR-21, FR-22, FR-75, NFR-10]
       requestBody:
         required: true
         content:
@@ -324,7 +346,7 @@ paths:
     post:
       tags: [auth]
       operationId: changePassword
-      summary: Change the signed-in user's password (ends their other sessions)
+      summary: Change the signed-in user's password (ends their other sessions and cancels a pending email change)
       x-roles: [CUSTOMER, TEACHER, ADMIN]
       x-ownership: the caller's own account only; the body carries no account id (AC-35.3)
       x-requirements: [FR-25, FR-22]
@@ -476,9 +498,15 @@ paths:
       tags: [me]
       operationId: requestEmailChange
       summary: Send a confirmation link to a new email address (old address kept until it is used)
+      description: >-
+        An address that an Active customer or a staff account has answers 409 email-in-use. One that only an
+        Unconfirmed account has is accepted, and that account stays until the change is confirmed (AC-34.6).
+        At most 5 of these emails per new address per hour, with one shared count of 5 for all "+" variants
+        of a mailbox, counted apart from sign-ups (NFR-12, ADR-007). Over the limit the answer is the same
+        202, nothing is stored or sent and the last link keeps working; 429 is the per-IP limit only.
       x-roles: [CUSTOMER]
       x-ownership: principal's own account
-      x-requirements: [FR-24]
+      x-requirements: [FR-24, NFR-12]
       requestBody:
         required: true
         content:
@@ -620,7 +648,7 @@ paths:
       summary: Book one seat in a class for oneself
       description: >-
         Decided under the class lock with the transaction's own time (ADR-001, time rule 1). Refusals:
-        403 email-not-confirmed (FR-30); 409 already-booked or already-waiting with existingId (FR-29;
+        409 already-booked or already-waiting with existingId (FR-29;
         a double submit within 2 s lands here and the SPA shows the booked state, NFR-05); 409 class-full
         with waitlistOpen (FR-28); 422 class-started or class-cancelled (FR-31). From the cut-off a still
         Waiting entry of the caller becomes Not promoted in the same operation (FR-26). The request has no
@@ -719,7 +747,7 @@ paths:
       operationId: joinWaitlist
       summary: Join the waitlist of a full class for oneself
       description: >-
-        Refusals: 403 email-not-confirmed (FR-30); 409 already-booked or already-waiting with existingId
+        Refusals: 409 already-booked or already-waiting with existingId
         (FR-29, NFR-05); 409 seats-available (FR-41); 422 waitlist-closed at or after the cut-off (FR-42),
         class-started or class-cancelled. Position is returned (FR-40).
       x-roles: [CUSTOMER]
@@ -816,6 +844,7 @@ paths:
       description: >-
         period=UPCOMING lists classes that have not started, by start ascending; period=RECENT lists classes
         that started within the last 30 calendar days, by start descending (FR-57, ASSUMPTION-29).
+        teacherId narrows the list to one teacher; an id without classes gives an empty page. Fixed sort.
       x-roles: [TEACHER, ADMIN]
       x-ownership: any class (all staff see all classes)
       x-requirements: [FR-57]
@@ -825,6 +854,12 @@ paths:
           required: true
           schema:
             $ref: '#/components/schemas/ClassPeriod'
+        - name: teacherId
+          in: query
+          required: false
+          schema:
+            type: string
+            format: uuid
         - $ref: '#/components/parameters/Page'
         - $ref: '#/components/parameters/Size'
       responses:
@@ -1304,7 +1339,10 @@ paths:
       tags: [admin]
       operationId: inviteStaff
       summary: Invite a staff member (status Invited, 72-hour set-password link emailed)
-      description: An email already used by any account, in any letter case, answers 409 email-in-use (FR-76).
+      description: >-
+        An email that an Active customer or a staff account has, in any letter case, answers 409 email-in-use
+        (FR-76). An Unconfirmed customer account with it is removed, with its links, in the same transaction
+        (AC-03.8); the account's status is read under its row lock.
       x-roles: [ADMIN]
       x-ownership: none
       x-requirements: [FR-74, FR-76, FR-81]
@@ -1529,8 +1567,8 @@ components:
             $ref: '#/components/schemas/ProblemDetail'
     Forbidden:
       description: >-
-        403 forbidden (role not allowed, FR-81; no data is returned), csrf-token (missing or invalid CSRF
-        token), or email-not-confirmed (Unconfirmed customer booking or joining, FR-30)
+        403 forbidden (role not allowed, FR-81; no data is returned) or csrf-token (missing or invalid CSRF
+        token)
       content:
         application/problem+json:
           schema:
@@ -1709,14 +1747,12 @@ components:
     SignUpRequest:
       type: object
       additionalProperties: false
-      required: [name, email, password, adultConfirmed]
+      required: [name, email, adultConfirmed]
       properties:
         name:
           $ref: '#/components/schemas/PersonName'
         email:
           $ref: '#/components/schemas/NewEmail'
-        password:
-          $ref: '#/components/schemas/NewPassword'
         phone:
           oneOf:
             - $ref: '#/components/schemas/Phone'
@@ -1726,11 +1762,8 @@ components:
           description: Must be true ("I am 18 or older"); false answers 400 with code adult-required (FR-10)
     SignUpResponse:
       type: object
-      required: [id, status]
+      required: [status]
       properties:
-        id:
-          type: string
-          format: uuid
         status:
           $ref: '#/components/schemas/AccountStatus'
     TokenRequest:
@@ -1755,19 +1788,26 @@ components:
         expiresAt:
           type: string
           format: date-time
+        email:
+          type: string
+          format: email
+          description: >-
+            The account the password is for. Present only when state is VALID and purpose is CONFIRM_EMAIL,
+            RESET_PASSWORD or SET_PASSWORD; never for an expired, used, superseded or invalid link
     EmailConfirmationResponse:
       type: object
       required: [outcome, purpose]
       properties:
         outcome:
           type: string
-          enum: [CONFIRMED, ALREADY_CONFIRMED]
+          enum: [CONFIRMED]
         purpose:
           type: string
-          enum: [CONFIRM_EMAIL, CHANGE_EMAIL]
+          enum: [CHANGE_EMAIL]
     ResendConfirmationRequest:
       type: object
       additionalProperties: false
+      required: [token]
       properties:
         token:
           type: string
@@ -2241,6 +2281,11 @@ components:
           $ref: '#/components/schemas/ClassStatus'
         started:
           type: boolean
+        priceUsd:
+          description: For information, paid at the studio; null when the class has no price
+          oneOf:
+            - $ref: '#/components/schemas/MoneyUsd'
+            - type: 'null'
     PageStaffClassListItem:
       type: object
       required: [content, page]
@@ -2601,7 +2646,7 @@ components:
             Stable URI (app.problems.base-uri + slug). Generic: bad-request, validation, unauthenticated,
             session-ended, forbidden, csrf-token, not-found, stale-version, if-match-required, rate-limited,
             busy, conflict, internal-error. Auth: invalid-credentials, sign-in-locked, email-in-use, link-expired,
-            link-used, link-superseded, link-invalid, wrong-password, email-not-confirmed. Booking:
+            link-used, link-superseded, link-invalid, wrong-password. Booking:
             class-full, already-booked, already-waiting, seats-available, waitlist-closed, class-started,
             class-cancelled, too-late-to-cancel, entry-not-waiting, booking-not-confirmed,
             customer-not-active. Classes: time-locked, capacity-below-booked, class-has-history,

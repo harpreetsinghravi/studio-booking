@@ -36,15 +36,26 @@
           @if (auth.isStaff()) {
             <li><a class="nav-link" routerLink="/office/classes">Back to classes</a></li>
           }
-          <li class="last">
-            @if (auth.isAuthenticated()) {
-              <button type="button" class="quiet-button" (click)="signOut()">Sign out</button>
-            } @else {
+          @if (auth.isCustomer()) {
+            <li>
+              <a class="nav-link" routerLink="/my/bookings" routerLinkActive ariaCurrentWhenActive="page"
+                >My bookings</a
+              >
+            </li>
+          }
+          @if (auth.isCustomer()) {
+            <li class="last">
+              <app-account-menu [name]="auth.user()?.name ?? ''" (signOut)="signOut()" />
+            </li>
+          } @else if (auth.isAuthenticated()) {
+            <li class="last"><button type="button" class="quiet-button" (click)="signOut()">Sign out</button></li>
+          } @else if (!onSignUp()) {
+            <li class="last">
               <a class="quiet-button" routerLink="/sign-in" routerLinkActive="current" ariaCurrentWhenActive="page"
                 >Sign in</a
               >
-            }
-          </li>
+            </li>
+          }
         </ul>
       </nav>
     }

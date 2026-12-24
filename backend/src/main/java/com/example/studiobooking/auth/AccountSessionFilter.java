@@ -19,7 +19,7 @@ import org.springframework.web.servlet.HandlerExceptionResolver;
 /**
  * Re-reads the signed-in account on every authenticated request (ADR-004 §5):
  * <ul>
- *   <li>the account is gone, Deactivated or Invited, its session epoch changed (password reset, deactivation,
+ *   <li>the account is gone or not Active, its session epoch changed (password reset, deactivation,
  *       closure), or the session is older than 12 hours (NFR-11): the session ends and the caller gets 401
  *       {@code session-ended} where authentication is needed;
  *   <li>otherwise the authorities are rebuilt from the account's current role, so a role change applies from the

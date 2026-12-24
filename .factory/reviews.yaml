@@ -1461,3 +1461,604 @@ slices:
       - security
       - design
       - a11y
+  - slice: 2a
+    author: "a5dfbab80f8c503e6,a93c6b2c1f9fb721c"
+    round: 1
+    started: "2026-12-23T20:50:48Z"
+    closed: null
+    skipped_kinds: []
+    findings:
+      - id: F-1
+        round: 1
+        reviewer: code
+        severity: minor
+        summary: R1 A resend after the session ended is reported as already confirmed
+        where: resend-confirmation.ts
+        status: closed
+        fixer: orchestrator
+        verified_by: a76ddea8ad1922945
+        at: "2026-12-23T20:56:02Z"
+        fixed_at: "2026-12-24T19:43:15Z"
+        verified_at: "2026-12-24T19:43:15Z"
+      - id: F-2
+        round: 1
+        reviewer: security
+        severity: minor
+        summary: R2 Back-office data stays on screen after another person signs in in another tab
+        where: "session-return.ts:16"
+        status: closed
+        fixer: orchestrator
+        verified_by: af8282aaaa01dada3
+        at: "2026-12-23T20:56:02Z"
+        fixed_at: "2026-12-23T21:41:19Z"
+        verified_at: "2026-12-23T23:56:23Z"
+      - id: F-3
+        round: 1
+        reviewer: code
+        severity: minor
+        summary: R3 Signing up while signed in from another tab shows a false refusal page
+        where: error-interceptor.ts
+        status: closed
+        fixer: orchestrator
+        verified_by: af8282aaaa01dada3
+        at: "2026-12-23T20:56:02Z"
+        fixed_at: "2026-12-23T21:41:19Z"
+        verified_at: "2026-12-23T23:56:23Z"
+      - id: F-4
+        round: 1
+        reviewer: code
+        severity: minor
+        summary: "R4 The remembered class is not removed after a day, as the privacy notice says"
+        where: "return-class.ts:35"
+        status: closed
+        fixer: orchestrator
+        verified_by: af8282aaaa01dada3
+        at: "2026-12-23T20:56:02Z"
+        fixed_at: "2026-12-23T21:41:19Z"
+        verified_at: "2026-12-23T23:56:23Z"
+      - id: F-5
+        round: 1
+        reviewer: code
+        severity: minor
+        summary: R5 Privacy table leaves out rate-limit counters and sessions
+        where: privacy-page.html
+        status: closed
+        fixer: orchestrator
+        verified_by: a76ddea8ad1922945
+        at: "2026-12-23T20:56:02Z"
+        fixed_at: "2026-12-23T21:41:19Z"
+        verified_at: "2026-12-24T19:43:15Z"
+      - id: F-6
+        round: 1
+        reviewer: security
+        severity: minor
+        summary: "R6 Only the IP limit bounds sign-up email; IPv6 keyed by full address"
+        where: CustomerRegistration.java
+        status: closed
+        fixer: orchestrator
+        verified_by: a76ddea8ad1922945
+        at: "2026-12-23T20:56:02Z"
+        fixed_at: "2026-12-23T21:41:19Z"
+        verified_at: "2026-12-24T19:43:15Z"
+      - id: F-7
+        round: 1
+        reviewer: security
+        severity: minor
+        summary: "R7 The confirm page confirms on load, so a mail scanner could activate an account"
+        where: confirm-email-page.ts
+        status: closed
+        fixer: orchestrator
+        verified_by: a76ddea8ad1922945
+        at: "2026-12-23T20:56:02Z"
+        fixed_at: "2026-12-24T19:43:15Z"
+        verified_at: "2026-12-24T19:43:16Z"
+      - id: F-8
+        round: 1
+        reviewer: code
+        severity: minor
+        summary: R8 An address accepted at sign-up can be refused by the sign-in form
+        where: "email-rules.ts:10"
+        status: closed
+        fixer: orchestrator
+        verified_by: af8282aaaa01dada3
+        at: "2026-12-23T20:56:02Z"
+        fixed_at: "2026-12-23T21:41:20Z"
+        verified_at: "2026-12-23T23:56:23Z"
+      - id: F-9
+        round: 1
+        reviewer: security
+        severity: minor
+        summary: R9 No security events are logged
+        where: J/auth
+        status: closed
+        fixer: orchestrator
+        verified_by: a76ddea8ad1922945
+        at: "2026-12-23T20:56:02Z"
+        fixed_at: "2026-12-23T21:41:20Z"
+        verified_at: "2026-12-24T19:43:16Z"
+      - id: F-10
+        round: 1
+        reviewer: gates
+        severity: major
+        summary: "G-1 Lock message reads 'or  reset your password' with two spaces; AC-02.3 E2E fails, and with it the trace check"
+        where: "error-summary.ts, sign-in.spec.ts:63"
+        status: closed
+        fixer: orchestrator
+        verified_by: af8282aaaa01dada3
+        at: "2026-12-23T20:57:50Z"
+        fixed_at: "2026-12-23T21:41:20Z"
+        verified_at: "2026-12-23T23:56:23Z"
+      - id: F-11
+        round: 1
+        reviewer: design
+        severity: major
+        summary: "D1 'Check your email' never says to open the link, and its only filled button is Sign in"
+        where: sign-up-sent
+        status: closed
+        fixer: a55ae02b38182c889
+        verified_by: a24e52d59835e2b57
+        at: "2026-12-23T20:59:25Z"
+        fixed_at: "2026-12-23T22:17:43Z"
+        verified_at: "2026-12-23T22:17:44Z"
+      - id: F-12
+        round: 1
+        reviewer: design
+        severity: major
+        summary: "D2 No images of terms, accessibility, booking rules, most errors and link states: design not judged"
+        where: screenshots 2a
+        status: closed
+        fixer: orchestrator
+        verified_by: a300746e482e8fa1b
+        at: "2026-12-23T20:59:25Z"
+        fixed_at: "2026-12-24T20:02:27Z"
+        verified_at: "2026-12-24T20:02:27Z"
+      - id: F-13
+        round: 1
+        reviewer: design
+        severity: minor
+        summary: "D3 Confirmed: the way back to the class is the small link"
+        where: confirm-confirmed
+        status: closed
+        fixer: a55ae02b38182c889
+        verified_by: a24e52d59835e2b57
+        at: "2026-12-23T20:59:25Z"
+        fixed_at: "2026-12-23T22:17:43Z"
+        verified_at: "2026-12-23T22:17:44Z"
+      - id: F-14
+        round: 1
+        reviewer: design
+        severity: minor
+        summary: D4 Sign-up intro leaves the visitor asking why
+        where: sign-up
+        status: closed
+        fixer: a55ae02b38182c889
+        verified_by: a24e52d59835e2b57
+        at: "2026-12-23T20:59:25Z"
+        fixed_at: "2026-12-23T22:17:43Z"
+        verified_at: "2026-12-23T22:17:44Z"
+      - id: F-15
+        round: 1
+        reviewer: design
+        severity: minor
+        summary: "D5 Banner is hard to parse and doesn't show the address"
+        where: confirm-banner
+        status: closed
+        fixer: a55ae02b38182c889
+        verified_by: a24e52d59835e2b57
+        at: "2026-12-23T20:59:25Z"
+        fixed_at: "2026-12-23T22:17:44Z"
+        verified_at: "2026-12-23T22:17:44Z"
+      - id: F-16
+        round: 1
+        reviewer: design
+        severity: minor
+        summary: "D6 Account menu looks like a library default; menu in a menu on phones"
+        where: account-menu
+        status: closed
+        fixer: orchestrator
+        verified_by: a24e52d59835e2b57
+        at: "2026-12-23T20:59:25Z"
+        fixed_at: "2026-12-23T21:43:23Z"
+        verified_at: "2026-12-23T22:17:44Z"
+      - id: F-17
+        round: 1
+        reviewer: design
+        severity: minor
+        summary: "D7 Privacy: numbering, bold column, legal basis style, 'In short'"
+        where: privacy
+        status: closed
+        fixer: orchestrator
+        verified_by: a24e52d59835e2b57
+        at: "2026-12-23T20:59:25Z"
+        fixed_at: "2026-12-23T21:43:23Z"
+        verified_at: "2026-12-23T22:17:44Z"
+      - id: F-18
+        round: 1
+        reviewer: design
+        severity: minor
+        summary: D8 Age box gives no reason
+        where: sign-up
+        status: closed
+        fixer: orchestrator
+        verified_by: a24e52d59835e2b57
+        at: "2026-12-23T20:59:25Z"
+        fixed_at: "2026-12-23T21:43:23Z"
+        verified_at: "2026-12-23T22:17:44Z"
+      - id: F-19
+        round: 1
+        reviewer: design
+        severity: minor
+        summary: D9 Navigation and banner off the page grid
+        where: "sign-up, banner"
+        status: closed
+        fixer: orchestrator
+        verified_by: a24e52d59835e2b57
+        at: "2026-12-23T20:59:25Z"
+        fixed_at: "2026-12-23T21:43:23Z"
+        verified_at: "2026-12-23T22:17:44Z"
+      - id: F-20
+        round: 1
+        reviewer: design
+        severity: major
+        summary: "N1 Set password: the address is cut off on phones and at large text"
+        where: set-password-page
+        status: closed
+        fixer: orchestrator
+        verified_by: a300746e482e8fa1b
+        at: "2026-12-23T22:17:44Z"
+        fixed_at: "2026-12-23T23:56:23Z"
+        verified_at: "2026-12-24T20:02:27Z"
+      - id: F-21
+        round: 1
+        reviewer: design
+        severity: major
+        summary: "N2 No pictures of the new flow in the real app, nor of the new email"
+        where: screenshots
+        status: closed
+        fixer: orchestrator
+        verified_by: a300746e482e8fa1b
+        at: "2026-12-23T22:17:44Z"
+        fixed_at: "2026-12-24T20:02:27Z"
+        verified_at: "2026-12-24T20:02:27Z"
+      - id: F-22
+        round: 1
+        reviewer: design
+        severity: major
+        summary: N3 Focused menu item is hardly visible
+        where: account-menu
+        status: closed
+        fixer: orchestrator
+        verified_by: a300746e482e8fa1b
+        at: "2026-12-23T22:17:44Z"
+        fixed_at: "2026-12-23T23:56:23Z"
+        verified_at: "2026-12-24T20:02:27Z"
+      - id: F-23
+        round: 1
+        reviewer: design
+        severity: minor
+        summary: "N4 Set password: intro speaks to someone who never signed up as the owner"
+        where: set-password-page
+        status: closed
+        fixer: orchestrator
+        verified_by: a300746e482e8fa1b
+        at: "2026-12-23T22:17:44Z"
+        fixed_at: "2026-12-23T23:56:23Z"
+        verified_at: "2026-12-24T20:02:27Z"
+      - id: F-24
+        round: 1
+        reviewer: design
+        severity: minor
+        summary: "N5 Replaced link: the filled button makes the latest email stop working"
+        where: set-password-page
+        status: closed
+        fixer: orchestrator
+        verified_by: a300746e482e8fa1b
+        at: "2026-12-23T22:17:44Z"
+        fixed_at: "2026-12-23T23:56:23Z"
+        verified_at: "2026-12-24T20:02:27Z"
+      - id: F-25
+        round: 1
+        reviewer: design
+        severity: minor
+        summary: "N6 Resend results: failure looks like success, next step missing"
+        where: "sign-up-page, set-password-page"
+        status: closed
+        fixer: orchestrator
+        verified_by: a300746e482e8fa1b
+        at: "2026-12-23T22:17:44Z"
+        fixed_at: "2026-12-23T23:56:23Z"
+        verified_at: "2026-12-24T20:02:32Z"
+      - id: F-26
+        round: 1
+        reviewer: design
+        severity: minor
+        summary: "N7 Address taken meanwhile: contradicting texts together"
+        where: sign-up-page
+        status: closed
+        fixer: orchestrator
+        verified_by: a300746e482e8fa1b
+        at: "2026-12-23T22:17:44Z"
+        fixed_at: "2026-12-23T23:56:23Z"
+        verified_at: "2026-12-24T20:02:27Z"
+      - id: F-27
+        round: 1
+        reviewer: design
+        severity: minor
+        summary: N8 Forgot password promises 60 minutes to someone whose link works 24 hours
+        where: forgot-password-page
+        status: closed
+        fixer: orchestrator
+        verified_by: a300746e482e8fa1b
+        at: "2026-12-23T22:17:44Z"
+        fixed_at: "2026-12-23T23:56:23Z"
+        verified_at: "2026-12-24T20:02:27Z"
+      - id: F-28
+        round: 1
+        reviewer: design
+        severity: minor
+        summary: "N9 'Already changed' for a first password; invalid link after a reload"
+        where: set-password-page
+        status: closed
+        fixer: orchestrator
+        verified_by: a300746e482e8fa1b
+        at: "2026-12-23T22:17:44Z"
+        fixed_at: "2026-12-23T23:56:23Z"
+        verified_at: "2026-12-24T20:02:32Z"
+      - id: F-29
+        round: 1
+        reviewer: design
+        severity: minor
+        summary: "N10 Booking rules: 'confirmed email address' no longer matches"
+        where: booking-rules
+        status: closed
+        fixer: orchestrator
+        verified_by: a300746e482e8fa1b
+        at: "2026-12-23T22:17:44Z"
+        fixed_at: "2026-12-23T23:56:23Z"
+        verified_at: "2026-12-24T20:02:27Z"
+      - id: F-30
+        round: 1
+        reviewer: design
+        severity: minor
+        summary: "N11 Words split with hyphens at normal text size; label size"
+        where: auth-card
+        status: closed
+        fixer: orchestrator
+        verified_by: a300746e482e8fa1b
+        at: "2026-12-23T22:17:44Z"
+        fixed_at: "2026-12-23T23:56:23Z"
+        verified_at: "2026-12-24T20:02:27Z"
+      - id: F-31
+        round: 1
+        reviewer: code
+        severity: major
+        summary: "E-01 Another person signing in is asked about, and can keep, the previous person's unsaved form (R2 incomplete)"
+        where: "session-return.ts, class-form-page.ts"
+        status: closed
+        fixer: orchestrator
+        verified_by: a76ddea8ad1922945
+        at: "2026-12-23T22:19:04Z"
+        fixed_at: "2026-12-23T23:56:23Z"
+        verified_at: "2026-12-24T19:43:16Z"
+      - id: F-32
+        round: 1
+        reviewer: a11y
+        severity: minor
+        summary: A-01 Account menu focus is only a tint (same as N3)
+        where: account-menu
+        status: closed
+        fixer: orchestrator
+        verified_by: a0549731bcc77c54b
+        at: "2026-12-23T22:19:04Z"
+        fixed_at: "2026-12-23T23:56:23Z"
+        verified_at: "2026-12-24T20:09:14Z"
+      - id: F-33
+        round: 1
+        reviewer: a11y
+        severity: minor
+        summary: "A-02 Headings break mid-word at 320 px with 200% text"
+        where: auth-card
+        status: reopened
+        fixer: orchestrator
+        verified_by: a300746e482e8fa1b
+        at: "2026-12-23T22:19:04Z"
+        fixed_at: "2026-12-23T23:56:23Z"
+        verified_at: "2026-12-24T20:34:36Z"
+      - id: F-34
+        round: 1
+        reviewer: a11y
+        severity: minor
+        summary: A-03 Email HTML has no lang or title
+        where: EmailRenderer
+        status: closed
+        fixer: orchestrator
+        verified_by: a76ddea8ad1922945
+        at: "2026-12-23T22:19:04Z"
+        fixed_at: "2026-12-24T19:43:15Z"
+        verified_at: "2026-12-24T19:43:16Z"
+      - id: F-35
+        round: 1
+        reviewer: code
+        severity: minor
+        summary: E-02 Sign-out with a lost answer says still signed in after the session has ended
+        where: auth-store.ts
+        status: closed
+        fixer: orchestrator
+        verified_by: a76ddea8ad1922945
+        at: "2026-12-23T22:19:04Z"
+        fixed_at: "2026-12-23T23:56:23Z"
+        verified_at: "2026-12-24T19:43:16Z"
+      - id: F-36
+        round: 1
+        reviewer: code
+        severity: minor
+        summary: E-03 A sign-in password over 128 characters gets the wrong message
+        where: sign-in-page.ts
+        status: closed
+        fixer: orchestrator
+        verified_by: a76ddea8ad1922945
+        at: "2026-12-23T22:19:04Z"
+        fixed_at: "2026-12-23T23:56:23Z"
+        verified_at: "2026-12-24T19:43:16Z"
+      - id: F-37
+        round: 1
+        reviewer: code
+        severity: minor
+        summary: E-04 Privacy notice leaves out that sign-ups and sign-ins are logged with the account id
+        where: privacy-page.html
+        status: closed
+        fixer: orchestrator
+        verified_by: a76ddea8ad1922945
+        at: "2026-12-23T22:19:04Z"
+        fixed_at: "2026-12-23T23:56:23Z"
+        verified_at: "2026-12-24T19:43:16Z"
+      - id: F-38
+        round: 1
+        reviewer: code
+        severity: minor
+        summary: E-05 4 MB icon font on public pages
+        where: styles
+        status: open
+        fixer: null
+        verified_by: null
+        at: "2026-12-23T22:19:04Z"
+      - id: F-39
+        round: 1
+        reviewer: code
+        severity: major
+        summary: S1 AC-16.2 browser test expects the old new-link text
+        where: "sign-up-link.spec.ts:153"
+        status: closed
+        fixer: orchestrator
+        verified_by: a76ddea8ad1922945
+        at: "2026-12-24T19:43:16Z"
+        fixed_at: "2026-12-24T19:46:41Z"
+        verified_at: "2026-12-24T20:01:16Z"
+      - id: F-40
+        round: 1
+        reviewer: code
+        severity: minor
+        summary: "S2 Expired link: says a new link was sent when the hourly limit stopped it"
+        where: "set-password-store.ts:16"
+        status: closed
+        fixer: orchestrator
+        verified_by: a76ddea8ad1922945
+        at: "2026-12-24T19:43:16Z"
+        fixed_at: "2026-12-24T19:46:41Z"
+        verified_at: "2026-12-24T20:01:16Z"
+      - id: F-41
+        round: 1
+        reviewer: security
+        severity: minor
+        summary: "S3 An open leave question outlives a change of person; Leave signs the new person out"
+        where: "session-return.ts:34"
+        status: closed
+        fixer: orchestrator
+        verified_by: a76ddea8ad1922945
+        at: "2026-12-24T19:43:16Z"
+        fixed_at: "2026-12-24T19:46:41Z"
+        verified_at: "2026-12-24T20:01:16Z"
+      - id: F-42
+        round: 1
+        reviewer: code
+        severity: minor
+        summary: S4 Sign-out with a failed read-back says still signed in
+        where: "auth-store.ts:112"
+        status: closed
+        fixer: orchestrator
+        verified_by: a76ddea8ad1922945
+        at: "2026-12-24T19:43:16Z"
+        fixed_at: "2026-12-24T19:46:41Z"
+        verified_at: "2026-12-24T20:01:16Z"
+      - id: F-43
+        round: 1
+        reviewer: code
+        severity: minor
+        summary: "S5 Staff signed in: Send a new link gives the refused page"
+        where: "error-interceptor.ts:22"
+        status: closed
+        fixer: orchestrator
+        verified_by: a76ddea8ad1922945
+        at: "2026-12-24T19:43:16Z"
+        fixed_at: "2026-12-24T19:46:41Z"
+        verified_at: "2026-12-24T20:01:17Z"
+      - id: F-44
+        round: 1
+        reviewer: code
+        severity: minor
+        summary: "S6 Privacy: two logged account events not named"
+        where: privacy-page.html
+        status: closed
+        fixer: orchestrator
+        verified_by: a76ddea8ad1922945
+        at: "2026-12-24T19:43:16Z"
+        fixed_at: "2026-12-24T19:46:41Z"
+        verified_at: "2026-12-24T20:01:17Z"
+      - id: F-45
+        round: 1
+        reviewer: code
+        severity: minor
+        summary: S7 Empty or odd teacherId is not refused
+        where: "StaffClassController.java:52"
+        status: closed
+        fixer: orchestrator
+        verified_by: a76ddea8ad1922945
+        at: "2026-12-24T19:43:16Z"
+        fixed_at: "2026-12-24T19:46:41Z"
+        verified_at: "2026-12-24T20:01:17Z"
+      - id: F-46
+        round: 1
+        reviewer: security
+        severity: minor
+        summary: S8 An open question stays after a sign-out in another tab
+        where: "session-return.ts:27"
+        status: closed
+        fixer: orchestrator
+        verified_by: a76ddea8ad1922945
+        at: "2026-12-24T20:01:17Z"
+        fixed_at: "2026-12-24T20:01:17Z"
+        verified_at: "2026-12-24T20:02:29Z"
+      - id: F-47
+        round: 1
+        reviewer: design
+        severity: minor
+        summary: "P2 Address taken meanwhile: heading still says Check your email"
+        where: sign-up-page.html
+        status: closed
+        fixer: orchestrator
+        verified_by: a300746e482e8fa1b
+        at: "2026-12-24T20:02:27Z"
+        fixed_at: "2026-12-24T20:02:27Z"
+        verified_at: "2026-12-24T20:34:36Z"
+      - id: F-48
+        round: 1
+        reviewer: design
+        severity: minor
+        summary: "Q1 Reloaded sign-up link says it isn't valid (OI-H6)"
+        where: set-password-page.html
+        status: open
+        fixer: null
+        verified_by: null
+        at: "2026-12-24T20:09:14Z"
+      - id: F-49
+        round: 1
+        reviewer: a11y
+        severity: major
+        summary: "SR-1 Set password: NVDA joins the label to the address (Email addresseve at example)"
+        where: set-password-page.html
+        status: fixed
+        fixer: orchestrator
+        verified_by: null
+        at: "2026-12-24T20:25:42Z"
+        fixed_at: "2026-12-24T20:25:42Z"
+      - id: F-50
+        round: 1
+        reviewer: gates
+        severity: minor
+        summary: "G-2 Empty schedule: the results box moves up 16px on handsets when the message comes"
+        where: schedule-page.scss
+        status: fixed
+        fixer: orchestrator
+        verified_by: null
+        at: "2026-12-24T20:25:42Z"
+        fixed_at: "2026-12-24T20:25:42Z"

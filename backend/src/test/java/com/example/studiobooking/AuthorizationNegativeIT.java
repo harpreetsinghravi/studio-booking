@@ -19,6 +19,7 @@ import java.util.UUID;
 import java.util.stream.Collectors;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.DynamicTest;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestFactory;
 import org.junit.jupiter.api.function.Executable;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -201,7 +202,8 @@ class AuthorizationNegativeIT {
                 Map.entry("listStaffClasses", this::everyStaffMemberSeesEveryClassAndNoNames),
                 Map.entry("getStaffClass", this::anotherTeachersClassCanBeRead),
                 Map.entry("updateClass", this::anotherTeachersClassCanBeEdited),
-                Map.entry("deleteClass", this::anotherTeachersClassCanBeDeleted));
+                Map.entry("deleteClass", this::anotherTeachersClassCanBeDeleted),
+                Map.entry("resendEmailConfirmation", this::resendReachesOnlyTheTokensAccount));
         var implemented = implemented();
         var tests = new ArrayList<DynamicTest>();
         for (var op : contract()) {
@@ -252,6 +254,48 @@ class AuthorizationNegativeIT {
 
         assertThat(answer.status()).isEqualTo(422);
         assertThat(answer.json().get("type").asString()).endsWith("/link-invalid");
+    }
+
+    private void resendReachesOnlyTheTokensAccount() {
+        var other = TestAccounts.uniqueEmail("other");
+        accounts.customer(other, "Uma Lee", false);
+        var mine = TestAccounts.uniqueEmail("mine");
+        var visitor = signedIn(VISITOR);
+        visitor.post("/api/v1/auth/sign-up", Map.of("name", "Eve Novak", "email", mine, "adultConfirmed", true));
+        var token = tx.execute(
+                status -> jdbc.sql("select payload ->> 'link' from email_outbox where recipient_email = :email")
+                        .param("email", mine)
+                        .query(String.class)
+                        .single()
+                        .split("#token=")[1]);
+
+        assertThat(visitor.post("/api/v1/auth/email-confirmations/resend?accountId=" + other, Map.of("token", token))
+                        .status())
+                .isEqualTo(202);
+        assertThat(visitor.post("/api/v1/auth/email-confirmations/resend", Map.of("token", "A".repeat(43)))
+                        .status())
+                .isEqualTo(202);
+
+        assertThat(mailsTo(mine)).isEqualTo(2);
+        assertThat(mailsTo(other)).isZero();
+    }
+
+    @Test
+    @DisplayName("FR-15 an Unconfirmed customer gets no session, so can reach nothing a customer can")
+    void anUnconfirmedCustomerGetsNoSession() {
+        var email = TestAccounts.uniqueEmail("eve");
+        accounts.customer(email, "Eve Novak", false);
+        var session = new ApiSession(client);
+
+        assertThat(session.login(email, TestAccounts.PASSWORD).status()).isEqualTo(401);
+        assertThat(session.get("/api/v1/auth/me").status()).isEqualTo(401);
+    }
+
+    private long mailsTo(String email) {
+        return tx.execute(status -> jdbc.sql("select count(*) from email_outbox where recipient_email = :email")
+                .param("email", email)
+                .query(Long.class)
+                .single());
     }
 
     private void customersAreNeverListed() {

@@ -204,7 +204,7 @@ test.describe('US-10 class details', () => {
       );
       const teacher = (await (await page.request.get(`/api/v1/classes/${item.id}`)).json()).teacherName as string;
       await expect(page.getByRole('article')).toContainText(teacher);
-      // No booking until customers exist (2a).
+      // No booking until 2b: signing in is a link, and nothing on the page is a button.
       await expect(page.getByRole('main').getByRole('button')).toHaveCount(0);
       await expectAccessible();
     },

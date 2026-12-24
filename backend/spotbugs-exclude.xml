@@ -24,6 +24,15 @@
         <Field name="lastSignInAt"/>
         <Bug pattern="UUF_UNUSED_FIELD"/>
     </Match>
+    <!-- Stored at sign-up and repeated sign-up; read by the profile (4a) and the retention run (4b). -->
+    <Match>
+        <Class name="com.example.studiobooking.accounts.Account"/>
+        <Or>
+            <Field name="phone"/>
+            <Field name="adultConfirmedAt"/>
+        </Or>
+        <Bug pattern="URF_UNREAD_FIELD"/>
+    </Match>
     <!-- Written by a JPQL update (AccountTokenRepository.supersedeOpen), read back by Hibernate. -->
     <Match>
         <Class name="com.example.studiobooking.accounts.AccountToken"/>
@@ -36,6 +45,8 @@
         <Or>
             <Method name="setPassword"/>
             <Method name="resetPassword"/>
+            <Method name="confirmEmail"/>
+            <Method name="document"/>
         </Or>
         <Bug pattern="VA_FORMAT_STRING_USES_NEWLINE"/>
     </Match>

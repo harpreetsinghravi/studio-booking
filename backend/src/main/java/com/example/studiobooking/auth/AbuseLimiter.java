@@ -1,5 +1,6 @@
 package com.example.studiobooking.auth;
 
+import com.example.studiobooking.accounts.ConfirmationEmailLimit;
 import com.example.studiobooking.accounts.PasswordSetByLink;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
@@ -25,6 +26,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.event.TransactionalEventListener;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 /**
  * In-memory sliding-window limits for sign-in and reset requests (ADR-007, NFR-12, FR-17):
@@ -32,8 +35,13 @@ import org.springframework.transaction.event.TransactionalEventListener;
  *   <li>per email: the 5th consecutive failure within 15 minutes blocks that address for 15 minutes, even for the
  *       right password; a success resets the count. Known and unknown addresses behave identically (FR-16). A
  *       password set through an emailed link ends the block and forgets the failures ({@link #forgetFailures});
- *   <li>per IP address: at most {@code ipLimit} (30) sign-in attempts per 15 minutes, successful ones included;
- *   <li>per email: at most 5 password-reset requests per hour lead to an email, known address or not.
+ *   <li>per IP address (IPv6: per /64 network, {@link ClientNetwork}): at most {@code ipLimit} (30) sign-in attempts per 15 minutes, successful ones included;
+ *   <li>per email: at most 5 password-reset requests per hour lead to an email, known address or not;
+ *   <li>confirmation emails, sign-ups included: at most 5 per hour for an address without a "+", and 5 per hour
+ *       shared by all "+" variants of a mailbox, so the variants can't use up the plain address's count
+ *       ({@link ConfirmationEmailLimit});
+ *   <li>per IP address: at most {@code ipLimit} sign-ups and as many confirmation resends per 15 minutes, each
+ *       counted on its own.
  * </ul>
  * The per-email count holds for attempts made at the same moment too: {@link #reserve} takes one of the five places
  * before the password is checked, so recorded failures plus checks in progress never exceed five. A further attempt
@@ -45,7 +53,7 @@ import org.springframework.transaction.event.TransactionalEventListener;
  * ADR-007). Time comes from the injected Clock; only the bounded wait uses real time.
  */
 @Component
-class AbuseLimiter {
+class AbuseLimiter implements ConfirmationEmailLimit {
 
     static final int MAX_EMAIL_FAILURES = 5;
     static final Duration WINDOW = Duration.ofMinutes(15);
@@ -158,12 +166,21 @@ class AbuseLimiter {
 
     private final Clock clock;
     private final int ipLimit;
+    private final int confirmationLimit;
     private final int maxKeys;
     private final ReentrantLock lock = new ReentrantLock();
     private final Condition settledSignal = lock.newCondition();
     private final Map<String, EmailState> emails = new HashMap<>();
     private final Map<String, ArrayDeque<Instant>> ips = new HashMap<>();
     private final Map<String, ArrayDeque<Instant>> resetRequests = new HashMap<>();
+
+    private final Map<String, ArrayDeque<Instant>> confirmationRequests = new HashMap<>();
+
+    /** Public requests limited per IP address, apart from sign-in. */
+    enum IpAction {
+        SIGN_UP,
+        RESEND_CONFIRMATION
+    }
 
     @Autowired
     AbuseLimiter(Clock clock, AbuseLimitProperties properties) {
@@ -174,6 +191,7 @@ class AbuseLimiter {
     AbuseLimiter(Clock clock, AbuseLimitProperties properties, int maxKeys) {
         this.clock = clock;
         this.ipLimit = properties.ipLimit();
+        this.confirmationLimit = properties.confirmationLimit();
         this.maxKeys = maxKeys;
     }
 
@@ -268,7 +286,15 @@ class AbuseLimiter {
      * the window ends (the earliest time another attempt is allowed) if the limit is reached.
      */
     Optional<Instant> acquireIp(String ip) {
-        var key = ipKey(ip);
+        return acquireIpPlace(ipKey(ip));
+    }
+
+    /** The same limit and window as sign-in, counted apart for each action. */
+    Optional<Instant> acquireIp(IpAction action, String ip) {
+        return acquireIpPlace(hash(action.name() + "|" + ClientNetwork.of(ip)));
+    }
+
+    private Optional<Instant> acquireIpPlace(String key) {
         lock.lock();
         try {
             var now = clock.instant();
@@ -295,22 +321,64 @@ class AbuseLimiter {
      * Empty: over the limit, send nothing (the caller still answers as usual).
      */
     Optional<Instant> acquireResetRequest(String email) {
-        var key = resetKey(email);
+        return acquireHourly(resetRequests, resetKey(email), MAX_RESET_REQUESTS);
+    }
+
+    /** Gives a place back: the request was dropped or failed, so it must not count towards the five. */
+    void releaseResetRequest(String email, Instant place) {
+        releaseHourly(resetRequests, resetKey(email), place);
+    }
+
+    /**
+     * Takes a place for one confirmation email and gives it back if the caller's transaction is rolled back, so a
+     * sign-up that fails, or runs again after losing a race, counts once.
+     */
+    @Override
+    public boolean takePlace(String email) {
+        if (!TransactionSynchronizationManager.isSynchronizationActive()) {
+            throw new IllegalStateException("A place is taken inside the transaction that queues the email");
+        }
+        var place = acquireConfirmationEmail(email).orElse(null);
+        if (place == null) {
+            SecurityLog.overLimit("confirmation-email");
+            return false;
+        }
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCompletion(int status) {
+                if (status == STATUS_ROLLED_BACK) {
+                    releaseConfirmationEmail(email, place);
+                }
+            }
+        });
+        return true;
+    }
+
+    /** As {@link #acquireResetRequest}, for confirmation emails (NFR-12). */
+    Optional<Instant> acquireConfirmationEmail(String email) {
+        return acquireHourly(confirmationRequests, confirmationKey(email), confirmationLimit);
+    }
+
+    void releaseConfirmationEmail(String email, Instant place) {
+        releaseHourly(confirmationRequests, confirmationKey(email), place);
+    }
+
+    private Optional<Instant> acquireHourly(Map<String, ArrayDeque<Instant>> requests, String key, int limit) {
         lock.lock();
         try {
             var now = clock.instant();
-            var window = resetRequests.get(key);
+            var window = requests.get(key);
             if (window == null) {
                 makeRoom(
-                        resetRequests,
+                        requests,
                         w -> false,
-                        w -> countSince(w, now.minus(RESET_WINDOW)) >= MAX_RESET_REQUESTS,
+                        w -> countSince(w, now.minus(RESET_WINDOW)) >= limit,
                         ArrayDeque::getLast);
                 window = new ArrayDeque<>();
-                resetRequests.put(key, window);
+                requests.put(key, window);
             }
             window.removeIf(at -> !at.isAfter(now.minus(RESET_WINDOW)));
-            if (window.size() >= MAX_RESET_REQUESTS) {
+            if (window.size() >= limit) {
                 return Optional.empty();
             }
             window.add(now);
@@ -320,16 +388,14 @@ class AbuseLimiter {
         }
     }
 
-    /** Gives a place back: the request was dropped or failed, so it must not count towards the five. */
-    void releaseResetRequest(String email, Instant place) {
-        var key = resetKey(email);
+    private void releaseHourly(Map<String, ArrayDeque<Instant>> requests, String key, Instant place) {
         lock.lock();
         try {
-            var window = resetRequests.get(key);
+            var window = requests.get(key);
             if (window != null) {
                 window.removeLastOccurrence(place);
                 if (window.isEmpty()) {
-                    resetRequests.remove(key);
+                    requests.remove(key);
                 }
             }
         } finally {
@@ -346,6 +412,7 @@ class AbuseLimiter {
             emails.values().removeIf(state -> state.isIdle(now));
             ips.values().removeIf(window -> countSince(window, now.minus(WINDOW)) == 0);
             resetRequests.values().removeIf(window -> countSince(window, now.minus(RESET_WINDOW)) == 0);
+            confirmationRequests.values().removeIf(window -> countSince(window, now.minus(RESET_WINDOW)) == 0);
         } finally {
             lock.unlock();
         }
@@ -354,7 +421,7 @@ class AbuseLimiter {
     int trackedKeys() {
         lock.lock();
         try {
-            return emails.size() + ips.size() + resetRequests.size();
+            return emails.size() + ips.size() + resetRequests.size() + confirmationRequests.size();
         } finally {
             lock.unlock();
         }
@@ -402,8 +469,21 @@ class AbuseLimiter {
         return hash("reset|" + email.strip().toLowerCase(Locale.ROOT));
     }
 
+    /**
+     * The address itself; for a "+" variant, the mailbox without the part from the first "+" to the "@", marked as the
+     * shared count. A "+" at the very start makes no variant.
+     */
+    private static String confirmationKey(String email) {
+        var address = email.strip().toLowerCase(Locale.ROOT);
+        var at = address.lastIndexOf('@');
+        var plus = address.indexOf('+');
+        return plus > 0 && plus < at
+                ? hash("confirm-variants|" + address.substring(0, plus) + address.substring(at))
+                : hash("confirm|" + address);
+    }
+
     private static String ipKey(String ip) {
-        return hash("ip|" + ip);
+        return hash("ip|" + ClientNetwork.of(ip));
     }
 
     private static String hash(String value) {

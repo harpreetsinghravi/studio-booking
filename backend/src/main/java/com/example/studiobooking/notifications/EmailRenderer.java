@@ -20,10 +20,27 @@ class EmailRenderer {
     }
 
     RenderedEmail render(EmailTemplate template, Map<String, String> payload) {
-        return switch (template) {
+        var email = switch (template) {
             case SET_PASSWORD -> setPassword(payload);
             case RESET_PASSWORD -> resetPassword(payload);
+            case CONFIRM_EMAIL -> confirmEmail(payload);
         };
+        return new RenderedEmail(email.subject(), email.text(), document(email.subject(), email.html()));
+    }
+
+    /** A whole HTML document: mail readers and screen readers take the language and the name from it (WCAG 3.1.1). */
+    private static String document(String subject, String body) {
+        return """
+                <!doctype html>
+                <html lang="en">
+                <head>
+                <meta charset="utf-8">
+                <title>%s</title>
+                </head>
+                <body>
+                %s</body>
+                </html>
+                """.formatted(escape(subject), body);
     }
 
     private RenderedEmail setPassword(Map<String, String> payload) {
@@ -86,6 +103,33 @@ class EmailRenderer {
                 you can ignore this email: your password stays as it is.</p>
                 <p>%s</p>
                 """.formatted(escape(name), escape(studio.name()), escape(link), escape(minutes), footerHtml());
+        return new RenderedEmail(subject, text, html);
+    }
+
+    private RenderedEmail confirmEmail(Map<String, String> payload) {
+        var link = payload.getOrDefault("link", "");
+        var hours = payload.getOrDefault("validHours", "24");
+        var subject = headerValue("Choose your password for " + studio.name());
+        var text = """
+                Hello,
+
+                Someone used this address to sign up at %s. Choose a password to finish:
+
+                %s
+
+                This link works for %s hours and can be used once. If it wasn’t you, ignore this email:
+                nobody can use the account without this link.
+
+                %s
+                """.formatted(plain(studio.name()), link, hours, footerText());
+        var html = """
+                <p>Hello,</p>
+                <p>Someone used this address to sign up at %s. Choose a password to finish:</p>
+                <p><a href="%s">Choose your password</a></p>
+                <p>This link works for %s hours and can be used once. If it wasn’t you, ignore this email:
+                nobody can use the account without this link.</p>
+                <p>%s</p>
+                """.formatted(escape(studio.name()), escape(link), escape(hours), footerHtml());
         return new RenderedEmail(subject, text, html);
     }
 

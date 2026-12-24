@@ -99,7 +99,7 @@ class AccountsSchemaIT {
                 "UNCONFIRMED",
                 "Mira",
                 "m1@example.com",
-                "{bcrypt}x");
+                null);
         assertRefused(
                 "ck_accounts_status",
                 INSERT.formatted(", adult_confirmed_at", ", now()"),
@@ -152,6 +152,18 @@ class AccountsSchemaIT {
                 "Sam",
                 null,
                 null);
+    }
+
+    @Test
+    @DisplayName("FR-09 CR-2 an Unconfirmed account holds no password, an Active one must")
+    void should_refuseAPasswordBeforeTheMailboxIsProven() {
+        var id = accounts.customer("eve@example.com", "Eve Novak", false);
+
+        assertThatThrownBy(() -> execute("update accounts set password_hash = '{bcrypt}x' where id = ?", id))
+                .hasMessageContaining("ck_accounts_password_presence");
+        assertThatThrownBy(() ->
+                        execute("update accounts set status = 'ACTIVE', email_confirmed_at = now() where id = ?", id))
+                .hasMessageContaining("ck_accounts_password_presence");
     }
 
     @Test

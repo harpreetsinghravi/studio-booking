@@ -29,6 +29,7 @@ final class ErrorCodes {
             case "Pattern" -> "pattern";
             case "Min", "Max", "Positive", "PositiveOrZero", "DecimalMin", "DecimalMax" -> "range";
             case "Size" -> sizeCode(error);
+            case "AdultConfirmed" -> "adult-required";
             case "TypeMismatch" -> "type-mismatch";
             default -> "invalid";
         };

@@ -19,21 +19,36 @@ import org.springframework.data.repository.query.Param;
  * <p><b>Lock order</b>, for every transaction that locks an account row (classes come before accounts, ADR-001 §2):
  *
  * <ol>
- *   <li>account rows first, and all the ones it needs in <b>one statement that locks them in ascending id order</b>
- *       ({@link #lockAdminsAndStaff}, {@link #lockForFirstAdmin}); a transaction never takes a second account lock
- *       afterwards;
+ *   <li>account rows first: the caller's own (or all the staff rows it needs, in <b>one statement that locks them in
+ *       ascending id order</b>, {@link #lockAdminsAndStaff}), then at most the <b>Unconfirmed</b> holder of an address
+ *       it wants to take ({@link #lockUnconfirmed}), never an Active or staff one. Whoever holds an Unconfirmed row
+ *       asks for no further account lock, so these can't form a cycle (ADR-004 §9). One exception: the start-up
+ *       invitation locks the holder of its address whatever its status, together with the Invited admins, in one
+ *       statement ({@link #lockForFirstAdmin});
  *   <li>then that account's link tokens ({@code account_tokens});
  *   <li>then outbox rows.
  * </ol>
  *
- * Role change and deactivation, invitation, set password, password reset, the start-up invitation and class
+ * Sign-up, role change and deactivation, invitation, set password, password reset, the start-up invitation and class
  * creation (which takes no class lock: the class does not exist yet) all follow it.
  */
 interface AccountRepository extends JpaRepository<Account, UUID>, JpaSpecificationExecutor<Account> {
 
     Optional<Account> findByEmail(String email);
 
-    boolean existsByEmail(String email);
+    /** Who holds the address, read without a lock and as a plain value, so nothing stale is kept (ADR-004 §9). */
+    @Query("select a.status from Account a where a.email = :email")
+    Optional<AccountStatus> findStatusByEmail(@Param("email") String email);
+
+    /**
+     * Locks the holder of the address only if it is an unfinished sign-up. After a wait PostgreSQL checks that
+     * condition again on the row as the other transaction left it.
+     */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("""
+            select a from Account a
+            where a.email = :email and a.status = com.example.studiobooking.accounts.AccountStatus.UNCONFIRMED""")
+    Optional<Account> lockUnconfirmed(@Param("email") String email);
 
     /** Staff only: a customer id never matches (FR-90). */
     Optional<Account> findByIdAndRoleIn(UUID id, Collection<Role> roles);

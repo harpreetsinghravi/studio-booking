@@ -1,5 +1,6 @@
 package com.example.studiobooking.auth;
 
+import com.example.studiobooking.common.security.AppUserPrincipal;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -17,6 +18,8 @@ import org.springframework.stereotype.Service;
 @Service
 class SignInService {
 
+    private static final String SIGN_IN = "sign-in";
+
     private final AuthenticationManager authenticationManager;
     private final AbuseLimiter limiter;
     private final Clock clock;
@@ -29,10 +32,14 @@ class SignInService {
 
     Authentication signIn(String email, String password, String clientIp) {
         limiter.acquireIp(clientIp).ifPresent(retryAt -> {
+            SecurityLog.overLimit(SIGN_IN);
             throw new RateLimitedException(secondsUntil(retryAt));
         });
         return switch (limiter.reserve(email)) {
-            case AbuseLimiter.Blocked(var until) -> throw new SignInLockedException(until, secondsUntil(until));
+            case AbuseLimiter.Blocked(var until) -> {
+                SecurityLog.blocked(SIGN_IN);
+                throw new SignInLockedException(until, secondsUntil(until));
+            }
             case AbuseLimiter.Busy() -> throw new RateLimitedException(1);
             case AbuseLimiter.Attempt attempt -> check(attempt, email, password);
         };
@@ -45,9 +52,13 @@ class SignInService {
                 var authentication = authenticationManager.authenticate(
                         UsernamePasswordAuthenticationToken.unauthenticated(email, password));
                 attempt.succeeded();
+                if (authentication.getPrincipal() instanceof AppUserPrincipal principal) {
+                    SecurityLog.success(SIGN_IN, principal.id());
+                }
                 return authentication;
             } catch (BadCredentialsException e) {
                 attempt.failed();
+                SecurityLog.refused(SIGN_IN);
                 throw e;
             }
         }

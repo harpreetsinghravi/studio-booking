@@ -51,6 +51,12 @@ describe('ForgotPasswordPage', () => {
     expect(store.requestLink).not.toHaveBeenCalled();
   });
 
+  it('tells someone who just signed up what the page does for them too (AC-16.6)', () => {
+    expect(element.textContent).toContain(
+      'Just signed up? Enter your address and we’ll send a new link to choose your password.',
+    );
+  });
+
   it('confirms in the same words for any address (AC-06.1, AC-06.2)', async () => {
     store.requestLink.mockResolvedValue(undefined);
     await fill(' zed@example.com ');

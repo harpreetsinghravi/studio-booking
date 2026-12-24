@@ -151,7 +151,7 @@ class PasswordResetIT {
     }
 
     @Test
-    @DisplayName("AC-06.2 unknown, Invited, Deactivated and Unconfirmed addresses get the same answer and no email")
+    @DisplayName("AC-06.2 AC-16.6 every address gets the same answer; unknown, Invited and Deactivated get no email")
     void should_answerTheSameForEveryAddress() throws Exception {
         var invited = TestAccounts.uniqueEmail("invited");
         accounts.invited(invited, "Jo Park", Role.TEACHER);
@@ -170,7 +170,10 @@ class PasswordResetIT {
         idle();
 
         assertThat(expected).startsWith("202 ");
-        assertThat(outbox.count()).as("only the Active account was emailed").isEqualTo(1);
+        assertThat(outbox.count())
+                .as("only the Active account and the unfinished sign-up were emailed")
+                .isEqualTo(2);
+        assertThat(outbox.rowsTo(unconfirmed)).hasSize(1);
         assertThat(resetMails(active)).isEqualTo(1);
     }
 
@@ -179,6 +182,7 @@ class PasswordResetIT {
         var headers = new TreeMap<String, String>(String.CASE_INSENSITIVE_ORDER);
         answer.headers().forEach((name, values) -> headers.put(name, values.toString()));
         headers.remove("Date");
+        headers.remove("Connection"); // "close" on the 100th request of a connection, whatever was asked
         headers.remove("X-Correlation-Id");
         return answer.status() + " " + headers + " " + answer.body();
     }
@@ -493,7 +497,8 @@ class PasswordResetIT {
     void should_keepTheLockWhenTheChangeRollsBack() {
         var email = activeAccount("rolled-back");
         lockOut(email);
-        var event = new PasswordSetByLink(email);
+        var event = new PasswordSetByLink(
+                UUID.randomUUID(), email, com.example.studiobooking.accounts.LinkPurpose.RESET_PASSWORD);
 
         tx.executeWithoutResult(status -> {
             events.publishEvent(event);

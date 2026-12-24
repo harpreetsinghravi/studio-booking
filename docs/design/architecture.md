@@ -72,8 +72,8 @@ flowchart TB
 | `common` (OPEN, shared kernel) | Errors (RFC 9457), paging, ETags, `BaseEntity` + auditing, `StudioTime`, `TransactionRetry`, `JobRunRecorder`, `SearchIndexingHeaderFilter`, principal type | `job_runs` | Technical only, no business rules | — | NFR-06, NFR-29 |
 | `config` | SecurityConfig, scheduling switch, `Clock`, mail and datasource settings | — | — | anything | FR-81, NFR-11 |
 | `studio` | Studio identity and contact from configuration | — | `StudioInfo`; `GET /studio` | common | FR-38, FR-93, FR-94 (data) |
-| `accounts` | Identity: customer sign-up, email confirmation, link tokens, password policy, password reset and set, profile, email change, customer search | `accounts`, `account_tokens` | `AccountCredentials` (for `auth`), `CustomerDirectory` (active check, contacts, search), `StaffAccountStore` (staff primitives with locking), `AccountActivity`, `AccountErasure`, the event `PasswordSetByLink` (heard by `auth`, FR-17); DTOs | common, notifications | FR-09..14, FR-20..24, FR-71, FR-75, FR-96 (sign-in, confirmation) |
-| `auth` (pack) | Sign-in, sign-out, current user, CSRF, `AbuseLimiter`, `AccountSessionFilter`, password change | — | — (web only) | accounts, common | FR-15..18, FR-25, FR-79 (effect), NFR-11, NFR-12 |
+| `accounts` | Identity: customer sign-up, email confirmation, link tokens, password policy, password reset and set, profile, email change, customer search | `accounts`, `account_tokens` | `AccountCredentials` (for `auth`), `CustomerDirectory` (active check, contacts, search), `StaffAccountStore` (staff primitives with locking), `AccountActivity`, `AccountErasure`, the event `PasswordSetByLink` (heard by `auth`, FR-17); **port** `ConfirmationEmailLimit` (implemented by `auth`, NFR-12); DTOs | common, notifications | FR-09..14, FR-20..24, FR-71, FR-75, FR-96 (sign-in, confirmation) |
+| `auth` (pack) | Sign-in, sign-out, current user, CSRF, `AbuseLimiter`, `AccountSessionFilter`, password change | — | — (web only); implements `ConfirmationEmailLimit` | accounts, common | FR-15..18, FR-25, FR-79 (effect), NFR-11, NFR-12 |
 | `staff` (pack `user-admin`, adapted) | Staff accounts: list, invite, role, deactivate; first-admin invitation at start-up | — (uses `StaffAccountStore`) | — (web and start-up only) | accounts, classes, notifications, common | FR-73, FR-74, FR-76..81 |
 | `classes` | Class lifecycle and schedule reading: create, edit, delete, cancel, capacity; public schedule and details; staff class list; teacher picker | `classes` | `ClassCatalogue` (read models), `ClassLocks` (`lockForSeatChange(id)` → `ClassSeatSnapshot`), `TeachingSchedule`; **port** `ClassSeatHooks` (implemented by `booking`) | accounts, common | FR-01..06, FR-54..66, FR-95 |
 | `booking` | Seat allocation, bookings, waitlist, promotion, attendance, rosters, My bookings, cut-off job | `bookings`, `waitlist_entries`, `attendance_marks` | `SeatReleases` (release all for a customer, for closure), `BookingRecords` (export and anonymise for a customer or a class); implements `ClassSeatHooks` | classes, accounts, notifications, common | FR-26..46, FR-61 and FR-63 (seat side), FR-67..70, FR-72 |
@@ -103,6 +103,7 @@ flowchart LR
 - ArchUnit layer rules: controller → service → repository → entity; entities and repositories never leave their module; no `@Transactional` on controllers.
 - One extra ArchUnit rule for this app: only the `booking` and `classes` modules may use `ClassLocks` and `ClassSeatHooks`, so seat-changing code can't appear elsewhere. `classes` needs them because its own commands (edit, capacity, cancel) take the class lock (§5) and it holds the port's no-op.
 - **The port breaks the classes ↔ booking cycle.** Cancelling a class (FR-63) and raising capacity (FR-61) are `classes` commands that must change bookings *in the same transaction*. `classes` defines the `ClassSeatHooks` interface (`beforeClassCancelled(snapshot, now, actor)`, `afterCapacityIncreased(snapshot, now, actor)`); `booking` implements it. A synchronous interface call is used deliberately, not an event, so the work can never be moved after commit by accident. Before slice 2 (no bookings yet), a no-op implementation in `classes` is active through `@ConditionalOnMissingBean`.
+- **A second port keeps `accounts` free of `auth`.** Only `accounts` knows whether an address is confirmed, and only `auth` holds the abuse counters. `accounts` declares `ConfirmationEmailLimit` and calls it after judging the address; `auth` implements it (ADR-007, CR-2).
 - **Cross-module foreign keys** are listed in `data-model.md`. The database triggers that keep `classes` counters in step with `bookings` and `waitlist_entries` are the one documented exception to "a module writes only its own tables" (ADR-001).
 - **Pack module adaptation:** the template's `users` package splits into `accounts` (entity, repository, password policy, provider support) and `staff` (the user-admin controller, service, DTOs and tests). Its `/users` contract paths are replaced by `/admin/staff-accounts`, and its SecurityConfig matcher becomes `/api/v1/admin/**` → `ADMIN` (ADR-004).
 
@@ -113,7 +114,7 @@ Routes follow the UX sitemap (`ux/navigation.md` §1; reconciled at A2 fix round
 |---|---|---|---|
 | `core` | App shell, auth state signal store, guards (`authGuard`, `roleGuard`, `guestGuard`), CSRF bootstrap, `StudioDatePipe`, error interceptor mapping problem slugs to messages | — | eager |
 | `shared/ui`, `shared/data` | Design-system components; generated API client | — | eager |
-| `feature-public` | SCR-01, SCR-02, SCR-10, SCR-17 | `/`, `/classes/:id`, `/privacy`, `/terms`, `/accessibility`, `**`; `/booking-rules` and `/visit` only if Q-UX-3/4 are accepted at A2 (C-4) | eager, kept small (NFR-02) |
+| `feature-public` | SCR-01, SCR-02, SCR-10, SCR-17 | `/`, `/classes/:id`, `/privacy`, `/terms`, `/accessibility`, `**`; `/booking-rules`, `/visit` (C-4, accepted) | eager, kept small (NFR-02) |
 | `feature-account` | SCR-03..07 | `/sign-up`, `/sign-in`, `/confirm-email#token=…`, `/forgot-password`, `/set-password#token=…` (token in the fragment, C-1) | lazy |
 | `feature-customer` | SCR-08, SCR-09 | `/my/bookings`, `/my/account` (role CUSTOMER) | lazy |
 | `feature-staff` | SCR-11..14, SCR-16 | `/office/classes` (staff home), `/office/classes/new` (`?copyOf=:id` for copy), `/office/classes/:id`, `/office/classes/:id/edit`, `/office/profile` (role STAFF) | lazy |
@@ -130,8 +131,8 @@ Rules:
 - **Session cookie** `SESSION`: HttpOnly, SameSite=Lax, Secure whenever HTTPS (`SESSION_COOKIE_SECURE`). The id is rotated at sign-in. 60 min idle (`server.servlet.session.timeout: 60m`, changed from the template's 30 m). 12 h absolute, enforced by `AccountSessionFilter` (NFR-11).
 - **CSRF:** a double-submit cookie with the pack's repository bean. Only `GET /auth/csrf` issues the `XSRF-TOKEN` cookie. Spring Security's `csrf.spa()` preset is not used: it loads the token on every request, so any response could issue a cookie, and parallel first requests got different tokens. The SPA reads `XSRF-TOKEN` and sends `X-XSRF-TOKEN` on every state-changing request. Sign-in and sign-out clear the cookie and the SPA fetches a new one. Login, sign-up and the link endpoints are CSRF-protected too (login-CSRF).
 - **Passwords:** delegating encoder (bcrypt). Policy 15–64 characters with no composition rules (raised from the template's 12), checked against the bundled blocklist. ⚠️ The template list must hold ≥ 10,000 entries (NFR-10, ASSUMPTION-23); slice 0 checks its size and source and replaces it if smaller.
-- **Abuse limits:** in-memory, keyed by hashed email or IP (ADR-007). A password set through an emailed link ends the address's sign-in block and clears its failures; the per-IP count stays. nginx keeps the per-IP login rate as the outer layer.
-- **`AccountSessionFilter`** re-reads the account on every authenticated request: gone, deactivated, epoch changed or > 12 h → 401 `session-ended`; otherwise it rebuilds the authorities from the current role (FR-79). "End all sessions" means incrementing `session_epoch` (FR-21, FR-25, FR-77; closure deletes the row, FR-84).
+- **Abuse limits:** in-memory, keyed by hashed email, by mailbox for the "+" variants of an address (confirmation emails), or by IP (ADR-007). A password set through an emailed link ends the address's sign-in block and clears its failures; the per-IP count stays. nginx keeps the per-IP login rate as the outer layer.
+- **`AccountSessionFilter`** re-reads the account on every authenticated request: gone, not Active, epoch changed or > 12 h → 401 `session-ended`; otherwise it rebuilds the authorities from the current role (FR-79). "End all sessions" means incrementing `session_epoch` (FR-21, FR-25, FR-77; closure deletes the row, FR-84).
 
 ### 4.2 Roles → enforcement points
 | Role | Authorities | URL rule (SecurityConfig, deny by default) | Method rule |
@@ -143,7 +144,7 @@ Rules:
 | Any signed-in user | — | `POST /auth/logout`, `GET /auth/me`, `POST /auth/password-change` → `authenticated()` | own account only |
 | Anything else | — | `/api/**` not listed → `denyAll`; non-API → `denyAll` | — |
 
-An Unconfirmed customer has `ROLE_CUSTOMER`, so they can view `/me`. Booking and joining check status ACTIVE in the service and answer 403 `email-not-confirmed` (FR-30).
+An Unconfirmed customer has no password and no session (FR-09, `ck_accounts_password_presence`), so every signed-in customer is Active. The booking transaction still checks status ACTIVE (§5).
 
 ### 4.3 Object-level authorisation (BOLA)
 | Resource | Rule | How it is enforced | Negative tests (NFR-13; AC ids) |
@@ -168,7 +169,7 @@ The qa-engineer generates one negative test per `x-roles` exclusion and per `x-o
 
 | Command (endpoint or job) | Locks, in order | Time checks with the locked `now` (rules) | Writes and side effects |
 |---|---|---|---|
-| Book for self or for a customer (`POST /me/bookings`, `POST /staff/classes/{id}/bookings`) | class → account (conditional UPDATE) | Scheduled; `now < start`; seats left ≥ 1 (from the locked snapshot, below); no Confirmed and no Waiting before the cut-off (RULE-01..03, RULE-08) | In this order: (1) if `now ≥ cut-off` and the customer has a Waiting entry: entry → NOT_PROMOTED (no email), flushed. (2) **First** `UPDATE accounts SET last_booking_at = now, inactivity_warned_at = NULL, deletion_due_at = NULL WHERE id = ? AND role = 'CUSTOMER' AND status = 'ACTIVE'` (FR-30, FR-96). **0 rows → refuse and insert nothing**: account gone → 401 `session-ended` (self) or 422 `customer-not-active` (staff); not Active → 403 `email-not-confirmed` (self) or 422 `customer-not-active` (staff). The UPDATE waits for a concurrent closure and re-checks its `WHERE`, so a closed account can never reach the INSERT (ADR-001 §2). (3) **Then** insert the booking with `cancel_by = start − 24 h`; its FK check is on a row already held, so no 23503. (4) Enqueue BOOKING_CONFIRMED |
+| Book for self or for a customer (`POST /me/bookings`, `POST /staff/classes/{id}/bookings`) | class → account (conditional UPDATE) | Scheduled; `now < start`; seats left ≥ 1 (from the locked snapshot, below); no Confirmed and no Waiting before the cut-off (RULE-01..03, RULE-08) | In this order: (1) if `now ≥ cut-off` and the customer has a Waiting entry: entry → NOT_PROMOTED (no email), flushed. (2) **First** `UPDATE accounts SET last_booking_at = now, inactivity_warned_at = NULL, deletion_due_at = NULL WHERE id = ? AND role = 'CUSTOMER' AND status = 'ACTIVE'` (FR-30, FR-96). **0 rows → refuse and insert nothing**: account gone → 401 `session-ended` (self) or 422 `customer-not-active` (staff); not Active → 401 `session-ended` (self) or 422 `customer-not-active` (staff). The UPDATE waits for a concurrent closure and re-checks its `WHERE`, so a closed account can never reach the INSERT (ADR-001 §2). (3) **Then** insert the booking with `cancel_by = start − 24 h`; its FK check is on a row already held, so no 23503. (4) Enqueue BOOKING_CONFIRMED |
 | Cancel own (`POST /me/bookings/{id}/cancel`) | class → booking row | `now ≤ cancel_by` (RULE-04, RULE-09) | Booking → CANCELLED_BY_CUSTOMER; enqueue BOOKING_CANCELLED; `fillFromWaitlist` |
 | Staff cancel (`POST /staff/bookings/{id}/cancel`) | class → booking row | `now < start` (RULE-05) | → CANCELLED_BY_STAFF; email the customer only (FR-52); `fillFromWaitlist` |
 | Join (self or staff) | class | Scheduled; full; `now < cut-off` and `waitlist_closed_at IS NULL`; no holds | Insert entry (sequence `queue_no`); return position |
@@ -249,8 +250,9 @@ Rating = likelihood × impact for this app before mitigation (H/M/L). Every resp
 |---|---|---|---|---|---|
 | S-1 | `POST /auth/login` | Credential stuffing or brute force against customers and staff (S) | **H** | Blocklisted 15–64 char passwords; 5 failures per email per 15 min → 423 (known and unknown alike); 30 per IP per 15 min; nginx per-IP rate; generic message; dummy-hash timing | NFR-10, NFR-12, FR-16, FR-17; AC-02.2, AC-02.3; ADR-007 |
 | S-2 | Session cookie | Session theft or fixation (S) | M | HttpOnly, SameSite=Lax, Secure on HTTPS; id rotation at sign-in; 60 min / 12 h; epoch kill on reset, deactivation, closure and password change; HSTS off localhost (A4) | NFR-11, NFR-24; FR-21, FR-77; AC-04.1, AC-06.3, AC-35.1 |
-| S-3 | Emailed links | Token guessing, replay or leakage (S) | M | 256-bit random tokens, SHA-256 at rest, single use, superseded by newer, 24 h / 60 min / 72 h; token in URL fragment (not logged or sent in Referer); link-check rate limited | FR-12..14, FR-20, FR-21, FR-74; AC-06.4, AC-06.5, AC-16.2, AC-16.3, AC-01.3; ADR-004 |
-| S-4 | First-admin bootstrap | Operator misconfiguration escalating an existing customer (S/E) | L | Bootstrap only creates or reuses an *Invited* admin; refuses if the email belongs to a customer or other staff; no password in env | FR-73; AC-01.1..01.4; ADR-004 |
+| S-3 | Emailed links | Token guessing, replay or leakage (S) | M | 256-bit random tokens, SHA-256 at rest, single use, superseded by newer, 24 h / 60 min / 72 h; opening a link changes nothing until its form or button is used, so a mail scanner can't use it up; setting or changing a password cancels a pending email change; token in URL fragment (not logged or sent in Referer); link-check rate limited | FR-12..14, FR-20, FR-21, FR-25, FR-74; AC-06.4, AC-06.5, AC-16.2, AC-16.3, AC-01.3, AC-34.5; ADR-004 |
+| S-4 | First-admin bootstrap | Operator misconfiguration escalating an existing customer (S/E) | L | Bootstrap only creates or reuses an *Invited* admin; refuses if the email belongs to an Active customer or other staff; an Unconfirmed sign-up with it is deleted, never turned into staff, and its link dies; no password in env | FR-73; AC-01.1..01.5; ADR-004 |
+| S-5 | Sign-up | Account pre-hijacking: a stranger signs up with someone else's address and keeps access after the link is opened (by the owner or by a mail scanner), or blocks the address (S) | M | No password, session or pending change exists before the mailbox is proven (CHECK in the database); the password is chosen through the emailed link; a repeated sign-up or a reset request sends the owner a new link; staff invitations, the first admin and email changes take the address over; the person who sets the password confirms being 18 or older and agrees to the terms; at most 5 confirmation emails per address per hour, and 5 shared by its "+" variants, so a block on an address always leaves a working link to it | FR-09, FR-11, FR-12, FR-14, FR-24, FR-73, FR-76, NFR-12; AC-01.5, AC-03.8, AC-15.6, AC-16.1, AC-16.5, AC-16.6, AC-34.6; ADR-004, ADR-007 |
 | T-1 | Seat and waitlist commands | Race conditions overbooking a class or breaking waitlist order (T, integrity) | **H** | Per-class lock + time after lock; trigger counters + CHECK; partial unique indexes; guard triggers; retries | FR-27, FR-44, NFR-03, NFR-04; `LastSeatConcurrencyIT`, `MixedOperationsConcurrencyIT`; ADR-001 |
 | T-2 | All mutating endpoints | CSRF from another site (T) | M | SPA CSRF token on every POST, PUT and DELETE including login and sign-up; SameSite=Lax | NFR-11; security test per mutating operation (403 `csrf-token`) |
 | T-3 | Request bodies | Mass assignment (e.g. `customerId` on own booking, `role` on profile) (T/E) | M | Explicit request DTOs with `additionalProperties: false`; Jackson `fail-on-unknown-properties`; server sets owner and role | AC-18.8, AC-26.8; G5 contract conformance |
@@ -260,7 +262,7 @@ Rating = likelihood × impact for this app before mitigation (H/M/L). Every resp
 | R-1 | Bookings, entries, marks, classes, staff accounts | "I never cancelled that" or "who marked No-show?" (R) | M | Actor + time on every change (`created_by`, `cancelled_by`, `ended_by`, `first_marked_by`, `updated_by`; system = nil UUID); correlation id in logs and problems | NFR-14; `AuditTrailIT` |
 | I-1 | `/me/*`, booking and entry ids | BOLA: one customer reads or changes another's booking, entry or account (I/E) | **H** | Principal-scoped queries; 404 for others' records; ids are UUIDv7 (non-enumerable) | FR-35, NFR-13; AC-20.4, AC-21.4, AC-25.3, AC-27.3, AC-34.4, AC-35.3, AC-36.3, AC-37.5 |
 | I-2 | Staff surfaces | Bulk extraction of customer PII by a staff account or a stolen staff session (I) | M | No customer list or export; search needs ≥ 3 chars and returns ≤ 10, name + email only, Active only; rosters only per class; staff sessions follow the same limits | FR-71, FR-90; AC-22.4, AC-24.3 |
-| I-3 | Sign-up, reset, login responses | Account enumeration (I) | M | Same reset and resend answer; lockout applies to unknown emails; sign-up duplicate message **accepted** (ASSUMPTION-19, owner decision) | FR-16, FR-20; AC-06.2 |
+| I-3 | Sign-up, reset, login responses | Account enumeration (I) | M | Same reset and resend answer; same sign-up answer for a new and an unconfirmed address; a link check names the account's address only for a valid password link, whose holder can already set the password; lockout applies to unknown emails; sign-up duplicate message **accepted** (ASSUMPTION-19, owner decision) | FR-16, FR-20; AC-06.2 |
 | I-4 | Logs, errors | PII or secrets in logs or error bodies (I) | M | IDs only; emails never logged; no stack traces or messages in errors (template); outbox logs ids | NFR-16; `LogPiiTest` (captures logs during the E2E-like IT and greps for fixture emails and names) |
 | I-5 | Backups, closure log, Mailpit | Erased data surviving; local mailbox exposing tokens (I) | M | Backup retention ≤ 30 days; closure-log replay; Mailpit UI bound to 127.0.0.1, store capped at 30 days (`MP_MAX_AGE=30d`) and not persisted; disk encryption on the Mac (FileVault) ⚠️ operator runbook | NFR-07, NFR-17; restore drill |
 | I-6 | Public pages | Sample data indexed by search engines (I/content integrity) | L | `X-Robots-Tag: noindex` on 100% of responses until A4; `robots.txt` blocks nothing | NFR-29; AC-09.7 |
@@ -278,6 +280,10 @@ Rating = likelihood × impact for this app before mitigation (H/M/L). Every resp
 | No second factor for staff (ASSUMPTION-27) | Owner decision; 2 staff; strong passwords and lockout | Studio owner (re-decide at A4) |
 | Sign-up reveals that an email is registered (ASSUMPTION-19) | Owner decision for clarity | Studio owner |
 | A sign-in lock that ends early shows an attacker who caused it that the address has an account and its password was just set (CR-1) | Needs constant probing in the same 15 minutes; sign-up already reveals registration (ASSUMPTION-19) | Studio owner |
+| An account can start with a name and phone number that a stranger typed (CR-2). This can happen to someone who never signed up and follows the link, and to someone who did: if a stranger signs up again with Ana's address, Ana's own link says "replaced, use the most recent email", and the newest link belongs to the stranger's details | Ana holds the only password and can correct both in My account (US-25, built in 4a); staff could call a wrong number until then. The email says to ignore it if they didn't sign up | Studio owner |
+| A mistyped address reaches a stranger (CR-2). If Eve types someone else's address by mistake, the owner of that mailbox gets the link, can set a password, and then sees the name and phone number Eve typed. "Go back and correct it" on the sign-up page starts a second sign-up and doesn't cancel the first | Accepted openly. The link dies after 24 hours; the holder can ask for a new one until the unfinished account is deleted, 7 days after its latest sign-up (deletion is built in 4b, before the site goes online). At risk are one name and one phone number, and no booking. Nothing proves that whoever corrects the address also made the first sign-up, so a cancel button would let anyone cancel other people's sign-ups | Studio owner |
+| A stranger can use up the 5 confirmation emails of an address, and can do so again every hour (CR-2). Its owner then gets no new link for up to an hour at a time | The last link sent to that address is less than an hour old, works for its 24 hours, and lets the owner finish; the page says to try again in an hour. A mailbox gets at most 10 such emails an hour | Studio owner |
+| Someone who signs up with a "+" address (`ana+pottery@`) can be kept out for as long as a stranger keeps using up the count its variants share, without having a working link (CR-2) | Rare; signing up with the plain address still works. A count per variant would let a stranger flood the mailbox without limit | Studio owner |
 | In-memory counters and sessions reset on restart | Single instance; attacker can't trigger restarts | Operator |
 | A stolen customer session can download that customer's data | Same as any session theft; no re-auth required by FR-82 | Studio owner (re-decide at A4) |
 | Rare duplicate emails after a crash | At-least-once delivery | Factory |
@@ -297,18 +303,18 @@ Rating = likelihood × impact for this app before mitigation (H/M/L). Every resp
 | NFR-09 waitlist closure ≤ 5 min; daily jobs; catch-up ≤ 5 min | 60 s closure poll from boot; daily-run slot check at start-up (ADR-002) | `WaitlistClosureJobIT` (AC-28.9, AC-29.1), `DailyRunCatchUpIT` (G4) |
 | NFR-10 NIST 800-63B-4 passwords | 15–64, no composition, blocklist ≥ 10,000 (slice 0 verifies), bcrypt via delegating encoder | Unit tests + G9 review |
 | NFR-11 secure cookie, CSRF, rotation, 60 min / 12 h | Pack session + double-submit CSRF cookie (§4.1); 60 m timeout; `AccountSessionFilter` 12 h | Security ITs (G4), G9 |
-| NFR-12 5/15 min per email, 30/15 min per IP, 5/h link requests | `AbuseLimiter` (ADR-007) + nginx rate | API tests with fixed clock (G4) |
+| NFR-12 5/15 min per email, 30/15 min per IP, 5/h reset requests per address, 5/h confirmation emails per address and 5/h shared by its "+" variants | `AbuseLimiter` (ADR-007) + nginx rate | API tests with fixed clock (G4) |
 | NFR-13 server-side role and ownership; negative test per cell | URL + method rules; principal-scoped queries; `x-roles`/`x-ownership` in the contract | Authz-negative ITs generated per operation (G4) |
 | NFR-14 actor + time on every change | Audit columns + business actor columns; system = nil UUID | `AuditTrailIT` (G4) |
 | NFR-15 no third-party origins; CSP self; necessary cookies only | Pack nginx CSP + Trusted Types; self-hosted assets; cookies `SESSION`, `XSRF-TOKEN` only | E2E network check (no other origin), header test (G7) |
 | NFR-16 no PII in logs; 30 days | IDs only, masked emails never logged; Logback rolling file `max-history: 30` on `api-logs`; console WARN+ with Docker `local` driver size cap ⚠️ (confirm in slice 0 that console copies cannot outlive 30 days, else console logging off in `full` profile) | `LogPiiTest` (G4) + config review (G9) |
 | NFR-17 erased data gone from backups ≤ 30 days; replay closures | Backup retention ≤ 30 days; off-DB closure log + replay mode (ADR-006) | Restore drill (deploy-prep) |
-| NFR-18 WCAG 2.2 AA, 0 axe violations, keyboard journeys, 4.1.3, 2.5.8, 320 px | Material + factory a11y rules; live regions for booking results; focus management; 24 px targets | G7 axe per state + keyboard E2E; manual VoiceOver |
+| NFR-18 WCAG 2.2 AA, 0 axe violations, keyboard journeys, 4.1.3, 2.5.8, 320 px | Material + factory a11y rules; live regions for booking results; focus management; 24 px targets | G7 axe per state + keyboard E2E; NVDA with Chromium run by a tool (`screen-reader/`), transcript read by an agent. Not covered: VoiceOver, other screen readers, a screen reader user |
 | NFR-19 browsers and widths | Evergreen-only build targets | Playwright projects chromium, firefox, webkit, mobile (nightly G7) |
 | NFR-20 UAT tasks without help, ≤ 5 min to booking | UX flows (P5); return-to-class after sign-in (FR-19) | UAT script (M5) |
 | NFR-21 one `docker compose up`, env only, no external service | Compose with db, api, web, mailpit; `.env.example` | Deploy-prep rehearsal |
 | NFR-22 0 boundary violations; coverage figures | Modulith verify + ArchUnit + Sheriff; pack JaCoCo/Vitest thresholds | G2, G3, G4 |
-| NFR-23 privacy notice linked at sign-up; draft notes | SCR-03 links; legal pages carry the draft note (content, slice 2) | E2E AC-07.2, AC-15.5, AC-40.1..4 (G7) |
+| NFR-23 privacy notice linked at sign-up; draft notes | SCR-03 links; legal pages carry the draft note (content, slice 2) | E2E AC-07.2, AC-15.5, AC-16.1, AC-40.1..4 (G7) |
 | NFR-24 HTTPS + HSTS ≥ 1 year off localhost | Caddy edge at A4 (pack `docker-compose.prod.yml`) | Deploy-prep header test |
 | NFR-25 safety | Not applicable (stated in SRS) | — |
 | NFR-26 security programme + breach procedure in runbook | Runbook sections written at P13 | G10 document check + tabletop |
@@ -328,16 +334,16 @@ Rating = likelihood × impact for this app before mitigation (H/M/L). Every resp
 | FR-06 | UI + studio | `StudioDatePipe`; `GET /studio` (`timeZone`); all times as instants |
 | FR-07 | UI | Demo notice in the public shell |
 | FR-08 | UI | Footer links; legal pages SCR-10 (static content) |
-| FR-09, FR-10, FR-11 | accounts | `POST /auth/sign-up` (201 / 400 / 409 `email-in-use`) |
-| FR-12 | accounts | `POST /auth/email-confirmations` |
-| FR-13 | accounts | `POST /auth/link-checks`; `POST /auth/email-confirmations` (422); `POST /auth/email-confirmations/resend` |
-| FR-14 | accounts | `POST /auth/email-confirmations/resend` |
+| FR-09, FR-10, FR-11 | accounts | `POST /auth/sign-up` (201 / 400 / 409 `email-in-use`; a repeated sign-up replaces an Unconfirmed one) |
+| FR-12 | accounts | `POST /auth/password-sets` (CONFIRM_EMAIL) |
+| FR-13 | accounts | `POST /auth/link-checks`; `POST /auth/password-sets` (422); `POST /auth/email-confirmations/resend` |
+| FR-14 | accounts | `POST /auth/email-confirmations/resend`, `POST /auth/sign-up` and `POST /auth/password-resets` |
 | FR-15, FR-16, FR-17 | auth | `POST /auth/login` (200 / 401 / 423); FR-17 also `POST /auth/password-sets` (ends the lock) |
 | FR-18 | auth | `POST /auth/logout` |
 | FR-19 | UI | Guard + `?return=` on `/sign-in`; uses `POST /auth/login` |
-| FR-20 | accounts | `POST /auth/password-resets` |
+| FR-20 | accounts | `POST /auth/password-resets` (an Unconfirmed customer gets a new sign-up link) |
 | FR-21 | accounts | `POST /auth/password-sets` (RESET_PASSWORD) |
-| FR-22 | accounts | Password policy in `POST /auth/sign-up`, `POST /auth/password-sets`, `POST /auth/password-change` |
+| FR-22 | accounts | Password policy in `POST /auth/password-sets`, `POST /auth/password-change` |
 | FR-23 | accounts | `GET /me/profile`, `PUT /me/profile` (If-Match) |
 | FR-24 (S) | accounts | `POST /me/email-change`; `POST /auth/email-confirmations` (CHANGE_EMAIL) |
 | FR-25 (S) | auth | `POST /auth/password-change` |
@@ -345,7 +351,7 @@ Rating = likelihood × impact for this app before mitigation (H/M/L). Every resp
 | FR-27 | booking | Every seat command (§5, ADR-001) |
 | FR-28 | booking | `POST /me/bookings` → 409 `class-full` (+ `waitlistOpen`) |
 | FR-29 | booking | `POST /me/bookings`, `POST /me/waitlist-entries` → 409 `already-booked` / `already-waiting` |
-| FR-30 | booking | → 403 `email-not-confirmed`; resend via `POST /auth/email-confirmations/resend` |
+| FR-30 | auth, UI | `POST /auth/login` → 401; sign-in page note; new link via `POST /auth/password-resets` |
 | FR-31 | booking | → 422 `class-started` / `class-cancelled` |
 | FR-32 | UI + classes | `GET /classes/{classId}` (`cancellableOnlineIfBookedNow`) → warning before confirming |
 | FR-33 | booking | `GET /me/booking-items?scope=UPCOMING`; `GET /me/class-states/{classId}`; `GET /me/bookings/{id}`; `GET /me/waitlist-entries/{id}` |
@@ -383,7 +389,7 @@ Rating = likelihood × impact for this app before mitigation (H/M/L). Every resp
 | FR-73 | staff | System: first-admin invitation at start-up |
 | FR-74 | staff | `POST /admin/staff-accounts`; `GET /admin/staff-accounts`, `GET /admin/staff-accounts/{staffId}` |
 | FR-75 | accounts | `POST /auth/password-sets` (SET_PASSWORD) |
-| FR-76 | staff | `POST /admin/staff-accounts` → 409 `email-in-use` |
+| FR-76 | staff, accounts | `POST /admin/staff-accounts` → 409 `email-in-use`; an Unconfirmed customer account gives way |
 | FR-77, FR-78 | staff | `POST /admin/staff-accounts/{staffId}/deactivate` (200 / 422) |
 | FR-79, FR-80 (S) | staff | `PUT /admin/staff-accounts/{staffId}/role` (If-Match; 422 `last-admin`) |
 | FR-81 | config, auth | SecurityConfig + `@PreAuthorize` on every `/staff` and `/admin` operation (403 without data) |
@@ -436,7 +442,7 @@ All 87 Must FRs are mapped; 9 Should FRs are mapped too (FR-24, 25, 64, 65, 66, 
 | OI-2 | Pack template `nginx/proxy.inc` appends `X-Forwarded-For` (`$proxy_add_x_forwarded_for`), so the client IP can be forged behind a private-range peer ⚠️ (ADR-007) | Medium (NFR-12 per-IP limit) | Slice 0 overrides it in this app; the orchestrator raises a factory pack fix |
 | OI-3 | The template's bootstrap admin needs a password in env; this app invites instead (FR-73). E2E and k6 harnesses must obtain the admin through Mailpit's API | Low | Slice 0 (backend-dev + qa) |
 | OI-4 | No requirement covers re-sending an expired staff invitation (other than the first admin, FR-73). Workaround: deactivate the Invited account (frees the email) and invite again | Low | Product-owner: decide whether a Should story "Resend invitation" is wanted |
-| OI-5 | Sign-up does not start a session (FR-09 is silent). Customers sign in after confirming. NFR-20's ≤ 5 min journey should still hold | Low | ux-designer confirms the flow; signing in automatically after sign-up is an additive change |
+| OI-5 | Sign-up does not start a session. Settled by CR-2: customers choose a password through the emailed link, then sign in | Low | None |
 | OI-6 | The template's password blocklist size and source are unverified against NFR-10's ≥ 10,000 | Medium | Slice 0 checks and replaces it if needed |
 | OI-7 | Unknown SPA routes are served `index.html` with status 200 (soft 404). AC-09.7 is met (header present). A real 404 status needs SSR (stack-decision T1) | Low | Revisit at A4 with SSR |
 | OI-8 | Account closure makes data download impossible afterwards | Low | ux copy on SCR-09 suggests downloading first |

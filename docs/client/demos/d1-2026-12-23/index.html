@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Studio Booking demo 1</title>
+<meta name="claude:search" content="Milestone demo of a class booking website for a pottery studio: screenshots of the first finished part, from a teacher publishing a class to visitors seeing it. A person reads it top to bottom to judge the work; nothing to fill in. Warm paper colours with large screenshots. Also known as a sprint review or walkthrough.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:wght@600&family=Instrument+Sans:wght@400;600;700&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f4ede1,#1c1714);--card:light-dark(#fbf6ee,#28211c);--ink:light-dark(#2b221c,#f1e8da);--soft:light-dark(#5d5046,#c4b5a3);--clay:light-dark(#a8442a,#e58a6b);--line:light-dark(#d5c7b2,#4a3d33)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16.5px/1.55 "Instrument Sans",system-ui,sans-serif;overflow-x:clip}
+section,header{padding:clamp(28px,4vw,60px) max(5vw,16px)}
+section>*,header>*{max-width:1160px;margin-inline:auto}
+section{border-top:1px solid var(--line)}
+h1,h2{font-family:Fraunces,Georgia,serif;font-weight:600;line-height:1.1;margin:0 auto .5em}
+h1{font-size:clamp(32px,5vw,50px)}h2{font-size:clamp(25px,3.2vw,34px)}
+h3{margin:0 0 4px;font-size:18px}
+p{margin:0 0 .8em}header p,.text{max-width:68ch}
+header>p,section>p{margin-inline:auto;max-width:1160px}header>p>span,section>p>span{display:block;max-width:68ch}
+img{display:block;width:100%;height:auto;border:1px solid var(--line);border-radius:8px;background:#fbf6ee}
+figure{margin:0}figcaption{padding:10px 2px 0;color:var(--soft);font-size:15px}
+.pair{display:grid;grid-template-columns:minmax(0,3.3fr) minmax(0,1fr);gap:clamp(14px,2vw,28px);align-items:start}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(16px,2.4vw,32px);align-items:start}
+.pages{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:18px}
+.crop{height:300px;overflow:hidden;border:1px solid var(--line);border-radius:8px}.crop img{border:0;border-radius:0}
+.crop.tall{height:auto;aspect-ratio:390/900}
+ul{margin:0 auto;padding-left:20px}li{margin:0 0 8px;max-width:72ch}
+.note{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:18px 20px}
+@media(max-width:640px){.pair,.two{grid-template-columns:minmax(0,1fr)}.pair .side{max-width:280px}}
+</style>
+</head>
+<body>
+<header>
+<h1>The studio can publish classes, and anyone can see them</h1>
+<p><span>Slice 1 of Studio Booking is finished: staff create and look after classes, and the public site shows them. These pictures come from one scripted run of the finished app on 23 December 2026. You only need to look; nothing here asks you to test. Booking a seat comes next, in slice 2. The studio, teachers and classes are sample data.</span></p>
+<div class="pair">
+<figure><div class="crop" style="height:auto;aspect-ratio:1280/1000"><img src="stills/4-schedule.png" alt="The public schedule on a computer: three classes with date, teacher, seats and price"></div><figcaption>The public schedule. Seats and prices are on every row.</figcaption></figure>
+<figure class="side"><div class="crop tall"><img src="stills/4-schedule-phone.png" alt="The same schedule on a phone"></div><figcaption>The same page on a phone.</figcaption></figure>
+</div>
+</header>
+
+<section>
+<h2>A teacher publishes a class</h2>
+<p><span>Mira signs in, lands on her class list and adds “Wheel throwing basics”. The app catches a mistake that is easy to miss: on the night the clocks go forward, 2:30 AM doesn’t exist.</span></p>
+<div class="two">
+<figure><img src="stills/1-class-list.png" alt="The staff class list with two upcoming classes"><figcaption>The class list is the first thing staff see.</figcaption></figure>
+<figure><img src="stills/2-clock-change.png" alt="The form refusing a start time, with the reason"><figcaption>The refusal says why, and nothing typed is lost.</figcaption></figure>
+</div>
+</section>
+
+<section>
+<h2>Visitors see it at once</h2>
+<p><span>The class has its own page with the time in New York, seats left, price, and the last moment to cancel for free.</span></p>
+<div class="pair">
+<figure><img src="stills/3-class-page.png" alt="The public page of the class Wheel throwing basics"><figcaption>Until booking opens, the page says so plainly.</figcaption></figure>
+<figure class="side"><img src="stills/3-class-page-phone.png" alt="The class page on a phone"><figcaption>On a phone.</figcaption></figure>
+</div>
+</section>
+
+<section>
+<h2>Staff look after their classes</h2>
+<p><span>Classes can be edited, copied to a new date, or deleted while nobody has booked. If two people change the same class, nobody’s typing is lost and the app says what the other person changed.</span></p>
+<div class="two">
+<figure><img src="stills/5-edit.png" alt="The edit form with the number of seats changed to ten"><figcaption>Editing. The cancel-by time follows the date.</figcaption></figure>
+<figure><img src="stills/7-delete-question.png" alt="The question before a class is deleted"><figcaption>Deleting asks first and names the consequence.</figcaption></figure>
+<figure><img src="stills/8-deleted.png" alt="The list after the class was deleted, with a confirmation"><figcaption>The result is confirmed in the list.</figcaption></figure>
+<figure><img src="stills/10-sample-full.png" alt="The class list with a full class and a waiting list"><figcaption>Made-up numbers: how a full class with people waiting will look once booking exists.</figcaption></figure>
+</div>
+</section>
+
+<section>
+<h2>The pages every business site needs</h2>
+<p><span>The privacy notice, terms and accessibility statement are drafts. A lawyer has to review them before a real launch.</span></p>
+<div class="pages">
+<figure><div class="crop"><img src="stills/9-booking-rules.png" alt="Booking rules page"></div><figcaption>Booking rules</figcaption></figure>
+<figure><div class="crop"><img src="stills/9-visit.png" alt="Visit page"></div><figcaption>Visit</figcaption></figure>
+<figure><div class="crop"><img src="stills/9-privacy.png" alt="Privacy notice"></div><figcaption>Privacy notice (draft)</figcaption></figure>
+<figure><div class="crop"><img src="stills/9-terms.png" alt="Terms of booking"></div><figcaption>Terms of booking (draft)</figcaption></figure>
+<figure><div class="crop"><img src="stills/9-accessibility.png" alt="Accessibility statement"></div><figcaption>Accessibility statement (draft)</figcaption></figure>
+</div>
+</section>
+
+<section>
+<h2>How it was checked</h2>
+<ul>
+<li>The full set of browser tests passes in the engines behind Chrome, Firefox and Safari, and the main ones also in a phone-sized window.</li>
+<li>With 50 people using it at once, 95% of page requests were answered within 8 thousandths of a second on the test computer.</li>
+<li>Independent code, security, design and accessibility reviews raised 33 points: 31 are fixed, one small one is noted for later, and one, the missing class list filters, is described below.</li>
+<li>NVDA, a real screen reader run by a tool, reads the main pages aloud correctly. It found an error message that was never spoken, which is now fixed.</li>
+<li>Not checked: a person who uses a screen reader, Apple’s VoiceOver, or a physical phone.</li>
+</ul>
+</section>
+
+<section>
+<h2>What happens unless you say otherwise</h2>
+<div class="note">
+<h3>The class list gets a teacher filter and prices, and no search or sorting</h3>
+<p class="text">The approved design also showed search, a status filter and sorting. They aren’t built, because the approved programming interface doesn’t support them. The recommendation is to add the two useful ones with the roster work in slice 2. You’ll see the exact change when it needs your approval.</p>
+<h3>“Small groups of up to eight” loses its number</h3>
+<p class="text">Staff can create classes of up to 30 seats, so the promise wouldn’t always be true.</p>
+<h3>Next: customer accounts, then booking</h3>
+<p class="text">People will be able to sign up and confirm their email address, and then book and cancel a seat.</p>
+</div>
+</section>
+</body>
+</html>

@@ -295,6 +295,8 @@ mat-error {
   font-size: 0.875rem;
   line-height: 1.25rem;
   color: var(--mat-sys-error);
+  // A message can hold one long word (name@example.com), which has to break at 320px with large text.
+  overflow-wrap: anywhere;
 }
 
 // M4 follow-up (tokens.md §6): a disabled button keeps a 3:1 border (--c-border-input is 4.2:1 on paper). By class, as
@@ -328,5 +330,33 @@ mat-error {
 @media print {
   app-public-shell :is(.skip-link, .demo, .head, .foot) {
     display: none;
+  }
+}
+
+// The customer's account menu (D6): Direction A's slip and ink outline, in the navigation's type. Global, because
+// Material puts the panel at the end of the page.
+.account-panel.mat-mdc-menu-panel {
+  @include mat.menu-overrides(
+    (
+      container-color: var(--c-surface),
+      container-shape: var(--radius-m),
+      container-elevation-shadow: none,
+      item-label-text-color: var(--c-ink),
+      item-label-text-font: var(--font-body),
+      item-label-text-size: 1rem,
+      item-label-text-weight: 600,
+    )
+  );
+  min-width: 12rem;
+  margin-top: var(--space-1);
+  border: 2px solid var(--c-ink);
+
+  // Material's own focus is a pale band, hardly visible on this ground (N3, WCAG 1.4.11).
+  .mat-mdc-menu-item:is(:hover, .cdk-program-focused, .cdk-keyboard-focused, .mat-mdc-menu-item-highlighted) {
+    background: var(--c-surface-2);
+  }
+  .mat-mdc-menu-item:focus-visible {
+    outline: 3px solid var(--c-focus);
+    outline-offset: -3px;
   }
 }

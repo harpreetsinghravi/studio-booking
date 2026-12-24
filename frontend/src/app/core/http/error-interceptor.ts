@@ -14,7 +14,10 @@ const SELF_HANDLED = ['/api/v1/auth/login', '/api/v1/auth/logout', '/api/v1/auth
  * second, global message is shown. 401 and 403 are still handled here.
  */
 const OWN_FAILURE =
-  /^\/api\/v1\/(auth\/(password-resets|password-sets|link-checks)|admin\/staff-accounts(\/[^/]+\/(role|deactivate))?|staff\/classes(\/[^/]+)?)$/;
+  /^\/api\/v1\/(auth\/(password-resets|password-sets|link-checks|sign-up|email-confirmations\/resend)|admin\/staff-accounts(\/[^/]+\/(role|deactivate))?|staff\/classes(\/[^/]+)?)$/;
+
+/** Refusals the page words itself: someone who is signed in by now signs up, or asks for a new sign-up link. */
+const OWN_REFUSAL = /^\/api\/v1\/auth\/(sign-up|email-confirmations\/resend)$/;
 
 /**
  * Cross-cutting HTTP error handling:
@@ -35,7 +38,7 @@ export const errorInterceptor: HttpInterceptorFn = (req, next) => {
           const hadSession = auth.isAuthenticated();
           auth.clear();
           void router.navigate([hadSession ? '/signed-out' : '/sign-in'], { queryParams: { return: router.url } });
-        } else if (error.status === 403 && !isCsrfProblem(toProblem(error))) {
+        } else if (error.status === 403 && !isCsrfProblem(toProblem(error)) && !OWN_REFUSAL.test(req.url)) {
           // The role may have changed in another tab: the shell must show who is signed in now.
           void auth.refresh().then(() =>
             auth.isAuthenticated()

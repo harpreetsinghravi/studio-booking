@@ -47,7 +47,10 @@ class LinkControllerTest {
     void should_checkALink() throws Exception {
         when(links.check(TOKEN))
                 .thenReturn(new LinkCheckResponse(
-                        LinkState.VALID, LinkPurpose.SET_PASSWORD, Instant.parse("2027-01-07T09:00:00Z")));
+                        LinkState.VALID,
+                        LinkPurpose.SET_PASSWORD,
+                        Instant.parse("2027-01-07T09:00:00Z"),
+                        "mira@example.com"));
 
         mvc.perform(post(CHECKS)
                         .with(csrf())
@@ -56,7 +59,8 @@ class LinkControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.state").value("VALID"))
                 .andExpect(jsonPath("$.purpose").value("SET_PASSWORD"))
-                .andExpect(jsonPath("$.expiresAt").value("2027-01-07T09:00:00Z"));
+                .andExpect(jsonPath("$.expiresAt").value("2027-01-07T09:00:00Z"))
+                .andExpect(jsonPath("$.email").value("mira@example.com"));
     }
 
     @Test
@@ -71,7 +75,8 @@ class LinkControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.state").value("INVALID"))
                 .andExpect(jsonPath("$.purpose").doesNotExist())
-                .andExpect(jsonPath("$.expiresAt").doesNotExist());
+                .andExpect(jsonPath("$.expiresAt").doesNotExist())
+                .andExpect(jsonPath("$.email").doesNotExist());
     }
 
     @Test
@@ -168,5 +173,14 @@ class LinkControllerTest {
         org.assertj.core.api.Assertions.assertThat(
                         PasswordLinks.linkProblem(LinkState.INVALID).type())
                 .isEqualTo("link-invalid");
+    }
+
+    @Test
+    @DisplayName("NFR-16 the link check's answer never prints the address")
+    void should_notPrintTheAddress() {
+        var answer =
+                new LinkCheckResponse(LinkState.VALID, LinkPurpose.CONFIRM_EMAIL, Instant.EPOCH, "eve@example.com");
+
+        org.assertj.core.api.Assertions.assertThat(answer.toString()).doesNotContain("eve");
     }
 }

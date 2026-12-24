@@ -7,6 +7,7 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
 @ConfigurationProperties("app")
 record LinkProperties(@DefaultValue("http://localhost:8080") String publicBaseUrl) {
 
+    /** The page where the holder of a sign-up, reset or staff link chooses a password. */
     String setPasswordUrl(String token) {
         var base = publicBaseUrl.endsWith("/") ? publicBaseUrl.substring(0, publicBaseUrl.length() - 1) : publicBaseUrl;
         return base + "/set-password#token=" + token;

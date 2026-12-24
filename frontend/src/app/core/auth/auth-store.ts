@@ -4,10 +4,15 @@ import type { CurrentUser, LoginRequest, Role } from '../../api/types.gen';
 import { ApiError, unwrap } from '../http/api-error';
 import { isOutcomeUnknown } from '../http/outcome';
 
+/** No usable answer to the sign-out, nor to the question whether the session is over: nobody knows. */
+export class SignOutUnconfirmed extends Error {}
+
 /** Session state of the signed-in user (session cookie + CSRF, ADR-006). */
 @Service()
 export class AuthStore {
-  readonly #user = signal<CurrentUser | null>(null);
+  readonly #user = signal<CurrentUser | null>(null, { equal: sameUser });
+  /** Counts what this tab has done to the session, so that a re-read that comes late changes nothing. */
+  #changes = 0;
 
   readonly #outage = signal<'offline' | 'error' | null>(null);
 
@@ -20,8 +25,12 @@ export class AuthStore {
     const role = this.#user()?.role;
     return role === 'TEACHER' || role === 'ADMIN';
   });
-  /** Where this person lands after signing in (navigation.md §2). */
-  readonly homeUrl = computed(() => (this.isStaff() ? '/office/classes' : '/'));
+  readonly isCustomer = computed(() => this.#user()?.role === 'CUSTOMER');
+  /** Where this person lands after signing in (navigation.md §2, SCR-04). */
+  readonly homeUrl = computed(() => {
+    if (this.isStaff()) return '/office/classes';
+    return this.isCustomer() ? '/my/bookings' : '/';
+  });
 
   hasRole(role: Role): boolean {
     return this.#user()?.role === role;
@@ -45,13 +54,21 @@ export class AuthStore {
     }
   }
 
-  /** Re-reads who is signed in, e.g. after a refusal that suggests the session changed in another tab. */
-  async refresh(): Promise<void> {
+  /**
+   * Re-reads who is signed in, e.g. after a refusal that suggests the session changed in another tab, or when this tab
+   * comes back. An answer that arrives after this tab signed in or out meanwhile is dropped. False when the server
+   * didn't say who is signed in.
+   */
+  async refresh(): Promise<boolean> {
+    const before = this.#changes;
     try {
       const { data } = await unwrap(getCurrentUser());
-      this.#user.set(data);
+      if (before === this.#changes) this.#user.set(data);
+      return true;
     } catch (error) {
-      if (error instanceof ApiError && error.status === 401) this.#user.set(null);
+      const signedOut = error instanceof ApiError && error.status === 401;
+      if (signedOut && before === this.#changes) this.#user.set(null);
+      return signedOut;
     }
   }
 
@@ -62,12 +79,12 @@ export class AuthStore {
   async signIn(credentials: LoginRequest): Promise<void> {
     try {
       const { data } = await unwrap(login({ body: credentials }));
-      this.#user.set(data);
+      this.#set(data);
     } catch (error) {
       if (!isOutcomeUnknown(error)) throw error;
       const found = await unwrap(getCurrentUser()).catch(() => null);
       if (found?.data.email.toLowerCase() !== credentials.email.trim().toLowerCase()) throw error;
-      this.#user.set(found.data);
+      this.#set(found.data);
     }
     // The token rotates on authentication. Signed in already, so a failure here must not read as a failed sign-in.
     await this.refreshCsrfToken();
@@ -75,7 +92,9 @@ export class AuthStore {
 
   /**
    * Ends the session. The local state is cleared only when the server confirms it is over (2xx, or 401: there was no
-   * session left). Otherwise throws: the session cookie still works, so the person must stay visibly signed in.
+   * session left). After no answer or a server error the session is read back: it may be over all the same. Otherwise
+   * throws: the session cookie still works, so the person must stay visibly signed in. Throws
+   * {@link SignOutUnconfirmed} when the read gets no answer either (S4).
    */
   async signOut(): Promise<void> {
     try {
@@ -83,10 +102,11 @@ export class AuthStore {
     } catch (error) {
       if (!(error instanceof ApiError) || error.status !== 401) {
         await this.refreshCsrfToken(); // a stale token is one cause: the next attempt then succeeds
-        throw error;
+        if (isOutcomeUnknown(error) && !(await this.refresh())) throw new SignOutUnconfirmed();
+        if (this.isAuthenticated()) throw error;
       }
     }
-    this.#user.set(null);
+    this.#set(null);
     await this.refreshCsrfToken();
   }
 
@@ -97,6 +117,15 @@ export class AuthStore {
 
   /** Local reset after the server reports the session has ended. */
   clear(): void {
-    this.#user.set(null);
+    this.#set(null);
   }
+
+  #set(user: CurrentUser | null): void {
+    this.#changes++;
+    this.#user.set(user);
+  }
+}
+
+function sameUser(a: CurrentUser | null, b: CurrentUser | null): boolean {
+  return JSON.stringify(a) === JSON.stringify(b);
 }

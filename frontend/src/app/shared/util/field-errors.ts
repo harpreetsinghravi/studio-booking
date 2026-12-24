@@ -16,11 +16,14 @@ export interface ErrorSummaryItem {
   readonly message: string;
   /** A link that belongs to the message, set right after it; `after` closes the sentence. */
   readonly link?: ErrorSummaryLink;
+  /** A second one, for a sentence that offers two ways on (set after `link.after`). */
+  readonly more?: ErrorSummaryLink;
 }
 
 /** `href` opens in a new tab, so that the form is left as it is; `route` is a page of this app, in the same tab. */
 export type ErrorSummaryLink = { readonly text: string; readonly after?: string } & (
-  { readonly href: string; readonly route?: never } | { readonly route: string; readonly href?: never }
+  | { readonly href: string; readonly route?: never }
+  | { readonly route: string; readonly query?: Readonly<Record<string, string>>; readonly href?: never }
 );
 
 /**

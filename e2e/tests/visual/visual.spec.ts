@@ -16,6 +16,24 @@ test.describe('visual', { tag: ['@visual'] }, () => {
     await expect(page).toHaveScreenshot('forgot-password.png', { fullPage: true });
   });
 
+  test('sign-up page', async ({ page }) => {
+    await page.goto('/sign-up');
+    await expect(page.getByRole('heading', { level: 1, name: 'Create an account' })).toBeVisible();
+    await expect(page.getByRole('contentinfo')).toContainText('Fig Street Pottery');
+    await expect(page).toHaveScreenshot('sign-up.png', { fullPage: true });
+  });
+
+  // A fixed answer: a real link would differ every run and be used up by the first.
+  test('set-password page from a sign-up link', async ({ page }) => {
+    await page.route('**/api/v1/auth/link-checks', (route) =>
+      route.fulfill({ json: { state: 'VALID', purpose: 'CONFIRM_EMAIL', email: 'eve@example.com' } }),
+    );
+    await page.goto(`/set-password#token=${'a'.repeat(43)}`);
+    await expect(page.getByRole('button', { name: 'Set password' })).toBeVisible();
+    await expect(page.getByRole('contentinfo')).toContainText('Fig Street Pottery');
+    await expect(page).toHaveScreenshot('set-password-sign-up.png', { fullPage: true });
+  });
+
   // The public pages from fixed data and a fixed clock: the shared database's classes would differ every run.
   test.describe('public pages', () => {
     const item = (

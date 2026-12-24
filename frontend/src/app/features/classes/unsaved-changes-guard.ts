@@ -2,7 +2,8 @@ import { inject } from '@angular/core';
 import { MatDialog } from '@angular/material/dialog';
 import { CanDeactivateFn } from '@angular/router';
 import { AuthStore } from '../../core/auth/auth-store';
-import { HasUnsavedChanges, askToLeave } from '../../core/unsaved/unsaved-work';
+import { askToLeave } from '../../core/unsaved/ask-to-leave';
+import { HasUnsavedChanges } from '../../core/unsaved/unsaved-work';
 
 /**
  * SCR-12: asks before a half-filled form is left. It never holds back the signed-out or refused pages: whoever has

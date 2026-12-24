@@ -14,7 +14,13 @@ export const staffGuard: CanActivateFn = () => {
   return auth.isStaff() || inject(Router).createUrlTree(['/forbidden']);
 };
 
-/** Sign-in is for signed-out users; a signed-in user goes to their home (navigation.md §3). */
+/** The customer area (`/my/*`): staff have none, and go to the back office. Use after {@link authGuard}. */
+export const customerGuard: CanActivateFn = () => {
+  const auth = inject(AuthStore);
+  return !auth.isStaff() || inject(Router).parseUrl(auth.homeUrl());
+};
+
+/** Sign-in and sign-up are for signed-out users; a signed-in user goes to their home (navigation.md §3). */
 export const guestGuard: CanActivateFn = () => {
   const auth = inject(AuthStore);
   return !auth.isAuthenticated() || inject(Router).parseUrl(auth.homeUrl());
@@ -46,6 +52,8 @@ export function safeReturnUrl(url: string | undefined | null, fallback = '/'): s
     url.startsWith('/') &&
     !url.startsWith('//') &&
     !url.includes('\\') &&
-    !/^\/(sign-in|set-password|forgot-password)(?:[/?#]|$)/.test(url);
+    // Browsers drop tabs and line breaks from an address, which could turn a path into another host.
+    ![...url].some((character) => character.charCodeAt(0) < 32) &&
+    !/^\/(sign-in|sign-up|signed-out|set-password|forgot-password)(?:[/?#]|$)/.test(url);
   return ok ? url : fallback;
 }

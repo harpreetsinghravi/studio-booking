@@ -7,14 +7,14 @@ Rules: layout-navigation.md (NN/g): one primary nav per area, labels are nouns u
 Public site (SCR-01, 02, 03, 04, 05, 06, 07, 10)
 /                           Schedule (SCR-01)  [home]
 /classes/:id                Class details (SCR-02)
-/booking-rules              Booking rules (content page, C-08)         *proposed, not in 06-screens
-/visit                      Visit and contact (content page, C-07)     *proposed, not in 06-screens
+/booking-rules              Booking rules (content page, C-08)         (SCR-10 layout)
+/visit                      Visit and contact (content page, C-07)     (SCR-10 layout)
 /privacy, /terms, /accessibility   Legal pages (SCR-10)
 /sign-up                    Sign up (SCR-03)
 /sign-in                    Sign in (SCR-04)
-/confirm-email#token=       Confirm email (SCR-05)
+/confirm-email#token=       Confirm a new email address (SCR-05), from 4b
 /forgot-password            Forgot password (SCR-06)
-/set-password#token=        Set password (SCR-07), used by customers and staff
+/set-password#token=        Set password (SCR-07): sign-up, reset and staff invitation
 Customer area (sign-in required)
 /my/bookings                My bookings (SCR-08)
 /my/account                 My account (SCR-09)
@@ -27,7 +27,7 @@ Back office (staff only, prefix /office)
 /office/profile             Staff profile (SCR-16)
 System (any URL)            403, 404, error, signed out (SCR-17)
 ```
-Routes with `*` are proposals: the owner's screen list has no Visit or Booking-rules page, but C-07 and C-08 need a home and the schedule intro links to them. Default: build them as two content pages with the SCR-10 layout. If rejected, the same text goes in the schedule footer and C-07/C-08 move to the schedule page.
+Visit and Booking rules are content pages with the SCR-10 layout (confirmed in change proposal 2).
 
 ## 2. Navigation per role
 
@@ -36,7 +36,6 @@ Wordmark (links to `/`) | Schedule | Booking rules | Visit | **Sign in** (quiet 
 
 ### Customer, public header
 Schedule | Booking rules | Visit | **My bookings** | account menu "Ana Ruiz" with My account, Sign out. The account menu is a real disclosure button (`aria-expanded`), not hover. On handset the whole nav collapses behind a "Menu" button (disclosure, not `role="menu"`), 44 px targets, the sign-in/account item is last. Prototype (A2 fix): all nine public pages render the "Menu" button below 860 px and the account button "Ana Ruiz" (caret, `aria-expanded`, Esc closes and returns focus) with My account and Sign out on every customer page; behaviour lives in `prototype/nav.js`.
-Unconfirmed customer: a persistent, non-modal banner under the header: "Confirm your email to book. Send the link again" (links to resend, SCR-05).
 
 ### Teacher
 Lands on `/office/classes` after sign-in. Back-office shell:

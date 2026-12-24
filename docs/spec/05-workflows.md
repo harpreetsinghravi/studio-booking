@@ -109,8 +109,10 @@ stateDiagram-v2
 ```mermaid
 stateDiagram-v2
     [*] --> Unconfirmed: visitor signs up (FR-09)
-    Unconfirmed --> Active: email link used within 24 h (FR-12)
-    Unconfirmed --> Deleted: 7 days after sign-up (FR-89)
+    Unconfirmed --> Unconfirmed: same address signs up again, details and link replaced (FR-11)
+    Unconfirmed --> Active: password chosen through the email link within 24 h (FR-12)
+    Unconfirmed --> Deleted: 7 days after the latest sign-up (FR-89)
+    Unconfirmed --> Deleted: address taken by a staff or first-admin invitation or a confirmed email change (FR-24, FR-73, FR-76)
     Active --> Warned: 23 months since last activity (FR-87)
     Warned --> Active: activity, i.e. sign-in or a booking created for the account (FR-96)
     Warned --> Closed: 30 days after warning (FR-88)
@@ -122,9 +124,10 @@ stateDiagram-v2
 
 | Transition | Who | Preconditions | Side effects |
 |---|---|---|---|
-| → Unconfirmed | Visitor | Field rules; email unused; 18+ confirmed | Confirmation email (24 h link) |
-| Unconfirmed → Active | Link holder | Link unused, not superseded, ≤ 24 h old | Can book and join waitlists |
-| Unconfirmed → Deleted | System (daily) | 7 days since sign-up | Record removed |
+| → Unconfirmed | Visitor | Field rules; email unused or itself Unconfirmed (then replaced, FR-11); 18+ confirmed | Email with a 24 h link to choose a password; earlier links superseded |
+| Unconfirmed → Active | Link holder | Link unused, not superseded, < 24 h old; password rules | Can sign in, book and join waitlists; time of the 18+ confirmation stored (FR-12) |
+| Unconfirmed → Deleted | System (daily) | 7 days since the latest sign-up | Record removed |
+| Unconfirmed → Deleted (address taken) | Admin (invites staff); system (first admin); another customer (confirms an email change) | Still Unconfirmed when the change is stored | Record and links removed; the address goes to the new holder |
 | Active → Warned | System (daily) | 23 calendar months since the last activity | Warning email with the deletion date (warning + 30 days) |
 | Warned → Active | Customer (signs in or books), Teacher/Admin (books for the customer), System (promotes the customer's Waiting entry) | Activity before the deletion date | Deletion date cleared; bookings kept (FR-96) |
 | Warned → Closed | System (daily) | 30 days since warning, no activity | As account closure, without the password step; account-closed email (FR-85) |
@@ -143,7 +146,7 @@ stateDiagram-v2
 ```
 | Transition | Who | Preconditions | Side effects |
 |---|---|---|---|
-| → Invited | Admin; system for the first admin | Email unused across all accounts | Set-password email (72 h link) |
+| → Invited | Admin; system for the first admin | Email unused across all accounts, or held only by an Unconfirmed customer account (then removed, FR-76) | Set-password email (72 h link) |
 | Invited → Active | Link holder | Link valid; password rules | Can sign in |
 | Active → Active (role) | Admin | At least one Active admin remains | New role from the member's next request |
 | → Deactivated | Admin | Not self; not the last Active admin; teaches no Scheduled class that has not started | Sessions ended; email and password erased; name kept on classes; permanent (ASSUMPTION-28) |

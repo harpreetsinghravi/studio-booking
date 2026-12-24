@@ -109,4 +109,42 @@ class EmailRendererTest {
                 .contains("Ana &lt;b&gt;Ruiz&lt;/b&gt;")
                 .doesNotContain("<b>");
     }
+
+    @Test
+    @DisplayName("AC-15.1 the sign-up email asks for a password: link, 24 hours, single use, footer, and no name")
+    void should_renderConfirmEmail() {
+        var mail = renderer.render(
+                EmailTemplate.CONFIRM_EMAIL,
+                Map.of(
+                        "link", "https://studio.example/set-password#token=abc",
+                        "validHours", "24",
+                        "name", "Visit http://evil.example"));
+
+        assertThat(mail.subject()).startsWith("Choose your password for ");
+        assertThat(mail.text())
+                .contains("Someone used this address to sign up at", "Choose a password to finish", "used once")
+                .contains("nobody can use the account without this link");
+        assertThat(mail.html()).contains(">Choose your password</a>", "nobody can use the account");
+        assertThat(mail.text())
+                .contains("https://studio.example/set-password#token=abc", "24 hours", renderer.footerText())
+                .doesNotContain("evil");
+        assertThat(mail.html())
+                .contains("href=\"https://studio.example/set-password#token=abc\"", renderer.footerHtml())
+                .doesNotContain("evil");
+    }
+
+    @Test
+    @DisplayName("A-03 every email's HTML is a document that names its language and, as its title, its subject")
+    void should_declareLanguageAndTitle() {
+        for (var template : EmailTemplate.values()) {
+            var mail = renderer.render(template, Map.of("link", "https://studio.example/set-password#token=abc"));
+
+            var title = org.springframework.web.util.HtmlUtils.htmlEscape(mail.subject());
+            assertThat(mail.html())
+                    .as(template.name())
+                    .startsWith("<!doctype html>\n<html lang=\"en\">")
+                    .contains("<title>" + title + "</title>")
+                    .endsWith("</body>\n</html>\n");
+        }
+    }
 }

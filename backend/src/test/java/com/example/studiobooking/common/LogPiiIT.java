@@ -210,6 +210,46 @@ class LogPiiIT {
     }
 
     @Test
+    @DisplayName("NFR-16 sign-up, link check, password, resend, limit and take-over log events, no personal data")
+    void should_logNoPersonalDataInCustomerFlows() {
+        var email = TestAccounts.uniqueEmail("eve.novak");
+        var form = Map.of("name", "Eve Novak", "email", email, "phone", "212 555 0188", "adultConfirmed", true);
+        var visitor = new ApiSession(client).fetchCsrf();
+        visitor.post("/api/v1/auth/sign-up", form);
+        visitor.post("/api/v1/auth/sign-up", Map.of("name", "Eve Novak", "email", "eve.novak@bad"));
+        var first = outbox.latestToken(email);
+        visitor.post("/api/v1/auth/email-confirmations/resend", Map.of("token", first));
+        var second = outbox.latestToken(email);
+        visitor.post("/api/v1/auth/link-checks", Map.of("token", second));
+        for (int i = 0; i < 5; i++) {
+            visitor.post("/api/v1/auth/sign-up", form);
+        }
+        var third = outbox.latestToken(email);
+        new ApiSession(client).login(email, PASSWORD);
+        visitor.post("/api/v1/auth/password-sets", Map.of("token", third, "newPassword", PASSWORD));
+        var taken = TestAccounts.uniqueEmail("taken.over");
+        visitor.post("/api/v1/auth/sign-up", Map.of("name", "Eve Novak", "email", taken, "adultConfirmed", true));
+        var adminEmail = TestAccounts.uniqueEmail("olu.adeyemi");
+        accounts.active(adminEmail, "Olu Adeyemi", Role.ADMIN);
+        var admin = new ApiSession(client);
+        admin.login(adminEmail, TestAccounts.PASSWORD);
+        admin.post("/api/v1/admin/staff-accounts", Map.of("name", "Mira Chen", "email", taken, "role", "TEACHER"));
+
+        var logged = everythingLogged();
+
+        assertThat(logged)
+                .contains("event=sign-up outcome=success account=")
+                .contains("event=confirmation-email outcome=over-limit")
+                .contains("event=password-set-by-sign-up-link outcome=success account=")
+                .contains("event=unconfirmed-account-removed outcome=success account=");
+        for (var secret : new String[] {
+            email, taken, adminEmail, "eve.novak", "Eve Novak", "212 555 0188", PASSWORD, first, second, third
+        }) {
+            assertThat(logged).as("log text must not contain %s", secret).doesNotContain(secret);
+        }
+    }
+
+    @Test
     @DisplayName(
             "NFR-16 reset requests, a reset, a role change and a deactivation log no email, name, password or token")
     void should_logNoPersonalDataInResetAndStaffChanges() {

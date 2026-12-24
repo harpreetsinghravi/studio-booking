@@ -27,14 +27,26 @@ export type { ErrorSummaryItem };
         <li>
           @if (item.targetId) {
             <a [href]="'#' + item.targetId" (click)="focusField($event, item.targetId)">{{ item.message }}</a>
+            @if (item.link) {
+              &ngsp;
+            }
           } @else {
             {{ item.message }}
           }
           @if (item.link; as link) {
             @if (link.route) {
-              <a class="inline" [routerLink]="link.route">{{ link.text }}</a>{{ link.after }}
+              <a class="inline" [routerLink]="link.route" [queryParams]="link.query ?? null">{{ link.text }}</a>{{
+                link.after
+              }}
             } @else {
               <a class="inline" [href]="link.href" target="_blank" rel="noopener">{{ link.text }}</a>{{ link.after }}
+            }
+          }
+          @if (item.more; as more) {
+            @if (more.route) {
+              <a class="inline" [routerLink]="more.route" [queryParams]="more.query ?? null">{{ more.text }}</a>{{
+                more.after
+              }}
             }
           }
         </li>
@@ -70,6 +82,9 @@ export type { ErrorSummaryItem };
       vertical-align: top; /* keeps the list marker level with the first line */
       min-block-size: 24px; /* WCAG 2.2 SC 2.5.8 target size */
       padding-block: 2px;
+      /* An address in a message is one long word: at 320px with large text it has to break. */
+      max-width: 100%;
+      overflow-wrap: anywhere;
       color: inherit;
       font-weight: 600;
     }
