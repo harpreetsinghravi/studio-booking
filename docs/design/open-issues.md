@@ -140,3 +140,10 @@ The page specs are frozen at A2; the build shows the wording below until they ar
 | OI-H5 | Design round 3, P3 | Sign-up opened from a class doesn't say that the class is remembered; sign-in does | 2b: "After you sign up, we'll take you back to {class}." |
 | OI-H6 | QA round 2, Q1 | A sign-up link's form reloaded, or reached with Back after the password is set, says "This link isn't valid" though the emailed link still works or was used: the token has left the address. The page does say to open the emailed link again | A state of its own for "no link in the address": "Open the link in your email again", without "isn't valid"; with the page specs at the next approval |
 | OI-H7 | QA A-02/Q2, design round 3 | /accessibility at 320 px with 200% text: "Accessib / ility" still breaks without a hyphen (minor, all text readable). The hyphenation rule works for "statement"; ⚠️ probably Chromium leaves capitalised words alone | Before A4: a soft hyphen in the visible heading only, kept out of the page title and the accessible name |
+
+## Recorded in 2b
+
+| ID | Source | Issue | Proposed change |
+|---|---|---|---|
+| OI-I1 | Frontend 2b, product owner on 2a | **Temporary.** Until cancelling works, texts differ from the page specs, AC-10.1 and AC-12.3: "Cancelling online isn't available yet ... call the studio" instead of "Cancel online until {t}"; no "See my bookings", "Join the waitlist" or "Open roster"; full classes say "See class"; the time-lock texts don't tell staff to cancel the class | Restore the approved texts: cancelling, My bookings and roster in 2c, waitlist in 3a, cancelling a class in 3b. 2b is not opened to customers without 2c |
+| OI-I2 | Frontend 2b | Wording the specs don't have: busy, lost answer, another account, booking state not readable, "Book this seat? It can't be cancelled online." | Bring SCR-02 in line at the next approval |
