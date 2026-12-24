@@ -1474,10 +1474,12 @@ slices:
         severity: minor
         summary: R1 A resend after the session ended is reported as already confirmed
         where: resend-confirmation.ts
-        status: open
-        fixer: null
-        verified_by: null
+        status: closed
+        fixer: orchestrator
+        verified_by: a76ddea8ad1922945
         at: "2026-12-23T20:56:02Z"
+        fixed_at: "2026-12-24T19:43:15Z"
+        verified_at: "2026-12-24T19:43:15Z"
       - id: F-2
         round: 1
         reviewer: security
@@ -1520,32 +1522,36 @@ slices:
         severity: minor
         summary: R5 Privacy table leaves out rate-limit counters and sessions
         where: privacy-page.html
-        status: fixed
+        status: closed
         fixer: orchestrator
-        verified_by: null
+        verified_by: a76ddea8ad1922945
         at: "2026-12-23T20:56:02Z"
         fixed_at: "2026-12-23T21:41:19Z"
+        verified_at: "2026-12-24T19:43:15Z"
       - id: F-6
         round: 1
         reviewer: security
         severity: minor
         summary: "R6 Only the IP limit bounds sign-up email; IPv6 keyed by full address"
         where: CustomerRegistration.java
-        status: fixed
+        status: closed
         fixer: orchestrator
-        verified_by: null
+        verified_by: a76ddea8ad1922945
         at: "2026-12-23T20:56:02Z"
         fixed_at: "2026-12-23T21:41:19Z"
+        verified_at: "2026-12-24T19:43:15Z"
       - id: F-7
         round: 1
         reviewer: security
         severity: minor
         summary: "R7 The confirm page confirms on load, so a mail scanner could activate an account"
         where: confirm-email-page.ts
-        status: open
-        fixer: null
-        verified_by: null
+        status: closed
+        fixer: orchestrator
+        verified_by: a76ddea8ad1922945
         at: "2026-12-23T20:56:02Z"
+        fixed_at: "2026-12-24T19:43:15Z"
+        verified_at: "2026-12-24T19:43:16Z"
       - id: F-8
         round: 1
         reviewer: code
@@ -1564,11 +1570,12 @@ slices:
         severity: minor
         summary: R9 No security events are logged
         where: J/auth
-        status: fixed
+        status: closed
         fixer: orchestrator
-        verified_by: null
+        verified_by: a76ddea8ad1922945
         at: "2026-12-23T20:56:02Z"
         fixed_at: "2026-12-23T21:41:20Z"
+        verified_at: "2026-12-24T19:43:16Z"
       - id: F-10
         round: 1
         reviewer: gates
@@ -1813,11 +1820,12 @@ slices:
         severity: major
         summary: "E-01 Another person signing in is asked about, and can keep, the previous person's unsaved form (R2 incomplete)"
         where: "session-return.ts, class-form-page.ts"
-        status: fixed
+        status: closed
         fixer: orchestrator
-        verified_by: null
+        verified_by: a76ddea8ad1922945
         at: "2026-12-23T22:19:04Z"
         fixed_at: "2026-12-23T23:56:23Z"
+        verified_at: "2026-12-24T19:43:16Z"
       - id: F-32
         round: 1
         reviewer: a11y
@@ -1846,43 +1854,48 @@ slices:
         severity: minor
         summary: A-03 Email HTML has no lang or title
         where: EmailRenderer
-        status: open
-        fixer: null
-        verified_by: null
+        status: closed
+        fixer: orchestrator
+        verified_by: a76ddea8ad1922945
         at: "2026-12-23T22:19:04Z"
+        fixed_at: "2026-12-24T19:43:15Z"
+        verified_at: "2026-12-24T19:43:16Z"
       - id: F-35
         round: 1
         reviewer: code
         severity: minor
         summary: E-02 Sign-out with a lost answer says still signed in after the session has ended
         where: auth-store.ts
-        status: fixed
+        status: closed
         fixer: orchestrator
-        verified_by: null
+        verified_by: a76ddea8ad1922945
         at: "2026-12-23T22:19:04Z"
         fixed_at: "2026-12-23T23:56:23Z"
+        verified_at: "2026-12-24T19:43:16Z"
       - id: F-36
         round: 1
         reviewer: code
         severity: minor
         summary: E-03 A sign-in password over 128 characters gets the wrong message
         where: sign-in-page.ts
-        status: fixed
+        status: closed
         fixer: orchestrator
-        verified_by: null
+        verified_by: a76ddea8ad1922945
         at: "2026-12-23T22:19:04Z"
         fixed_at: "2026-12-23T23:56:23Z"
+        verified_at: "2026-12-24T19:43:16Z"
       - id: F-37
         round: 1
         reviewer: code
         severity: minor
         summary: E-04 Privacy notice leaves out that sign-ups and sign-ins are logged with the account id
         where: privacy-page.html
-        status: fixed
+        status: closed
         fixer: orchestrator
-        verified_by: null
+        verified_by: a76ddea8ad1922945
         at: "2026-12-23T22:19:04Z"
         fixed_at: "2026-12-23T23:56:23Z"
+        verified_at: "2026-12-24T19:43:16Z"
       - id: F-38
         round: 1
         reviewer: code
@@ -1893,3 +1906,80 @@ slices:
         fixer: null
         verified_by: null
         at: "2026-12-23T22:19:04Z"
+      - id: F-39
+        round: 1
+        reviewer: code
+        severity: major
+        summary: S1 AC-16.2 browser test expects the old new-link text
+        where: "sign-up-link.spec.ts:153"
+        status: fixed
+        fixer: orchestrator
+        verified_by: null
+        at: "2026-12-24T19:43:16Z"
+        fixed_at: "2026-12-24T19:46:41Z"
+      - id: F-40
+        round: 1
+        reviewer: code
+        severity: minor
+        summary: "S2 Expired link: says a new link was sent when the hourly limit stopped it"
+        where: "set-password-store.ts:16"
+        status: fixed
+        fixer: orchestrator
+        verified_by: null
+        at: "2026-12-24T19:43:16Z"
+        fixed_at: "2026-12-24T19:46:41Z"
+      - id: F-41
+        round: 1
+        reviewer: security
+        severity: minor
+        summary: "S3 An open leave question outlives a change of person; Leave signs the new person out"
+        where: "session-return.ts:34"
+        status: fixed
+        fixer: orchestrator
+        verified_by: null
+        at: "2026-12-24T19:43:16Z"
+        fixed_at: "2026-12-24T19:46:41Z"
+      - id: F-42
+        round: 1
+        reviewer: code
+        severity: minor
+        summary: S4 Sign-out with a failed read-back says still signed in
+        where: "auth-store.ts:112"
+        status: fixed
+        fixer: orchestrator
+        verified_by: null
+        at: "2026-12-24T19:43:16Z"
+        fixed_at: "2026-12-24T19:46:41Z"
+      - id: F-43
+        round: 1
+        reviewer: code
+        severity: minor
+        summary: "S5 Staff signed in: Send a new link gives the refused page"
+        where: "error-interceptor.ts:22"
+        status: fixed
+        fixer: orchestrator
+        verified_by: null
+        at: "2026-12-24T19:43:16Z"
+        fixed_at: "2026-12-24T19:46:41Z"
+      - id: F-44
+        round: 1
+        reviewer: code
+        severity: minor
+        summary: "S6 Privacy: two logged account events not named"
+        where: privacy-page.html
+        status: fixed
+        fixer: orchestrator
+        verified_by: null
+        at: "2026-12-24T19:43:16Z"
+        fixed_at: "2026-12-24T19:46:41Z"
+      - id: F-45
+        round: 1
+        reviewer: code
+        severity: minor
+        summary: S7 Empty or odd teacherId is not refused
+        where: "StaffClassController.java:52"
+        status: fixed
+        fixer: orchestrator
+        verified_by: null
+        at: "2026-12-24T19:43:16Z"
+        fixed_at: "2026-12-24T19:46:41Z"

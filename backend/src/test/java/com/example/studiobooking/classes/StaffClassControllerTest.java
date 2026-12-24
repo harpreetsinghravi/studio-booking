@@ -188,9 +188,11 @@ class StaffClassControllerTest {
                 "?period=UPCOMING&page=2147483647&size=100",
                 "?period=UPCOMING&size=0",
                 "?period=UPCOMING&size=101",
-                "?period=UPCOMING&teacherId=mira"
+                "?period=UPCOMING&teacherId=mira",
+                "?period=UPCOMING&teacherId=",
+                "?period=UPCOMING&teacherId=1-1-1-1-1"
             })
-    @DisplayName("AC-11.1 a missing or wrong period and a page or size out of bounds answer 400")
+    @DisplayName("AC-11.1 a missing or wrong period, a page or size out of bounds and an id that is none answer 400")
     void should_refuseABadPage(String query) throws Exception {
         mvc.perform(get("/api/v1/staff/classes" + query).with(TestPrincipals.teacher()))
                 .andExpect(status().isBadRequest());

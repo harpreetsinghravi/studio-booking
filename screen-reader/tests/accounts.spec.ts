@@ -100,5 +100,5 @@ test('an expired sign-up link: what happened, and what asking for a new one did'
   await listening.open(signUpLink, 'This link has expired');
   expect(await listening.readTo(/Send a new link/)).toMatch(/24 hours/);
   const said = await listening.heard(() => page.getByRole('button', { name: 'Send a new link' }).click());
-  expect(said).toMatch(/We.ve sent a new link/);
+  expect(said).toMatch(/We.ve got your request/);
 });

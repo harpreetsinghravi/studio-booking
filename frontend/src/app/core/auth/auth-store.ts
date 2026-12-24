@@ -4,6 +4,9 @@ import type { CurrentUser, LoginRequest, Role } from '../../api/types.gen';
 import { ApiError, unwrap } from '../http/api-error';
 import { isOutcomeUnknown } from '../http/outcome';
 
+/** No usable answer to the sign-out, nor to the question whether the session is over: nobody knows. */
+export class SignOutUnconfirmed extends Error {}
+
 /** Session state of the signed-in user (session cookie + CSRF, ADR-006). */
 @Service()
 export class AuthStore {
@@ -53,15 +56,19 @@ export class AuthStore {
 
   /**
    * Re-reads who is signed in, e.g. after a refusal that suggests the session changed in another tab, or when this tab
-   * comes back. An answer that arrives after this tab signed in or out meanwhile is dropped.
+   * comes back. An answer that arrives after this tab signed in or out meanwhile is dropped. False when the server
+   * didn't say who is signed in.
    */
-  async refresh(): Promise<void> {
+  async refresh(): Promise<boolean> {
     const before = this.#changes;
     try {
       const { data } = await unwrap(getCurrentUser());
       if (before === this.#changes) this.#user.set(data);
+      return true;
     } catch (error) {
-      if (before === this.#changes && error instanceof ApiError && error.status === 401) this.#user.set(null);
+      const signedOut = error instanceof ApiError && error.status === 401;
+      if (signedOut && before === this.#changes) this.#user.set(null);
+      return signedOut;
     }
   }
 
@@ -86,7 +93,8 @@ export class AuthStore {
   /**
    * Ends the session. The local state is cleared only when the server confirms it is over (2xx, or 401: there was no
    * session left). After no answer or a server error the session is read back: it may be over all the same. Otherwise
-   * throws: the session cookie still works, so the person must stay visibly signed in.
+   * throws: the session cookie still works, so the person must stay visibly signed in. Throws
+   * {@link SignOutUnconfirmed} when the read gets no answer either (S4).
    */
   async signOut(): Promise<void> {
     try {
@@ -94,7 +102,7 @@ export class AuthStore {
     } catch (error) {
       if (!(error instanceof ApiError) || error.status !== 401) {
         await this.refreshCsrfToken(); // a stale token is one cause: the next attempt then succeeds
-        if (isOutcomeUnknown(error)) await this.refresh();
+        if (isOutcomeUnknown(error) && !(await this.refresh())) throw new SignOutUnconfirmed();
         if (this.isAuthenticated()) throw error;
       }
     }

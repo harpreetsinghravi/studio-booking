@@ -31,7 +31,7 @@ import { FieldErrors } from '../../shared/util/field-errors';
 import { injectFormSubmit } from '../../shared/util/form-submit';
 import { telHref } from '../../shared/util/tel-href';
 import { textLength } from '../../shared/util/text-length';
-import { LINK_SENT, LinkStatus, SetPasswordStore } from './set-password-store';
+import { LINK_REQUESTED, LinkStatus, SetPasswordStore } from './set-password-store';
 
 const MIN = 15;
 const MAX = 64;
@@ -147,7 +147,7 @@ export class SetPasswordPage {
   protected readonly sending = signal(false);
   /** What asking for a new link came to. */
   protected readonly resent = signal('');
-  protected readonly resendFailed = computed(() => this.resent() !== '' && this.resent() !== LINK_SENT);
+  protected readonly resendFailed = computed(() => this.resent() !== '' && this.resent() !== LINK_REQUESTED);
 
   constructor() {
     // The page load itself, and a new link pasted into the same tab.

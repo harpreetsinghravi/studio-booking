@@ -12,9 +12,13 @@ const NOT_SAVED = 'We couldn’t save your password. Nothing was changed. Try ag
 const UNCONFIRMED =
   'We couldn’t confirm whether your password was saved. Try signing in. If that doesn’t work, try again.';
 
-/** The same whether an email went out or the hourly limit held it back (NFR-12). */
-export const LINK_SENT =
-  'We’ve sent a new link to the address the old one went to. Open it to choose your password. It works for 24 hours.';
+/** True whether an email goes out or the hourly limit holds it back (NFR-12): the answer is the same (S2). */
+export const LINK_REQUESTED =
+  'We’ve got your request. If a new email arrives at the address the old link went to, open it to choose your ' +
+  'password. If nothing arrives in a few minutes, try again in an hour.';
+/** Staff have no sign-up link; the holder of this one is someone else at the same browser. */
+export const STAFF_SIGNED_IN =
+  'A member of staff is signed in here. Sign out first, then open the link in the email again.';
 export const RESEND_UNKNOWN =
   'We couldn’t confirm whether the email was sent. Check your inbox and spam folder before you ask again.';
 export const RESEND_FAILED = 'We couldn’t send the link. Try again in a moment.';
@@ -115,10 +119,11 @@ export class SetPasswordStore {
   async sendNewLink(token: string): Promise<string> {
     try {
       await unwrap(resendEmailConfirmation({ body: { token } }));
-      return LINK_SENT;
+      return LINK_REQUESTED;
     } catch (error) {
       if (!(error instanceof ApiError)) throw error;
       if (error.status === 429) return `Too many requests. ${tryAgainIn(error.retryAfter)}`;
+      if (error.status === 403 && !error.isCsrfRefusal) return STAFF_SIGNED_IN;
       // Busy says that nothing was done; no answer and other server errors don't (no read can tell).
       return isOutcomeUnknown(error) && !isBusy(error) ? RESEND_UNKNOWN : RESEND_FAILED;
     }

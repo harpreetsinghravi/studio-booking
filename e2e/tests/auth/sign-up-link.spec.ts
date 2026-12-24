@@ -151,7 +151,8 @@ test.describe('US-16 choose a password through the emailed link', () => {
       const send = page.getByRole('button', { name: 'Send a new link' });
       await send.click();
       await expect(page.getByRole('main').getByRole('status')).toHaveText(
-        'We’ve sent a new link to the address the old one went to. It works for 24 hours.',
+        'We’ve got your request. If a new email arrives at the address the old link went to, open it to choose your ' +
+          'password. If nothing arrives in a few minutes, try again in an hour.',
       );
       await expect(send).toBeFocused();
       expect(resent).toEqual({ token });

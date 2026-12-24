@@ -133,6 +133,6 @@ The page specs are frozen at A2; the build shows the wording below until they ar
 
 | ID | Source | Issue | Proposed change |
 |---|---|---|---|
-| OI-H1 | Design round 2, N1 and N4 to N10 | Texts and one layout differ from the page specs approved with CR-2: SCR-07 (intro for someone who never signed up, address as wrapping text, "may already be set", outline button on a replaced link, invalid link), SCR-03 (answers after "Send it again", address meanwhile taken), SCR-06 (no "60 minutes"), booking rules | Bring the page specs in line at the next approval. AC-16.1's sentence is unchanged |
+| OI-H1 | Design round 2, N1 and N4 to N10 | Texts and one layout differ from the page specs approved with CR-2: SCR-07 (intro for someone who never signed up, address as wrapping text, "may already be set", outline button on a replaced link, invalid link; the answer to "Send a new link" promises no email, because over the hourly limit none goes out; a 403 with staff signed in), SCR-03 (answers after "Send it again", address meanwhile taken), SCR-06 (no "60 minutes"), booking rules | Bring the page specs in line at the next approval. AC-16.1's sentence is unchanged |
 | OI-H2 | QA E-05 | The icon font is 4.0 MB for about 20 icons. It is loaded where an icon shows, sign-in and sign-up included | Subset the font at build time; before A4, and in the factory pack |
 | OI-H3 | QA E-02, E-03 | Sign-out with a lost answer and an over-long password are fixed here | The factory pack has the same code: port with its next change |

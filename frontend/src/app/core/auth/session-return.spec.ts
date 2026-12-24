@@ -1,6 +1,7 @@
 import { HttpClient, provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
+import { MatDialog } from '@angular/material/dialog';
 import { Router, provideRouter } from '@angular/router';
 import { client } from '../../api/client.gen';
 import { UnsavedWork } from '../unsaved/unsaved-work';
@@ -66,10 +67,12 @@ describe('the session is re-read when the tab comes back (OI-B2)', () => {
       const navigate = await openPage(url, before);
       const discard = vi.fn();
       TestBed.inject(UnsavedWork).register({ unsavedChanges: () => 'what you’ve entered', discard });
+      const closeAll = vi.spyOn(TestBed.inject(MatDialog), 'closeAll');
       await comeBack(after);
       // By way of the start page: the new home may have the address that is open, and that would change nothing.
       expect(navigate.mock.calls).toEqual([['/', { skipLocationChange: true }], [home]]);
       expect(discard).toHaveBeenCalled();
+      await vi.waitFor(() => expect(closeAll).toHaveBeenCalled()); // a dialog outlives its page (S3)
     });
 
     it('leaves a page alone while the person is the same', async () => {

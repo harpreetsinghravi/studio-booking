@@ -1,4 +1,4 @@
-import { DOCUMENT, DestroyRef, inject } from '@angular/core';
+import { DOCUMENT, DestroyRef, Injector, inject } from '@angular/core';
 import { Router } from '@angular/router';
 import { UnsavedWork } from '../unsaved/unsaved-work';
 import { AuthStore } from './auth-store';
@@ -16,6 +16,7 @@ export function watchSessionOnReturn(): void {
   const auth = inject(AuthStore);
   const router = inject(Router);
   const work = inject(UnsavedWork);
+  const injector = inject(Injector);
   const who = () => `${auth.user()?.id} ${auth.user()?.role}`;
   const onChange = async () => {
     if (document.visibilityState !== 'visible' || auth.outage()) return;
@@ -27,6 +28,7 @@ export function watchSessionOnReturn(): void {
       await router.navigate(['/signed-out'], { queryParams: { return: router.url } });
     } else if (who() !== before) {
       work.page?.discard(); // the previous person's entries: nobody is asked whether to keep them
+      void closeDialogs(injector); // they outlive the page, and quote or hold what the previous person entered (S3)
       // By way of the start page: the new person's home may be the address that is open, and that would change nothing.
       await router.navigateByUrl('/', { skipLocationChange: true });
       await router.navigateByUrl(auth.homeUrl());
@@ -35,4 +37,10 @@ export function watchSessionOnReturn(): void {
   const listener = () => void onChange();
   document.addEventListener('visibilitychange', listener);
   inject(DestroyRef).onDestroy(() => document.removeEventListener('visibilitychange', listener));
+}
+
+/** Loaded here and not at start-up, to keep Material's dialog out of the first page load; an open one has loaded it. */
+async function closeDialogs(injector: Injector): Promise<void> {
+  const library = await import('@angular/material/dialog').catch(() => null);
+  if (library) injector.get(library.MatDialog).closeAll();
 }

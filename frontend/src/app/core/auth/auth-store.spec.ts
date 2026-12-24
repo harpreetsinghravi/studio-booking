@@ -2,7 +2,7 @@ import { HttpClient, HttpRequest, provideHttpClient } from '@angular/common/http
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { client } from '../../api/client.gen';
-import { AuthStore } from './auth-store';
+import { AuthStore, SignOutUnconfirmed } from './auth-store';
 
 const admin = { id: 'u1', email: 'owner@example.com', name: 'Olu Adeyemi', role: 'ADMIN', status: 'ACTIVE' };
 const path = (url: string) => (r: HttpRequest<unknown>) => r.url.split('?')[0] === url;
@@ -167,6 +167,16 @@ describe('AuthStore', () => {
     await signedIn();
     expect(await signOutAnswered(502, 'over')).toBe('signed out');
     expect(store.isAuthenticated()).toBe(false);
+  });
+
+  it('does not claim to know when the read after a lost sign-out fails too (S4)', async () => {
+    await signedIn();
+    const outcome = store.signOut().catch((error: unknown) => error);
+    await respond('/api/v1/auth/logout', { type: 'about:blank', title: 'Error', status: 502 }, 502);
+    await respond('/api/v1/auth/csrf', null, 204);
+    await respond('/api/v1/auth/me', { type: 'about:blank', title: 'Error', status: 502 }, 502);
+    expect(await outcome).toBeInstanceOf(SignOutUnconfirmed);
+    expect(store.isAuthenticated()).toBe(true);
   });
 
   it('treats 401 on sign-out as already signed out', async () => {

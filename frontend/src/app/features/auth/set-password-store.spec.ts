@@ -2,7 +2,7 @@ import { HttpClient, provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { client } from '../../api/client.gen';
-import { LINK_SENT, RESEND_FAILED, RESEND_UNKNOWN, SetPasswordStore } from './set-password-store';
+import { LINK_REQUESTED, RESEND_FAILED, RESEND_UNKNOWN, STAFF_SIGNED_IN, SetPasswordStore } from './set-password-store';
 
 /** Shape of a real token: 43 base64url characters. */
 const TOKEN = 'a'.repeat(43);
@@ -202,8 +202,14 @@ describe('SetPasswordStore', () => {
       return sending;
     }
 
-    it('says where the link went', async () => {
-      expect(await ask(202, null)).toBe(LINK_SENT);
+    it('promises no email: the answer is the same when the hourly limit held it back (S2)', async () => {
+      expect(await ask(202, null)).toBe(LINK_REQUESTED);
+      expect(LINK_REQUESTED).not.toMatch(/sent/);
+    });
+
+    it('says that a member of staff is signed in (S5)', async () => {
+      expect(await ask(403, { type: 'x/forbidden', title: 'x', status: 403 })).toBe(STAFF_SIGNED_IN);
+      expect(await ask(403, { type: 'x/csrf-token', title: 'x', status: 403 })).toBe(RESEND_FAILED);
     });
 
     it('gives the server’s wait when the connection has asked too often', async () => {

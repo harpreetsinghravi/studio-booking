@@ -16,8 +16,8 @@ const SELF_HANDLED = ['/api/v1/auth/login', '/api/v1/auth/logout', '/api/v1/auth
 const OWN_FAILURE =
   /^\/api\/v1\/(auth\/(password-resets|password-sets|link-checks|sign-up|email-confirmations\/resend)|admin\/staff-accounts(\/[^/]+\/(role|deactivate))?|staff\/classes(\/[^/]+)?)$/;
 
-/** A refusal the page words itself: someone who is signed in by now signs up. */
-const OWN_REFUSAL = /^\/api\/v1\/auth\/sign-up$/;
+/** Refusals the page words itself: someone who is signed in by now signs up, or asks for a new sign-up link. */
+const OWN_REFUSAL = /^\/api\/v1\/auth\/(sign-up|email-confirmations\/resend)$/;
 
 /**
  * Cross-cutting HTTP error handling:

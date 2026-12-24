@@ -15,7 +15,7 @@ import { AuthStore } from '../../core/auth/auth-store';
 import { ReturnClass } from '../../core/auth/return-class';
 import { ShellState } from '../../core/layout/shell-state';
 import { StudioStore } from '../../core/studio/studio-store';
-import { LINK_SENT, LinkStatus, RESEND_FAILED, SetPasswordStore } from './set-password-store';
+import { LINK_REQUESTED, LinkStatus, RESEND_FAILED, SetPasswordStore } from './set-password-store';
 import { SetPasswordPage } from './set-password-page';
 
 describe('SetPasswordPage', () => {
@@ -34,7 +34,7 @@ describe('SetPasswordPage', () => {
   };
   const fragment$ = new BehaviorSubject<string | null>('token=tok-123');
   const shell = { setPlainHeader: vi.fn() };
-  const auth = { isAuthenticated: signal(false), signOut: vi.fn().mockResolvedValue(undefined) };
+  const auth = { user: signal(null), isAuthenticated: signal(false), signOut: vi.fn().mockResolvedValue(undefined) };
   let element: HTMLElement;
   let loader: HarnessLoader;
   let fixture: ReturnType<typeof TestBed.createComponent<SetPasswordPage>>;
@@ -426,10 +426,10 @@ describe('SetPasswordPage', () => {
       expect(button.getAttribute('aria-disabled')).toBe('true');
       button.click();
       expect(store.sendNewLink).toHaveBeenCalledExactlyOnceWith('tok-123');
-      answer(LINK_SENT);
+      answer(LINK_REQUESTED);
       await new Promise((resolve) => setTimeout(resolve));
       await fixture.whenStable();
-      expect(element.querySelector('[role=status].resent')?.textContent).toContain('We’ve sent a new link');
+      expect(element.querySelector('[role=status].resent')?.textContent).toContain('We’ve got your request');
       expect(element.querySelector('.resent')?.classList).not.toContain('failed');
       expect(document.activeElement).toBe(button);
       // A newer email is waiting for a replaced link: asking for yet another is the second thing to try (N5).

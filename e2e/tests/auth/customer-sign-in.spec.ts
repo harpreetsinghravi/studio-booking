@@ -120,32 +120,40 @@ test.describe('US-17 customer sign-in and sign-out', () => {
   );
 
   // R2: a shared computer. The first tab holds a staff member's half-filled form when a customer signs in in the second.
-  test(
-    'another person signing in in another tab takes the staff page away, unsaved entries included',
-    { tag: ['@US-17', '@AC-02.5'] },
-    async ({ page, context, baseURL }) => {
-      const mira = await activeStaff(baseURL!, uniqueName('Shared', 'Zed'));
-      const ana = await activeCustomer(baseURL!);
-      await signInAs(page, mira.email);
-      await page.goto('/office/classes/new');
-      await page.getByLabel('Title').fill('Not saved yet');
+  for (const [state, asked] of [
+    ['', false],
+    [', and an open question about them', true], // S3: a dialog outlives the page it belongs to
+  ] as const)
+    test(
+      `another person signing in in another tab takes the staff page away, unsaved entries included${state}`,
+      { tag: ['@US-17', '@AC-02.5'] },
+      async ({ page, context, baseURL }) => {
+        const mira = await activeStaff(baseURL!, uniqueName('Shared', 'Zed'));
+        const ana = await activeCustomer(baseURL!);
+        await signInAs(page, mira.email);
+        await page.goto('/office/classes/new');
+        await page.getByLabel('Title').fill('Not saved yet');
+        if (asked) {
+          await page.getByRole('button', { name: 'Sign out' }).first().click();
+          await expect(page.getByRole('dialog')).toContainText('Leave without saving?');
+        }
 
-      const second = await context.newPage();
-      await second.goto('/office/classes');
-      await second.getByRole('button', { name: 'Sign out' }).first().click();
-      await expect(heading(second, 'Sign in')).toBeVisible();
-      await submitSignIn(second, ana.email);
-      await expect(heading(second, 'My bookings')).toBeVisible();
+        const second = await context.newPage();
+        await second.goto('/office/classes');
+        await second.getByRole('button', { name: 'Sign out' }).first().click();
+        await expect(heading(second, 'Sign in')).toBeVisible();
+        await submitSignIn(second, ana.email);
+        await expect(heading(second, 'My bookings')).toBeVisible();
 
-      // Tabs of an automated browser are never hidden, so the event that coming back sends is sent here.
-      await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
-      await expect(heading(page, 'My bookings')).toBeVisible();
-      await expect(page.getByRole('dialog')).toHaveCount(0);
-      await expect(page.getByText('Not saved yet')).toHaveCount(0);
-      await page.goBack();
-      await expect(page.getByLabel('Title')).toHaveCount(0);
-    },
-  );
+        // Tabs of an automated browser are never hidden, so the event that coming back sends is sent here.
+        await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+        await expect(heading(page, 'My bookings')).toBeVisible();
+        await expect(page.getByRole('dialog')).toHaveCount(0);
+        await expect(page.getByText('Not saved yet')).toHaveCount(0);
+        await page.goBack();
+        await expect(page.getByLabel('Title')).toHaveCount(0);
+      },
+    );
 
   test.describe('after a lock', () => {
     test.use({ expectedHttpErrors: [423] });
