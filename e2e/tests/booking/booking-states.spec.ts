@@ -28,7 +28,7 @@ test.describe('US-18 booking states', () => {
       await expectAccessible();
 
       await card(page).getByRole('button', { name: 'Book anyway' }).press('Enter');
-      await expect(page.getByText('Book Pinch pots on Sat 16 Jan, 10:00 AM EST?')).toBeFocused();
+      await expect(page.getByRole('group', { name: 'Book Pinch pots on Sat 16 Jan, 10:00 AM EST?' })).toBeFocused();
       await expectAccessible();
       await expectNoSidewaysScroll(page, 'the question before booking');
       await card(page).getByRole('button', { name: 'Go back' }).press('Enter');
@@ -91,6 +91,44 @@ test.describe('US-18 booking states', () => {
       await book(page).press('Enter');
       await expect(card(page).getByRole('heading', { name: 'Your seat is confirmed' })).toBeInViewport({ ratio: 1 });
       await expect(card(page)).toBeFocused();
+    },
+  );
+
+  test(
+    'after a failure on a small screen with large text, the problem is on screen and so is the focus (WCAG 2.4.7)',
+    { tag: ['@US-18', '@a11y'] },
+    async ({ page }) => {
+      await page.setViewportSize({ width: 320, height: 640 });
+      const stubs = await stubClassPage(page);
+      stubs.book = (route) => problem(route, 500, 'internal-error');
+      await page.goto(CLASS_PATH);
+      await page.evaluate(() => (document.documentElement.style.fontSize = '200%'));
+      await book(page).press('Enter');
+      await expect(card(page).getByRole('heading', { name: 'We’re not sure yet' })).toBeInViewport({ ratio: 1 });
+      // No room for the button below the message, so the message has the focus; the button is still there to be reached.
+      await expect(page.locator(':focus')).toBeInViewport({ ratio: 1 });
+      await expect(page.locator(':focus')).toHaveText('We’re not sure yet');
+      await expect(card(page).getByRole('button', { name: 'Try again' })).toBeEnabled();
+    },
+  );
+
+  test(
+    'a class moved while the page was open is shown as it is now before it is booked',
+    { tag: ['@US-18', '@a11y'] },
+    async ({ page, expectAccessible }) => {
+      const stubs = await stubClassPage(page);
+      await page.goto(CLASS_PATH);
+      await expect(book(page)).toBeVisible();
+      stubs.details = classDetails({ startAt: '2027-01-16T23:00:00Z', endAt: '2027-01-17T01:00:00Z' });
+      await book(page).click();
+      await expect(card(page).getByRole('alert')).toContainText('This class has changed');
+      await expect(card(page).getByRole('alert')).toContainText('6:00 PM');
+      expect(stubs.sent).toHaveLength(0);
+      await expectAccessible();
+      await expectNoSidewaysScroll(page, 'a changed class');
+      await book(page).click();
+      await expect(card(page).getByRole('status')).toContainText('Your seat is confirmed');
+      expect(stubs.sent).toHaveLength(1);
     },
   );
 

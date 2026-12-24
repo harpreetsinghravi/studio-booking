@@ -176,6 +176,25 @@
                 </div>
               }
             }
+            @case ('signed-out') {
+              <div class="note warn">
+                <h3>You’ve been signed out</h3>
+                <p>
+                  We couldn’t confirm whether your seat was booked. Check your email, or sign in and open this class
+                  again.
+                </p>
+              </div>
+            }
+            @case ('changed') {
+              <div class="note warn">
+                <h3>This class has changed</h3>
+                <p class="wrap">It’s now {{ v.item.title }}{{ v.cardDay }}, {{ v.time }}.</p>
+                @if (v.price) {
+                  <p>The price is {{ v.price }}.</p>
+                }
+                <p>You haven’t been booked. If this still suits you, book below.</p>
+              </div>
+            }
             @case ('failed') {
               @if (phase.problem === 'unknown' || phase.problem === 'unread') {
                 <div class="note warn">
@@ -262,7 +281,7 @@
                   <ng-container *ngTemplateOutlet="forNow" />
                 </div>
               } @else {
-                <div class="note warn">
+                <div class="note warn" id="late-note">
                   <p><strong>Can’t be cancelled online</strong></p>
                   <p>
                     This class starts in less than 24 hours, so this booking can’t be cancelled online.
@@ -283,10 +302,16 @@
                 >
               </p>
             } @else if (asking()) {
-              <div class="confirm">
-                <p id="confirm-question" class="wrap" tabindex="-1">
-                  Book {{ v.item.title }} on {{ v.shortDay }}, {{ v.startClock }}?
-                </p>
+              <!-- Takes the focus, so it says the warning too: the cut-off may have passed since it was read (AC-18.4). -->
+              <div
+                class="confirm"
+                id="confirm-question"
+                role="group"
+                tabindex="-1"
+                aria-labelledby="confirm-text"
+                aria-describedby="late-note"
+              >
+                <p id="confirm-text" class="wrap">Book {{ v.item.title }} on {{ v.shortDay }}, {{ v.startClock }}?</p>
                 <button
                   matButton="filled"
                   type="button"

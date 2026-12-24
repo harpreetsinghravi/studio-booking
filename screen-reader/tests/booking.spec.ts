@@ -62,3 +62,20 @@ test('a refused booking says why', async ({ page, listening }) => {
   expect(said).toMatch(/Class full/);
   expect(said).toMatch(/This class has just filled up/);
 });
+
+test('a late booking: the question says that it can’t be cancelled online', async ({ page, listening }) => {
+  await signedIn(page);
+  // The cut-off passes while the page is open: the first read still allows cancelling, the next one doesn't.
+  let reads = 0;
+  await page.route('**/api/v1/classes/c1', async (route) => {
+    const response = await route.fetch();
+    await route.fulfill({
+      response,
+      json: { ...(await response.json()), cancellableOnlineIfBookedNow: reads++ === 0 },
+    });
+  });
+  await listening.open('/classes/c1', 'Wheel throwing basics');
+  const said = await listening.heard(() => book(page).click());
+  expect(said).toMatch(/Book Wheel throwing basics on/);
+  expect(said).toMatch(/can.t be cancelled online/i);
+});

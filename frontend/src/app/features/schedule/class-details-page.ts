@@ -51,8 +51,8 @@ import { ClassDetailsStore } from './class-details-store';
     ErrorState,
     SystemMessage,
   ],
-  // Only the h1 takes focus without being asked for it, so this remembers whether the person was on it.
-  host: { '(focusin)': 'headingHadFocus = isHeading($event)' },
+  // "Class not found" takes the heading and the card away: this remembers whether the person was on one of them.
+  host: { '(focusin)': 'focusWillGo = isTakenAway($event)' },
   providers: [ClassDetailsStore, ClassBookingStore],
   templateUrl: './class-details-page.html',
   styleUrl: './class-details-page.scss',
@@ -177,13 +177,13 @@ export class ClassDetailsPage {
       }
     });
 
-    // "Class not found" replaces the loading page and its h1: focus that was on it moves to the new one.
+    // "Class not found" replaces the page with its h1 and card: focus that was there moves to the new h1.
     const injector = this.#injector;
     effect(() => {
       if (!this.notFound()) return;
       afterNextRender(
         () => {
-          if (this.headingHadFocus && this.#document.activeElement === this.#document.body) {
+          if (this.focusWillGo && this.#document.activeElement === this.#document.body) {
             this.#host.nativeElement.querySelector<HTMLElement>('h1')?.focus();
           }
         },
@@ -198,11 +198,11 @@ export class ClassDetailsPage {
     });
   }
 
-  protected headingHadFocus = false;
+  protected focusWillGo = false;
   #left = false;
 
-  protected isHeading(event: Event): boolean {
-    return (event.target as HTMLElement).tagName === 'H1';
+  protected isTakenAway(event: Event): boolean {
+    return !!(event.target as HTMLElement).closest('h1, #seats');
   }
 
   /** The booking goes on when the page is left; focus is only moved on the page itself. */
@@ -223,6 +223,7 @@ export class ClassDetailsPage {
         (this.#find('.book-button') ?? card).focus();
         // At large text on a phone the button's focus scrolled past what went wrong (D12).
         this.#showOutcome();
+        this.#keepFocusInView();
       } else if (kind !== 'idle') {
         card.focus();
         this.#showOutcome();
@@ -250,6 +251,16 @@ export class ClassDetailsPage {
     if (top >= 0 && bottom <= height) return;
     // Its heading first: of something above the window, or taller than it, the top is what must be seen.
     said.scrollIntoView?.({ block: top < 0 || bottom - top > height ? 'start' : 'nearest' });
+  }
+
+  /** With no room for both, the focus goes to what went wrong: it must not sit below the window's edge (WCAG 2.4.7, Q4). */
+  #keepFocusInView(): void {
+    const active = this.#document.activeElement;
+    if (!active || active.getBoundingClientRect().bottom <= this.#document.documentElement.clientHeight) return;
+    const said = this.#find('.problem h3');
+    if (!said) return;
+    said.tabIndex = -1;
+    said.focus({ preventScroll: true });
   }
 
   #afterRender(run: () => void): void {

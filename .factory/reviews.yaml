@@ -2313,3 +2313,80 @@ slices:
         verified_by: null
         at: "2026-12-24T22:38:24Z"
         fixed_at: "2026-12-24T22:38:24Z"
+      - id: F-21
+        round: 1
+        reviewer: a11y
+        severity: minor
+        summary: Q1 Progress announced after the outcome
+        where: class-details-page
+        status: fixed
+        fixer: orchestrator
+        verified_by: null
+        at: "2026-12-24T23:19:19Z"
+        fixed_at: "2026-12-24T23:19:19Z"
+      - id: F-22
+        round: 1
+        reviewer: a11y
+        severity: minor
+        summary: Q2 Late-booking question lacks the warning for screen readers
+        where: class-details-page
+        status: fixed
+        fixer: orchestrator
+        verified_by: null
+        at: "2026-12-24T23:19:19Z"
+        fixed_at: "2026-12-24T23:19:19Z"
+      - id: F-23
+        round: 1
+        reviewer: code
+        severity: minor
+        summary: Q3 Already booked beside an old seat count
+        where: class-details-page
+        status: fixed
+        fixer: orchestrator
+        verified_by: null
+        at: "2026-12-24T23:19:20Z"
+        fixed_at: "2026-12-24T23:19:20Z"
+      - id: F-24
+        round: 1
+        reviewer: a11y
+        severity: minor
+        summary: "Q4 Focused button below the window at 320px and 200%"
+        where: class-details-page
+        status: fixed
+        fixer: orchestrator
+        verified_by: null
+        at: "2026-12-24T23:19:20Z"
+        fixed_at: "2026-12-24T23:19:20Z"
+      - id: F-25
+        round: 1
+        reviewer: code
+        severity: minor
+        summary: "Q5 Deleted class: Not booked flashes, focus lost"
+        where: class-details-page
+        status: fixed
+        fixer: orchestrator
+        verified_by: null
+        at: "2026-12-24T23:19:20Z"
+        fixed_at: "2026-12-24T23:19:20Z"
+      - id: F-26
+        round: 1
+        reviewer: code
+        severity: minor
+        summary: "Q6 Signed out before the answer: nothing said"
+        where: class-details-page
+        status: fixed
+        fixer: orchestrator
+        verified_by: null
+        at: "2026-12-24T23:19:20Z"
+        fixed_at: "2026-12-24T23:19:20Z"
+      - id: F-27
+        round: 1
+        reviewer: code
+        severity: minor
+        summary: Q7 A changed class is booked without being shown
+        where: class-details-page
+        status: fixed
+        fixer: orchestrator
+        verified_by: null
+        at: "2026-12-24T23:19:20Z"
+        fixed_at: "2026-12-24T23:19:20Z"

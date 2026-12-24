@@ -1,3 +1,4 @@
+import { LiveAnnouncer } from '@angular/cdk/a11y';
 import { HttpClient, provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, TestRequest, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
@@ -320,7 +321,7 @@ describe('ClassDetailsPage booking (SCR-02; US-18, US-19)', () => {
     expect(alert()).toContain('You’re now signed in as Ben Cole.');
   });
 
-  it('brings what went wrong into view after the button took the focus (D12)', async () => {
+  it('brings what went wrong into view, and the focus with it when the button has no room (D12, Q4)', async () => {
     const scroll = vi.fn();
     Element.prototype.scrollIntoView = scroll;
     await render(ana);
@@ -329,9 +330,104 @@ describe('ClassDetailsPage booking (SCR-02; US-18, US-19)', () => {
     await press();
     await precheck();
     await refuse(BOOK, 503, 'busy');
-    expect(document.activeElement).toBe(button());
+    expect(document.activeElement?.textContent).toBe('Not booked');
     expect(scroll).toHaveBeenLastCalledWith({ block: 'start' });
     vi.restoreAllMocks();
+  });
+
+  it('says the warning with the question, also when the cut-off passed meanwhile (AC-18.4, Q2)', async () => {
+    await render(ana);
+    await press();
+    await precheck({ cancellableOnlineIfBookedNow: false });
+    const asked = document.activeElement;
+    const named = (attribute: string) =>
+      element.querySelector(`#${asked?.getAttribute(attribute)}`)?.textContent?.replace(/\s+/g, ' ');
+    expect(asked?.getAttribute('role')).toBe('group');
+    expect(named('aria-labelledby')).toContain('Book Pinch pots');
+    expect(named('aria-describedby')).toContain('this booking can’t be cancelled online');
+  });
+
+  it('announces progress only when booking takes a moment, never after the outcome (Q1)', async () => {
+    await render(ana);
+    const spy = vi.spyOn(TestBed.inject(LiveAnnouncer), 'announce');
+    await press();
+    await precheck();
+    await answer(BOOK, booking, 201);
+    await answer(CLASS, details());
+    await new Promise((resolve) => setTimeout(resolve, 600));
+    expect(spy).not.toHaveBeenCalled();
+  });
+
+  it('announces a booking that takes long, once', async () => {
+    await render(ana);
+    const spy = vi.spyOn(TestBed.inject(LiveAnnouncer), 'announce');
+    await press();
+    await precheck();
+    const request = await take(BOOK);
+    await vi.waitFor(() => expect(spy).toHaveBeenCalledExactlyOnceWith('Booking your seat…', 'polite'));
+    request.flush(booking, { status: 201, statusText: 'x' });
+    await answer(CLASS, details());
+    expect(spy).toHaveBeenLastCalledWith('', 'polite');
+  });
+
+  it('reads the seats again when another tab has booked (Q3)', async () => {
+    await render(ana, null, { seatsLeft: 2 });
+    await press();
+    await precheck({ seatsLeft: 2 });
+    await refuse(BOOK, 409, 'already-booked');
+    await answer(STATE, state(booking));
+    await answer(CLASS, details({ seatsLeft: 1 }));
+    expect(text()).toContain('You’re already booked for this class.');
+    expect(text()).toContain('1 seat left');
+  });
+
+  it('says "Class not found" and nothing else when the class was deleted meanwhile (Q5)', async () => {
+    await render(ana);
+    button()?.focus();
+    await press();
+    await answer(ME, ana);
+    await refuse(CLASS, 404, 'not-found');
+    await refuse(CLASS, 404, 'not-found');
+    expect(sent()).toHaveLength(0);
+    expect(element.textContent).not.toContain('Not booked');
+    expect(document.activeElement?.tagName).toBe('H1');
+    expect(document.activeElement?.textContent).toContain('Class not found');
+  });
+
+  it('says that it isn’t known when the person was signed out before the answer came (Q6)', async () => {
+    await render(ana);
+    await press();
+    await precheck();
+    const request = await take(BOOK);
+    const reread = TestBed.inject(AuthStore).refresh();
+    await refuse(ME, 401, 'session-ended');
+    await reread;
+    await settle();
+    expect(heading()).toBe('You’ve been signed out');
+    expect(alert()).toContain('We couldn’t confirm whether your seat was booked.');
+    request.flush(booking, { status: 201, statusText: 'x' });
+    await settle();
+    expect(text()).not.toContain('ana@example.com');
+    expect(document.activeElement?.id).toBe('seats');
+  });
+
+  it.each([
+    ['the time', { startAt: '2027-01-16T23:00:00Z', endAt: '2027-01-17T01:00:00Z' }, 'Sat 16 Jan, 6:00 PM'],
+    ['the price', { priceUsd: '40.00' }, 'The price is $40.'],
+    ['the title', { title: 'Coil pots' }, 'It’s now Coil pots'],
+  ])('shows a class whose %s has changed before it books it (Q7)', async (_what, over, message) => {
+    await render(ana);
+    await press();
+    await precheck(over);
+    expect(sent()).toHaveLength(0);
+    expect(heading()).toBe('This class has changed');
+    expect(alert()).toContain(message);
+    expect(alert()).toContain('You haven’t been booked.');
+    await press();
+    await precheck(over);
+    await answer(BOOK, booking, 201);
+    await answer(CLASS, details(over));
+    expect(text()).toContain('Your seat is confirmed');
   });
 
   it('reads a lost answer back and says it is booked', async () => {
