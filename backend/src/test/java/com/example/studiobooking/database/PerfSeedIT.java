@@ -38,8 +38,11 @@ class PerfSeedIT {
     @BeforeEach
     void seed() {
         accounts.reset();
-        tx.executeWithoutResult(status ->
-                new ResourceDatabasePopulator(new FileSystemResource("../perf/seed.sql")).execute(dataSource));
+        tx.executeWithoutResult(status -> {
+            // A request's 10 s are not enough for 30,000 bookings with their triggers on a slow machine (GitHub).
+            jdbc.sql("set local statement_timeout = '2min'").update();
+            new ResourceDatabasePopulator(new FileSystemResource("../perf/seed.sql")).execute(dataSource);
+        });
     }
 
     @Test

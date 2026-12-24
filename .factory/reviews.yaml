@@ -2286,107 +2286,139 @@ slices:
         severity: minor
         summary: R8 A 403 with a failed session read names the same person as another account
         where: class-booking-store.ts
-        status: fixed
+        status: closed
         fixer: orchestrator
-        verified_by: null
+        verified_by: aab7c344d812d9fbe
         at: "2026-12-24T22:38:24Z"
         fixed_at: "2026-12-24T22:38:24Z"
+        verified_at: "2026-12-24T23:24:14Z"
       - id: F-19
         round: 1
         reviewer: design
         severity: minor
         summary: "D12 At 320px and 200% text the focus scrolls past the problem"
         where: class-details-page.ts
-        status: fixed
+        status: closed
         fixer: orchestrator
-        verified_by: null
+        verified_by: aab7c344d812d9fbe
         at: "2026-12-24T22:38:24Z"
         fixed_at: "2026-12-24T22:38:24Z"
+        verified_at: "2026-12-24T23:24:14Z"
       - id: F-20
         round: 1
         reviewer: design
         severity: minor
         summary: "D13 Your booking has not been changed, under Not booked"
         where: class-details-page.html
-        status: fixed
+        status: closed
         fixer: orchestrator
-        verified_by: null
+        verified_by: aab7c344d812d9fbe
         at: "2026-12-24T22:38:24Z"
         fixed_at: "2026-12-24T22:38:24Z"
+        verified_at: "2026-12-24T23:24:14Z"
       - id: F-21
         round: 1
         reviewer: a11y
         severity: minor
         summary: Q1 Progress announced after the outcome
         where: class-details-page
-        status: fixed
+        status: closed
         fixer: orchestrator
-        verified_by: null
+        verified_by: aab7c344d812d9fbe
         at: "2026-12-24T23:19:19Z"
         fixed_at: "2026-12-24T23:19:19Z"
+        verified_at: "2026-12-24T23:24:14Z"
       - id: F-22
         round: 1
         reviewer: a11y
         severity: minor
         summary: Q2 Late-booking question lacks the warning for screen readers
         where: class-details-page
-        status: fixed
+        status: closed
         fixer: orchestrator
-        verified_by: null
+        verified_by: aab7c344d812d9fbe
         at: "2026-12-24T23:19:19Z"
         fixed_at: "2026-12-24T23:19:19Z"
+        verified_at: "2026-12-24T23:24:14Z"
       - id: F-23
         round: 1
         reviewer: code
         severity: minor
         summary: Q3 Already booked beside an old seat count
         where: class-details-page
-        status: fixed
+        status: closed
         fixer: orchestrator
-        verified_by: null
+        verified_by: aab7c344d812d9fbe
         at: "2026-12-24T23:19:20Z"
         fixed_at: "2026-12-24T23:19:20Z"
+        verified_at: "2026-12-24T23:24:14Z"
       - id: F-24
         round: 1
         reviewer: a11y
         severity: minor
         summary: "Q4 Focused button below the window at 320px and 200%"
         where: class-details-page
-        status: fixed
+        status: closed
         fixer: orchestrator
-        verified_by: null
+        verified_by: aab7c344d812d9fbe
         at: "2026-12-24T23:19:20Z"
         fixed_at: "2026-12-24T23:19:20Z"
+        verified_at: "2026-12-24T23:24:14Z"
       - id: F-25
         round: 1
         reviewer: code
         severity: minor
         summary: "Q5 Deleted class: Not booked flashes, focus lost"
         where: class-details-page
-        status: fixed
+        status: closed
         fixer: orchestrator
-        verified_by: null
+        verified_by: aab7c344d812d9fbe
         at: "2026-12-24T23:19:20Z"
         fixed_at: "2026-12-24T23:19:20Z"
+        verified_at: "2026-12-24T23:24:14Z"
       - id: F-26
         round: 1
         reviewer: code
         severity: minor
         summary: "Q6 Signed out before the answer: nothing said"
         where: class-details-page
-        status: fixed
+        status: closed
         fixer: orchestrator
-        verified_by: null
+        verified_by: aab7c344d812d9fbe
         at: "2026-12-24T23:19:20Z"
         fixed_at: "2026-12-24T23:19:20Z"
+        verified_at: "2026-12-24T23:24:14Z"
       - id: F-27
         round: 1
         reviewer: code
         severity: minor
         summary: Q7 A changed class is booked without being shown
         where: class-details-page
+        status: closed
+        fixer: orchestrator
+        verified_by: aab7c344d812d9fbe
+        at: "2026-12-24T23:19:20Z"
+        fixed_at: "2026-12-24T23:19:20Z"
+        verified_at: "2026-12-24T23:24:14Z"
+      - id: F-28
+        round: 1
+        reviewer: code
+        severity: minor
+        summary: R9 The late-booking question forgets a lost answer
+        where: class-booking-store.ts
         status: fixed
         fixer: orchestrator
         verified_by: null
-        at: "2026-12-24T23:19:20Z"
-        fixed_at: "2026-12-24T23:19:20Z"
+        at: "2026-12-24T23:24:14Z"
+        fixed_at: "2026-12-24T23:24:14Z"
+      - id: F-29
+        round: 1
+        reviewer: code
+        severity: minor
+        summary: R10 Changed class says not booked while unsure
+        where: class-details-page.html
+        status: fixed
+        fixer: orchestrator
+        verified_by: null
+        at: "2026-12-24T23:24:14Z"
+        fixed_at: "2026-12-24T23:24:14Z"

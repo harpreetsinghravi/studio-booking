@@ -13,7 +13,8 @@ import { isBusy, isOutcomeUnknown } from '../../core/http/outcome';
  */
 export type BookingPhase =
   | { readonly kind: 'idle' }
-  | { readonly kind: 'confirming' }
+  /** `unsure`: an earlier press got no answer, so the booking is read back before anything is sent (R9). */
+  | { readonly kind: 'confirming'; readonly unsure: boolean }
   /** `unsettled`: the booking has been sent, now or by an earlier press, and whether it booked isn't known yet. */
   | { readonly kind: 'sending'; readonly confirmed: boolean; readonly unsettled: boolean }
   /** `email` is where the confirmation goes. */
@@ -169,7 +170,8 @@ export class ClassBookingStore {
       const open = current.status === 'SCHEDULED' && !current.started && current.availability === 'AVAILABLE';
       // What is booked is what the person has seen (Q7).
       if (open && shown && !sameOffer(shown, current)) return phase.set({ kind: 'changed', unsure: lost });
-      if (open && !current.cancellableOnlineIfBookedNow && !confirmed) return phase.set({ kind: 'confirming' });
+      if (open && !current.cancellableOnlineIfBookedNow && !confirmed)
+        return phase.set({ kind: 'confirming', unsure: lost });
 
       // From here on a switch of account leaves it open whether this person got the seat.
       phase.set({ kind: 'sending', confirmed, unsettled: true });
@@ -256,7 +258,10 @@ export class ClassBookingStore {
       /** "Go back" from the FR-32 question: nothing has been sent. */
       goBack: (): void => {
         // Material leaves a `disabledInteractive` native button clickable: once the answer is being sent it is too late.
-        if (phase().kind === 'confirming') phase.set(IDLE);
+        const open = phase();
+        if (open.kind !== 'confirming') return;
+        // Going back doesn't settle an earlier press whose answer was lost.
+        phase.set(open.unsure ? { kind: 'failed', problem: 'unknown', confirmed: false, noAnswer: true } : IDLE);
       },
     };
   }
@@ -287,6 +292,6 @@ function sameOffer(shown: ClassDetails, now: ClassDetails): boolean {
 /** Whether this phase leaves it unknown that a seat was booked. */
 function isUnsure(phase: BookingPhase): boolean {
   if (phase.kind === 'sending') return phase.unsettled;
-  if (phase.kind === 'changed') return phase.unsure;
+  if (phase.kind === 'changed' || phase.kind === 'confirming') return phase.unsure;
   return phase.kind === 'failed' && (phase.problem === 'unknown' || phase.problem === 'unread');
 }

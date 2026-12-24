@@ -430,6 +430,45 @@ describe('ClassDetailsPage booking (SCR-02; US-18, US-19)', () => {
     expect(text()).toContain('Your seat is confirmed');
   });
 
+  describe('an answer that was lost, then a question (R9, R10)', () => {
+    /** A press without an answer, no booking found, and "Try again" with the class as `over` says it is by now. */
+    async function lostThen(over: Partial<ClassDetails>) {
+      await render(ana);
+      await press();
+      await precheck();
+      await lose(BOOK);
+      await answer(STATE, state(null));
+      expect(heading()).toBe('We’re not sure yet');
+      await press('Try again');
+      await answer(ME, ana);
+      await answer(STATE, state(null));
+      await answer(CLASS, details(over));
+    }
+
+    it('reads back again after "Yes" to the late-booking question, and sends nothing when it is booked', async () => {
+      await lostThen({ cancellableOnlineIfBookedNow: false });
+      await press('Yes, book this seat');
+      await answer(ME, ana);
+      await answer(STATE, state(booking));
+      await answer(CLASS, details());
+      expect(sent()).toHaveLength(0);
+      expect(text()).toContain('Your seat is booked');
+    });
+
+    it('still isn’t sure after "Go back"', async () => {
+      await lostThen({ cancellableOnlineIfBookedNow: false });
+      await press('Go back');
+      expect(heading()).toBe('We’re not sure yet');
+    });
+
+    it('doesn’t say "not booked" about a changed class', async () => {
+      await lostThen({ priceUsd: '40.00' });
+      expect(heading()).toBe('This class has changed');
+      expect(alert()).toContain('We can’t see a booking for you yet.');
+      expect(alert()).not.toContain('You haven’t been booked.');
+    });
+  });
+
   it('reads a lost answer back and says it is booked', async () => {
     await render(ana);
     await press();
