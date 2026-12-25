@@ -158,3 +158,13 @@ The page specs are frozen at A2; the build shows the wording below until they ar
 | OI-J1 | Security review 2c, R3 | Somebody with a script can book and cancel one class in a loop. Only nginx's 100 requests a second per address limit it; every round leaves a row and two emails, and My bookings loads all rows of a customer (threat D-3) | Before real email goes out (A4): a limit per customer, for example 20 bookings an hour and 5 for the same class a day, answered with 429 as at sign-up; page My bookings in SQL if G8 shows it. Contract change (429 on `createMyBooking`): with the next proposal |
 | OI-J2 | QA 2c, Q4 | An address with `%00` gets nginx's bare "400 Bad Request" page (no language, not the studio's look). Older; nobody gets there by a link | A static 400 page as for 404, with the next change to the nginx files |
 | OI-J3 | QA 2c, Q1; design round 2 | The roster shows cards below 1024 px (64em) instead of 860, and its rows by customer name; a question that doesn't fit its window opens at its title, not on the safe answer | SCR-13 and `_shared.md` G7 at the next approval, with SCR-08's new texts (`.factory/reports/fix-2c.md`) |
+
+## Recorded after 2c
+
+| ID | Source | Issue | Proposed change |
+|---|---|---|---|
+| OI-K1 | Pack review F2, after 2c | The edge is IPv4 only: an IPv6 visitor would reach Caddy from one Docker address and share one sign-in limit with all the others | **Before A4:** the domain gets no AAAA record (README; the runbook, not written yet, says it too). Full IPv6 later needs, together: a fixed IPv6 address for Caddy on the edge network, trust for that address in nginx, a test, and grouping the nginx limits by /64 (the API's limiter already does). Enabling IPv6 on the network alone is not enough |
+| OI-K2 | Fix after 2c | A CDN or another proxy in front of Caddy would hide visitors' addresses: one shared limit again | **Before A4:** use none, or configure Caddy's and nginx's trust for it with a test |
+| OI-K3 | Fix after 2c | nginx's error log still quotes the whole request line, query string included, when the API can't be reached or answers badly (the access log and the rate-limit messages don't) | **Before A4:** decide retention and access for the web container's log, or lower the error log to what carries no request line; write it in the runbook |
+| OI-K4 | Fix after 2c | The approved documents don't name what was added: the `edge` network with Caddy's fixed address and Compose 2.23.1 (architecture §12, "Later (A4)"), and dev-plan's "set_real_ip_from Caddy's network" is now one address. architecture §12 does not mention that the edge is IPv4 only | **Before A4:** bring them in line at the next approval |
+

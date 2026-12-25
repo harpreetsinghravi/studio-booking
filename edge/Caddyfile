@@ -1,5 +1,5 @@
 # TLS edge for the production compose stack. Caddy obtains and renews certificates automatically (Let's Encrypt,
-# ZeroSSL fallback) once the domain's DNS A/AAAA records point at this host and ports 80/443 are reachable;
+# ZeroSSL fallback) once the domain's DNS A record points at this host and ports 80/443 are reachable;
 # HTTP redirects to HTTPS (caddyserver.com/docs/automatic-https). For rehearsals use ACME_CA=staging (no rate limits).
 {
 	email {$ACME_EMAIL}
