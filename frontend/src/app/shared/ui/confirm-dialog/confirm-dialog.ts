@@ -14,13 +14,14 @@ export interface ConfirmDialogData {
   readonly cancelLabel?: string;
   /**
    * Customer pages: the safe choice is the filled button and the destructive one the outlined, so that the safe one
-   * carries the weight. Where the window can't hold the whole dialog, it opens at its question.
+   * carries the weight.
    */
   readonly safeFirst?: boolean;
 }
 
 /**
- * Confirmation for destructive or irreversible actions only. Focus starts on Cancel.
+ * Confirmation for destructive or irreversible actions only. Focus starts on Cancel, or on the question where the
+ * window can't hold the whole dialog.
  * Usage: dialog.open(ConfirmDialog, { data }).afterClosed() → true when confirmed.
  */
 @Component({
@@ -78,7 +79,7 @@ export class ConfirmDialog {
    * when its size is known.
    */
   protected openAtTheQuestion(): void {
-    if (this.#opened || !this.data.safeFirst) return;
+    if (this.#opened) return;
     this.#opened = true;
     queueMicrotask(() => {
       const host = this.#host.nativeElement;

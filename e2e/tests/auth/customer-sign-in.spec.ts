@@ -1,5 +1,6 @@
-import { request as playwrightRequest, type Page } from '@playwright/test';
+import { type Page } from '@playwright/test';
 import {
+  anonymousApi,
   activeStaff,
   createClass,
   farDate,
@@ -163,7 +164,7 @@ test.describe('US-17 customer sign-in and sign-out', () => {
       { tag: ['@US-06', '@AC-06.7', '@a11y'] },
       async ({ page, context, baseURL, expectAccessible }) => {
         const ana = await activeCustomer(baseURL!);
-        const anonymous = await playwrightRequest.newContext({ baseURL });
+        const anonymous = await anonymousApi(baseURL!);
         try {
           for (let attempt = 0; attempt < 5; attempt++) {
             await post(anonymous, '/auth/login', { email: ana.email, password: 'wrong password here' }, 401);

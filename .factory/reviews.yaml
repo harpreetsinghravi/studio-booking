@@ -2444,207 +2444,304 @@ slices:
         severity: major
         summary: "D1 Cancel question looks like library default, red outweighs the safe choice"
         where: confirm-dialog
-        status: open
-        fixer: null
-        verified_by: null
+        status: closed
+        fixer: a17a5d47834660a24
+        verified_by: a994f493b4e4cce70
         at: "2026-12-25T00:50:04Z"
+        fixed_at: "2026-12-25T04:50:23Z"
+        verified_at: "2026-12-25T04:51:48Z"
       - id: F-2
         round: 1
         reviewer: design
         severity: major
         summary: D2 No way to book again after cancelling
         where: my-bookings-page
-        status: open
-        fixer: null
-        verified_by: null
+        status: closed
+        fixer: a17a5d47834660a24
+        verified_by: a994f493b4e4cce70
         at: "2026-12-25T00:50:04Z"
+        fixed_at: "2026-12-25T04:50:23Z"
+        verified_at: "2026-12-25T04:51:48Z"
       - id: F-3
         round: 1
         reviewer: design
         severity: major
         summary: D3 Past classes look like live bookings
         where: my-bookings-page
-        status: open
-        fixer: null
-        verified_by: null
+        status: closed
+        fixer: a17a5d47834660a24
+        verified_by: a994f493b4e4cce70
         at: "2026-12-25T00:50:04Z"
+        fixed_at: "2026-12-25T04:50:23Z"
+        verified_at: "2026-12-25T04:51:48Z"
       - id: F-4
         round: 1
         reviewer: design
         severity: minor
         summary: D4 Seat will go to someone else is not certain
         where: cancel-question
-        status: open
-        fixer: null
-        verified_by: null
+        status: closed
+        fixer: a17a5d47834660a24
+        verified_by: a994f493b4e4cce70
         at: "2026-12-25T00:50:04Z"
+        fixed_at: "2026-12-25T04:50:23Z"
+        verified_at: "2026-12-25T04:51:48Z"
       - id: F-5
         round: 1
         reviewer: design
         severity: minor
         summary: "D5 Booked chip below we can't check"
         where: my-bookings-page
-        status: open
-        fixer: null
-        verified_by: null
+        status: closed
+        fixer: a17a5d47834660a24
+        verified_by: a994f493b4e4cce70
         at: "2026-12-25T00:50:04Z"
+        fixed_at: "2026-12-25T04:50:23Z"
+        verified_at: "2026-12-25T04:51:48Z"
       - id: F-6
         round: 1
         reviewer: design
         severity: minor
         summary: D6 No bookings yet after a cancellation
         where: my-bookings-page
-        status: open
-        fixer: null
-        verified_by: null
+        status: closed
+        fixer: a17a5d47834660a24
+        verified_by: a994f493b4e4cce70
         at: "2026-12-25T00:50:04Z"
+        fixed_at: "2026-12-25T04:50:23Z"
+        verified_at: "2026-12-25T04:51:48Z"
       - id: F-7
         round: 1
         reviewer: design
         severity: minor
         summary: D7 Past dates without a year
         where: my-bookings-page
-        status: open
-        fixer: null
-        verified_by: null
+        status: closed
+        fixer: a17a5d47834660a24
+        verified_by: a994f493b4e4cce70
         at: "2026-12-25T00:50:04Z"
+        fixed_at: "2026-12-25T04:50:23Z"
+        verified_at: "2026-12-25T04:51:48Z"
       - id: F-8
         round: 1
         reviewer: design
         severity: minor
         summary: D8 Titles break and dialog opens scrolled at 320px
         where: my-bookings-page
-        status: open
-        fixer: null
-        verified_by: null
+        status: closed
+        fixer: a17a5d47834660a24
+        verified_by: a994f493b4e4cce70
         at: "2026-12-25T00:50:04Z"
+        fixed_at: "2026-12-25T04:50:23Z"
+        verified_at: "2026-12-25T04:51:48Z"
       - id: F-9
         round: 1
         reviewer: design
         severity: minor
         summary: D9 Missing phone not said
         where: roster-page
-        status: open
-        fixer: null
-        verified_by: null
+        status: closed
+        fixer: a17a5d47834660a24
+        verified_by: a994f493b4e4cce70
         at: "2026-12-25T00:50:04Z"
+        fixed_at: "2026-12-25T04:50:23Z"
+        verified_at: "2026-12-25T04:51:48Z"
       - id: F-10
         round: 1
         reviewer: design
         severity: minor
         summary: D10 Public text for staff on a missing class
         where: roster-page
-        status: open
-        fixer: null
-        verified_by: null
+        status: closed
+        fixer: a17a5d47834660a24
+        verified_by: a994f493b4e4cce70
         at: "2026-12-25T00:50:04Z"
+        fixed_at: "2026-12-25T04:50:23Z"
+        verified_at: "2026-12-25T04:51:48Z"
       - id: F-11
         round: 1
         reviewer: gates
         severity: major
         summary: "G-1 Three E2E tests don't match 2c (cancel button, staff context, create leads to roster); smoke.js formatting"
         where: e2e/tests
-        status: open
-        fixer: null
-        verified_by: null
+        status: closed
+        fixer: a17a5d47834660a24
+        verified_by: ab65a40356c9449ee
         at: "2026-12-25T04:28:33Z"
+        fixed_at: "2026-12-25T04:50:23Z"
+        verified_at: "2026-12-25T05:09:16Z"
       - id: F-12
         round: 1
         reviewer: code
         severity: minor
         summary: "R1 Contract doesn't say when booking-not-confirmed occurs"
         where: "openapi.yaml:719"
-        status: open
-        fixer: null
-        verified_by: null
+        status: closed
+        fixer: orchestrator
+        verified_by: ab65a40356c9449ee
         at: "2026-12-25T04:30:34Z"
+        fixed_at: "2026-12-25T04:50:23Z"
+        verified_at: "2026-12-25T04:51:34Z"
       - id: F-13
         round: 1
         reviewer: code
         severity: minor
         summary: R2 Architecture lacks booking to studio
         where: "architecture.md:79"
-        status: open
-        fixer: null
-        verified_by: null
+        status: closed
+        fixer: orchestrator
+        verified_by: ab65a40356c9449ee
         at: "2026-12-25T04:30:34Z"
+        fixed_at: "2026-12-25T04:50:23Z"
+        verified_at: "2026-12-25T04:51:34Z"
       - id: F-14
         round: 1
         reviewer: security
         severity: minor
         summary: "R3 Book and cancel in a loop: rows and emails without a limit"
         where: CustomerBookings.java
-        status: open
-        fixer: null
-        verified_by: null
+        status: closed
+        fixer: orchestrator
+        verified_by: ab65a40356c9449ee
         at: "2026-12-25T04:30:34Z"
+        fixed_at: "2026-12-25T04:50:23Z"
+        verified_at: "2026-12-25T04:51:34Z"
       - id: F-15
         round: 1
         reviewer: code
         severity: minor
         summary: R4 SpotBugs reason claims an export of cancelledBy
         where: "spotbugs-exclude.xml:42"
-        status: open
-        fixer: null
-        verified_by: null
+        status: closed
+        fixer: orchestrator
+        verified_by: ab65a40356c9449ee
         at: "2026-12-25T04:30:34Z"
+        fixed_at: "2026-12-25T04:50:23Z"
+        verified_at: "2026-12-25T04:51:35Z"
       - id: F-16
         round: 1
         reviewer: code
         severity: minor
         summary: "R5 Comment names a test that doesn't exist"
         where: "StaffBookingsTest.java:49"
-        status: open
-        fixer: null
-        verified_by: null
+        status: closed
+        fixer: orchestrator
+        verified_by: ab65a40356c9449ee
         at: "2026-12-25T04:30:34Z"
+        fixed_at: "2026-12-25T04:50:23Z"
+        verified_at: "2026-12-25T04:51:35Z"
       - id: F-17
         round: 1
         reviewer: code
         severity: minor
         summary: "R6 Nothing was cancelled after a switch, though it was"
         where: "roster-store.ts:60"
-        status: open
-        fixer: null
-        verified_by: null
+        status: closed
+        fixer: a17a5d47834660a24
+        verified_by: ab65a40356c9449ee
         at: "2026-12-25T04:30:34Z"
+        fixed_at: "2026-12-25T04:50:23Z"
+        verified_at: "2026-12-25T04:51:35Z"
       - id: F-18
         round: 1
         reviewer: security
         severity: minor
         summary: "R7 Booked person's name shown to a customer until the redirect"
         where: "roster-store.ts:63"
-        status: open
-        fixer: null
-        verified_by: null
+        status: closed
+        fixer: a17a5d47834660a24
+        verified_by: ab65a40356c9449ee
         at: "2026-12-25T04:30:34Z"
+        fixed_at: "2026-12-25T04:50:23Z"
+        verified_at: "2026-12-25T04:51:35Z"
       - id: F-19
         round: 1
         reviewer: code
         severity: minor
         summary: R8 No switch tests for the roster
         where: roster-page.spec.ts
-        status: open
-        fixer: null
-        verified_by: null
+        status: closed
+        fixer: a17a5d47834660a24
+        verified_by: ab65a40356c9449ee
         at: "2026-12-25T04:30:34Z"
+        fixed_at: "2026-12-25T04:50:23Z"
+        verified_at: "2026-12-25T04:51:35Z"
       - id: F-20
         round: 1
         reviewer: code
         severity: minor
         summary: R9 Other cancel buttons look enabled but do nothing
         where: "my-bookings-page.ts:140"
-        status: open
-        fixer: null
-        verified_by: null
+        status: closed
+        fixer: a17a5d47834660a24
+        verified_by: ab65a40356c9449ee
         at: "2026-12-25T04:30:34Z"
+        fixed_at: "2026-12-25T04:50:23Z"
+        verified_at: "2026-12-25T04:51:35Z"
       - id: F-21
         round: 1
         reviewer: code
         severity: minor
         summary: R10 Old route comment
         where: app.routes.ts
-        status: open
-        fixer: null
-        verified_by: null
+        status: closed
+        fixer: a17a5d47834660a24
+        verified_by: ab65a40356c9449ee
         at: "2026-12-25T04:30:34Z"
+        fixed_at: "2026-12-25T04:50:23Z"
+        verified_at: "2026-12-25T04:51:35Z"
+      - id: F-22
+        round: 1
+        reviewer: code
+        severity: minor
+        summary: R11 Seven tests rely on an inherited empty session
+        where: e2e/tests
+        status: fixed
+        fixer: orchestrator
+        verified_by: null
+        at: "2026-12-25T04:51:35Z"
+        fixed_at: "2026-12-25T05:09:16Z"
+      - id: F-23
+        round: 1
+        reviewer: design
+        severity: minor
+        summary: N1 Title caps too small at 320px and limit enlargement
+        where: my-bookings-page.scss
+        status: fixed
+        fixer: orchestrator
+        verified_by: null
+        at: "2026-12-25T04:51:48Z"
+        fixed_at: "2026-12-25T05:09:16Z"
+      - id: F-24
+        round: 1
+        reviewer: design
+        severity: minor
+        summary: N2 Card heading keeps the old title after a change
+        where: class-details-page.html
+        status: fixed
+        fixer: orchestrator
+        verified_by: null
+        at: "2026-12-25T04:51:48Z"
+        fixed_at: "2026-12-25T05:09:16Z"
+      - id: F-25
+        round: 1
+        reviewer: design
+        severity: minor
+        summary: N3 Ended while the class has only started
+        where: class-status.ts
+        status: fixed
+        fixer: orchestrator
+        verified_by: null
+        at: "2026-12-25T04:51:48Z"
+        fixed_at: "2026-12-25T05:09:16Z"
+      - id: F-26
+        round: 1
+        reviewer: design
+        severity: minor
+        summary: N4 Staff question that does not fit keeps focus on the button
+        where: confirm-dialog
+        status: fixed
+        fixer: orchestrator
+        verified_by: null
+        at: "2026-12-25T04:51:48Z"
+        fixed_at: "2026-12-25T05:09:16Z"

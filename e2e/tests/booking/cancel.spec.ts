@@ -98,8 +98,12 @@ test.describe('US-22 and US-23 the roster', () => {
       await book(baseURL!, item.id, ana);
       await page.goto(`/office/classes/${item.id}`);
       await expect(page.getByRole('main')).toContainText('1 / 6 booked');
-      await expect(page.getByRole('row', { name: /Ana Ruiz/ })).toContainText(ana.email);
+      // A table row at a desk, a card on a phone, where cancelling is behind "More".
+      const booked = page.getByRole('row').or(page.getByRole('listitem')).filter({ hasText: 'Ana Ruiz' });
+      await expect(booked).toContainText(ana.email);
       await expectAccessible();
+      const more = booked.getByText('More');
+      if (await more.isVisible()) await more.click();
       await page.getByRole('button', { name: 'Cancel booking: Ana Ruiz' }).click();
       await page.getByRole('dialog').getByRole('button', { name: 'Cancel booking' }).click();
       await expect(page.getByRole('group', { name: /Booking cancelled/ })).toBeFocused();

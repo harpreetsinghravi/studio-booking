@@ -11,7 +11,7 @@ h1 {
   margin: 0 0 var(--space-5);
   font: 600 clamp(2.25rem, 4.5vw, 3.5rem) / 1.12 var(--font-display);
   // D8: at 320px with 200% text the word "bookings" must not be cut in two.
-  font-size: min(clamp(2.25rem, 4.5vw, 3.5rem), 13vw);
+  font-size: min(clamp(2.25rem, 4.5vw, 3.5rem), 18vw); // as large as the word allows (N1, WCAG 1.4.4)
   outline: none;
 }
 

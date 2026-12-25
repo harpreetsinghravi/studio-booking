@@ -112,7 +112,10 @@ describe('ClassListPage (SCR-11)', () => {
   it('shows the last 30 days under their own tab, ended or cancelled', async () => {
     const { root, load, tabs } = await setup({ url: '/office/classes?period=recent' });
     await load(
-      [item({ started: true }), item({ id: 'k2', title: 'Glazing', status: 'CANCELLED', started: true })],
+      [
+        item({ started: true, startAt: '2027-01-05T23:30:00Z' }),
+        item({ id: 'k2', title: 'Glazing', status: 'CANCELLED', started: true }),
+      ],
       3,
       'RECENT',
     );
@@ -201,7 +204,7 @@ describe('ClassListPage (SCR-11)', () => {
 
   it('marks full and ended classes with a filled circle and a tick, not a warning', async () => {
     const { root, load } = await setup();
-    await load([item(), item({ id: 'k2', started: true })]);
+    await load([item(), item({ id: 'k2', started: true, startAt: '2027-01-05T23:30:00Z' })]);
     const icons = [...root.querySelectorAll('tr[mat-row] app-status-chip mat-icon')];
     expect(icons.map((icon) => icon.getAttribute('data-mat-icon-name') ?? icon.getAttribute('fonticon'))).toEqual([
       'circle',

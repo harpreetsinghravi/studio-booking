@@ -1,5 +1,14 @@
-import { request as playwrightRequest, type Browser, type Page } from '@playwright/test';
-import { TEST_PASSWORD, createClass, farDate, post, signedInApi, studioDateIn, uniqueTitle } from '../../support/api';
+import { type Browser, type Page } from '@playwright/test';
+import {
+  anonymousApi,
+  TEST_PASSWORD,
+  createClass,
+  farDate,
+  post,
+  signedInApi,
+  studioDateIn,
+  uniqueTitle,
+} from '../../support/api';
 import { activeCustomer, signedUpCustomer, type Customer } from '../../support/customers';
 import { expectNoSidewaysScroll } from '../../support/layout';
 import { mailCountTo, newestMailTo } from '../../support/mailpit';
@@ -29,7 +38,7 @@ async function readyToBook(browser: Browser, baseURL: string, classId: string, w
 }
 
 async function seatsLeft(baseURL: string, classId: string): Promise<number> {
-  const api = await playwrightRequest.newContext({ baseURL });
+  const api = await anonymousApi(baseURL!);
   try {
     return ((await (await api.get(`/api/v1/classes/${classId}`)).json()) as { seatsLeft: number }).seatsLeft;
   } finally {

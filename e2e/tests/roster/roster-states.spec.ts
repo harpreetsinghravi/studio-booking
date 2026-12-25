@@ -120,6 +120,25 @@ test.describe('US-23 cancel for a customer', () => {
   );
 
   test(
+    'the question is read first where the window can’t hold it all (320px, large text)',
+    { tag: ['@US-23', '@a11y'] },
+    async ({ page }) => {
+      await stubRoster(page);
+      await page.setViewportSize({ width: 320, height: 400 });
+      await page.goto(ROSTER_PATH);
+      await page.evaluate(() => (document.documentElement.style.fontSize = '200%'));
+      const ana = page.getByRole('listitem').filter({ hasText: 'Ana Ruiz' });
+      await ana.getByText('More').press('Enter');
+      await ana.getByRole('button', { name: 'Cancel booking: Ana Ruiz' }).press('Enter');
+      const dialog = page.getByRole('dialog');
+      await expect(dialog.getByRole('heading')).toBeFocused();
+      await expect(dialog.getByRole('heading')).toBeInViewport();
+      await page.keyboard.press('Tab');
+      await expect(dialog.getByRole('button', { name: 'Keep booking' })).toBeFocused();
+    },
+  );
+
+  test(
     'once the class has started nothing can be cancelled, and it says why',
     { tag: ['@US-23', '@AC-23.2', '@a11y'] },
     async ({ page, expectAccessible }) => {
