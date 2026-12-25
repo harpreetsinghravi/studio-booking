@@ -136,7 +136,8 @@ class AuthorizationNegativeIT {
     /** A class whose title and counts must reach nobody who is refused. */
     private UUID rosterClass(UUID teacherId) {
         var id = classes.scheduled(teacherId, SECRET_TITLE, "2099-01-16T10:00", 8);
-        classes.seats(id, 5, 2);
+        classes.book(id, 5);
+        tx.executeWithoutResult(status -> classes.waitingCountWithoutEntries(id, 2));
         return id;
     }
 
@@ -150,9 +151,11 @@ class AuthorizationNegativeIT {
         // A request that would succeed for staff, so only the role can refuse it.
         Object body = "GET".equals(op.method()) || "DELETE".equals(op.method())
                 ? null
-                : op.path().contains("classes")
-                        ? classInput(staffId)
-                        : Map.of("name", "Eve", "email", "eve@example.com", "role", "ADMIN");
+                : "createMyBooking".equals(op.id())
+                        ? Map.of("classId", classId.toString())
+                        : op.path().contains("classes")
+                                ? classInput(staffId)
+                                : Map.of("name", "Eve", "email", "eve@example.com", "role", "ADMIN");
 
         var answer = signedIn(actor).exchange(op.method(), path, body, Map.of("If-Match", "\"0\""));
 
@@ -162,6 +165,14 @@ class AuthorizationNegativeIT {
         assertThat(accounts.countByEmail("eve@example.com")).isZero();
         assertThat(answer.body()).doesNotContain(SECRET_TITLE).doesNotContain("Jo Park");
         assertThat(titleOf(classId)).isEqualTo(SECRET_TITLE);
+        assertThat(confirmedOn(classId)).isEqualTo(5);
+    }
+
+    private long confirmedOn(UUID classId) {
+        return tx.execute(status -> jdbc.sql("select count(*) from bookings where class_id = :id")
+                .param("id", classId)
+                .query(Long.class)
+                .single());
     }
 
     private static Map<String, Object> classInput(UUID teacherId) {
@@ -203,7 +214,9 @@ class AuthorizationNegativeIT {
                 Map.entry("getStaffClass", this::anotherTeachersClassCanBeRead),
                 Map.entry("updateClass", this::anotherTeachersClassCanBeEdited),
                 Map.entry("deleteClass", this::anotherTeachersClassCanBeDeleted),
-                Map.entry("resendEmailConfirmation", this::resendReachesOnlyTheTokensAccount));
+                Map.entry("resendEmailConfirmation", this::resendReachesOnlyTheTokensAccount),
+                Map.entry("createMyBooking", this::aBookingIsAlwaysTheCallersOwn),
+                Map.entry("getMyClassState", this::theClassStateIsTheCallersOwn));
         var implemented = implemented();
         var tests = new ArrayList<DynamicTest>();
         for (var op : contract()) {
@@ -342,6 +355,44 @@ class AuthorizationNegativeIT {
         assertThat(accounts.statusOf(customer)).isEqualTo("ACTIVE");
     }
 
+    private void aBookingIsAlwaysTheCallersOwn() {
+        var classId = someoneElsesClass();
+        var ben = accounts.customer(TestAccounts.uniqueEmail("ben"), "Ben Okafor", true);
+        var ana = signedIn("CUSTOMER");
+
+        var naming = ana.post(
+                "/api/v1/me/bookings?customerId=" + ben,
+                Map.of("classId", classId.toString(), "customerId", ben.toString()));
+        var own = ana.post("/api/v1/me/bookings?customerId=" + ben, Map.of("classId", classId.toString()));
+
+        assertThat(naming.status()).isEqualTo(400);
+        assertThat(own.status()).as(own.body()).isEqualTo(201);
+        var me = ana.get("/api/v1/auth/me").json().get("id").asString();
+        assertThat(tx.<Long>execute(status -> jdbc.sql("select count(*) from bookings where customer_id = :id")
+                        .param("id", ben)
+                        .query(Long.class)
+                        .single()))
+                .isZero();
+        assertThat(tx.<String>execute(
+                        status -> jdbc.sql("select customer_id::text from bookings where id = cast(:id as uuid)")
+                                .param("id", own.json().get("id").asString())
+                                .query(String.class)
+                                .single()))
+                .isEqualTo(me);
+    }
+
+    private void theClassStateIsTheCallersOwn() {
+        var classId = someoneElsesClass();
+        var ben = accounts.customer(TestAccounts.uniqueEmail("ben"), "Ben Okafor", true);
+        var booking = tx.execute(status -> classes.booking(classId, ben));
+
+        var answer = signedIn("CUSTOMER").get("/api/v1/me/class-states/" + classId + "?customerId=" + ben);
+
+        assertThat(answer.status()).isEqualTo(200);
+        assertThat(answer.json().get("booking").isNull()).isTrue();
+        assertThat(answer.body()).doesNotContain(booking.toString()).doesNotContain(ben.toString());
+    }
+
     private UUID someoneElsesClass() {
         var owner = accounts.active(TestAccounts.uniqueEmail("jo"), "Jo Park", Role.TEACHER);
         return rosterClass(owner);
@@ -384,7 +435,9 @@ class AuthorizationNegativeIT {
     }
 
     private void anotherTeachersClassCanBeDeleted() {
-        var id = someoneElsesClass();
+        // Nobody has booked it: a class with history can't be deleted by anyone (FR-66).
+        var owner = accounts.active(TestAccounts.uniqueEmail("jo"), "Jo Park", Role.TEACHER);
+        var id = classes.scheduled(owner, SECRET_TITLE, "2099-01-16T10:00", 8);
 
         assertThat(signedIn("TEACHER")
                         .exchange("DELETE", "/api/v1/staff/classes/" + id, null)

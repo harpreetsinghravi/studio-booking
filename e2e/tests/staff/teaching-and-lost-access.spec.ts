@@ -34,7 +34,7 @@ test.describe('US-04 a teacher with upcoming classes', () => {
       await page.getByRole('button', { name: `Deactivate ${teacher.name}` }).click();
       const dialog = page.getByRole('dialog', { name: `Deactivate ${teacher.name}?` });
       await dialog.getByRole('button', { name: `Deactivate ${teacher.name}` }).click();
-      await expect(dialog).toContainText(`${teacher.name} teaches 1 upcoming class. Reassign or cancel it first.`);
+      await expect(dialog).toContainText(`${teacher.name} teaches 1 upcoming class. Reassign it first.`);
       await expectAccessible();
       await dialog.getByRole('button', { name: 'Close' }).click();
       await expect(row(page, teacher.name)).toContainText('Active');

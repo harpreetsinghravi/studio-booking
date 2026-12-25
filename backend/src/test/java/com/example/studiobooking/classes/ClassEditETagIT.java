@@ -262,7 +262,7 @@ class ClassEditETagIT {
     @Test
     @DisplayName("AC-12.3 an edit that waited for a booking sees it and can't move the class")
     void should_seeTheSeatsAfterTheLock() throws Exception {
-        var holder = holdClass(() -> classes.seats(pots, 8, 0));
+        var holder = holdClass(() -> classes.book(pots, 8));
         var answer = queuedAs(
                 1,
                 () -> teacher.exchange(

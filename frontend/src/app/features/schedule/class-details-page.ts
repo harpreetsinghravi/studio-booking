@@ -12,12 +12,14 @@ import {
 } from '@angular/core';
 import { DOCUMENT } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
+import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { Meta, Title } from '@angular/platform-browser';
 import { RouterLink } from '@angular/router';
 import { AuthStore } from '../../core/auth/auth-store';
 import { toProblem } from '../../core/http/api-error';
 import { StudioStore } from '../../core/studio/studio-store';
 import { ErrorState } from '../../shared/ui/error-state/error-state';
+import { EmailText } from '../../shared/ui/email-text/email-text';
 import { SeatIndicator } from '../../shared/ui/seat-indicator/seat-indicator';
 import { SlowNotice } from '../../shared/ui/slow-notice/slow-notice';
 import { StatusChip } from '../../shared/ui/status-chip/status-chip';
@@ -31,24 +33,27 @@ import {
   studioParts,
 } from '../../shared/util/studio-date';
 import { telHref } from '../../shared/util/tel-href';
+import { ClassBookingStore } from './class-booking-store';
 import { ClassDetailsStore } from './class-details-store';
 
-/** SCR-02 class details, information state: no booking action until customers exist (US-10). */
+/** SCR-02 class details and booking (US-10, US-18, US-19). Joining the waitlist arrives in 3a, cancelling in 2c. */
 @Component({
   selector: 'app-class-details-page',
   imports: [
+    EmailText,
     RouterLink,
     NgTemplateOutlet,
     MatButtonModule,
+    MatProgressBarModule,
     SeatIndicator,
     StatusChip,
     SlowNotice,
     ErrorState,
     SystemMessage,
   ],
-  // Only the h1 takes focus without being asked for it, so this remembers whether the person was on it.
-  host: { '(focusin)': 'headingHadFocus = isHeading($event)' },
-  providers: [ClassDetailsStore],
+  // "Class not found" takes the heading and the card away: this remembers whether the person was on one of them.
+  host: { '(focusin)': 'focusWillGo = isTakenAway($event)' },
+  providers: [ClassDetailsStore, ClassBookingStore],
   templateUrl: './class-details-page.html',
   styleUrl: './class-details-page.scss',
 })
@@ -62,9 +67,17 @@ export class ClassDetailsPage {
   readonly #meta = inject(Meta);
   readonly #document = inject(DOCUMENT);
   readonly #host = inject<ElementRef<HTMLElement>>(ElementRef);
+  readonly #injector = inject(Injector);
   protected readonly telHref = telHref;
+  protected readonly formatDate = (value: string) => keepTogether(formatStudioDate(value));
 
   protected readonly resource = inject(ClassDetailsStore).read(this.id);
+  protected readonly booking = inject(ClassBookingStore).open(this.id, this.resource, this.auth);
+  /** Teachers and admins cannot book; a visitor is offered signing in. */
+  protected readonly viewer = computed(() => {
+    if (this.auth.isStaff()) return 'staff';
+    return this.auth.isAuthenticated() ? 'customer' : 'visitor';
+  });
   protected readonly details = computed(() => (this.resource.hasValue() ? this.resource.value() : null));
   /** AC-10.3: 404 for an unknown id; 400 for an address that cannot be an id at all (an encoded slash). */
   protected readonly notFound = computed(
@@ -97,7 +110,9 @@ export class ClassDetailsPage {
       time: keepTogether(formatTimeRange(item.startAt, item.endAt)),
       day: `, ${day.weekday} ${day.day} ${day.month}`,
       price: item.priceUsd ? formatPrice(item.priceUsd) : null,
-      cardHeading: `${item.title}${keepTogether(`, ${day.weekday} ${day.day} ${day.month}`)}`,
+      cardDay: keepTogether(`, ${day.weekday} ${day.day} ${day.month}`),
+      shortDay: keepTogether(`${day.weekday} ${day.day} ${day.month}`),
+      startClock: keepTogether(`${day.clock} ${day.zone}`),
       cancelBy: keepTogether(formatStudioDate(item.cancelByIfBookedNow)),
       // "If you book now" says nothing about a class that can't be booked.
       bookable: !cancelled && !item.started && !full,
@@ -105,13 +120,40 @@ export class ClassDetailsPage {
     };
   });
 
-  /** DI-07: the handset's jump to the card says what is there, not what the (later) button says. */
+  /** A seat is there to be had by this viewer: the card then says "Book". */
+  protected readonly offered = computed(() => {
+    const view = this.view();
+    if (!view?.bookable || this.viewer() === 'staff') return false;
+    if (this.viewer() === 'visitor') return true;
+    // Not before it is known that this person hasn't booked it already.
+    const { kind } = this.booking.phase();
+    return this.booking.state.hasValue() && !this.booking.booking() && kind !== 'refused' && kind !== 'already';
+  });
+
+  /** DI-07: the handset's jump to the card says what is there. */
   protected readonly jumpLabel = computed(() => {
     const view = this.view();
     if (!view) return '';
     const { availability, seatsLeft } = view.item;
     const seats = availability === 'FULL' ? 'Full' : `${seatsLeft} left`;
-    return view.price ? `Seats and price: ${seats}, ${view.price}` : `Seats: ${seats}`;
+    const facts = view.price ? `${seats}, ${view.price}` : seats;
+    if (this.booking.booking() || this.booking.phase().kind === 'already') return 'You’ve booked this class';
+    if (this.offered()) return `Book a seat: ${facts}`;
+    return view.price ? `Seats and price: ${facts}` : `Seats: ${facts}`;
+  });
+
+  /** The card's one button: what a press does now. */
+  protected readonly actionLabel = computed(() => {
+    const phase = this.booking.phase();
+    if (phase.kind === 'sending') return 'Booking…';
+    if (phase.kind === 'failed') return 'Try again';
+    return this.view()?.item.cancellableOnlineIfBookedNow ? 'Book a seat' : 'Book anyway';
+  });
+
+  /** The FR-32 question is open, also while its answer is being sent. */
+  protected readonly asking = computed(() => {
+    const phase = this.booking.phase();
+    return phase.kind === 'confirming' || (phase.kind === 'sending' && phase.confirmed);
   });
 
   constructor() {
@@ -135,13 +177,13 @@ export class ClassDetailsPage {
       }
     });
 
-    // "Class not found" replaces the loading page and its h1: focus that was on it moves to the new one.
-    const injector = inject(Injector);
+    // "Class not found" replaces the page with its h1 and card: focus that was there moves to the new h1.
+    const injector = this.#injector;
     effect(() => {
       if (!this.notFound()) return;
       afterNextRender(
         () => {
-          if (this.headingHadFocus && this.#document.activeElement === this.#document.body) {
+          if (this.focusWillGo && this.#document.activeElement === this.#document.body) {
             this.#host.nativeElement.querySelector<HTMLElement>('h1')?.focus();
           }
         },
@@ -150,15 +192,83 @@ export class ClassDetailsPage {
     });
 
     inject(DestroyRef).onDestroy(() => {
+      this.#left = true;
       canonical?.remove();
       if (description) this.#meta.updateTag({ name: 'description', content: description });
     });
   }
 
-  protected headingHadFocus = false;
+  protected focusWillGo = false;
+  #left = false;
 
-  protected isHeading(event: Event): boolean {
-    return (event.target as HTMLElement).tagName === 'H1';
+  protected isTakenAway(event: Event): boolean {
+    return !!(event.target as HTMLElement).closest('h1, #seats');
+  }
+
+  /** The booking goes on when the page is left; focus is only moved on the page itself. */
+  protected async book(): Promise<void> {
+    if (this.booking.phase().kind === 'sending') return;
+    await this.booking.book();
+    // Left meanwhile (also to the signed-out page): nothing to focus, and nothing to render after.
+    if (this.#left) return;
+    const { kind } = this.booking.phase();
+    this.#afterRender(() => {
+      // Where the person has gone elsewhere meanwhile, focus stays there.
+      const active = this.#document.activeElement;
+      const card = this.#find('#seats');
+      if (!card || (active !== this.#document.body && !card.contains(active))) return;
+      if (kind === 'confirming') this.#find('#confirm-question')?.focus();
+      // The button stays after a failure, and keeps the focus it has.
+      else if (kind === 'failed') {
+        (this.#find('.book-button') ?? card).focus();
+        // At large text on a phone the button's focus scrolled past what went wrong (D12).
+        this.#showOutcome();
+        this.#keepFocusInView();
+      } else if (kind !== 'idle') {
+        card.focus();
+        this.#showOutcome();
+      }
+    });
+  }
+
+  protected goBack(): void {
+    if (this.booking.phase().kind !== 'confirming') return;
+    this.booking.goBack();
+    this.#afterRender(() => this.#find('.book-button')?.focus());
+  }
+
+  protected checkBooking(): void {
+    this.booking.state.reload();
+    this.#find('#seats')?.focus();
+  }
+
+  /** What was said may be above the window: the button that was pressed is at the card's end, the answer at its top. */
+  #showOutcome(): void {
+    const said = this.#find('.outcome > *') ?? this.#find('.problem > *');
+    if (!said) return;
+    const { top, bottom } = said.getBoundingClientRect();
+    const height = this.#document.documentElement.clientHeight;
+    if (top >= 0 && bottom <= height) return;
+    // Its heading first: of something above the window, or taller than it, the top is what must be seen.
+    said.scrollIntoView?.({ block: top < 0 || bottom - top > height ? 'start' : 'nearest' });
+  }
+
+  /** With no room for both, the focus goes to what went wrong: it must not sit below the window's edge (WCAG 2.4.7, Q4). */
+  #keepFocusInView(): void {
+    const active = this.#document.activeElement;
+    if (!active || active.getBoundingClientRect().bottom <= this.#document.documentElement.clientHeight) return;
+    const said = this.#find('.problem h3');
+    if (!said) return;
+    said.tabIndex = -1;
+    said.focus({ preventScroll: true });
+  }
+
+  #afterRender(run: () => void): void {
+    afterNextRender(run, { injector: this.#injector });
+  }
+
+  #find(selector: string): HTMLElement | null {
+    return this.#host.nativeElement.querySelector<HTMLElement>(selector);
   }
 
   protected retry(): void {

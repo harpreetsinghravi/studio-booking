@@ -108,10 +108,10 @@ export class SignInPage {
   });
   private readonly summary = viewChild(ErrorSummary);
 
-  /** A class is named, with what signing in can't do yet (OI-G2): the button that sent them here says no more. */
+  /** A class is named (SCR-04). One that can't be booked promises no booking. */
   protected readonly notice = computed(() => {
     const from = this.#class();
-    if (from) return `Sign in to go back to ${from.title}. Online booking isn’t open yet.`;
+    if (from) return from.bookable ? `Sign in to book ${from.title}.` : `Sign in to go back to ${from.title}.`;
     return this.#returnPath() ? 'Sign in to continue.' : null;
   });
 

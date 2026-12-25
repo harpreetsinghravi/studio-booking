@@ -30,6 +30,8 @@ export class ContentPage {
   readonly #host = inject<ElementRef<HTMLElement>>(ElementRef);
 
   readonly heading = input.required<string>();
+  /** The heading as shown, when it needs a soft hyphen; `heading` stays the accessible name (OI-H7). */
+  readonly shownHeading = input<string>();
   /** The page's own address, for links to its sections (the base address is the site's root). */
   readonly path = input.required<string>();
   readonly sections = input.required<readonly ContentSection[]>();

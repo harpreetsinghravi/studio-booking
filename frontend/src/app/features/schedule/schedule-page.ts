@@ -13,12 +13,14 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
 import { Router, RouterLink, Scroll } from '@angular/router';
 import { filter, take } from 'rxjs';
+import { AuthStore } from '../../core/auth/auth-store';
 import { Notifier } from '../../core/notifications/notifier';
 import { StudioStore } from '../../core/studio/studio-store';
 import { EmptyState } from '../../shared/ui/empty-state/empty-state';
 import { ErrorState } from '../../shared/ui/error-state/error-state';
 import { SeatIndicator } from '../../shared/ui/seat-indicator/seat-indicator';
 import { SlowNotice } from '../../shared/ui/slow-notice/slow-notice';
+import { EmailText } from '../../shared/ui/email-text/email-text';
 import { telHref } from '../../shared/util/tel-href';
 import { ScheduleStore } from './schedule-store';
 import { scheduleWeeks } from './schedule-weeks';
@@ -28,7 +30,7 @@ export const OUTDATED = 'We couldn’t check for changes, so this list may be ou
 /** SCR-01, the public home: upcoming classes by week, with seats left (US-09). Direction A "Paper & Slip". */
 @Component({
   selector: 'app-schedule-page',
-  imports: [RouterLink, MatButtonModule, SeatIndicator, SlowNotice, EmptyState, ErrorState],
+  imports: [EmailText, RouterLink, MatButtonModule, SeatIndicator, SlowNotice, EmptyState, ErrorState],
   providers: [ScheduleStore],
   templateUrl: './schedule-page.html',
   styleUrl: './schedule-page.scss',
@@ -36,6 +38,7 @@ export const OUTDATED = 'We couldn’t check for changes, so this list may be ou
 export class SchedulePage {
   protected readonly store = inject(ScheduleStore);
   protected readonly studio = inject(StudioStore);
+  protected readonly auth = inject(AuthStore);
   readonly #announcer = inject(LiveAnnouncer);
   readonly #injector = inject(Injector);
   readonly #document = inject(DOCUMENT);

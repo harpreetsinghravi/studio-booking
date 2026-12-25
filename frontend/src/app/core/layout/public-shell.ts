@@ -2,6 +2,7 @@ import { Component, ElementRef, computed, inject, linkedSignal, viewChild } from
 import { toSignal } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { filter, map } from 'rxjs';
+import { EmailText } from '../../shared/ui/email-text/email-text';
 import { telHref } from '../../shared/util/tel-href';
 import { AuthStore } from '../auth/auth-store';
 import { StudioStore } from '../studio/studio-store';
@@ -14,7 +15,7 @@ import { skipToMain } from './skip-to-main';
 /** G1: public shell. Skip link, demo notice, header, main, footer with the studio's contact details. */
 @Component({
   selector: 'app-public-shell',
-  imports: [RouterOutlet, RouterLink, RouterLinkActive, AccountMenu],
+  imports: [EmailText, RouterOutlet, RouterLink, RouterLinkActive, AccountMenu],
   host: { '(keydown.escape)': 'closeMenu()' },
   templateUrl: './public-shell.html',
   styleUrl: './public-shell.scss',

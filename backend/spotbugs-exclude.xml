@@ -39,6 +39,18 @@
         <Field name="supersededAt"/>
         <Bug pattern="UWF_UNWRITTEN_FIELD"/>
     </Match>
+    <!-- Read by the database and by derived queries: who holds the seat. -->
+    <Match>
+        <Class name="com.example.studiobooking.booking.Booking"/>
+        <Field name="customerId"/>
+        <Bug pattern="URF_UNREAD_FIELD"/>
+    </Match>
+    <!-- 2c: cancelling writes it; until then only the database's default (null) is read. -->
+    <Match>
+        <Class name="com.example.studiobooking.booking.Booking"/>
+        <Field name="cancelledAt"/>
+        <Bug pattern="UWF_UNWRITTEN_FIELD"/>
+    </Match>
     <!-- Email bodies use LF on every platform on purpose; %n would make them depend on the server's OS. -->
     <Match>
         <Class name="com.example.studiobooking.notifications.EmailRenderer"/>
@@ -47,6 +59,7 @@
             <Method name="resetPassword"/>
             <Method name="confirmEmail"/>
             <Method name="document"/>
+            <Method name="bookingConfirmed"/>
         </Or>
         <Bug pattern="VA_FORMAT_STRING_USES_NEWLINE"/>
     </Match>

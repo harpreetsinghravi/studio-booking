@@ -6,11 +6,11 @@ import java.util.UUID;
  * A class id from an address arrives as text: one that isn't a UUID is a class that does not exist (AC-10.3), not a
  * bad request, and the contract lists no 400 for it.
  */
-final class ClassIds {
+public final class ClassIds {
 
     private ClassIds() {}
 
-    static UUID parse(String classId) {
+    public static UUID parse(String classId) {
         try {
             return UUID.fromString(classId);
         } catch (IllegalArgumentException e) {

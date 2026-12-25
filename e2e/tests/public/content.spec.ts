@@ -90,7 +90,7 @@ test.describe('US-40 what the legal pages say', () => {
     await page.goto('/terms');
     const main = page.getByRole('main');
     for (const text of [
-      'Booking online will cost nothing',
+      'Booking online costs nothing',
       'paid at the studio',
       'one seat in a class',
       'until 24 hours before the class starts',

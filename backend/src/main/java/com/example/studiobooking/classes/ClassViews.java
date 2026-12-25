@@ -59,6 +59,16 @@ class ClassViews {
                 !row.startAt().isAfter(now));
     }
 
+    ClassRef reference(StudioClass found, String teacherName) {
+        return new ClassRef(
+                Objects.requireNonNull(found.getId()),
+                found.getTitle(),
+                found.getStartAt(),
+                end(found.getStartAt(), found.getDurationMinutes()),
+                teacherName,
+                found.getStatus());
+    }
+
     ClassDetails details(StudioClass found, String teacherName, Instant now) {
         var start = found.getStartAt();
         var seatsLeft = found.getCapacity() - found.getConfirmedCount();

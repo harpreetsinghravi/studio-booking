@@ -22,15 +22,14 @@ on conflict (email) do nothing;
 
 -- 8,000 classes (NFR-01 "10x volumes"): 1,200 upcoming, ten a day from tomorrow, and 6,800 in the past, so the
 -- schedule and FR-78 queries have to use their indexes. Ids follow from the number, so a second run adds nothing.
--- One in twenty is full; the counters are set directly until bookings exist (increment 2b).
+-- Their seats are real bookings (below): the triggers make the counters from them.
 insert into classes (id, title, description, start_at, duration_minutes, teacher_id, capacity, price_usd, status,
-                     confirmed_count, identity_retained_until, created_by, updated_by)
+                     identity_retained_until, created_by, updated_by)
 select md5('perf-class-' || c.g)::uuid,
        format('Perf class %s', c.g),
        repeat('Hand building and wheel work for every level. ', 4),
        s.local_start at time zone 'America/New_York',
        120, t.id, 8, case when c.g % 3 = 0 then null else 45.00 end, 'SCHEDULED',
-       case when c.g % 20 = 0 then 8 else c.g % 8 end,
        (s.local_start + interval '24 months') at time zone 'America/New_York',
        '00000000-0000-0000-0000-000000000000', '00000000-0000-0000-0000-000000000000'
 from (select g, case when g <= 1200 then (g - 1) / 10 + 1 else -((g - 1201) / 10 + 1) end as day,
@@ -41,5 +40,20 @@ from (select g, case when g <= 1200 then (g - 1) / 10 + 1 else -((g - 1201) / 10
                from accounts where email like 'perf-account-%' and role = 'TEACHER') as t on t.n = c.g % 200
 on conflict (id) do nothing;
 
+-- About 30,000 bookings: 0 to 7 seats a class, and one class in twenty full (8 of 8). Customers follow from the
+-- class number, so ids and pairs are the same on a second run and nothing is added.
+insert into bookings (id, class_id, customer_id, status, source, booked_at, cancel_by, created_by, updated_by)
+select md5('perf-booking-' || c.g || '-' || k.n)::uuid,
+       cl.id, a.id, 'CONFIRMED', 'SELF',
+       least(now(), cl.start_at - interval '7 days'),
+       cl.start_at - interval '24 hours',
+       a.id, a.id
+from generate_series(1, 8000) as c(g)
+         join classes cl on cl.id = md5('perf-class-' || c.g)::uuid
+         cross join lateral generate_series(1, case when c.g % 20 = 0 then 8 else c.g % 8 end) as k(n)
+         join accounts a on a.email = format('perf-account-%s@example.com', (c.g * 8 + k.n) % 10000 + 1)
+on conflict do nothing;
+
 analyze accounts;
 analyze classes;
+analyze bookings;

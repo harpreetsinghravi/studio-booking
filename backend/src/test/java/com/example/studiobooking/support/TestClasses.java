@@ -4,14 +4,16 @@ import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
+import java.util.List;
 import java.util.UUID;
+import java.util.stream.IntStream;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Test fixture: writes classes with plain SQL and sets their seat counters directly, because nothing can book yet
- * (dev-plan.md §2: replaced by real bookings in 2b). Times are studio wall-clock times.
+ * Test fixture: writes classes and their bookings with plain SQL, so a class's confirmed count is what the database
+ * triggers make of real rows. Times are studio wall-clock times.
  */
 @Component
 @Transactional // the pool runs with auto-commit off: statements outside a transaction are never committed
@@ -48,9 +50,57 @@ public class TestClasses {
         return id;
     }
 
-    public void seats(UUID id, int confirmed, int waiting) {
-        jdbc.sql("update classes set confirmed_count = :confirmed, waiting_count = :waiting where id = :id")
-                .param("confirmed", confirmed)
+    /** A scheduled class with this many customers booked on it. */
+    public UUID aClassWithBookings(UUID teacherId, String title, String startLocal, int capacity, int bookings) {
+        var id = scheduled(teacherId, title, startLocal, capacity);
+        book(id, bookings);
+        return id;
+    }
+
+    /** Books this many new customers on the class and returns their account ids. */
+    public List<UUID> book(UUID classId, int bookings) {
+        return IntStream.range(0, bookings)
+                .mapToObj(i -> {
+                    var customer = customerWhoNeverSignsIn();
+                    booking(classId, customer);
+                    return customer;
+                })
+                .toList();
+    }
+
+    /** One Confirmed booking of this customer. */
+    public UUID booking(UUID classId, UUID customerId) {
+        var id = UUID.randomUUID();
+        jdbc.sql("""
+                        insert into bookings (id, class_id, customer_id, status, source, booked_at, cancel_by)
+                        select :id, c.id, :customer, 'CONFIRMED', 'SELF', c.created_at, c.start_at - interval '24 hours'
+                        from classes c where c.id = :class""")
+                .param("id", id)
+                .param("customer", customerId)
+                .param("class", classId)
+                .update();
+        return id;
+    }
+
+    /** An Active customer with no usable password: many are needed, and bcrypt is slow on purpose. */
+    public UUID customerWhoNeverSignsIn() {
+        var id = UUID.randomUUID();
+        jdbc.sql("""
+                        insert into accounts (id, role, status, name, email, password_hash, adult_confirmed_at,
+                                              email_confirmed_at)
+                        values (:id, 'CUSTOMER', 'ACTIVE', 'Fixture Customer', :email, '{bcrypt}!fixture', now(), now())""")
+                .param("id", id)
+                .param("email", "fixture-" + id + "@example.com")
+                .update();
+        return id;
+    }
+
+    /**
+     * Sets the waiting count alone: there is no waitlist table, so no rows can stand behind it. Slice 3a replaces this
+     * with real entries.
+     */
+    public void waitingCountWithoutEntries(UUID id, int waiting) {
+        jdbc.sql("update classes set waiting_count = :waiting where id = :id")
                 .param("waiting", waiting)
                 .param("id", id)
                 .update();
@@ -62,11 +112,12 @@ public class TestClasses {
                 .update();
     }
 
-    /** As the booking triggers will leave it once a class has had a booking or waitlist entry. */
+    /** A class that has had a booking, since cancelled: history, and no seat taken. */
     public void history(UUID id) {
-        jdbc.sql("update classes set has_history = true where id = :id")
-                .param("id", id)
-                .update();
+        var booking = booking(id, customerWhoNeverSignsIn());
+        jdbc.sql("""
+                        update bookings set status = 'CANCELLED_BY_CUSTOMER', cancelled_at = booked_at
+                        where id = :id""").param("id", booking).update();
     }
 
     public void closeWaitlist(UUID id) {
@@ -80,6 +131,7 @@ public class TestClasses {
     }
 
     public void clear() {
+        jdbc.sql("delete from bookings").update();
         jdbc.sql("delete from classes").update();
     }
 }

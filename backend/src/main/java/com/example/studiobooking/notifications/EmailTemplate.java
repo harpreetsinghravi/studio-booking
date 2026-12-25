@@ -10,5 +10,7 @@ public enum EmailTemplate {
     /** The sign-up link of a new customer, to choose a password (FR-09, FR-14). Payload: link, validHours. */
     CONFIRM_EMAIL,
     /** A reset link for an Active account (FR-20). Payload: name, link, validMinutes. */
-    RESET_PASSWORD
+    RESET_PASSWORD,
+    /** A seat was booked (FR-46). Payload: name, classTitle, teacherName, startAt, bookedAt, cancelBy. */
+    BOOKING_CONFIRMED
 }

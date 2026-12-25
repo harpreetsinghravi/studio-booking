@@ -46,8 +46,14 @@ public class ClassManagementService {
     private static final int LAST_YEAR = 9990;
     private static final int START_STEP_MINUTES = 5;
 
-    private static final String TIME_LOCKED =
-            "People are booked on this class. Cancel it and create a new one to change the time.";
+    // 3b: interim text, no class can be cancelled yet. Restore "People are booked on this class. Cancel it and create
+    // a new one to change the time." (AC-12.3).
+    private static final String TIME_LOCKED = "People are booked on this class, so its start time and length can’t be"
+            + " changed. Cancelling a class isn’t possible yet.";
+
+    // 3b: interim text. Restore "This class has had bookings, so it can’t be deleted. Cancel it instead." (FR-66).
+    private static final String HAS_HISTORY =
+            "This class has had bookings, so it can’t be deleted. Cancelling a class isn’t possible yet.";
 
     private final ClassRepository classes;
     private final ClassLocks locks;
@@ -220,8 +226,7 @@ public class ClassManagementService {
             requireStaff(staff.lockCaller(actor));
             var found = find(id);
             if (found.isHasHistory()) {
-                throw new BusinessRuleException(
-                        "class-has-history", "This class has had bookings, so it can’t be deleted. Cancel it instead.");
+                throw new BusinessRuleException("class-has-history", HAS_HISTORY);
             }
             classes.delete(found);
             return id;

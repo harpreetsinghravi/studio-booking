@@ -9,7 +9,7 @@ build: pass
 tests: pass
 deployment: none
 blocked_reason: null
-last_gate: .factory/reports/gate-slice-20261223T192920Z.md
+last_gate: .factory/reports/gate-browsers-20261224T210039Z.md
 history:
   - phase: intake
     at: "2026-12-21T17:55:46Z"
@@ -43,7 +43,7 @@ history:
   - phase: building
     slice: 2
     at: "2026-12-23T20:08:13Z"
-increment: 2a
+increment: 2b
 modules_removed: []
 post_steps:
   - "cd frontend && npm ci --no-audit --no-fund && npx prettier --write \"src/**/*.{ts,html,scss}\""

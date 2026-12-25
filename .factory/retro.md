@@ -37,3 +37,18 @@
 - Root causes: text that describes the finished app shown in the unfinished one; claims written before the check; controls that vanish while their page loads.
 - Worked well: a fresh developer for the fixes; proving the summary fix on NVDA against the old version before building it in.
 - Improvement: a statement about checks is written after them, from the reports; every control that disappears on use has a test for where the focus goes.
+
+## 2a with 2a-fix (2026-12-23 and 24)
+- Gate: green in four browsers on 3985a08, then two red runs after it: a real 16 px jump on handsets that one full run in two had let through, and two E2E expectations of markup the orchestrator had just changed.
+- Review: 50 findings, 0 blockers. A gap in the approved design (a stranger could prepare an account on someone else's address) led to change proposal 2 before merging.
+- NVDA found what axe, two reviews and QA had not: a label read into the address. Half of its failures were the harness: the tool clicks the middle of the page, which on a form is a field.
+- Root causes: CSS spacing taken for a separation in the text (again, as SR-01); limits read as "sent" in messages; a setting the backend knew and the containers did not.
+- Worked well: reviewers with a narrow brief and a word limit; pictures of every state from the real app by script; gate parts side by side.
+- Improvement: after changing markup, search unit, E2E and screen reader tests for the old text before a full run; push early, so that NVDA runs during the review and not after it.
+
+## 2b (2026-12-24)
+- Gate: two red runs, neither from the app: a text pattern that didn't allow for a leading space, and a test seed that hit the request time limit on GitHub's slower machines. The seed had been run only on this Mac.
+- Review: 29 findings, 0 blockers, 3 major: a late booking answer shown to the next person signed in; a success message smaller than a red "Full"; pictures taken before the state was final.
+- Root causes: "is this still the same page" was asked, "is this still the same person" was not; a concurrency test that a second safety net made pass without the first.
+- Worked well: backend and frontend built side by side on an approved contract; the real stack from a second checkout while fixes went on; removing the lock on purpose to see the test fail; exploratory testing with the database counted afterwards.
+- Improvement: every concurrency test is shown failing without its lock before review; every store that waits for an answer checks the person after each wait.

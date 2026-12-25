@@ -1465,7 +1465,7 @@ slices:
     author: "a5dfbab80f8c503e6,a93c6b2c1f9fb721c"
     round: 1
     started: "2026-12-23T20:50:48Z"
-    closed: null
+    closed: "2026-12-24T21:00:53Z"
     skipped_kinds: []
     findings:
       - id: F-1
@@ -2046,19 +2046,382 @@ slices:
         severity: major
         summary: "SR-1 Set password: NVDA joins the label to the address (Email addresseve at example)"
         where: set-password-page.html
-        status: fixed
+        status: closed
         fixer: orchestrator
-        verified_by: null
+        verified_by: a76ddea8ad1922945
         at: "2026-12-24T20:25:42Z"
         fixed_at: "2026-12-24T20:25:42Z"
+        verified_at: "2026-12-24T20:49:42Z"
       - id: F-50
         round: 1
         reviewer: gates
         severity: minor
         summary: "G-2 Empty schedule: the results box moves up 16px on handsets when the message comes"
         where: schedule-page.scss
-        status: fixed
+        status: closed
         fixer: orchestrator
-        verified_by: null
+        verified_by: a76ddea8ad1922945
         at: "2026-12-24T20:25:42Z"
         fixed_at: "2026-12-24T20:25:42Z"
+        verified_at: "2026-12-24T20:49:42Z"
+    reviewed_by:
+      - code
+      - security
+      - gates
+      - design
+      - a11y
+  - slice: 2b
+    author: "a794971fc1a26e455,a74b33be3977c56d1"
+    round: 1
+    started: "2026-12-24T21:24:37Z"
+    closed: null
+    skipped_kinds: []
+    findings:
+      - id: F-1
+        round: 1
+        reviewer: design
+        severity: major
+        summary: D1 Two pictures show a state in between
+        where: class-details-page
+        status: closed
+        fixer: a470064b6cf72efbf
+        verified_by: a5bc1851d1317bc48
+        at: "2026-12-24T21:26:06Z"
+        fixed_at: "2026-12-24T21:35:51Z"
+        verified_at: "2026-12-24T22:38:24Z"
+      - id: F-2
+        round: 1
+        reviewer: design
+        severity: major
+        summary: "D2 Confirmed seat is not unmistakable; cancel deadline gone"
+        where: class-details-page
+        status: closed
+        fixer: a470064b6cf72efbf
+        verified_by: a5bc1851d1317bc48
+        at: "2026-12-24T21:26:07Z"
+        fixed_at: "2026-12-24T21:35:51Z"
+        verified_at: "2026-12-24T22:38:24Z"
+      - id: F-3
+        round: 1
+        reviewer: design
+        severity: minor
+        summary: "D3 Filled up, busy and unknown look the same"
+        where: class-details-page
+        status: closed
+        fixer: a470064b6cf72efbf
+        verified_by: a5bc1851d1317bc48
+        at: "2026-12-24T21:26:07Z"
+        fixed_at: "2026-12-24T21:35:51Z"
+        verified_at: "2026-12-24T22:38:24Z"
+      - id: F-4
+        round: 1
+        reviewer: design
+        severity: minor
+        summary: D4 Green cancel box between problem and Try again
+        where: class-details-page
+        status: closed
+        fixer: a470064b6cf72efbf
+        verified_by: a5bc1851d1317bc48
+        at: "2026-12-24T21:26:07Z"
+        fixed_at: "2026-12-24T21:35:51Z"
+        verified_at: "2026-12-24T22:38:24Z"
+      - id: F-5
+        round: 1
+        reviewer: design
+        severity: minor
+        summary: D5 Question does not say what is booked
+        where: class-details-page
+        status: closed
+        fixer: a470064b6cf72efbf
+        verified_by: a5bc1851d1317bc48
+        at: "2026-12-24T21:26:07Z"
+        fixed_at: "2026-12-24T21:35:51Z"
+        verified_at: "2026-12-24T22:38:24Z"
+      - id: F-6
+        round: 1
+        reviewer: design
+        severity: minor
+        summary: D6 Cancel-until text contradicts itself
+        where: class-details-page
+        status: closed
+        fixer: a470064b6cf72efbf
+        verified_by: a5bc1851d1317bc48
+        at: "2026-12-24T21:26:07Z"
+        fixed_at: "2026-12-24T21:35:51Z"
+        verified_at: "2026-12-24T22:38:24Z"
+      - id: F-7
+        round: 1
+        reviewer: design
+        severity: minor
+        summary: "D7 Account changed: unclear text"
+        where: class-details-page
+        status: closed
+        fixer: a470064b6cf72efbf
+        verified_by: a5bc1851d1317bc48
+        at: "2026-12-24T21:26:07Z"
+        fixed_at: "2026-12-24T21:35:51Z"
+        verified_at: "2026-12-24T22:38:24Z"
+      - id: F-8
+        round: 1
+        reviewer: design
+        severity: minor
+        summary: "D8 Cancelled chip without icon; none on desktop"
+        where: class-details-page
+        status: closed
+        fixer: a470064b6cf72efbf
+        verified_by: a5bc1851d1317bc48
+        at: "2026-12-24T21:26:07Z"
+        fixed_at: "2026-12-24T21:35:51Z"
+        verified_at: "2026-12-24T22:38:24Z"
+      - id: F-9
+        round: 1
+        reviewer: design
+        severity: minor
+        summary: D9 Cancelling limit twice on the schedule
+        where: class-details-page
+        status: closed
+        fixer: a470064b6cf72efbf
+        verified_by: a5bc1851d1317bc48
+        at: "2026-12-24T21:26:07Z"
+        fixed_at: "2026-12-24T21:35:52Z"
+        verified_at: "2026-12-24T22:38:24Z"
+      - id: F-10
+        round: 1
+        reviewer: design
+        severity: minor
+        summary: "D10 Lone full stop; email breaks badly at 320"
+        where: class-details-page
+        status: closed
+        fixer: a470064b6cf72efbf
+        verified_by: aab7c344d812d9fbe
+        at: "2026-12-24T21:26:07Z"
+        fixed_at: "2026-12-24T21:35:52Z"
+        verified_at: "2026-12-24T23:26:08Z"
+      - id: F-11
+        round: 1
+        reviewer: design
+        severity: minor
+        summary: D11 Uneven spacing in the card
+        where: class-details-page
+        status: closed
+        fixer: a470064b6cf72efbf
+        verified_by: a5bc1851d1317bc48
+        at: "2026-12-24T21:26:07Z"
+        fixed_at: "2026-12-24T21:35:52Z"
+        verified_at: "2026-12-24T22:38:24Z"
+      - id: F-12
+        round: 1
+        reviewer: security
+        severity: major
+        summary: "R1 A late booking answer is shown to, or made for, the next person signed in"
+        where: "class-booking-store.ts:113"
+        status: closed
+        fixer: a470064b6cf72efbf
+        verified_by: aab7c344d812d9fbe
+        at: "2026-12-24T21:34:31Z"
+        fixed_at: "2026-12-24T21:35:52Z"
+        verified_at: "2026-12-24T22:38:24Z"
+      - id: F-13
+        round: 1
+        reviewer: code
+        severity: minor
+        summary: R2 Go back while sending does not stop the booking
+        where: "class-booking-store.ts:200"
+        status: closed
+        fixer: a470064b6cf72efbf
+        verified_by: aab7c344d812d9fbe
+        at: "2026-12-24T21:34:31Z"
+        fixed_at: "2026-12-24T21:35:52Z"
+        verified_at: "2026-12-24T22:38:24Z"
+      - id: F-14
+        round: 1
+        reviewer: code
+        severity: minor
+        summary: R3 LastSeatConcurrencyIT would pass without the lock
+        where: "LastSeatConcurrencyIT.java:63"
+        status: closed
+        fixer: orchestrator
+        verified_by: aab7c344d812d9fbe
+        at: "2026-12-24T21:34:31Z"
+        fixed_at: "2026-12-24T21:35:51Z"
+        verified_at: "2026-12-24T22:38:24Z"
+      - id: F-15
+        round: 1
+        reviewer: code
+        severity: minor
+        summary: "R4 Already booked, state read failed: still offers Book a seat"
+        where: "class-booking-store.ts:168"
+        status: closed
+        fixer: a470064b6cf72efbf
+        verified_by: aab7c344d812d9fbe
+        at: "2026-12-24T21:34:31Z"
+        fixed_at: "2026-12-24T21:35:52Z"
+        verified_at: "2026-12-24T22:38:24Z"
+      - id: F-16
+        round: 1
+        reviewer: code
+        severity: minor
+        summary: R5 Counter trigger ignores DELETE
+        where: "R__booking_invariants.sql:50"
+        status: closed
+        fixer: orchestrator
+        verified_by: aab7c344d812d9fbe
+        at: "2026-12-24T21:34:31Z"
+        fixed_at: "2026-12-24T21:35:51Z"
+        verified_at: "2026-12-24T22:38:24Z"
+      - id: F-17
+        round: 1
+        reviewer: code
+        severity: minor
+        summary: R6 Backstop 409s omit existingId and waitlistOpen
+        where: "ApiExceptionHandler.java:132"
+        status: closed
+        fixer: orchestrator
+        verified_by: aab7c344d812d9fbe
+        at: "2026-12-24T21:34:31Z"
+        fixed_at: "2026-12-24T21:35:51Z"
+        verified_at: "2026-12-24T22:38:24Z"
+      - id: F-18
+        round: 1
+        reviewer: code
+        severity: minor
+        summary: R8 A 403 with a failed session read names the same person as another account
+        where: class-booking-store.ts
+        status: closed
+        fixer: orchestrator
+        verified_by: aab7c344d812d9fbe
+        at: "2026-12-24T22:38:24Z"
+        fixed_at: "2026-12-24T22:38:24Z"
+        verified_at: "2026-12-24T23:24:14Z"
+      - id: F-19
+        round: 1
+        reviewer: design
+        severity: minor
+        summary: "D12 At 320px and 200% text the focus scrolls past the problem"
+        where: class-details-page.ts
+        status: closed
+        fixer: orchestrator
+        verified_by: aab7c344d812d9fbe
+        at: "2026-12-24T22:38:24Z"
+        fixed_at: "2026-12-24T22:38:24Z"
+        verified_at: "2026-12-24T23:24:14Z"
+      - id: F-20
+        round: 1
+        reviewer: design
+        severity: minor
+        summary: "D13 Your booking has not been changed, under Not booked"
+        where: class-details-page.html
+        status: closed
+        fixer: orchestrator
+        verified_by: aab7c344d812d9fbe
+        at: "2026-12-24T22:38:24Z"
+        fixed_at: "2026-12-24T22:38:24Z"
+        verified_at: "2026-12-24T23:24:14Z"
+      - id: F-21
+        round: 1
+        reviewer: a11y
+        severity: minor
+        summary: Q1 Progress announced after the outcome
+        where: class-details-page
+        status: closed
+        fixer: orchestrator
+        verified_by: aab7c344d812d9fbe
+        at: "2026-12-24T23:19:19Z"
+        fixed_at: "2026-12-24T23:19:19Z"
+        verified_at: "2026-12-24T23:24:14Z"
+      - id: F-22
+        round: 1
+        reviewer: a11y
+        severity: minor
+        summary: Q2 Late-booking question lacks the warning for screen readers
+        where: class-details-page
+        status: closed
+        fixer: orchestrator
+        verified_by: aab7c344d812d9fbe
+        at: "2026-12-24T23:19:19Z"
+        fixed_at: "2026-12-24T23:19:19Z"
+        verified_at: "2026-12-24T23:24:14Z"
+      - id: F-23
+        round: 1
+        reviewer: code
+        severity: minor
+        summary: Q3 Already booked beside an old seat count
+        where: class-details-page
+        status: closed
+        fixer: orchestrator
+        verified_by: aab7c344d812d9fbe
+        at: "2026-12-24T23:19:20Z"
+        fixed_at: "2026-12-24T23:19:20Z"
+        verified_at: "2026-12-24T23:24:14Z"
+      - id: F-24
+        round: 1
+        reviewer: a11y
+        severity: minor
+        summary: "Q4 Focused button below the window at 320px and 200%"
+        where: class-details-page
+        status: closed
+        fixer: orchestrator
+        verified_by: aab7c344d812d9fbe
+        at: "2026-12-24T23:19:20Z"
+        fixed_at: "2026-12-24T23:19:20Z"
+        verified_at: "2026-12-24T23:24:14Z"
+      - id: F-25
+        round: 1
+        reviewer: code
+        severity: minor
+        summary: "Q5 Deleted class: Not booked flashes, focus lost"
+        where: class-details-page
+        status: closed
+        fixer: orchestrator
+        verified_by: aab7c344d812d9fbe
+        at: "2026-12-24T23:19:20Z"
+        fixed_at: "2026-12-24T23:19:20Z"
+        verified_at: "2026-12-24T23:24:14Z"
+      - id: F-26
+        round: 1
+        reviewer: code
+        severity: minor
+        summary: "Q6 Signed out before the answer: nothing said"
+        where: class-details-page
+        status: closed
+        fixer: orchestrator
+        verified_by: aab7c344d812d9fbe
+        at: "2026-12-24T23:19:20Z"
+        fixed_at: "2026-12-24T23:19:20Z"
+        verified_at: "2026-12-24T23:24:14Z"
+      - id: F-27
+        round: 1
+        reviewer: code
+        severity: minor
+        summary: Q7 A changed class is booked without being shown
+        where: class-details-page
+        status: closed
+        fixer: orchestrator
+        verified_by: aab7c344d812d9fbe
+        at: "2026-12-24T23:19:20Z"
+        fixed_at: "2026-12-24T23:19:20Z"
+        verified_at: "2026-12-24T23:24:14Z"
+      - id: F-28
+        round: 1
+        reviewer: code
+        severity: minor
+        summary: R9 The late-booking question forgets a lost answer
+        where: class-booking-store.ts
+        status: closed
+        fixer: orchestrator
+        verified_by: aab7c344d812d9fbe
+        at: "2026-12-24T23:24:14Z"
+        fixed_at: "2026-12-24T23:24:14Z"
+        verified_at: "2026-12-24T23:26:08Z"
+      - id: F-29
+        round: 1
+        reviewer: code
+        severity: minor
+        summary: R10 Changed class says not booked while unsure
+        where: class-details-page.html
+        status: closed
+        fixer: orchestrator
+        verified_by: aab7c344d812d9fbe
+        at: "2026-12-24T23:24:14Z"
+        fixed_at: "2026-12-24T23:24:14Z"
+        verified_at: "2026-12-24T23:26:08Z"

@@ -142,7 +142,8 @@ class ClassEditIT {
     @DisplayName("AC-02.1 AC-11.1 upcoming classes come soonest first with their counts, ended ones under recent")
     void should_listBothPeriods() {
         var wheel = scheduled("Wheel throwing basics", "2027-01-12T18:30");
-        classes.seats(wheel, 8, 2);
+        classes.book(wheel, 8);
+        tx.executeWithoutResult(status -> classes.waitingCountWithoutEntries(wheel, 2));
         scheduled("Glazing", "2027-01-09T10:00");
         scheduled("Ended on Tuesday", "2027-01-05T18:30");
         scheduled("Ended on Saturday", "2027-01-02T10:00");
@@ -284,7 +285,7 @@ class ClassEditIT {
     @DisplayName("AC-13.1 one class comes with everything a copy is filled from, and its ETag")
     void should_readForEditingAndCopying() {
         var id = pots();
-        classes.seats(id, 1, 0);
+        classes.book(id, 1);
 
         var answer = read(id);
 
@@ -298,7 +299,7 @@ class ClassEditIT {
         assertThat(body.get("capacity").asInt()).isEqualTo(8);
         assertThat(body.get("priceUsd").isNull()).isTrue();
         assertThat(body.get("timeLocked").asBoolean()).isTrue();
-        assertThat(body.get("hasHistory").asBoolean()).isFalse();
+        assertThat(body.get("hasHistory").asBoolean()).isTrue();
         assertProblem(read(UUID.randomUUID()), 404, "not-found");
     }
 
@@ -341,7 +342,8 @@ class ClassEditIT {
     @DisplayName("AC-12.2 title, description, teacher, price and capacity change with people booked and waiting")
     void should_editDetailsOfABookedClass() {
         var id = pots();
-        classes.seats(id, 5, 2);
+        classes.book(id, 5);
+        tx.executeWithoutResult(status -> classes.waitingCountWithoutEntries(id, 2));
 
         var answer = put(
                 id,
@@ -369,10 +371,40 @@ class ClassEditIT {
     }
 
     @Test
+    @DisplayName("AC-12.1 the description and teacher of a class with 5 bookings change, and nobody is emailed")
+    void should_editABookedClassWithoutEmail() {
+        var id = tx.execute(
+                status -> classes.aClassWithBookings(mira, "Wheel throwing basics", "2027-01-12T18:30", 8, 5));
+
+        var answer = put(
+                id,
+                "\"0\"",
+                input(
+                        "title",
+                        "Wheel throwing basics",
+                        "startLocal",
+                        "2027-01-12T18:30",
+                        "description",
+                        "Now with a trimming session.",
+                        "teacherId",
+                        olu.toString()));
+
+        assertThat(answer.status()).as(answer.body()).isEqualTo(200);
+        var shown = new ApiSession(client).get("/api/v1/classes/" + id).json();
+        assertThat(shown.get("description").asString()).isEqualTo("Now with a trimming session.");
+        assertThat(shown.get("teacherName").asString()).isEqualTo("Olu Adeyemi");
+        assertThat(shown.get("seatsLeft").asInt()).isEqualTo(3);
+        assertThat(tx.<Long>execute(status -> jdbc.sql("select count(*) from email_outbox")
+                        .query(Long.class)
+                        .single()))
+                .isZero();
+    }
+
+    @Test
     @DisplayName("AC-12.2 saving without a change keeps the version, and seat counters don't move it (ADR-001)")
     void should_keepTheVersion() {
         var id = pots();
-        classes.seats(id, 2, 0);
+        classes.book(id, 2);
 
         var answer = put(id, "\"0\"", input());
 
@@ -390,14 +422,17 @@ class ClassEditIT {
     @DisplayName("AC-12.3 start and length can't change while anyone is booked or waiting")
     void should_refuseANewTime(int confirmed, int waiting, String field, String value) {
         var id = pots();
-        classes.seats(id, confirmed, waiting);
+        classes.book(id, confirmed);
+        tx.executeWithoutResult(status -> classes.waitingCountWithoutEntries(id, waiting));
         var before = rows();
 
         var answer = put(id, "\"0\"", input(field, "durationMinutes".equals(field) ? Integer.valueOf(value) : value));
 
         assertProblem(answer, 422, "time-locked");
         assertThat(answer.json().get("detail").asString())
-                .isEqualTo("People are booked on this class. Cancel it and create a new one to change the time.");
+                // 3b: interim wording of AC-12.3.
+                .isEqualTo("People are booked on this class, so its start time and length can’t be changed."
+                        + " Cancelling a class isn’t possible yet.");
         assertThat(rows()).isEqualTo(before);
     }
 
@@ -422,7 +457,7 @@ class ClassEditIT {
     @DisplayName("FR-62 capacity below the bookings is refused with the lowest allowed, equal is accepted")
     void should_checkTheCapacity() {
         var id = pots();
-        classes.seats(id, 8, 0);
+        classes.book(id, 8);
 
         var answer = put(id, "\"0\"", input("capacity", 6));
 
@@ -546,7 +581,8 @@ class ClassEditIT {
             "AC-02.5 AC-11.4 AC-12.5 AC-13.3 AC-14.3 a customer and a visitor get no class data and change nothing")
     void should_refuseCustomersAndVisitors() {
         var id = pots();
-        classes.seats(id, 3, 1);
+        classes.book(id, 3);
+        tx.executeWithoutResult(status -> classes.waitingCountWithoutEntries(id, 1));
         accounts.customer("ana@example.com", "Ana Ruiz", true);
         var ana = signedIn("ana@example.com");
         var visitor = new ApiSession(client).fetchCsrf();

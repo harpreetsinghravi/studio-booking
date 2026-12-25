@@ -64,7 +64,9 @@ const TOO_LATE_TO_CANCEL = 'This class starts in less than 24 hours, so this boo
 export const CHANGES_SAVED = 'Changes saved.';
 const UPDATE_UNCONFIRMED =
   'We couldn’t confirm whether your changes were saved. Your entries are still here: press Save changes to try again.';
-const TIME_LOCKED = 'People are booked on this class. Cancel it and create a new one to change the time.';
+/** Not the server's text (AC-12.3), which says to cancel the class: that can't be done before increment 3b. */
+export const TIME_LOCKED =
+  'People are booked on this class, so its start time and length can’t be changed. Cancelling a class isn’t possible yet.';
 const STARTED = 'This class has started and can’t be edited.';
 const CANCELLED = 'This class has been cancelled and can’t be edited.';
 const BUSY = 'This class was busy, so your changes weren’t saved. Your entries are still here: try again in a moment.';
@@ -524,7 +526,7 @@ export class ClassFormPage implements UnsavedPage {
             this.#lockTime(loaded);
             return {
               kind: 'server',
-              message: `${error.problem.detail ?? TIME_LOCKED} The time and length were put back. Your other changes are not saved yet.`,
+              message: `${TIME_LOCKED} The time and length were put back. Your other changes are not saved yet.`,
             };
           case 'class-started':
             await this.#showAsItIs(id, STARTED);

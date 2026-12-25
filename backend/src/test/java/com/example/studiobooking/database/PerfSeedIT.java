@@ -38,8 +38,11 @@ class PerfSeedIT {
     @BeforeEach
     void seed() {
         accounts.reset();
-        tx.executeWithoutResult(status ->
-                new ResourceDatabasePopulator(new FileSystemResource("../perf/seed.sql")).execute(dataSource));
+        tx.executeWithoutResult(status -> {
+            // A request's 10 s are not enough for 30,000 bookings with their triggers on a slow machine (GitHub).
+            jdbc.sql("set local statement_timeout = '2min'").update();
+            new ResourceDatabasePopulator(new FileSystemResource("../perf/seed.sql")).execute(dataSource);
+        });
     }
 
     @Test
@@ -52,6 +55,22 @@ class PerfSeedIT {
                 .singleRow());
 
         assertThat(counts).containsEntry("every", 8_000L).containsEntry("upcoming", 1_200L);
+    }
+
+    @Test
+    @DisplayName("NFR-01 the seed's bookings are real rows that its seat counts agree with, and can be seeded again")
+    void should_seedBookingsThatMatchTheCounters() {
+        seed();
+        var counts = tx.execute(status -> jdbc.sql("""
+                        select (select count(*) from bookings) as bookings,
+                               count(*) filter (where c.confirmed_count <> (select count(*) from bookings b
+                                   where b.class_id = c.id and b.status = 'CONFIRMED')) as wrong,
+                               count(*) filter (where c.confirmed_count = c.capacity) as full_classes
+                        from classes c""").query().singleRow());
+
+        assertThat((Long) counts.get("bookings")).isGreaterThan(10_000L);
+        assertThat(counts).containsEntry("wrong", 0L);
+        assertThat((Long) counts.get("full_classes")).isGreaterThan(0L);
     }
 
     @Test

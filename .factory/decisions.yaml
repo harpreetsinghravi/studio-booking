@@ -265,3 +265,39 @@ decisions:
     answer: "approve (CR-2, A1, A2)"
     agree: true
     resolved_at: "2026-12-23T22:02:36Z"
+  - id: ACC-2a
+    category: acceptance
+    question: "Accept increment 2a (US-15, 16, 17, 40)?"
+    agent: product-owner
+    prediction: accept with conditions
+    confidence: 0.86
+    reversibility: easy
+    impact: low
+    predicted_at: "2026-12-24T20:52:00Z"
+    answer: null
+    agree: null
+    resolved_at: null
+  - id: INT-2b
+    category: ui-copy
+    question: "Ship 2b with interim wording while cancelling online doesn't exist?"
+    agent: product-owner
+    prediction: "yes, true texts until 2c, recorded as OI-I1"
+    confidence: 0.9
+    reversibility: easy
+    impact: low
+    predicted_at: "2026-12-24T21:24:37Z"
+    answer: null
+    agree: null
+    resolved_at: null
+  - id: ACC-2b
+    category: acceptance
+    question: "Accept increment 2b (US-18, US-19)?"
+    agent: product-owner
+    prediction: accept with conditions
+    confidence: 0.86
+    reversibility: easy
+    impact: low
+    predicted_at: "2026-12-24T23:25:50Z"
+    answer: null
+    agree: null
+    resolved_at: null

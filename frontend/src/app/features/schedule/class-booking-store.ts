@@ -1,0 +1,297 @@
+import { LiveAnnouncer } from '@angular/cdk/a11y';
+import { DestroyRef, Service, Signal, computed, inject, linkedSignal } from '@angular/core';
+import { Router } from '@angular/router';
+import { getMyClassStateResource } from '../../api/@angular/common.gen';
+import { createMyBooking, getClassDetails, getMyClassState } from '../../api/sdk.gen';
+import type { ClassDetails, CurrentUser, MyBooking } from '../../api/types.gen';
+import { ApiError, unwrap } from '../../core/http/api-error';
+import { isBusy, isOutcomeUnknown } from '../../core/http/outcome';
+
+/**
+ * Where a booking made from the class page stands. `confirmed` marks that the person has already answered the
+ * "can't be cancelled online" question (FR-32), so that a retry doesn't ask it again.
+ */
+export type BookingPhase =
+  | { readonly kind: 'idle' }
+  /** `unsure`: an earlier press got no answer, so the booking is read back before anything is sent (R9). */
+  | { readonly kind: 'confirming'; readonly unsure: boolean }
+  /** `unsettled`: the booking has been sent, now or by an earlier press, and whether it booked isn't known yet. */
+  | { readonly kind: 'sending'; readonly confirmed: boolean; readonly unsettled: boolean }
+  /** `email` is where the confirmation goes. */
+  | { readonly kind: 'booked'; readonly email: string }
+  /** The answer was lost, and reading back found the booking. */
+  | { readonly kind: 'found' }
+  | { readonly kind: 'already' }
+  | { readonly kind: 'refused'; readonly reason: 'full' | 'started' | 'cancelled' }
+  /**
+   * `failed`: nothing was booked. `busy`: the same, the server gave up waiting. `unknown`: no answer, and no booking
+   * found yet. `unread`: no answer, and it couldn't be checked either.
+   */
+  | {
+      readonly kind: 'failed';
+      readonly problem: 'failed' | 'busy' | 'unknown' | 'unread';
+      readonly confirmed: boolean;
+      /** `unknown` and `unread`: no answer at all, as against a server error. */
+      readonly noAnswer: boolean;
+    }
+  /**
+   * Another account is signed in in this browser than the one the page was showing. `unsure`: whether an earlier press
+   * booked a seat for that other account is unknown.
+   */
+  | { readonly kind: 'switched'; readonly unsure: boolean }
+  /** Signed out in another tab before it was known whether the booking went through. */
+  | { readonly kind: 'signed-out' }
+  /** Nothing was sent: the time, title or price is no longer what the page showed when the button was pressed. */
+  | { readonly kind: 'changed'; readonly unsure: boolean };
+
+const IDLE: BookingPhase = { kind: 'idle' };
+const PROGRESS_AFTER_MS = 500;
+
+/** The part of the page's class resource that booking brings up to date. */
+export interface ClassOnPage {
+  value(): ClassDetails | undefined;
+  set(value: ClassDetails): void;
+  update(change: (value: ClassDetails | undefined) => ClassDetails | undefined): void;
+  reload(): boolean;
+}
+
+/** Who is signed in. The page hands this over (the auth store): stores don't import each other. */
+export interface Session {
+  readonly user: Signal<CurrentUser | null>;
+  readonly isCustomer: Signal<boolean>;
+  refresh(): Promise<boolean>;
+  refreshCsrfToken(): Promise<void>;
+}
+
+/** The signed-in customer's booking of the class on the page (SCR-02; US-18, US-19). */
+@Service({ autoProvided: false })
+export class ClassBookingStore {
+  readonly #router = inject(Router);
+  readonly #announcer = inject(LiveAnnouncer);
+  readonly #destroyRef = inject(DestroyRef);
+
+  /** Call from an injection context. */
+  open(classId: Signal<string>, page: ClassOnPage, session: Session) {
+    const userId = computed(() => session.user()?.id ?? null);
+    const state = getMyClassStateResource(() =>
+      // Read, so that another person's sign-in reads again and never shows the last person's booking.
+      userId() && session.isCustomer() ? { path: { classId: classId() } } : undefined,
+    );
+    const phase = linkedSignal<{ id: string; user: string | null }, BookingPhase>({
+      source: () => ({ id: classId(), user: userId() }),
+      computation: (now, previous) => {
+        const before = previous?.source;
+        if (!previous || before?.id !== now.id || !before.user || before.user === now.user) return IDLE;
+        const unsure = isUnsure(previous.value);
+        if (now.user) return { kind: 'switched', unsure };
+        return unsure ? { kind: 'signed-out' } : IDLE;
+      },
+    });
+    const booking = computed((): MyBooking | null => (state.hasValue() ? state.value().booking : null));
+
+    /** Reads the class again for its seats and state. A failed read leaves the page as it is: null. */
+    const refreshClass = async (id: string): Promise<ClassDetails | 'deleted' | null> => {
+      try {
+        const { data } = await unwrap(getClassDetails({ path: { classId: id } }));
+        if (classId() === id) page.set(data);
+        return data;
+      } catch (error) {
+        // Deleted meanwhile: the page's own read then says "Class not found".
+        if (!(error instanceof ApiError) || error.status !== 404) return null;
+        page.reload();
+        return 'deleted';
+      }
+    };
+
+    /**
+     * The booking as the server has it now; `undefined` when it can't be read. Kept only while `userId`, who asked for
+     * it, is still the person signed in.
+     */
+    const readBooking = async (id: string, userId: string): Promise<MyBooking | null | undefined> => {
+      try {
+        const { data } = await unwrap(getMyClassState({ path: { classId: id } }));
+        if (classId() === id && session.user()?.id === userId) state.set(data);
+        return data.booking;
+      } catch {
+        return undefined;
+      }
+    };
+
+    /**
+     * One press of "Book a seat". Before anything is sent: who is signed in is read again (another tab may have changed
+     * it), so is the class (FR-32 goes by the server's time now, not when the page was opened), and after a lost answer
+     * so is the booking, so that nothing is sent twice blindly.
+     */
+    const send = async (): Promise<void> => {
+      const last = phase();
+      const user = session.user();
+      if (last.kind === 'sending' || !user) return;
+      const id = classId();
+      const shown = page.value();
+      const confirmed = last.kind === 'confirming' || (last.kind === 'failed' && last.confirmed);
+      const lost = isUnsure(last);
+      let noAnswer = last.kind === 'failed' && last.noAnswer;
+      const left = () => this.#destroyRef.destroyed || classId() !== id;
+      // Asked after every wait: nothing of one person is sent, kept or shown once another is signed in. The phase is
+      // then already `switched` (or idle after a sign-out), by the linkedSignal above.
+      const gone = () => left() || session.user()?.id !== user.id;
+      const failed = (problem: 'failed' | 'busy' | 'unknown' | 'unread') =>
+        phase.set({ kind: 'failed', problem, confirmed, noAnswer });
+      const switched = () => phase.set({ kind: 'switched', unsure: lost });
+
+      phase.set({ kind: 'sending', confirmed, unsettled: lost });
+
+      const answered = await session.refresh();
+      if (left()) return;
+      const now = session.user();
+      if (answered && !now) {
+        await this.#router.navigate(['/signed-out'], { queryParams: { return: this.#router.url } });
+        return;
+      }
+      if (now?.id !== user.id) return switched();
+      if (!answered) return failed(lost ? 'unread' : 'failed');
+
+      if (lost) {
+        const found = await readBooking(id, user.id);
+        if (gone()) return;
+        if (found === undefined) return failed('unread');
+        if (found) {
+          await refreshClass(id);
+          if (!gone()) phase.set({ kind: 'found' });
+          return;
+        }
+      }
+
+      const current = await refreshClass(id);
+      if (gone()) return;
+      // The page is about to say "Class not found".
+      if (current === 'deleted') return phase.set(IDLE);
+      if (!current) return failed(lost ? 'unknown' : 'failed');
+      const open = current.status === 'SCHEDULED' && !current.started && current.availability === 'AVAILABLE';
+      // What is booked is what the person has seen (Q7).
+      if (open && shown && !sameOffer(shown, current)) return phase.set({ kind: 'changed', unsure: lost });
+      if (open && !current.cancellableOnlineIfBookedNow && !confirmed)
+        return phase.set({ kind: 'confirming', unsure: lost });
+
+      // From here on a switch of account leaves it open whether this person got the seat.
+      phase.set({ kind: 'sending', confirmed, unsettled: true });
+      try {
+        const { data } = await unwrap(createMyBooking({ body: { classId: id } }));
+        if (gone()) return;
+        state.set({ classId: id, booking: data, waitlistEntry: null });
+        phase.set({ kind: 'booked', email: user.email });
+        await refreshClass(id);
+      } catch (error) {
+        if (gone()) return;
+        if (!(error instanceof ApiError)) throw error;
+        if (isBusy(error)) return failed('busy');
+        if (isOutcomeUnknown(error)) {
+          noAnswer = error.status === 0;
+          const found = await readBooking(id, user.id);
+          if (gone()) return;
+          if (found === undefined) return failed('unread');
+          if (!found) return failed('unknown');
+          phase.set({ kind: 'found' });
+          await refreshClass(id);
+          return;
+        }
+        // The session ended: the signed-out page takes over (error interceptor).
+        if (error.status === 401) return phase.set(IDLE);
+        const slug = error.problem?.type.split('/').pop();
+        if (slug === 'already-booked') {
+          await readBooking(id, user.id);
+          if (gone()) return;
+          phase.set({ kind: 'already' });
+          await refreshClass(id); // another tab has taken a seat: the count on the page is old
+          return;
+        }
+        const reason = slug ? REFUSALS[slug] : undefined;
+        if (reason) {
+          phase.set({ kind: 'refused', reason });
+          // The refusal is the newest word on the class: nothing on the page contradicts it, also if the read fails.
+          page.update((shown) => shown && { ...shown, ...REFUSED_FACTS[reason] });
+          await refreshClass(id);
+          return;
+        }
+        if (error.status === 404) {
+          page.reload();
+          return phase.set(IDLE);
+        }
+        if (error.status === 403 && !error.isCsrfRefusal) {
+          // Not a customer any more: someone else has signed in between the check above and this request.
+          await session.refresh();
+          const signedIn = session.user();
+          if (left() || !signedIn) return;
+          // Refused, so nothing is unsettled for the person who pressed. When the read failed too, they are still shown
+          // as signed in: nobody else can be named (R8).
+          const changed = signedIn.id !== user.id || signedIn.role !== user.role;
+          return changed ? switched() : failed('failed');
+        }
+        if (error.isCsrfRefusal) await session.refreshCsrfToken();
+        if (!gone()) failed('failed');
+      }
+    };
+
+    const book = async (): Promise<void> => {
+      if (phase().kind === 'sending') return;
+      // Only when it takes a moment: said at once, it came after the outcome of a quick booking (Q1).
+      let announced = false;
+      const progress = setTimeout(() => {
+        if (this.#destroyRef.destroyed || phase().kind !== 'sending') return;
+        announced = true;
+        void this.#announcer.announce('Booking your seat…', 'polite');
+      }, PROGRESS_AFTER_MS);
+      try {
+        await send();
+      } finally {
+        clearTimeout(progress);
+        // Takes back what the announcer may still be about to say.
+        if (announced) void this.#announcer.announce('', 'polite');
+      }
+    };
+
+    return {
+      state,
+      phase: phase.asReadonly(),
+      booking,
+      book,
+      /** "Go back" from the FR-32 question: nothing has been sent. */
+      goBack: (): void => {
+        // Material leaves a `disabledInteractive` native button clickable: once the answer is being sent it is too late.
+        const open = phase();
+        if (open.kind !== 'confirming') return;
+        // Going back doesn't settle an earlier press whose answer was lost.
+        phase.set(open.unsure ? { kind: 'failed', problem: 'unknown', confirmed: false, noAnswer: true } : IDLE);
+      },
+    };
+  }
+}
+
+const REFUSALS: Partial<Record<string, 'full' | 'started' | 'cancelled'>> = {
+  'class-full': 'full',
+  'class-started': 'started',
+  'class-cancelled': 'cancelled',
+};
+
+const REFUSED_FACTS: Record<'full' | 'started' | 'cancelled', Partial<ClassDetails>> = {
+  full: { seatsLeft: 0, availability: 'FULL' },
+  started: { started: true },
+  cancelled: { status: 'CANCELLED', availability: 'CANCELLED' },
+};
+
+/** Whether the class is still what somebody decided to book: which class, when, and for how much. */
+function sameOffer(shown: ClassDetails, now: ClassDetails): boolean {
+  return (
+    shown.title === now.title &&
+    shown.startAt === now.startAt &&
+    shown.endAt === now.endAt &&
+    shown.priceUsd === now.priceUsd
+  );
+}
+
+/** Whether this phase leaves it unknown that a seat was booked. */
+function isUnsure(phase: BookingPhase): boolean {
+  if (phase.kind === 'sending') return phase.unsettled;
+  if (phase.kind === 'changed' || phase.kind === 'confirming') return phase.unsure;
+  return phase.kind === 'failed' && (phase.problem === 'unknown' || phase.problem === 'unread');
+}

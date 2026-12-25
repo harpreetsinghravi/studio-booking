@@ -53,8 +53,49 @@
 
     @if (view(); as v) {
       <aside class="card" id="seats" tabindex="-1" aria-labelledby="seats-heading">
-        <h2 id="seats-heading" class="card-heading">{{ v.cardHeading }}</h2>
-        @if (v.closed) {
+        <h2 id="seats-heading" class="card-heading">{{ offered() ? 'Book ' : '' }}{{ v.item.title }}{{ v.cardDay }}</h2>
+        @let phase = booking.phase();
+        @let booked = booking.booking();
+        <!-- Both regions are there before they have anything to say, so that what arrives is announced. -->
+        <div class="outcome" role="status">
+          @switch (phase.kind) {
+            @case ('booked') {
+              <div class="note ok">
+                <h3>Your seat is confirmed</h3>
+                <p class="wrap">
+                  {{ v.item.title }}{{ v.cardDay }}, {{ v.startClock }}.
+                  @if (v.price) {
+                    Pay {{ v.price }} at the studio.
+                  }
+                  We’ve emailed the details to <app-email-text [email]="phase.email" />.
+                </p>
+                @if (booked && !v.started) {
+                  <ng-container *ngTemplateOutlet="cancelTerms; context: { $implicit: booked }" />
+                }
+              </div>
+            }
+            @case ('found') {
+              <div class="note ok">
+                <h3>Your seat is booked</h3>
+                <p class="wrap">
+                  {{ v.item.title }}{{ v.cardDay }}, {{ v.startClock }}.
+                  @if (v.price) {
+                    Pay {{ v.price }} at the studio.
+                  }
+                </p>
+                <p>No answer came back at first, so we checked.</p>
+                @if (booked && !v.started) {
+                  <ng-container *ngTemplateOutlet="cancelTerms; context: { $implicit: booked }" />
+                }
+              </div>
+            }
+            @case ('already') {
+              <p class="note">You’re already booked for this class.</p>
+            }
+          }
+        </div>
+        <!-- A refusal that says the class is closed is said below, as an alert: not twice. -->
+        @if (v.closed && phase.kind !== 'refused') {
           <div class="card-status">
             <ng-container *ngTemplateOutlet="closedNote; context: { $implicit: v }" />
           </div>
@@ -64,7 +105,8 @@
             <dt>When</dt>
             <dd>{{ v.date }}<br />{{ v.time }}</dd>
           </div>
-          @if (!v.closed) {
+          <!-- Someone who holds a seat is not told in large letters that there is none. -->
+          @if (!v.closed && !(booked && v.full)) {
             <div>
               <dt>Seats</dt>
               <dd>
@@ -85,47 +127,230 @@
           }
         </dl>
 
-        <!-- Until booking opens (2b). Above the cancellation rule, whose AC-10.1 wording stays. -->
-        <p class="not-open">
-          <strong>Online booking isn’t open yet.</strong>
-          @if (v.bookable) {
-            The cancellation rule below applies once it opens.
-          }
-        </p>
-        @if (v.full && !v.closed) {
-          <p class="note">This class is full.</p>
-          <p class="more"><a routerLink="/">See other classes</a></p>
-        } @else if (v.bookable) {
-          @if (v.item.cancellableOnlineIfBookedNow) {
-            <div class="note ok">
-              <p><strong>Free to cancel</strong></p>
-              <p>If you book now, you can cancel online until {{ v.cancelBy }}.</p>
-            </div>
-          } @else {
-            <div class="note warn">
-              <p><strong>Can’t be cancelled online</strong></p>
-              <p>
-                This class starts in less than 24 hours, so this booking can’t be cancelled online.
-                @if (studio.details(); as details) {
-                  To cancel later, call the studio on
-                  <a class="nowrap" [href]="telHref(details.phone)">{{ details.phone }}</a>.
+        @if (v.cancelled && phase.kind === 'refused') {
+          <app-status-chip class="state" label="Cancelled" icon="close" />
+        }
+        <div class="problem" role="alert">
+          @switch (phase.kind) {
+            @case ('refused') {
+              <div class="note error">
+                <h3>{{ phase.reason === 'full' ? 'Class full' : 'Not booked' }}</h3>
+                <p>
+                  @switch (phase.reason) {
+                    @case ('full') {
+                      This class has just filled up.
+                    }
+                    @case ('started') {
+                      This class has already started.
+                    }
+                    @default {
+                      This class has been cancelled.
+                    }
+                  }
+                  You haven’t been booked.
+                </p>
+              </div>
+            }
+            @case ('switched') {
+              <!-- Said once, so only when it is known what this account may do here. -->
+              @if (viewer() !== 'customer' || booking.state.hasValue() || booking.state.error()) {
+                <div class="note warn">
+                  <h3>A different account is signed in</h3>
+                  <p class="wrap">
+                    You’re now signed in as {{ auth.user()?.name }}.
+                    @if (offered()) {
+                      If you book now, the seat will be for {{ auth.user()?.name }}.
+                    }
+                  </p>
+                  @if (phase.unsure) {
+                    <p>
+                      We couldn’t confirm whether the earlier try booked a seat for the other account. Check that
+                      account’s email
+                      @if (studio.details(); as details) {
+                        or call <a class="nowrap" [href]="telHref(details.phone)">{{ details.phone }}</a>.
+                      } @else {
+                        or call the studio.
+                      }
+                    </p>
+                  }
+                </div>
+              }
+            }
+            @case ('signed-out') {
+              <div class="note warn">
+                <h3>You’ve been signed out</h3>
+                <p>
+                  We couldn’t confirm whether your seat was booked. Check your email, or sign in and open this class
+                  again.
+                </p>
+              </div>
+            }
+            @case ('changed') {
+              <div class="note warn">
+                <h3>This class has changed</h3>
+                <p class="wrap">It’s now {{ v.item.title }}{{ v.cardDay }}, {{ v.time }}.</p>
+                @if (v.price) {
+                  <p>The price is {{ v.price }}.</p>
                 }
-              </p>
-            </div>
+                <p>
+                  {{ phase.unsure ? 'We can’t see a booking for you yet.' : 'You haven’t been booked.' }}
+                  If this still suits you, book below.
+                </p>
+              </div>
+            }
+            @case ('failed') {
+              @if (phase.problem === 'unknown' || phase.problem === 'unread') {
+                <div class="note warn">
+                  <h3>We’re not sure yet</h3>
+                  <p>
+                    {{
+                      phase.noAnswer ? 'We lost the connection while booking.' : 'Something went wrong while booking.'
+                    }}
+                    {{
+                      phase.problem === 'unknown'
+                        ? 'We can’t see a booking for you yet.'
+                        : 'We can’t check your bookings right now.'
+                    }}
+                  </p>
+                  @if (phase.problem === 'unknown') {
+                    <p>Try again: we’ll check first, so you can’t be booked twice.</p>
+                  } @else {
+                    <p>
+                      Check your email before you rely on it, or try again: we’ll check first, so you can’t be booked
+                      twice.
+                      @if (studio.details(); as details) {
+                        You can also call
+                        <a class="nowrap" [href]="telHref(details.phone)">{{ details.phone }}</a>.
+                      }
+                    </p>
+                  }
+                </div>
+              } @else {
+                <div class="note error">
+                  <h3>Not booked</h3>
+                  @if (phase.problem === 'busy') {
+                    <p>The booking system is busy, so your seat wasn’t booked. Try again in a moment.</p>
+                  } @else {
+                    <p>Something went wrong, so your seat wasn’t booked.</p>
+                    <p>
+                      Try again,
+                      @if (studio.details(); as details) {
+                        or call <a class="nowrap" [href]="telHref(details.phone)">{{ details.phone }}</a>.
+                      } @else {
+                        or call the studio.
+                      }
+                    </p>
+                  }
+                </div>
+              }
+            }
           }
-          @if (!auth.isAuthenticated()) {
-            <!-- "Sign in to book" (SCR-02) returns with booking in 2b: until then the button promises only signing in. -->
-            <p class="account-note">You can sign in or create an account now, and book here once booking opens.</p>
-            <p class="account-action">
-              <a matButton="filled" routerLink="/sign-in" [queryParams]="{ return: '/classes/' + v.item.id }"
-                >Sign in</a
+        </div>
+
+        @if (booked && !v.cancelled) {
+          <!-- After a booking the confirmation above says it all. -->
+          @if (phase.kind !== 'booked' && phase.kind !== 'found') {
+            <app-status-chip class="state" label="Booked" icon="check_circle" tone="success" />
+            @if (!v.started) {
+              <div class="terms">
+                <ng-container *ngTemplateOutlet="cancelTerms; context: { $implicit: booked }" />
+              </div>
+            }
+          }
+        } @else if (v.full && !v.closed) {
+          @if (phase.kind !== 'refused') {
+            <p class="note">This class is full.</p>
+          }
+          <p class="more"><a routerLink="/">See other classes</a></p>
+        } @else if (phase.kind === 'refused' || phase.kind === 'already') {
+          <!-- "Already booked" holds also when the booking can't be read: nothing more is offered. -->
+          <p class="more"><a routerLink="/">See other classes</a></p>
+        } @else if (v.bookable && viewer() !== 'staff') {
+          @if (viewer() === 'customer' && booking.state.error()) {
+            <div class="note error" role="alert">
+              <p>We couldn’t check whether you’ve already booked this class.</p>
+            </div>
+            <button matButton="outlined" type="button" class="action-button" (click)="checkBooking()">Try again</button>
+          } @else if (viewer() === 'customer' && !booking.state.hasValue()) {
+            <div class="state-skeleton" aria-hidden="true"></div>
+            <p class="visually-hidden" role="status">Checking your booking…</p>
+          } @else {
+            <!-- After a failure the problem stands right above "Try again". -->
+            @if (phase.kind !== 'failed') {
+              @if (v.item.cancellableOnlineIfBookedNow) {
+                <div class="note ok">
+                  <p><strong>Free to cancel</strong></p>
+                  <p>If you book now, you can cancel until {{ v.cancelBy }}.</p>
+                  <ng-container *ngTemplateOutlet="forNow" />
+                </div>
+              } @else {
+                <div class="note warn" id="late-note">
+                  <p><strong>Can’t be cancelled online</strong></p>
+                  <p>
+                    This class starts in less than 24 hours, so this booking can’t be cancelled online.
+                    <ng-container *ngTemplateOutlet="ifNotComing" />
+                  </p>
+                </div>
+              }
+            }
+            @if (viewer() === 'visitor') {
+              <p class="account-action">
+                <a matButton="filled" routerLink="/sign-in" [queryParams]="{ return: '/classes/' + v.item.id }"
+                  >Sign in to book</a
+                >
+              </p>
+              <p class="more">
+                <a routerLink="/sign-up" [queryParams]="{ return: '/classes/' + v.item.id }"
+                  >New here? Create an account</a
+                >
+              </p>
+            } @else if (asking()) {
+              <!-- Takes the focus, so its name has the warning too (AC-18.4): the cut-off may have
+              passed since the page was read, and NVDA says no description of a group. -->
+              <div
+                class="confirm"
+                id="confirm-question"
+                role="group"
+                tabindex="-1"
+                aria-labelledby="late-note confirm-text"
               >
-            </p>
-            <p class="more">
-              <a routerLink="/sign-up" [queryParams]="{ return: '/classes/' + v.item.id }"
-                >New here? Create an account</a
+                <p id="confirm-text" class="wrap">Book {{ v.item.title }} on {{ v.shortDay }}, {{ v.startClock }}?</p>
+                <button
+                  matButton="filled"
+                  type="button"
+                  class="action-button"
+                  [disabled]="phase.kind === 'sending'"
+                  disabledInteractive
+                  (click)="book()"
+                >
+                  {{ phase.kind === 'sending' ? 'Booking…' : 'Yes, book this seat' }}
+                </button>
+                <button
+                  matButton="outlined"
+                  type="button"
+                  class="action-button"
+                  [disabled]="phase.kind === 'sending'"
+                  disabledInteractive
+                  (click)="goBack()"
+                >
+                  Go back
+                </button>
+              </div>
+            } @else {
+              <button
+                matButton="filled"
+                type="button"
+                class="action-button book-button"
+                [disabled]="phase.kind === 'sending'"
+                disabledInteractive
+                (click)="book()"
               >
-            </p>
+                {{ actionLabel() }}
+              </button>
+            }
+            @if (phase.kind === 'sending') {
+              <mat-progress-bar mode="indeterminate" aria-label="Booking your seat" />
+            }
           }
         }
       </aside>
@@ -147,4 +372,45 @@
     <p class="note">This class has already started.</p>
   }
   <p class="more"><a routerLink="/">See other classes</a></p>
+</ng-template>
+
+<!-- What holds for a seat that is booked (server-computed: cancelBy and cancellableOnline), in the email's words. -->
+<ng-template #cancelTerms let-mine>
+  @if (mine.cancellableOnline) {
+    <p>You can cancel until {{ formatDate(mine.cancelBy) }}.</p>
+    <!-- 2c: interim until a booking can be cancelled online. -->
+    <p>
+      Cancelling online isn’t available yet:
+      @if (studio.details(); as details) {
+        call the studio on <a class="nowrap" [href]="telHref(details.phone)">{{ details.phone }}</a>.
+      } @else {
+        call the studio.
+      }
+    </p>
+  } @else {
+    <p>
+      This booking can’t be cancelled online.
+      <ng-container *ngTemplateOutlet="ifNotComing" />
+    </p>
+  }
+</ng-template>
+
+<ng-template #ifNotComing>
+  @if (studio.details(); as details) {
+    Call the studio on <a class="nowrap" [href]="telHref(details.phone)">{{ details.phone }}</a> if you can’t come.
+  } @else {
+    Call the studio if you can’t come.
+  }
+</ng-template>
+
+<!-- 2c: interim until a booking can be cancelled online. -->
+<ng-template #forNow>
+  <p>
+    For now,
+    @if (studio.details(); as details) {
+      call the studio on <a class="nowrap" [href]="telHref(details.phone)">{{ details.phone }}</a> to cancel.
+    } @else {
+      call the studio to cancel.
+    }
+  </p>
 </ng-template>

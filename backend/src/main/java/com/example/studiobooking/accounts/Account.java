@@ -46,6 +46,20 @@ class Account extends BaseEntity {
     @SuppressWarnings("unused")
     private @Nullable Instant lastSignInAt;
 
+    // The three below are written only by AccountRepository.recordBooking, never with the entity, so that an edit
+    // of the account loaded before a booking can't put an old value back (RULE-17, FR-96).
+    @SuppressWarnings("unused")
+    @Column(insertable = false, updatable = false)
+    private @Nullable Instant lastBookingAt;
+
+    @SuppressWarnings("unused")
+    @Column(insertable = false, updatable = false)
+    private @Nullable Instant inactivityWarnedAt;
+
+    @SuppressWarnings("unused")
+    @Column(insertable = false, updatable = false)
+    private @Nullable Instant deletionDueAt;
+
     @Column(nullable = false)
     private int sessionEpoch;
 

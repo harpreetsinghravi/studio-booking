@@ -8,7 +8,8 @@ import { check, fail, sleep } from 'k6';
 const BASE_URL = __ENV.BASE_URL || 'http://localhost:8080';
 const PROFILE = __ENV.PROFILE || 'load';
 
-// 50 virtual users in all: 30 visitors reading the schedule and class pages, 20 doing staff work.
+// 50 virtual users in all: 25 visitors reading the schedule and class pages, 15 doing staff work and 10 customers
+// booking seats.
 function shape(profile, smokeVus, loadVus) {
   if (profile === 'smoke') return { executor: 'constant-vus', vus: smokeVus, duration: '30s' };
   return {
@@ -25,9 +26,12 @@ function shape(profile, smokeVus, loadVus) {
 
 export const options = {
   scenarios: {
-    staff: shape(PROFILE, 2, 20),
-    visitors: { ...shape(PROFILE, 2, 30), exec: 'visitor' },
+    staff: shape(PROFILE, 2, 15),
+    visitors: { ...shape(PROFILE, 2, 25), exec: 'visitor' },
+    customers: { ...shape(PROFILE, 2, 10), exec: 'customer' },
   },
+  // Time to sign up the customers: their links arrive with the email sender's next run.
+  setupTimeout: '3m',
   thresholds: {
     'http_req_duration{type:read}': ['p(95)<500'],
     'http_req_duration{type:write}': ['p(95)<800'],
@@ -40,6 +44,9 @@ export const options = {
 const STAFF = `${BASE_URL}/api/v1/admin/staff-accounts`;
 const STAFF_CLASSES = `${BASE_URL}/api/v1/staff/classes`;
 const SORTS = ['name,asc', 'name,desc', 'createdAt,desc'];
+// The stack's Mailpit, from inside the compose network: where the customers' sign-up links are read.
+const MAILPIT_URL = __ENV.MAILPIT_URL || 'http://mailpit:8025';
+const CUSTOMERS = 10;
 
 // One sign-in for the whole run: per-VU sign-ins from one IP would (correctly) hit the login rate limit.
 export function setup() {
@@ -58,7 +65,57 @@ export function setup() {
   http.get(`${BASE_URL}/api/v1/auth/csrf`, { tags: { name: 'setup' } });
   const jar = http.cookieJar().cookiesForURL(BASE_URL);
   if (!jar['SESSION'] || !jar['XSRF-TOKEN']) fail(`missing session cookies after sign-in: ${Object.keys(jar)}`);
-  return { session: jar['SESSION'][0], xsrf: jar['XSRF-TOKEN'][0] };
+  return { session: jar['SESSION'][0], xsrf: jar['XSRF-TOKEN'][0], customers: signUpCustomers() };
+}
+
+// Customers made through the real sign-up, because no seeded account can sign in (NFR-10). The password is made up
+// for this run and lives only in this process.
+function signUpCustomers() {
+  const run = Date.now().toString(36);
+  const password = `k6 ${run} ${Math.random().toString(36).slice(2)}`;
+  const people = [];
+  for (let i = 0; i < CUSTOMERS; i += 1) {
+    const person = { email: `k6-customer-${run}-${i}@example.com`, jar: new http.CookieJar() };
+    send(person, '/auth/sign-up', { name: 'Load Test', email: person.email, adultConfirmed: true }, 201);
+    people.push(person);
+  }
+  return people.map((person) => {
+    send(person, '/auth/password-sets', { token: linkToken(person.email), newPassword: password }, 204);
+    send(person, '/auth/login', { email: person.email, password }, 200);
+    http.get(`${BASE_URL}/api/v1/auth/csrf`, { jar: person.jar, tags: { name: 'setup' } });
+    const cookies = person.jar.cookiesForURL(BASE_URL);
+    return { session: cookies['SESSION'][0], xsrf: cookies['XSRF-TOKEN'][0] };
+  });
+}
+
+function send(person, path, body, expected) {
+  if (!person.jar.cookiesForURL(BASE_URL)['XSRF-TOKEN']) {
+    http.get(`${BASE_URL}/api/v1/auth/csrf`, { jar: person.jar, tags: { name: 'setup' } });
+  }
+  const res = http.post(`${BASE_URL}/api/v1${path}`, JSON.stringify(body), {
+    jar: person.jar,
+    headers: {
+      'Content-Type': 'application/json',
+      'X-XSRF-TOKEN': person.jar.cookiesForURL(BASE_URL)['XSRF-TOKEN'][0],
+    },
+    tags: { name: 'setup' },
+  });
+  if (res.status !== expected) fail(`${path} answered ${res.status} ${res.body}`);
+}
+
+function linkToken(email) {
+  const params = { tags: { name: 'setup' } };
+  for (let attempt = 0; attempt < 60; attempt += 1) {
+    const found = http.get(`${MAILPIT_URL}/api/v1/search?query=${encodeURIComponent(`to:${email}`)}`, params);
+    const id = found.status === 200 ? found.json('messages.0.ID') : undefined;
+    if (id) {
+      const text = http.get(`${MAILPIT_URL}/api/v1/message/${id}`, params).json('Text');
+      const match = /#token=([A-Za-z0-9_-]+)/.exec(text);
+      if (match) return match[1];
+    }
+    sleep(1);
+  }
+  return fail('no sign-up email arrived');
 }
 
 function pick(list) {
@@ -135,6 +192,35 @@ export function visitor() {
       tags: { type: 'read', name: 'GET /classes/{id}' },
     });
     check(res, { 'class 200': (r) => r.status === 200 });
+  }
+  sleep(1 + Math.random() * 2);
+}
+
+// A customer looks at a class and books it (SCR-02). Three in ten go for the same class, the soonest one, so that
+// bookings queue for one class lock (ADR-001). "Full" and "already booked" are right answers, not failures.
+export function customer(data) {
+  const me = data.customers[__VU % data.customers.length];
+  const jar = http.cookieJar();
+  jar.set(BASE_URL, 'SESSION', me.session);
+  jar.set(BASE_URL, 'XSRF-TOKEN', me.xsrf);
+
+  const page = Math.random() < 0.3 ? 0 : Math.floor(Math.random() * 20);
+  const list = http.get(`${BASE_URL}/api/v1/classes?page=${page}&size=20`, {
+    tags: { type: 'read', name: 'GET /classes' },
+  });
+  const ids = list.status === 200 ? list.json('content.#.id') : [];
+  if (ids.length > 0) {
+    const classId = page === 0 ? ids[0] : pick(ids);
+    const state = http.get(`${BASE_URL}/api/v1/me/class-states/${classId}`, {
+      tags: { type: 'read', name: 'GET /me/class-states/{classId}' },
+    });
+    check(state, { 'class state 200': (r) => r.status === 200 });
+    const res = http.post(`${BASE_URL}/api/v1/me/bookings`, JSON.stringify({ classId }), {
+      headers: { 'Content-Type': 'application/json', 'X-XSRF-TOKEN': me.xsrf },
+      tags: { type: 'write', name: 'POST /me/bookings' },
+      responseCallback: http.expectedStatuses(201, 409),
+    });
+    check(res, { 'booking 201 or 409': (r) => r.status === 201 || r.status === 409 });
   }
   sleep(1 + Math.random() * 2);
 }

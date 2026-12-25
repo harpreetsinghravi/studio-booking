@@ -120,7 +120,10 @@ test.describe('US-12 edit a class', () => {
         await openEdit(page, id, 'Pinch pots');
         await form(page).getByLabel('Start time (New York)').fill('11:00');
         await save(page).click();
-        await expect(summary(page)).toContainText(message);
+        // The server's words (AC-12.3) say to cancel the class, which isn't possible before 3b (OI-G4).
+        await expect(summary(page)).toContainText(
+          'People are booked on this class, so its start time and length can’t be changed.',
+        );
         await expect(form(page).getByLabel('Start time (New York)')).toHaveValue('10:00');
         await expectAccessible();
       },

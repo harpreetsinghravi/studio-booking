@@ -113,6 +113,23 @@ interface AccountRepository extends JpaRepository<Account, UUID>, JpaSpecificati
     @Query("update Account a set a.lastSignInAt = :now where a.id = :id")
     int recordSignIn(@Param("id") UUID id, @Param("now") Instant now);
 
+    /**
+     * The activity of a booking (FR-30, FR-96), which also clears a pending inactivity deletion. It matches an Active
+     * customer only; it waits for a transaction that holds the row (a closure) and then checks that again (ADR-001 §2).
+     */
+    @Modifying
+    @Query("""
+            update Account a set a.lastBookingAt = :now, a.inactivityWarnedAt = null, a.deletionDueAt = null
+            where a.id = :id and a.role = com.example.studiobooking.accounts.Role.CUSTOMER
+                and a.status = com.example.studiobooking.accounts.AccountStatus.ACTIVE""")
+    int recordBooking(@Param("id") UUID id, @Param("now") Instant now);
+
+    /** Where to write to a customer, as plain values. */
+    @Query("""
+            select new com.example.studiobooking.accounts.CustomerContact(a.name, a.email) from Account a
+            where a.id = :id""")
+    Optional<CustomerContact> findContact(@Param("id") UUID id);
+
     /** Same reasoning: an encoder upgrade at sign-in is not a user edit. */
     @Modifying(clearAutomatically = true)
     @Query("update Account a set a.passwordHash = :hash where a.id = :id and a.passwordHash = :previous")

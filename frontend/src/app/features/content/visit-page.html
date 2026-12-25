@@ -5,7 +5,7 @@
       <p>{{ details.name }}, {{ details.addressLines.join(', ') }}.</p>
       <p>
         Call <a class="nowrap" [href]="telHref(details.phone)">{{ details.phone }}</a> or write to
-        <a [href]="'mailto:' + details.email">{{ details.email }}</a>.
+        <a [href]="'mailto:' + details.email"><app-email-text [email]="details.email" /></a>.
       </p>
     }
   </section>
