@@ -8,8 +8,3 @@ const CLOSES_BEFORE_START_MS = 2 * 3_600_000;
 export function waitlistClosesAt(startAt: string): string {
   return new Date(Date.parse(startAt) - CLOSES_BEFORE_START_MS).toISOString();
 }
-
-/** From this moment on nobody is given a seat; a place still reads as waiting until the studio's closing run (3b). */
-export function hasClosed(cutoff: string, now = Date.now()): boolean {
-  return now >= Date.parse(cutoff);
-}

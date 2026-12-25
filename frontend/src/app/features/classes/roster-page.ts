@@ -23,7 +23,7 @@ import { Router, RouterLink } from '@angular/router';
 import { map } from 'rxjs';
 import type { RosterBooking } from '../../api/types.gen';
 import { AuthStore } from '../../core/auth/auth-store';
-import { hasClosed, waitlistClosesAt } from '../../core/booking/waitlist-closing';
+import { waitlistClosesAt } from '../../core/booking/waitlist-closing';
 import { toProblem } from '../../core/http/api-error';
 import { AppTitleStrategy } from '../../core/layout/app-title-strategy';
 import { ConfirmDialog, ConfirmDialogData } from '../../shared/ui/confirm-dialog/confirm-dialog';
@@ -35,7 +35,13 @@ import { SlowNotice } from '../../shared/ui/slow-notice/slow-notice';
 import { StatusChip } from '../../shared/ui/status-chip/status-chip';
 import { SystemMessage } from '../../shared/ui/system-message/system-message';
 import { formatPrice } from '../../shared/util/class-format';
-import { formatStudioDay, formatTimeRange, keepTogether, studioParts } from '../../shared/util/studio-date';
+import {
+  formatShortStudioDate,
+  formatStudioDay,
+  formatTimeRange,
+  keepTogether,
+  studioParts,
+} from '../../shared/util/studio-date';
 import { telHref } from '../../shared/util/tel-href';
 import { ClassListPlace } from './class-list-place';
 import { classStatus } from './class-status';
@@ -216,9 +222,9 @@ export class RosterPage {
 /** What cancelling does, by the state of the class's waitlist (SCR-13; RULE-07, RULE-08). */
 function afterCancelling(name: string, waiting: number, startAt: string): string {
   if (waiting === 0) return `${name} will be emailed and the seat becomes free to book.`;
-  return hasClosed(waitlistClosesAt(startAt))
-    ? `${name} will be emailed. The waitlist has closed, so the seat becomes free to book and is not offered to anyone automatically.`
-    : `${name} will be emailed and the seat goes to the next person on the waitlist.`;
+  // Both cases, with the moment that parts them: this device's clock doesn't decide which it is (ADR-003).
+  const closes = formatShortStudioDate(waitlistClosesAt(startAt));
+  return `${name} will be emailed and the seat goes to the next person on the waitlist. If the waitlist has closed (${closes}), the seat becomes free to book instead.`;
 }
 
 // The server answers in booking order. Staff look people up by name; case and accents don't count.

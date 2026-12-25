@@ -94,6 +94,9 @@ app-status-chip {
 .terms {
   margin: var(--space-2) 0 0;
 }
+.terms + .terms {
+  margin-top: var(--space-1);
+}
 
 .action {
   display: grid;

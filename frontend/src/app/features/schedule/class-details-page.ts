@@ -9,6 +9,7 @@ import {
   effect,
   inject,
   input,
+  signal,
   untracked,
 } from '@angular/core';
 import { DOCUMENT } from '@angular/core';
@@ -25,7 +26,6 @@ import { askToCancel } from '../../core/booking/cancel-question';
 import { LeaveMessage, leaveHeading } from '../../core/booking/leave-message';
 import { askToLeave } from '../../core/booking/leave-question';
 import { LeaveState, LeaveWaitlistStore } from '../../core/booking/leave-waitlist-store';
-import { hasClosed } from '../../core/booking/waitlist-closing';
 import { toProblem } from '../../core/http/api-error';
 import { StudioStore } from '../../core/studio/studio-store';
 import type { ConfirmDialog } from '../../shared/ui/confirm-dialog/confirm-dialog';
@@ -38,6 +38,7 @@ import { SystemMessage } from '../../shared/ui/system-message/system-message';
 import { formatPrice } from '../../shared/util/class-format';
 import {
   formatStudioDate,
+  formatShortStudioDate,
   formatStudioDay,
   formatTimeRange,
   keepTogether,
@@ -151,9 +152,10 @@ export class ClassDetailsPage {
       cancelled,
       started: item.started,
       full,
-      /** When the waitlist closes, and whether it has: a place still reads as waiting after that (until 3b). */
-      cutoff: keepTogether(formatStudioDate(item.promotionCutoff)),
-      cutoffPassed: hasClosed(item.promotionCutoff),
+      /** When the waitlist closes. Whether it has is the server's to say (`waitlistOpen`; ADR-003). */
+      cutoff: keepTogether(formatShortStudioDate(item.promotionCutoff)),
+      /** The last moment to cancel a seat from the waitlist that is given early enough. */
+      earlyCancelBy: keepTogether(formatShortStudioDate(item.cancelByIfBookedNow)),
       /** No seats are offered any more: the page says why at the top, not only in the card. */
       closed: cancelled || item.started,
       date: keepTogether(formatStudioDay(item.startAt)),
@@ -170,6 +172,11 @@ export class ClassDetailsPage {
     };
   });
 
+  /** The person's state is being read again after leaving found the place already over: nothing is offered yet. */
+  readonly #reading = signal(false);
+  /** The person has, or may just have been given, a seat that isn't on the card yet. */
+  protected readonly seated = computed(() => this.#reading() || this.leaving.state()?.kind === 'promoted');
+
   /** A seat is there to be had by this viewer: the card then says "Book". */
   protected readonly offered = computed(() => {
     const view = this.view();
@@ -177,7 +184,7 @@ export class ClassDetailsPage {
     if (this.viewer() === 'visitor') return true;
     // Not before it is known that this person hasn't booked it already.
     const { kind } = this.booking.phase();
-    const held = this.booking.booking() || (this.entry() && !view.cutoffPassed);
+    const held = this.booking.booking() || this.seated();
     return this.booking.state.hasValue() && !held && kind !== 'refused' && kind !== 'already' && kind !== 'waiting';
   });
 
@@ -186,7 +193,7 @@ export class ClassDetailsPage {
     const view = this.view();
     if (!view?.full || view.closed || !view.item.waitlistOpen || this.viewer() === 'staff') return false;
     if (this.viewer() === 'visitor') return true;
-    return this.booking.state.hasValue() && !this.booking.booking() && !this.entry();
+    return this.booking.state.hasValue() && !this.booking.booking() && !this.seated() && !this.entry();
   });
 
   protected readonly joinLabel = computed(() => {
@@ -202,10 +209,12 @@ export class ClassDetailsPage {
     const { availability, seatsLeft } = view.item;
     const seats = availability === 'FULL' ? 'Full' : `${seatsLeft} left`;
     const facts = view.price ? `${seats}, ${view.price}` : seats;
-    if (this.booking.booking() || this.booking.phase().kind === 'already') return 'You’ve booked this class';
+    const mine = this.booking.booking();
+    if (mine?.source === 'PROMOTION') return 'You have a seat';
+    if (mine || this.booking.phase().kind === 'already') return 'You’ve booked this class';
     if (this.offered()) return `Book a seat: ${facts}`;
-    if (this.entry() && !view.cutoffPassed) return 'You’re on the waitlist';
-    if (this.joinable()) return `Join the waitlist: ${facts}`;
+    if (this.entry() && view.item.waitlistOpen) return 'You’re on the waitlist';
+    if (this.joinable()) return 'Class full: join the waitlist';
     return view.price ? `Seats and price: ${facts}` : `Seats: ${facts}`;
   });
 
@@ -315,7 +324,12 @@ export class ClassDetailsPage {
   }
 
   #busy(): boolean {
-    return this.cancelBusy() || this.leaveBusy() || this.joining.phase().kind === 'sending';
+    return (
+      this.cancelBusy() ||
+      this.leaveBusy() ||
+      this.joining.phase().kind === 'sending' ||
+      this.booking.phase().kind === 'sending'
+    );
   }
 
   protected leave(mine: MyWaitlistEntry): void {
@@ -350,20 +364,35 @@ export class ClassDetailsPage {
       this.booking.set({ classId: id, booking: null, waitlistEntry });
     switch (kind) {
       case 'left':
-      case 'already':
-      case 'ended':
-      case 'gone':
         hold(null);
         void this.booking.refreshClass(id);
         return;
+      case 'already':
+      case 'ended':
+      case 'gone':
       case 'promoted':
-        void this.booking.readState(id, userId);
+        void this.#readAfterLeaving(userId);
         void this.booking.refreshClass(id);
         return;
       case 'moved':
       case 'changed':
         hold(entry);
         void this.booking.refreshClass(id);
+    }
+  }
+
+  /**
+   * The place was over before anything was sent: what the person has now (a seat, maybe, booked in another tab or from
+   * the waitlist) is read, never assumed. The old place goes at once, also if that read fails.
+   */
+  async #readAfterLeaving(userId: string): Promise<void> {
+    const id = this.id();
+    this.booking.set({ classId: id, booking: this.booking.booking(), waitlistEntry: null });
+    this.#reading.set(true);
+    try {
+      await this.booking.readState(id, userId);
+    } finally {
+      this.#reading.set(false);
     }
   }
 

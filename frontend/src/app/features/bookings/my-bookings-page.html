@@ -56,8 +56,15 @@
                   <app-status-chip [label]="status.label" [tone]="status.tone" [icon]="status.icon" />
                   @if (row.entry) {
                     @if (row.closes) {
-                      <p class="terms">We’ll email you if a seat comes free.</p>
-                      <p class="terms">The waitlist closes {{ row.closes }}.</p>
+                      <!-- True before and after the closing: this page doesn't know which it is (ADR-003). -->
+                      <p class="terms">
+                        If a seat comes free before the waitlist closes, we book it for you and email you.
+                      </p>
+                      <p class="terms">Can’t come any more? Leave the waitlist.</p>
+                      <p class="terms">
+                        The waitlist closes {{ row.closes }}. If you have no seat by then, you won’t get one from the
+                        waitlist; a seat that comes free later is open to anyone on the class page.
+                      </p>
                     }
                   } @else if (row.booking?.cancellableOnline) {
                     @if (row.booking?.source === 'PROMOTION') {

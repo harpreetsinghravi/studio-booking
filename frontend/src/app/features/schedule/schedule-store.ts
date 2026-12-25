@@ -4,7 +4,7 @@ import { listScheduleResource } from '../../api/@angular/common.gen';
 import { listSchedule } from '../../api/sdk.gen';
 import type { ClassSummary } from '../../api/types.gen';
 import { toProblem, unwrap } from '../../core/http/api-error';
-import { ScheduleMemory, ScheduleSnapshot } from './schedule-memory';
+import { ScheduleMemory } from './schedule-memory';
 
 export const SCHEDULE_PAGE_SIZE = 20;
 
@@ -13,11 +13,14 @@ export const SCHEDULE_PAGE_SIZE = 20;
 export class ScheduleStore {
   readonly #memory = inject(ScheduleMemory);
   /**
-   * What was shown when the schedule was left, less the classes that have started since (RULE-15). After Back or
-   * Forward only; a link to the schedule starts it afresh.
+   * What was shown when the schedule was left, until the server's answer replaces it. After Back or Forward only; a link
+   * to the schedule starts it afresh. A class that has started meanwhile leaves with that answer (RULE-15): the device's
+   * clock doesn't say which has (ADR-003).
    */
   readonly restored =
-    inject(Router).currentNavigation()?.trigger === 'popstate' ? notStarted(this.#memory.snapshot) : null;
+    inject(Router).currentNavigation()?.trigger === 'popstate' && this.#memory.snapshot?.classes.length
+      ? this.#memory.snapshot
+      : null;
   // A restored list is read again by `refresh`, every page of it.
   readonly #first = listScheduleResource(() =>
     this.restored ? undefined : { query: { page: 0, size: SCHEDULE_PAGE_SIZE } },
@@ -157,14 +160,6 @@ export class ScheduleStore {
   async #page(page: number) {
     return (await unwrap(listSchedule({ query: { page, size: SCHEDULE_PAGE_SIZE } }))).data;
   }
-}
-
-/** The snapshot without the classes that have started since; null when that leaves none to show. */
-function notStarted(snapshot: ScheduleSnapshot | null): ScheduleSnapshot | null {
-  if (!snapshot) return null;
-  const now = Date.now();
-  const classes = snapshot.classes.filter((item) => Date.parse(item.startAt) > now);
-  return classes.length > 0 ? { ...snapshot, classes } : null;
 }
 
 /** Each class once, as last read, by start and then id: the server's order. */

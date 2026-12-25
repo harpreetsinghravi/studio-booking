@@ -274,14 +274,21 @@ describe('MyBookingsPage (SCR-08; US-20, US-21)', () => {
     expect(element.querySelector('ol[aria-labelledby="past"] h3 a')).toBeNull();
   });
 
-  it('says of a past booking that its class is running or finished, never "Booked" (D3), with the year (D7)', async () => {
+  it('says of a past booking that its class is past, never "Booked" (D3), with the year (D7)', async () => {
     await render();
     await lists(
       pageOf([]),
       pageOf([booking('p1', 'Coil pots', '2027-01-04T14:00:00Z'), booking('p2', 'Tiles', '2026-12-30T15:00:00Z')]),
     );
-    expect(chips()).toEqual([expect.stringContaining('Class started'), expect.stringContaining('Class finished')]);
+    expect(chips()).toEqual([expect.stringContaining('Past class'), expect.stringContaining('Past class')]);
     expect(text('li[data-id="p2"] .meta')).toBe('2026, 10:00 AM – 12:00 PM EST');
+  });
+
+  it('says "Booked" of an upcoming booking, whatever year this device thinks it is (ADR-003)', async () => {
+    vi.setSystemTime(new Date('2031-01-01T00:00:00Z'));
+    await render();
+    await lists(pageOf([pinch]), pageOf([]));
+    expect(chips()).toEqual([expect.stringContaining('Booked')]);
   });
 
   it('claims neither "Booked" nor cancelled when that can’t be checked (D5)', async () => {
@@ -348,7 +355,9 @@ describe('MyBookingsPage (SCR-08; US-20, US-21)', () => {
     it('lists a place with its number, until when it is open, and how to leave it (AC-20.1)', async () => {
       await render();
       await lists(withPlaces(place()), pageOf([]));
-      expect(text()).toContain('Waitlist position 2');
+      expect(text()).toContain('Number 2 on the waitlist');
+      expect(text()).toContain('If a seat comes free before the waitlist closes, we book it for you and email you.');
+      expect(text()).toContain('Can’t come any more? Leave the waitlist.');
       expect(text()).toContain('The waitlist closes Sat 16 Jan, 8:00 AM EST.');
       expect(leaveButton()?.getAttribute('aria-label')).toBe('Leave waitlist: Hand building, Sat 16 Jan');
       expect(text()).not.toContain('You have no bookings yet');
@@ -372,12 +381,46 @@ describe('MyBookingsPage (SCR-08; US-20, US-21)', () => {
       expect(text()).toContain('Cancel online until Tue 19 Jan 2027, 10:00 AM EST');
     });
 
-    it('shows a place that still reads as waiting after the cut-off as closed, with nothing to press', async () => {
-      vi.setSystemTime(new Date('2027-01-16T13:00:00Z'));
+    // ADR-003 (R6): hours or years wrong, both ways, the page says the same facts and keeps the way out.
+    it.each([
+      '2020-01-01T00:00:00Z',
+      '2027-01-16T08:00:00Z',
+      '2027-01-16T13:00:00Z',
+      '2027-01-16T19:00:00Z',
+      '2031-01-01T00:00:00Z',
+    ])('keeps a waiting place and its way out on a device that thinks it is %s', async (now) => {
+      vi.setSystemTime(new Date(now));
       await render();
       await lists(withPlaces(place()), pageOf([]));
-      expect(text()).toContain('Waitlist closed, no seat');
-      expect(leaveButton()).toBeNull();
+      expect(text()).toContain('Number 2 on the waitlist');
+      expect(text()).toContain('If you have no seat by then, you won’t get one from the waitlist');
+      expect(text()).not.toContain('Waitlist closed, no seat');
+      expect(leaveButton()).not.toBeNull();
+    });
+
+    it('keeps nothing of one person when another signs in while leaving is asked', async () => {
+      await render();
+      await lists(withPlaces(place()), pageOf([]));
+      leaveButton()?.click();
+      await settle();
+      const other = TestBed.inject(AuthStore).refresh();
+      await answer('/auth/me', { ...ana, id: 'u2', name: 'Ben Cole', email: 'ben@example.com' });
+      await other;
+      await vi.waitFor(() => expect(dialog()).toBeNull());
+      expect(text()).not.toContain('Hand building');
+      backend.expectNone((request) => request.url.includes('waitlist-entries'));
+    });
+
+    it('sends nothing when somebody else turns out to be signed in as the leaving is confirmed', async () => {
+      await render();
+      await lists(withPlaces(place()), pageOf([]));
+      leaveButton()?.click();
+      await settle();
+      await choose('Leave waitlist');
+      await answer('/auth/me', { ...ana, id: 'u2', name: 'Ben Cole', email: 'ben@example.com' });
+      expect(text()).toContain('You’re now signed in as Ben Cole.');
+      expect(text()).not.toContain('Hand building');
+      backend.expectNone((request) => request.url.includes('waitlist-entries'));
     });
 
     it('asks, leaves, moves the row to the past and focuses what happened (AC-27.1)', async () => {
@@ -405,8 +448,12 @@ describe('MyBookingsPage (SCR-08; US-20, US-21)', () => {
       await choose('Leave waitlist');
       await answer('/auth/me', ana);
       await answer('waitlist-entries/e1', place({ position: 1 }));
-      expect(text('li[data-id="e1"]')).toContain('You’re now number 1 on the waitlist');
-      expect(text('li[data-id="e1"]')).toContain('Waitlist position 1');
+      expect(text('li[data-id="e1"]')).toContain('You’ve moved up');
+      expect(text('li[data-id="e1"]')).toContain(
+        'You’re now number 1 for Hand building on Sat 16 Jan, and still on the waitlist.',
+      );
+      expect(text('li[data-id="e1"]')).toContain('press Leave waitlist again.');
+      expect(text('li[data-id="e1"]')).toContain('Number 1 on the waitlist');
       backend.expectNone((request) => request.url.endsWith('/leave'));
     });
   });

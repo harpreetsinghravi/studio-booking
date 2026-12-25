@@ -26,7 +26,7 @@ import { askToCancel, shortStudioDay } from '../../core/booking/cancel-question'
 import { LeaveMessage, leaveHeading } from '../../core/booking/leave-message';
 import { askToLeave } from '../../core/booking/leave-question';
 import { LeaveState, LeaveWaitlistStore } from '../../core/booking/leave-waitlist-store';
-import { hasClosed, waitlistClosesAt } from '../../core/booking/waitlist-closing';
+import { waitlistClosesAt } from '../../core/booking/waitlist-closing';
 import { StudioStore } from '../../core/studio/studio-store';
 import type { ConfirmDialog } from '../../shared/ui/confirm-dialog/confirm-dialog';
 import { EmptyState } from '../../shared/ui/empty-state/empty-state';
@@ -62,7 +62,10 @@ interface Row {
   readonly booking: MyBooking | null;
   readonly cancelBy: string;
   readonly entry: MyWaitlistEntry | null;
-  /** When the waitlist closes, while the place is still one to leave; null once it has closed or ended. */
+  /**
+   * When the waitlist closes, for a place that still waits and can be left; null once it has ended or its class is past.
+   * Whether that moment has come is not judged here: the device's clock says nothing (ADR-003).
+   */
   readonly closes: string | null;
   readonly status: { readonly label: string; readonly tone: StatusTone; readonly icon: string };
 }
@@ -122,8 +125,8 @@ export class MyBookingsPage {
   #question: { readonly ref: MatDialogRef<ConfirmDialog, boolean>; readonly askedBy: string } | null = null;
   #left = false;
 
-  protected readonly upcoming = computed(() => this.list.upcoming().flatMap(toRow));
-  protected readonly past = computed(() => this.list.past().flatMap(toRow));
+  protected readonly upcoming = computed(() => this.list.upcoming().flatMap((item) => toRow(item, false)));
+  protected readonly past = computed(() => this.list.past().flatMap((item) => toRow(item, true)));
   protected readonly isEmpty = computed(() => this.upcoming().length === 0 && this.past().length === 0);
 
   /** The outcome to show, unless the request is still under way. One at a time: a new action forgets the last. */
@@ -295,7 +298,8 @@ export class MyBookingsPage {
   }
 }
 
-function toRow(item: MyBookingItem): Row[] {
+/** `past`: the server lists it as past, which for a booking or a waiting place means the class has started. */
+function toRow(item: MyBookingItem, past: boolean): Row[] {
   const booking = item.booking ?? null;
   const entry = booking ? null : (item.waitlistEntry ?? null);
   // A place that became a seat is shown by its booking.
@@ -303,8 +307,7 @@ function toRow(item: MyBookingItem): Row[] {
   if (!id || entry?.status === 'PROMOTED') return [];
   const { classInfo } = item;
   const start = studioParts(classInfo.startAt);
-  const cutoff = waitlistClosesAt(classInfo.startAt);
-  const open = entry?.status === 'WAITING' && classInfo.status !== 'CANCELLED' && !hasClosed(cutoff);
+  const open = entry?.status === 'WAITING' && classInfo.status !== 'CANCELLED' && !past;
   const offBy = booking
     ? booking.status === 'CANCELLED_BY_CUSTOMER' || booking.status === 'CANCELLED_BY_STAFF'
     : entry?.status === 'LEFT';
@@ -324,8 +327,8 @@ function toRow(item: MyBookingItem): Row[] {
       booking,
       cancelBy: booking ? keepTogether(formatStudioDate(booking.cancelBy)) : '',
       entry,
-      closes: open ? keepTogether(formatShortStudioDate(cutoff)) : null,
-      status: booking ? statusOf(booking) : entryStatus(entry?.status, entry?.position, classInfo, open),
+      closes: open ? keepTogether(formatShortStudioDate(waitlistClosesAt(classInfo.startAt))) : null,
+      status: booking ? statusOf(booking, past) : entryStatus(entry?.status, entry?.position, classInfo, open),
     },
   ];
 }
@@ -340,13 +343,13 @@ function entryStatus(
   if (status === 'CANCELLED_BY_STUDIO' || classInfo.status === 'CANCELLED') {
     return { label: 'Class cancelled', tone: 'neutral', icon: 'close' };
   }
-  // Still "waiting" on the server after the cut-off, until the studio's closing run (3b).
+  // Ended as not promoted, or still "waiting" for a class that has started (until the closing run, 3b).
   if (!open) return { label: 'Waitlist closed, no seat', tone: 'neutral', icon: 'close' };
-  const label = position ? `Waitlist position ${position}` : 'On the waitlist';
+  const label = position ? `Number ${position} on the waitlist` : 'On the waitlist';
   return { label, tone: 'warning', icon: 'schedule' };
 }
 
-function statusOf(booking: MyBooking): Row['status'] {
+function statusOf(booking: MyBooking, past: boolean): Row['status'] {
   switch (booking.status) {
     case 'CANCELLED_BY_CUSTOMER':
       return { label: 'Cancelled by you', tone: 'neutral', icon: 'close' };
@@ -357,12 +360,8 @@ function statusOf(booking: MyBooking): Row['status'] {
     default:
       if (booking.attendance === 'ATTENDED') return { label: 'Attended', tone: 'neutral', icon: 'check' };
       if (booking.attendance === 'NO_SHOW') return { label: 'No-show', tone: 'neutral', icon: 'remove' };
-      if (Date.parse(booking.classInfo.endAt) <= Date.now()) {
-        return { label: 'Class finished', tone: 'neutral', icon: 'history' };
-      }
-      if (Date.parse(booking.classInfo.startAt) <= Date.now()) {
-        return { label: 'Class started', tone: 'neutral', icon: 'schedule' };
-      }
+      // "Past", not "finished": the server counts a class as past from its start, and only its clock is asked.
+      if (past) return { label: 'Past class', tone: 'neutral', icon: 'history' };
       return { label: 'Booked', tone: 'success', icon: 'check_circle' };
   }
 }

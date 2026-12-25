@@ -19,7 +19,8 @@ export function leaveHeading(state: LeaveState): { readonly heading: string; rea
     case 'ended':
       return { heading: 'No longer on the waitlist', tone: 'warn' };
     case 'moved':
-      return { heading: 'Your place has changed', tone: 'warn' };
+      // Places are given in the order of joining, so a number only ever gets smaller.
+      return { heading: 'You’ve moved up', tone: 'warn' };
     case 'changed':
       return { heading: 'This class has changed', tone: 'warn' };
     case 'gone':
@@ -29,9 +30,9 @@ export function leaveHeading(state: LeaveState): { readonly heading: string; rea
     case 'signed-out':
       return { heading: 'You’ve been signed out', tone: 'warn' };
     case 'failed':
-      return state.problem === 'unknown' || state.problem === 'unread'
-        ? { heading: 'We’re not sure yet', tone: 'warn' }
-        : { heading: 'Still on the waitlist', tone: 'error' };
+      if (state.problem === 'unread') return { heading: 'We’re not sure yet', tone: 'warn' };
+      // `unknown`: read back, and still waiting.
+      return { heading: 'Still on the waitlist', tone: state.problem === 'unknown' ? 'warn' : 'error' };
     default:
       return { heading: 'Still on the waitlist', tone: 'error' };
   }
@@ -47,7 +48,10 @@ export function leaveHeading(state: LeaveState): { readonly heading: string; rea
       @case ('left') {
         <p>You left the waitlist for {{ s.entry.classInfo.title }}.</p>
         @if (s.checked) {
-          <p>No answer came back at first, so we checked.</p>
+          <p>That took longer than usual, but you’re off the list.</p>
+        }
+        @if (!offerReturn()) {
+          <p>If you join again, you go to the end of the list.</p>
         }
         @if (offerReturn() && ahead()) {
           <p>
@@ -69,47 +73,42 @@ export function leaveHeading(state: LeaveState): { readonly heading: string; rea
       }
       @case ('moved') {
         @if (s.entry.position) {
-          <p>You’re now number {{ s.entry.position }} on the waitlist for {{ named() }}.</p>
+          <p>You’re now number {{ s.entry.position }} for {{ named() }}, and still on the waitlist.</p>
+        } @else {
+          <p>You’re still on the waitlist for {{ named() }}.</p>
         }
-        <p>Nothing was changed. If you still want to leave, press the leave button again.</p>
+        <p>If you still want to leave, press {{ button() }} again.</p>
       }
       @case ('changed') {
         <p>It’s now {{ s.entry.classInfo.title }}, {{ now() }}. You’re still on the waitlist.</p>
-        <p>If you still want to leave, press the leave button again.</p>
+        <p>If you still want to leave, press {{ button() }} again.</p>
       }
       @case ('gone') {
         <p>We can’t find your place on the waitlist for {{ named() }} any more.</p>
       }
       @case ('failed') {
-        @switch (s.problem) {
-          @case ('failed') {
-            <p>Something went wrong, so you’re still on the waitlist for {{ named() }}.</p>
+        @if (s.problem === 'unread') {
+          <p>We couldn’t confirm whether you left the waitlist for {{ named() }}.</p>
+          <p>Try again: we’ll check first.</p>
+          @if (phone(); as number) {
             <p>
-              @if (phone(); as number) {
-                Try again, or call <a class="nowrap" [href]="telHref(number)">{{ number }}</a>.
-              } @else {
-                Try again, or call the studio.
-              }
+              Or call <a class="nowrap" [href]="telHref(number)">{{ number }}</a>.
             </p>
           }
-          @case ('busy') {
-            <p>The booking system is busy, so you’re still on the waitlist for {{ named() }}.</p>
-            <p>Try again in a moment.</p>
+        } @else {
+          <p>We couldn’t take you off the waitlist just now.</p>
+          @if (s.entry.position) {
+            <p>You’re still number {{ s.entry.position }}.</p>
+          } @else {
+            <p>You’re still on the waitlist.</p>
           }
-          @case ('unknown') {
-            <p>{{ s.noAnswer ? 'We lost the connection.' : 'Something went wrong.' }}</p>
-            <p>You still show as on the waitlist for {{ named() }}.</p>
-            <p>Try again: we’ll check first.</p>
-          }
-          @default {
-            <p>We couldn’t confirm whether you left the waitlist for {{ named() }}.</p>
-            <p>Try again: we’ll check first.</p>
+          <p>
             @if (phone(); as number) {
-              <p>
-                Or call <a class="nowrap" [href]="telHref(number)">{{ number }}</a>.
-              </p>
+              Try again in a moment, or call <a class="nowrap" [href]="telHref(number)">{{ number }}</a>.
+            } @else {
+              Try again in a moment, or call the studio.
             }
-          }
+          </p>
         }
       }
       @case ('switched') {
@@ -146,6 +145,8 @@ export class LeaveMessage {
   /** A link back to the class, where the page isn't the class's own. */
   readonly offerReturn = input(false);
   protected readonly telHref = telHref;
+  /** The name of the button on this page. */
+  protected readonly button = computed(() => (this.offerReturn() ? 'Leave waitlist' : 'Leave the waitlist'));
   protected readonly ahead = computed(() => looksBookable(this.state().entry.classInfo));
 
   /** "Pinch pots on Sat 16 Jan" */

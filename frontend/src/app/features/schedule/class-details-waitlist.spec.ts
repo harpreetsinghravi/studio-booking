@@ -170,8 +170,17 @@ describe('ClassDetailsPage waitlist (SCR-02; US-19, US-26, US-27, US-28)', () =>
 
   it('offers the waitlist of a full class with when it closes, and joins it (AC-26.1)', async () => {
     await render(ana);
-    expect(text()).toContain('Full. The waitlist closes Sat 16 Jan 2027, 8:00 AM EST.');
-    expect(element.querySelector('.jump')?.textContent).toBe('Join the waitlist: Full, $35');
+    // What happens with a free seat stands before the button, in reading order (D1).
+    const before = text().split('Join the waitlist')[0];
+    expect(before).toContain('If a seat comes free, we book it for you. We don’t ask first; we email you.');
+    expect(before).toContain('Seats go in the order people joined.');
+    expect(before).toContain('You’ll see your number as soon as you join.');
+    expect(before).toContain('Changed your mind? Leave the waitlist any time before then.');
+    expect(before).toContain(
+      'Once you have a seat, cancel online until Fri 15 Jan, 10:00 AM EST. If you get it after that, until Sat 16 Jan, 8:00 AM EST.',
+    );
+    expect(before).toContain('The waitlist closes Sat 16 Jan, 8:00 AM EST.');
+    expect(element.querySelector('.jump')?.textContent).toBe('Class full: join the waitlist');
     await press('Join the waitlist');
     void press('Joining…'); // a second press does nothing
     await precheck();
@@ -181,6 +190,8 @@ describe('ClassDetailsPage waitlist (SCR-02; US-19, US-26, US-27, US-28)', () =>
     await settle();
     expect(said()).toContain('You’re number 1 on the waitlist');
     expect(said().match(/number 1/g)).toHaveLength(1);
+    expect(text()).toContain('If a seat comes free, we book it for you and email you.');
+    expect(text()).toContain('Can’t come any more? Leave the waitlist.');
     expect(button('Leave the waitlist')).toBeDefined();
     expect(button('Join the waitlist')).toBeUndefined();
     expect(document.activeElement?.id).toBe('seats');
@@ -194,10 +205,20 @@ describe('ClassDetailsPage waitlist (SCR-02; US-19, US-26, US-27, US-28)', () =>
     expect(link?.getAttribute('href')).toBe('/sign-in?return=%2Fclasses%2Fc1');
   });
 
-  it('shows a waiting customer their number and no way to book (AC-27.1)', async () => {
+  it('gives a late booker only the one time to cancel by (D1)', async () => {
+    await render(ana, state(null), { cancellableOnlineIfBookedNow: false });
+    expect(text()).toContain('Once you have a seat, cancel online until Sat 16 Jan, 8:00 AM EST.');
+    expect(text()).not.toContain('If you get it after that');
+  });
+
+  it('shows a waiting customer their number once, the rule, the way out, and no way to book (AC-27.1)', async () => {
     await render(ana, state(entry(2)));
-    expect(text()).toContain('Waitlist position 2');
-    expect(text()).toContain('You’re number 2 on the waitlist.');
+    expect(text().match(/[Nn]umber 2/g)).toHaveLength(1);
+    expect(text()).toContain('Number 2 on the waitlist');
+    expect(text().split('Leave the waitlist Leave')[0]).toContain(
+      'If a seat comes free, we book it for you and email you.',
+    );
+    expect(text()).toContain('Can’t come any more? Leave the waitlist.');
     expect(button('Join the waitlist')).toBeUndefined();
     expect(button('Book a seat')).toBeUndefined();
     expect(element.querySelector('.jump')?.textContent).toBe('You’re on the waitlist');
@@ -211,18 +232,101 @@ describe('ClassDetailsPage waitlist (SCR-02; US-19, US-26, US-27, US-28)', () =>
     expect(button('Join the waitlist')).toBeUndefined();
   });
 
-  it('after the cut-off a place that still reads as waiting is shown as closed, and a free seat can be booked', async () => {
-    vi.setSystemTime(new Date('2027-01-16T13:00:00Z'));
-    await render(ana, state(entry(1)), { waitlistOpen: false, seatsLeft: 1, availability: 'AVAILABLE' });
-    expect(text()).toContain('Waitlist closed, no seat');
+  // ADR-003: the device's clock decides nothing. Hours and years wrong, both ways, the page says what the server says.
+  describe.each([
+    ['right', '2027-01-04T15:00:00Z'],
+    ['hours slow', '2027-01-16T08:00:00Z'],
+    ['hours fast', '2027-01-16T19:00:00Z'],
+    ['years slow', '2020-01-01T00:00:00Z'],
+    ['years fast', '2030-01-01T00:00:00Z'],
+  ])('with a clock that is %s', (_, now) => {
+    beforeEach(() => vi.setSystemTime(new Date(now)));
+
+    it('keeps an open place open, with the way to leave it', async () => {
+      await render(ana, state(entry(1)));
+      expect(text()).toContain('Number 1 on the waitlist');
+      expect(button('Leave the waitlist')).toBeDefined();
+      expect(text()).not.toContain('has closed');
+      expect(element.querySelector('.jump')?.textContent).toBe('You’re on the waitlist');
+    });
+
+    it('calls a place beside a free seat closed, and offers the seat (D3)', async () => {
+      await render(ana, state(entry(1)), { waitlistOpen: false, seatsLeft: 1, availability: 'AVAILABLE' });
+      expect(text()).toContain('The waitlist has closed and you didn’t get a seat from it.');
+      expect(text()).toContain('One is free now, and anyone can book it.');
+      expect(button('Leave the waitlist')).toBeUndefined();
+      expect(button('Book a seat')).toBeDefined();
+    });
+
+    it('calls a place on a full class with a closed waitlist closed', async () => {
+      await render(ana, state(entry(1)), { waitlistOpen: false });
+      expect(text()).toContain('The waitlist has closed and you didn’t get a seat from it.');
+      expect(text()).toContain('If a seat comes free, you can still book it here.');
+      expect(button('Leave the waitlist')).toBeUndefined();
+      expect(button('Join the waitlist')).toBeUndefined();
+    });
+  });
+
+  it('does not let the waitlist be joined while a booking is being sent (R8)', async () => {
+    await render(ana, state(null), { seatsLeft: 1, availability: 'AVAILABLE', waitlistOpen: false });
+    await press('Book a seat');
+    // Full by the read before sending, and the booking goes out all the same: the server refuses it.
+    await precheck();
+    const booking = await take('/api/v1/me/bookings');
+    expect(button('Join the waitlist')?.getAttribute('aria-disabled')).toBe('true');
+    await press('Join the waitlist');
+    backend.expectNone(ME);
+    booking.flush(
+      { type: 'x/class-full', title: 'x', status: 409, waitlistOpen: true },
+      { status: 409, statusText: 'x' },
+    );
+    await settle();
+    await answer(CLASS, full());
+    expect(button('Join the waitlist')?.getAttribute('aria-disabled')).not.toBe('true');
+  });
+
+  const booked: MyBooking = { ...promoted, source: 'SELF' };
+  /** Leaving, when the read before sending finds the place already over. */
+  const leaveEnded = async (found: MyWaitlistEntry | null) => {
+    await press('Leave the waitlist');
+    await choose('Leave waitlist');
+    await answer(ME, ana);
+    if (found) await answer(ENTRY, found);
+    else await refuse(ENTRY, 404, 'not-found');
+    backend.expectNone(LEAVE);
+  };
+  const over: [string, MyWaitlistEntry | null][] = [
+    ['had been left', entry(null, { status: 'LEFT' })],
+    ['had ended', entry(null, { status: 'NOT_PROMOTED' })],
+    ['is gone', null],
+    ['had become a seat', entry(null, { status: 'PROMOTED' })],
+  ];
+
+  it.each(over)('shows a booking made elsewhere when the place %s (R7)', async (_, found) => {
+    await render(ana, state(entry(1)));
+    await leaveEnded(found);
+    await answer(STATE, state(null, booked));
+    await answer(CLASS, full());
+    expect(button('Cancel booking')).toBeDefined();
+    expect(button('Join the waitlist')).toBeUndefined();
+  });
+
+  it.each(over)('drops the old place when the person can’t be read after it %s (R7)', async (_, found) => {
+    await render(ana, state(entry(1)));
+    await leaveEnded(found);
+    await refuse(STATE, 500, 'internal-error');
+    await answer(CLASS, full());
+    expect(text()).not.toContain('Number 1 on the waitlist');
     expect(button('Leave the waitlist')).toBeUndefined();
-    expect(button('Book a seat')).toBeDefined();
+    // After "You have a seat" the waitlist isn't offered on a guess.
+    if (found?.status === 'PROMOTED') expect(button('Join the waitlist')).toBeUndefined();
   });
 
   it('says that a seat came from the waitlist (US-28)', async () => {
     await render(ana, state(null, promoted));
     expect(text()).toContain('You have a seat from the waitlist.');
     expect(text()).toContain('Cancel online until Sat 16 Jan 2027, 8:00 AM EST.');
+    expect(element.querySelector('.jump')?.textContent).toBe('You have a seat');
   });
 
   it.each([
@@ -236,8 +340,13 @@ describe('ClassDetailsPage waitlist (SCR-02; US-19, US-26, US-27, US-28)', () =>
     await precheck();
     await refuse(JOIN, status, slug);
     await answer(CLASS, full(slug === 'seats-available' ? { seatsLeft: 1, availability: 'AVAILABLE' } : {}));
-    expect(alert()).toContain(message);
-    if (slug === 'seats-available') expect(button('Book a seat')).toBeDefined();
+    if (slug === 'seats-available') {
+      // Good news, said politely and once (D5).
+      expect(said()).toContain('A seat has just come free');
+      expect(said()).toContain('You weren’t added to the waitlist. Book the seat now if you want it.');
+      expect(alert()).toBe('');
+      expect(button('Book a seat')).toBeDefined();
+    } else expect(alert()).toContain(message);
   });
 
   it('offers to book when the read before sending finds a free seat: nothing is sent (AC-26.3)', async () => {
@@ -245,7 +354,7 @@ describe('ClassDetailsPage waitlist (SCR-02; US-19, US-26, US-27, US-28)', () =>
     await press('Join the waitlist');
     await precheck({ seatsLeft: 1, availability: 'AVAILABLE', waitlistOpen: false });
     backend.expectNone(JOIN);
-    expect(alert()).toContain('A seat is free now. Book it instead.');
+    expect(said()).toContain('A seat has just come free');
     expect(button('Book a seat')).toBeDefined();
   });
 
@@ -258,6 +367,7 @@ describe('ClassDetailsPage waitlist (SCR-02; US-19, US-26, US-27, US-28)', () =>
     await answer(CLASS, full());
     expect(said()).toContain('You’re already on the waitlist for this class.');
     expect(said()).toContain('You’re number 3 on the waitlist.');
+    expect(said()).toContain('If a seat comes free, we book it for you and email you.');
   });
 
   it('says a failed join once, on the card: no global message beside it', async () => {
@@ -276,7 +386,7 @@ describe('ClassDetailsPage waitlist (SCR-02; US-19, US-26, US-27, US-28)', () =>
     await lose(JOIN);
     await answer(STATE, state(entry(1)));
     expect(said()).toContain('You’re number 1 on the waitlist');
-    expect(said()).toContain('so we checked');
+    expect(said()).toContain('That took longer than usual, but you’re on the list.');
   });
 
   it('never sends a join again blindly after a lost answer', async () => {
@@ -337,6 +447,7 @@ describe('ClassDetailsPage waitlist (SCR-02; US-19, US-26, US-27, US-28)', () =>
     await answer(LEAVE, entry(null, { status: 'LEFT' }));
     await answer(CLASS, full());
     expect(said()).toContain('You left the waitlist for Pinch pots.');
+    expect(said()).toContain('If you join again, you go to the end of the list.');
     expect(button('Join the waitlist')).toBeDefined();
   });
 
@@ -348,7 +459,9 @@ describe('ClassDetailsPage waitlist (SCR-02; US-19, US-26, US-27, US-28)', () =>
     await answer(ENTRY, entry(2));
     await refuse(LEAVE, 500, 'internal-error');
     await answer(ENTRY, entry(2));
-    expect(alert()).toContain('You still show as on the waitlist');
+    expect(alert()).toContain('We couldn’t take you off the waitlist just now.');
+    expect(alert()).toContain('You’re still number 2.');
+    expect(alert()).toContain('Try again in a moment, or call (212) 555-0147.');
     expect(TestBed.inject(Notifier).error).not.toHaveBeenCalled();
   });
 

@@ -106,15 +106,25 @@
               <ng-container *ngTemplateOutlet="joinedNote; context: { $implicit: join, v: v }" />
             }
             @case ('already') {
-              <div class="note">
+              <div class="note rules">
                 <p>You’re already on the waitlist for this class.</p>
                 @if (join.position) {
                   <p>You’re number {{ join.position }} on the waitlist.</p>
                 }
+                <ng-container *ngTemplateOutlet="waitingRule" />
               </div>
             }
             @case ('booked') {
               <p class="note">You’re already booked for this class.</p>
+            }
+            @case ('refused') {
+              <!-- Good news: there is a seat to book. -->
+              @if (join.reason === 'seats') {
+                <div class="note ok">
+                  <h3>A seat has just come free</h3>
+                  <p>You weren’t added to the waitlist. Book the seat now if you want it.</p>
+                </div>
+              }
             }
           }
           @if (leaveSaid(); as said) {
@@ -177,25 +187,24 @@
           }
           @switch (join.kind) {
             @case ('refused') {
-              <div class="note error">
-                <h3>{{ join.reason === 'seats' ? 'A seat is free' : 'Not on the waitlist' }}</h3>
-                <p>
-                  @switch (join.reason) {
-                    @case ('seats') {
-                      A seat is free now. Book it instead.
+              @if (join.reason !== 'seats') {
+                <div class="note error">
+                  <h3>Not on the waitlist</h3>
+                  <p>
+                    @switch (join.reason) {
+                      @case ('closed') {
+                        The waitlist for this class has closed.
+                      }
+                      @case ('started') {
+                        This class has already started.
+                      }
+                      @default {
+                        This class has been cancelled.
+                      }
                     }
-                    @case ('closed') {
-                      The waitlist for this class has closed.
-                    }
-                    @case ('started') {
-                      This class has already started.
-                    }
-                    @default {
-                      This class has been cancelled.
-                    }
-                  }
-                </p>
-              </div>
+                  </p>
+                </div>
+              }
             }
             @case ('changed') {
               <div class="note warn">
@@ -427,24 +436,22 @@
               }
             }
           }
-        } @else if (waiting && !v.closed && !v.cutoffPassed) {
+        } @else if (waiting && !v.closed && v.item.waitlistOpen) {
           <!-- Just after joining the confirmation above says it all. -->
           @if (join.kind !== 'joined' && join.kind !== 'found' && join.kind !== 'already') {
             @if (leaveUnchecked()) {
               <app-status-chip class="state" label="Not checked" icon="help" />
-            } @else if (waiting.position) {
+            } @else {
               <app-status-chip
                 class="state"
-                [label]="'Waitlist position ' + waiting.position"
+                [label]="waiting.position ? 'Number ' + waiting.position + ' on the waitlist' : 'On the waitlist'"
                 icon="schedule"
                 tone="warning"
               />
             }
             <div class="terms">
-              @if (waiting.position && !leaveUnchecked()) {
-                <p>You’re number {{ waiting.position }} on the waitlist.</p>
-              }
-              <p>We’ll email you if a seat comes free. The waitlist closes {{ v.cutoff }}.</p>
+              <ng-container *ngTemplateOutlet="waitingRule" />
+              <p>The waitlist closes {{ v.cutoff }}.</p>
             </div>
           }
           <button
@@ -461,10 +468,22 @@
             <mat-progress-bar mode="indeterminate" aria-label="Leaving the waitlist" />
           }
         } @else {
+          <!-- A place and a waitlist that is not open: the server's word that it has closed (ADR-003). -->
           @if (waiting && !v.closed) {
-            <app-status-chip class="state" label="Waitlist closed, no seat" icon="close" />
+            <div class="note rules closed-place">
+              <p>The waitlist has closed and you didn’t get a seat from it.</p>
+              <p>
+                {{
+                  v.full
+                    ? 'If a seat comes free, you can still book it here.'
+                    : 'One is free now, and anyone can book it.'
+                }}
+              </p>
+            </div>
           }
-          @if (v.full && !v.closed) {
+          @if (waiting && v.full && !v.closed) {
+            <p class="more"><a routerLink="/">See other classes</a></p>
+          } @else if (v.full && !v.closed) {
             @if (v.item.waitlistOpen) {
               @if (viewer() === 'customer' && booking.state.error()) {
                 <div class="note error" role="alert">
@@ -479,20 +498,25 @@
               } @else {
                 <!-- After a failure the problem stands right above "Try again". -->
                 @if (join.kind !== 'failed') {
-                  <div class="note warn">
+                  <div class="note warn rules">
                     @if (viewer() === 'staff') {
                       <p>Full. The waitlist closes {{ v.cutoff }}.</p>
                     } @else {
-                      <p>Full. The waitlist closes {{ v.cutoff }}. Join it and we’ll email you if a seat comes free.</p>
                       <p>
-                        A seat that comes free is booked for you.
+                        <b>If a seat comes free, we book it for you.</b> We don’t ask first; we email you. Seats go in
+                        the order people joined.
+                      </p>
+                      <p>You’ll see your number as soon as you join.</p>
+                      <p>
+                        Changed your mind? Leave the waitlist any time before then.
                         @if (v.item.cancellableOnlineIfBookedNow) {
-                          If that happens less than 24 hours before the class, you can cancel online until
-                          {{ v.cutoff }}.
+                          Once you have a seat, cancel online until {{ v.earlyCancelBy }}. If you get it after that,
+                          until {{ v.cutoff }}.
                         } @else {
-                          If you get a seat, you can cancel it online until {{ v.cutoff }}.
+                          Once you have a seat, cancel online until {{ v.cutoff }}.
                         }
                       </p>
+                      <p>The waitlist closes {{ v.cutoff }}.</p>
                     }
                   </div>
                 }
@@ -512,7 +536,7 @@
                     matButton="filled"
                     type="button"
                     class="action-button join-button"
-                    [disabled]="join.kind === 'sending'"
+                    [disabled]="join.kind === 'sending' || phase.kind === 'sending'"
                     disabledInteractive
                     (click)="joinWaitlist()"
                   >
@@ -634,6 +658,7 @@
           booked ||
           waiting ||
           leaveSaid()?.state?.kind === 'left' ||
+          leaveSaid()?.state?.kind === 'promoted' ||
           phase.kind === 'booked' ||
           phase.kind === 'found' ||
           phase.kind === 'already'
@@ -682,7 +707,7 @@
 
 <!-- The place is what happened: it is the heading (AC-26.1). -->
 <ng-template #joinedNote let-join let-v="v">
-  <div class="note ok">
+  <div class="note ok rules">
     <h3>
       @if (join.position) {
         You’re number {{ join.position }} on the waitlist
@@ -691,11 +716,18 @@
       }
     </h3>
     <p class="wrap">{{ v.item.title }}{{ v.cardDay }}, {{ v.startClock }}.</p>
-    <p>We’ll email you if a seat comes free. The waitlist closes {{ v.cutoff }}.</p>
+    <ng-container *ngTemplateOutlet="waitingRule" />
+    <p>The waitlist closes {{ v.cutoff }}.</p>
     @if (join.kind === 'found') {
-      <p>No answer came back at first, so we checked.</p>
+      <p>That took longer than usual, but you’re on the list.</p>
     }
   </div>
+</ng-template>
+
+<!-- What happens with a free seat, and the way out: there all the time while somebody waits (FR-44). -->
+<ng-template #waitingRule>
+  <p>If a seat comes free, we book it for you and email you.</p>
+  <p>Can’t come any more? Leave the waitlist.</p>
 </ng-template>
 
 <ng-template #leaveNote let-said>

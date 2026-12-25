@@ -200,6 +200,8 @@ export class ClassBookingStore {
           await readState(id, user.id);
           if (gone()) return;
           phase.set({ kind: 'waiting' });
+          // Only a full class whose waitlist is open answers so: the card must not call it closed, read or not.
+          page.update((shown) => shown && { ...shown, seatsLeft: 0, availability: 'FULL', waitlistOpen: true });
           await refreshClass(id);
           return;
         }

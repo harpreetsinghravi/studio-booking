@@ -166,6 +166,15 @@
   margin: 0;
 }
 
+// The waitlist's rules are short paragraphs; the first says what happens with a free seat, as a sentence, not a label.
+.rules p + p,
+.terms p + p {
+  margin-top: var(--space-2);
+}
+.closed-place {
+  margin-bottom: var(--space-3);
+}
+
 .account-action {
   margin: 0;
 }
