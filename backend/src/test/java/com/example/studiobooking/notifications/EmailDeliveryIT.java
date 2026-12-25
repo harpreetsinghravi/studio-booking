@@ -131,7 +131,7 @@ class EmailDeliveryIT {
                 .get("Text")
                 .asString();
         assertThat(text)
-                .contains("You can cancel until Fri 15 Jan 2027, 10:00 AM EST.")
+                .contains("Cancel online until Fri 15 Jan 2027, 10:00 AM EST.")
                 .contains("41 Fig Street");
     }
 }

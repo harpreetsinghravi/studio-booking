@@ -76,7 +76,8 @@ test.describe('US-12 edit a class', () => {
       await form(page).getByLabel('Length').selectOption({ label: '3 hours' });
       await save(page).click();
 
-      await expect(page.getByRole('heading', { level: 1, name: 'Classes' })).toBeFocused();
+      // Back to the class's roster (SCR-12).
+      await expect(page.getByRole('heading', { level: 1, name: item.title })).toBeFocused();
       await expect(page.getByText('Changes saved.')).toBeVisible();
       await page.goto(`/classes/${item.id}`);
       await expect(page.getByRole('main')).toContainText('11:00 AM – 2:00 PM');
@@ -159,7 +160,8 @@ test.describe('US-12 edit a class', () => {
         await expect(form(page).getByLabel('Price, paid at the studio (optional)')).toHaveValue('50');
         await expectAccessible();
         await save(page).click();
-        await expect(page.getByRole('heading', { level: 1, name: 'Classes' })).toBeVisible();
+        await expect(page.getByRole('heading', { level: 1, name: mine })).toBeVisible();
+        await page.goto('/office/classes');
         await expect(await listedClass(page, mine)).toBeVisible();
       },
     );

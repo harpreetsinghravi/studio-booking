@@ -1,7 +1,7 @@
-import { activeStaff, post, signedInApi, TEST_PASSWORD, uniqueEmail } from '../../support/api';
+import { anonymousApi, activeStaff, post, signedInApi, TEST_PASSWORD, uniqueEmail } from '../../support/api';
 import { linkIn, mailCountTo, newestMailTo } from '../../support/mailpit';
 import { expect, signInAs, test } from '../../fixtures';
-import { request as playwrightRequest, type Page } from '@playwright/test';
+import { type Page } from '@playwright/test';
 
 // US-06. Customers arrive in slice 2, so staff accounts stand in: SCR-06 and SCR-07 are the same for everyone.
 // The 60-minute boundary (AC-06.3, AC-06.4) is a backend test: the server clock cannot be moved from here.
@@ -142,7 +142,7 @@ test.describe('US-06 reset a forgotten password', () => {
       { tag: ['@US-06', '@a11y'] },
       async ({ page, context, baseURL, expectAccessible }) => {
         const mira = await activeStaff(baseURL!, 'Mira Chen');
-        const anonymous = await playwrightRequest.newContext({ baseURL });
+        const anonymous = await anonymousApi(baseURL!);
         try {
           for (let attempt = 0; attempt < 5; attempt++) {
             await post(anonymous, '/auth/login', { email: mira.email, password: 'wrong password here' }, 401);

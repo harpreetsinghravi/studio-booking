@@ -15,7 +15,7 @@ export class TermsPage {
   protected readonly telHref = telHref;
   protected readonly summary = [
     'Booking online is free. You pay the class price at the studio.',
-    'Cancelling online isn’t available yet: to cancel a booking, call the studio.',
+    'You can cancel online until 24 hours before a class. After that, call the studio.',
     'No fee for a late cancellation or for missing a class.',
   ];
   protected readonly sections: readonly ContentSection[] = [

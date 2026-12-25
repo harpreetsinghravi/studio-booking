@@ -71,6 +71,33 @@ record BookingFixture(MockMvc mvc, MutableClock clock, JdbcClient jdbc, Transact
                 .with(TestPrincipals.signedInAt(customer, Role.CUSTOMER, clock.instant())));
     }
 
+    Answer items(UUID customer, String query) {
+        return send(get("/api/v1/me/booking-items?" + query)
+                .with(TestPrincipals.signedInAt(customer, Role.CUSTOMER, clock.instant())));
+    }
+
+    Answer mine(UUID customer, Object bookingId) {
+        return send(get("/api/v1/me/bookings/" + bookingId)
+                .with(TestPrincipals.signedInAt(customer, Role.CUSTOMER, clock.instant())));
+    }
+
+    Answer cancel(UUID customer, Object bookingId) {
+        return send(post("/api/v1/me/bookings/" + bookingId + "/cancel")
+                .with(TestPrincipals.signedInAt(customer, Role.CUSTOMER, clock.instant()))
+                .with(csrf()));
+    }
+
+    Answer cancelFor(UUID teacher, Object bookingId) {
+        return send(post("/api/v1/staff/bookings/" + bookingId + "/cancel")
+                .with(TestPrincipals.signedInAt(teacher, Role.TEACHER, clock.instant()))
+                .with(csrf()));
+    }
+
+    Answer roster(UUID teacher, UUID classId) {
+        return send(get("/api/v1/staff/classes/" + classId + "/roster")
+                .with(TestPrincipals.signedInAt(teacher, Role.TEACHER, clock.instant())));
+    }
+
     Answer details(UUID classId) {
         return send(get("/api/v1/classes/" + classId));
     }

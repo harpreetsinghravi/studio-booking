@@ -167,6 +167,10 @@
   margin: 0;
 }
 
+.cancel-button {
+  --mat-button-outlined-label-text-color: var(--mat-sys-error);
+}
+
 // The card's heading names the class where the card stands alone (handset); beside the h1 it is for screen readers.
 .card-heading {
   margin: 0 0 var(--space-3);

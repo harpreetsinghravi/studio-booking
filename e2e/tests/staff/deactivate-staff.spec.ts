@@ -1,6 +1,6 @@
-import { activeStaff, adminApi, post, signedInApi, TEST_PASSWORD, uniqueName } from '../../support/api';
+import { anonymousApi, activeStaff, adminApi, post, signedInApi, TEST_PASSWORD, uniqueName } from '../../support/api';
 import { expect, ownStaffRow, signInAs, signInAsAdmin, test } from '../../fixtures';
-import { request as playwrightRequest, type Page } from '@playwright/test';
+import { type Page } from '@playwright/test';
 
 // US-04. AC-04.3 (teaches an upcoming class) is tested in 1a, when classes exist.
 
@@ -47,7 +47,7 @@ test.describe('US-04 deactivate a staff account', () => {
 
       expect((await elsewhere.get('/api/v1/auth/me')).status()).toBe(401);
       await elsewhere.dispose();
-      const anonymous = await playwrightRequest.newContext({ baseURL: baseURL! });
+      const anonymous = await anonymousApi(baseURL!);
       await post(anonymous, '/auth/login', { email: mira.email, password: TEST_PASSWORD }, 401);
       await anonymous.dispose();
 

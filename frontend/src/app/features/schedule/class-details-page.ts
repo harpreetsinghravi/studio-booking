@@ -9,15 +9,22 @@ import {
   effect,
   inject,
   input,
+  untracked,
 } from '@angular/core';
 import { DOCUMENT } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
+import { MatDialog, MatDialogRef } from '@angular/material/dialog';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { Meta, Title } from '@angular/platform-browser';
 import { RouterLink } from '@angular/router';
+import type { MyBooking } from '../../api/types.gen';
 import { AuthStore } from '../../core/auth/auth-store';
+import { CancelBookingStore, CancelState } from '../../core/booking/cancel-booking-store';
+import { CancelMessage, cancelHeading } from '../../core/booking/cancel-message';
+import { askToCancel } from '../../core/booking/cancel-question';
 import { toProblem } from '../../core/http/api-error';
 import { StudioStore } from '../../core/studio/studio-store';
+import type { ConfirmDialog } from '../../shared/ui/confirm-dialog/confirm-dialog';
 import { ErrorState } from '../../shared/ui/error-state/error-state';
 import { EmailText } from '../../shared/ui/email-text/email-text';
 import { SeatIndicator } from '../../shared/ui/seat-indicator/seat-indicator';
@@ -36,7 +43,7 @@ import { telHref } from '../../shared/util/tel-href';
 import { ClassBookingStore } from './class-booking-store';
 import { ClassDetailsStore } from './class-details-store';
 
-/** SCR-02 class details and booking (US-10, US-18, US-19). Joining the waitlist arrives in 3a, cancelling in 2c. */
+/** SCR-02 class details, booking and cancelling (US-10, US-18, US-19, US-21). Joining the waitlist arrives in 3a. */
 @Component({
   selector: 'app-class-details-page',
   imports: [
@@ -47,13 +54,14 @@ import { ClassDetailsStore } from './class-details-store';
     MatProgressBarModule,
     SeatIndicator,
     StatusChip,
+    CancelMessage,
     SlowNotice,
     ErrorState,
     SystemMessage,
   ],
   // "Class not found" takes the heading and the card away: this remembers whether the person was on one of them.
   host: { '(focusin)': 'focusWillGo = isTakenAway($event)' },
-  providers: [ClassDetailsStore, ClassBookingStore],
+  providers: [ClassDetailsStore, ClassBookingStore, CancelBookingStore],
   templateUrl: './class-details-page.html',
   styleUrl: './class-details-page.scss',
 })
@@ -73,6 +81,21 @@ export class ClassDetailsPage {
 
   protected readonly resource = inject(ClassDetailsStore).read(this.id);
   protected readonly booking = inject(ClassBookingStore).open(this.id, this.resource, this.auth);
+  protected readonly cancelling = inject(CancelBookingStore).open(this.auth, this.id);
+  readonly #dialog = inject(MatDialog);
+  /** The open question, and who it is asked of. */
+  #question: { readonly ref: MatDialogRef<ConfirmDialog, boolean>; readonly askedBy: string } | null = null;
+  /** How a cancellation from this page ended. */
+  protected readonly cancelSaid = computed(() => {
+    const state = this.cancelling.state();
+    return state && state.kind !== 'sending' ? { state, ...cancelHeading(state) } : null;
+  });
+  /** A booking that may or may not be cancelled: its chip claims neither. */
+  protected readonly cancelUnchecked = computed(() => {
+    const state = this.cancelling.state();
+    return state?.kind === 'failed' && state.problem === 'unread';
+  });
+  protected readonly cancelBusy = computed(() => this.cancelling.state()?.kind === 'sending');
   /** Teachers and admins cannot book; a visitor is offered signing in. */
   protected readonly viewer = computed(() => {
     if (this.auth.isStaff()) return 'staff';
@@ -177,6 +200,14 @@ export class ClassDetailsPage {
       }
     });
 
+    // A question asked of one person is not answered by another.
+    effect(() => {
+      const user = this.auth.user()?.id;
+      untracked(() => {
+        if (this.#question && user !== this.#question.askedBy) this.#question.ref.close(false);
+      });
+    });
+
     // "Class not found" replaces the page with its h1 and card: focus that was there moves to the new h1.
     const injector = this.#injector;
     effect(() => {
@@ -207,28 +238,83 @@ export class ClassDetailsPage {
 
   /** The booking goes on when the page is left; focus is only moved on the page itself. */
   protected async book(): Promise<void> {
-    if (this.booking.phase().kind === 'sending') return;
+    if (this.booking.phase().kind === 'sending' || this.cancelBusy()) return;
+    // What an earlier cancellation said is over with a new booking.
+    this.cancelling.clear();
     await this.booking.book();
     // Left meanwhile (also to the signed-out page): nothing to focus, and nothing to render after.
     if (this.#left) return;
     const { kind } = this.booking.phase();
     this.#afterRender(() => {
-      // Where the person has gone elsewhere meanwhile, focus stays there.
-      const active = this.#document.activeElement;
-      const card = this.#find('#seats');
-      if (!card || (active !== this.#document.body && !card.contains(active))) return;
-      if (kind === 'confirming') this.#find('#confirm-question')?.focus();
-      // The button stays after a failure, and keeps the focus it has.
-      else if (kind === 'failed') {
-        (this.#find('.book-button') ?? card).focus();
-        // At large text on a phone the button's focus scrolled past what went wrong (D12).
-        this.#showOutcome();
-        this.#keepFocusInView();
-      } else if (kind !== 'idle') {
-        card.focus();
-        this.#showOutcome();
+      if (kind === 'confirming') {
+        const active = this.#document.activeElement;
+        if (active === this.#document.body || this.#find('#seats')?.contains(active)) {
+          this.#find('#confirm-question')?.focus();
+        }
       }
+      // The button stays after a failure, and keeps the focus it has.
+      else if (kind !== 'idle') this.#focusOutcome(kind === 'failed' ? '.book-button' : null);
     });
+  }
+
+  protected cancel(mine: MyBooking): void {
+    const askedBy = this.auth.user()?.id;
+    if (!askedBy || this.#question || this.cancelBusy()) return;
+    const ref = askToCancel(this.#dialog, mine.classInfo.title, mine.classInfo.startAt);
+    this.#question = { ref, askedBy };
+    ref.afterClosed().subscribe((confirmed) => {
+      this.#question = null;
+      if (confirmed && !this.#left) void this.#sendCancel(mine, askedBy);
+    });
+  }
+
+  async #sendCancel(mine: MyBooking, askedBy: string): Promise<void> {
+    await this.cancelling.cancel(mine, askedBy);
+    if (this.#left) return;
+    const state = this.cancelling.state();
+    if (!state) return;
+    this.#apply(state);
+    this.#afterRender(() => this.#focusOutcome(state.kind === 'failed' ? '.cancel-button' : null));
+  }
+
+  /** The card shows what is now known of the booking and of the class. */
+  #apply({ kind, booking }: CancelState): void {
+    const id = this.id();
+    const held = (mine: MyBooking | null) =>
+      this.booking.state.set({ classId: id, booking: mine, waitlistEntry: null });
+    switch (kind) {
+      case 'cancelled':
+      case 'already':
+      case 'by-studio':
+      case 'class-cancelled':
+      case 'not-confirmed':
+      case 'gone':
+        this.booking.reset();
+        held(null);
+        void this.booking.refreshClass(id);
+        return;
+      case 'too-late':
+      case 'started':
+      case 'changed':
+        this.booking.reset();
+        held(booking);
+        void this.booking.refreshClass(id);
+    }
+  }
+
+  /**
+   * Focus on the card, or on the button that stays after a failure, with what was said in view. Where the person has
+   * gone elsewhere meanwhile, focus stays there: the status and alert regions have said it.
+   */
+  #focusOutcome(button: string | null): void {
+    const active = this.#document.activeElement;
+    const card = this.#find('#seats');
+    if (!card || (active !== this.#document.body && !card.contains(active))) return;
+    const target = button && this.#find(button);
+    (target || card).focus();
+    this.#showOutcome();
+    // At large text on a phone the button's focus can scroll past what went wrong (D12).
+    if (target) this.#keepFocusInView();
   }
 
   protected goBack(): void {

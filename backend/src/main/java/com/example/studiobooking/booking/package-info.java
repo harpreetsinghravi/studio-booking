@@ -1,5 +1,6 @@
 /**
- * Seats taken in classes (architecture §3): a customer books a seat and reads their own state for a class. It is the
+ * Seats taken in classes (architecture §3): a customer books a seat, sees and cancels their own
+ * bookings; staff read a class's roster and cancel for a customer. It is the
  * {@code classes} module's {@code ClassSeatHooks} and takes the class lock first in every seat change (ADR-001).
  */
 @ApplicationModule(displayName = "booking")

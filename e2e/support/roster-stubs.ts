@@ -1,0 +1,84 @@
+import type { Page, Route } from '@playwright/test';
+import { STUDIO, problem } from './booking-stubs';
+
+/** Fixed answers for the class roster (SCR-13), in the shapes of docs/design/api/openapi.yaml. */
+export const MIRA = { id: 's1', name: 'Mira Chen', email: 'mira@example.com', role: 'TEACHER', status: 'ACTIVE' };
+export const ROSTER_PATH = '/office/classes/k1';
+
+export const booked = (bookingId: string, name: string, phone: string | null = null) => ({
+  bookingId,
+  customer: {
+    id: `c-${bookingId}`,
+    name,
+    email: `${name.split(' ')[0].toLowerCase()}@example.com`,
+    phone,
+  },
+  bookedAt: '2027-01-04T14:12:00Z',
+  source: 'SELF',
+  attendance: null,
+});
+
+export interface RosterStubs {
+  user: typeof MIRA | null;
+  bookings: ReturnType<typeof booked>[];
+  started: boolean;
+  title: string;
+  sent: string[];
+  cancel: (route: Route, bookingId: string) => Promise<unknown>;
+}
+
+export async function stubRoster(page: Page, over: Partial<RosterStubs> = {}): Promise<RosterStubs> {
+  const stubs: RosterStubs = {
+    user: MIRA,
+    bookings: [booked('b1', 'Ana Ruiz', '555-0142'), booked('b2', 'Ben Okafor')],
+    started: false,
+    title: 'Pinch pots',
+    sent: [],
+    cancel: (route, bookingId) => {
+      stubs.bookings = stubs.bookings.filter((each) => each.bookingId !== bookingId);
+      return route.fulfill({ json: { id: bookingId } });
+    },
+    ...over,
+  };
+  await page.route('**/api/v1/**', (route) => {
+    const request = route.request();
+    const path = new URL(request.url()).pathname.replace('/api/v1', '');
+    const cancel = /^\/staff\/bookings\/([^/]+)\/cancel$/.exec(path);
+    if (cancel) {
+      stubs.sent.push(cancel[1]);
+      return stubs.cancel(route, cancel[1]);
+    }
+    switch (`${request.method()} ${path}`) {
+      case 'GET /auth/csrf':
+        return route.fulfill({ status: 204, body: '' });
+      case 'GET /auth/me':
+        return stubs.user ? route.fulfill({ json: stubs.user }) : problem(route, 401, 'unauthenticated');
+      case 'GET /studio':
+        return route.fulfill({ json: STUDIO });
+      case 'GET /staff/classes/k1/roster':
+        return route.fulfill({
+          json: {
+            classInfo: {
+              id: 'k1',
+              title: stubs.title,
+              startAt: '2027-01-16T15:00:00Z',
+              startLocal: '2027-01-16T10:00',
+              durationMinutes: 120,
+              teacherName: 'Mira Chen',
+              capacity: 6,
+              confirmedCount: stubs.bookings.length,
+              waitingCount: 0,
+              status: 'SCHEDULED',
+              started: stubs.started,
+              priceUsd: '35.00',
+            },
+            bookings: stubs.bookings,
+            attendanceWindow: { opensAt: '2027-01-16T15:00:00Z', closesAt: '2027-01-23T15:00:00Z', open: false },
+          },
+        });
+      default:
+        return problem(route, 404, 'not-found');
+    }
+  });
+  return stubs;
+}

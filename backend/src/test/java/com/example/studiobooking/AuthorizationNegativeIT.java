@@ -144,7 +144,11 @@ class AuthorizationNegativeIT {
     private void assertRefused(Op op, String actor, UUID staffId) {
         var classId = rosterClass(staffId);
         var path = op.path().replace("{staffId}", staffId.toString()).replace("{classId}", classId.toString());
+        path = path.replace("{bookingId}", bookingOn(classId).toString());
         assertThat(path).as("give this path parameter a value").doesNotContain("{");
+        if ("listMyBookingItems".equals(op.id())) {
+            path += "?scope=UPCOMING";
+        }
         if ("listStaffClasses".equals(op.id())) {
             path += "?period=UPCOMING";
         }
@@ -168,11 +172,19 @@ class AuthorizationNegativeIT {
         assertThat(confirmedOn(classId)).isEqualTo(5);
     }
 
-    private long confirmedOn(UUID classId) {
-        return tx.execute(status -> jdbc.sql("select count(*) from bookings where class_id = :id")
+    private UUID bookingOn(UUID classId) {
+        return tx.execute(status -> jdbc.sql("select id from bookings where class_id = :id limit 1")
                 .param("id", classId)
-                .query(Long.class)
+                .query(UUID.class)
                 .single());
+    }
+
+    private long confirmedOn(UUID classId) {
+        return tx.execute(
+                status -> jdbc.sql("select count(*) from bookings where class_id = :id and status = 'CONFIRMED'")
+                        .param("id", classId)
+                        .query(Long.class)
+                        .single());
     }
 
     private static Map<String, Object> classInput(UUID teacherId) {
@@ -216,7 +228,12 @@ class AuthorizationNegativeIT {
                 Map.entry("deleteClass", this::anotherTeachersClassCanBeDeleted),
                 Map.entry("resendEmailConfirmation", this::resendReachesOnlyTheTokensAccount),
                 Map.entry("createMyBooking", this::aBookingIsAlwaysTheCallersOwn),
-                Map.entry("getMyClassState", this::theClassStateIsTheCallersOwn));
+                Map.entry("getMyClassState", this::theClassStateIsTheCallersOwn),
+                Map.entry("listMyBookingItems", this::myBookingsAreOnlyMine),
+                Map.entry("getMyBooking", this::anothersBookingIsNotFound),
+                Map.entry("cancelMyBooking", this::anothersBookingCantBeCancelled),
+                Map.entry("getRoster", this::everyStaffMemberSeesEveryRoster),
+                Map.entry("cancelBookingForCustomer", this::everyStaffMemberCancelsAnyBooking));
         var implemented = implemented();
         var tests = new ArrayList<DynamicTest>();
         for (var op : contract()) {
@@ -443,5 +460,70 @@ class AuthorizationNegativeIT {
                         .exchange("DELETE", "/api/v1/staff/classes/" + id, null)
                         .status())
                 .isEqualTo(204);
+    }
+
+    /** Another customer's Confirmed booking on a future class. */
+    private UUID someonesBooking() {
+        var teacher = accounts.active(TestAccounts.uniqueEmail("teacher"), "Jo Park", Role.TEACHER);
+        var classId = classes.scheduled(teacher, SECRET_TITLE, "2099-01-16T10:00", 8);
+        var owner = accounts.customer(TestAccounts.uniqueEmail("ben"), "Ben Okafor", true);
+        return tx.execute(status -> classes.booking(classId, owner));
+    }
+
+    private String statusOfBooking(UUID id) {
+        return tx.execute(status -> jdbc.sql("select status from bookings where id = :id")
+                .param("id", id)
+                .query(String.class)
+                .single());
+    }
+
+    private void myBookingsAreOnlyMine() {
+        var his = someonesBooking();
+
+        var answer = signedIn("CUSTOMER").get("/api/v1/me/booking-items?scope=UPCOMING");
+
+        assertThat(answer.status()).isEqualTo(200);
+        assertThat(answer.body()).doesNotContain(his.toString()).doesNotContain(SECRET_TITLE);
+    }
+
+    private void anothersBookingIsNotFound() {
+        var his = someonesBooking();
+
+        var answer = signedIn("CUSTOMER").get("/api/v1/me/bookings/" + his);
+
+        assertThat(answer.status()).isEqualTo(404);
+        assertThat(answer.body()).doesNotContain(SECRET_TITLE);
+    }
+
+    private void anothersBookingCantBeCancelled() {
+        var his = someonesBooking();
+
+        var answer = signedIn("CUSTOMER").exchange("POST", "/api/v1/me/bookings/" + his + "/cancel", null);
+
+        assertThat(answer.status()).isEqualTo(404);
+        assertThat(answer.body()).doesNotContain(SECRET_TITLE);
+        assertThat(statusOfBooking(his)).isEqualTo("CONFIRMED");
+    }
+
+    private void everyStaffMemberSeesEveryRoster() {
+        var his = someonesBooking();
+        var classId = tx.execute(status -> jdbc.sql("select class_id from bookings where id = :id")
+                .param("id", his)
+                .query(UUID.class)
+                .single());
+
+        var answer = signedIn("TEACHER").get("/api/v1/staff/classes/" + classId + "/roster");
+
+        assertThat(answer.status()).isEqualTo(200);
+        assertThat(answer.body()).contains("Ben Okafor");
+    }
+
+    private void everyStaffMemberCancelsAnyBooking() {
+        var his = someonesBooking();
+
+        var answer = signedIn("TEACHER").exchange("POST", "/api/v1/staff/bookings/" + his + "/cancel", null);
+
+        assertThat(answer.status()).isEqualTo(200);
+        assertThat(statusOfBooking(his)).isEqualTo("CANCELLED_BY_STAFF");
     }
 }

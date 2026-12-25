@@ -59,6 +59,23 @@ class ClassViews {
                 !row.startAt().isAfter(now));
     }
 
+    StaffClassListItem listItem(StudioClass found, String teacherName, Instant now) {
+        return listItem(
+                new StaffClassRow(
+                        Objects.requireNonNull(found.getId()),
+                        found.getTitle(),
+                        found.getStartAt(),
+                        found.getDurationMinutes(),
+                        found.getTeacherId(),
+                        found.getCapacity(),
+                        found.getConfirmedCount(),
+                        found.getWaitingCount(),
+                        found.getPriceUsd(),
+                        found.getStatus()),
+                teacherName,
+                now);
+    }
+
     ClassRef reference(StudioClass found, String teacherName) {
         return new ClassRef(
                 Objects.requireNonNull(found.getId()),

@@ -1,9 +1,9 @@
-import { post, TEST_PASSWORD, uniqueEmail } from '../../support/api';
+import { anonymousApi, post, TEST_PASSWORD, uniqueEmail } from '../../support/api';
 import { activeCustomer, signUpLink } from '../../support/customers';
 import { expectNoSidewaysScroll } from '../../support/layout';
 import { newestMailTo } from '../../support/mailpit';
 import { expect, tabKey, test } from '../../fixtures';
-import { request as playwrightRequest, type Page } from '@playwright/test';
+import { type Page } from '@playwright/test';
 
 async function fillIn(page: Page, email: string, changes: { name?: string; phone?: string } = {}): Promise<void> {
   await page.getByLabel('Name').fill(changes.name ?? 'Eve Novak');
@@ -38,7 +38,7 @@ test.describe('US-15 sign up for a customer account', () => {
       expect((await newestMailTo(email)).text).toContain('24 hours');
       // Nothing is signed in (OI-5), and no password signs in before one is chosen.
       expect((await page.request.get('/api/v1/auth/me')).status()).toBe(401);
-      const api = await playwrightRequest.newContext({ baseURL });
+      const api = await anonymousApi(baseURL!);
       await post(api, '/auth/login', { email, password: TEST_PASSWORD }, 401);
       await api.dispose();
       await expectNoSidewaysScroll(page, 'check your email');

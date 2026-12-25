@@ -221,8 +221,25 @@ export function customer(data) {
       responseCallback: http.expectedStatuses(201, 409),
     });
     check(res, { 'booking 201 or 409': (r) => r.status === 201 || r.status === 409 });
+    myBookings(me, res);
   }
   sleep(1 + Math.random() * 2);
+}
+
+// My bookings (SCR-08), then cancelling what was just booked, so that a freed seat queues for the same class lock. A
+// class that starts within 24 hours can't be cancelled online: 422 is a right answer there.
+function myBookings(me, booked) {
+  const mine = http.get(`${BASE_URL}/api/v1/me/booking-items?scope=UPCOMING`, {
+    tags: { type: 'read', name: 'GET /me/booking-items' },
+  });
+  check(mine, { 'my bookings 200': (r) => r.status === 200 });
+  if (booked.status !== 201) return;
+  const res = http.post(`${BASE_URL}/api/v1/me/bookings/${booked.json('id')}/cancel`, null, {
+    headers: { 'X-XSRF-TOKEN': me.xsrf },
+    tags: { type: 'write', name: 'POST /me/bookings/{id}/cancel' },
+    responseCallback: http.expectedStatuses(200, 422),
+  });
+  check(res, { 'cancel 200 or 422': (r) => r.status === 200 || r.status === 422 });
 }
 
 // Invite, set role, deactivate: the requests that lock the admin rows (RULE-20), so they are load-tested together.

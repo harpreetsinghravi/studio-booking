@@ -104,7 +104,7 @@ describe('ClassFormPage (SCR-12, create)', () => {
       'Mira Chen',
     );
     expect(notifier.success).toHaveBeenCalledWith(CLASS_CREATED);
-    expect(navigate).toHaveBeenCalledWith(['/classes', 'c1']);
+    expect(navigate).toHaveBeenCalledWith(['/office/classes', 'c1']);
     expect(fixture.componentInstance.unsavedChanges()).toBeNull();
   });
 

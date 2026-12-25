@@ -124,9 +124,17 @@ interface AccountRepository extends JpaRepository<Account, UUID>, JpaSpecificati
                 and a.status = com.example.studiobooking.accounts.AccountStatus.ACTIVE""")
     int recordBooking(@Param("id") UUID id, @Param("now") Instant now);
 
+    /** Contact details of the customers among these accounts, in one statement. Staff rows never match. */
+    @Query("""
+            select new com.example.studiobooking.accounts.CustomerContact(a.id, a.name, a.email, a.phone)
+            from Account a
+            where a.id in :ids and a.role = com.example.studiobooking.accounts.Role.CUSTOMER""")
+    List<CustomerContact> findContacts(@Param("ids") Collection<UUID> ids);
+
     /** Where to write to a customer, as plain values. */
     @Query("""
-            select new com.example.studiobooking.accounts.CustomerContact(a.name, a.email) from Account a
+            select new com.example.studiobooking.accounts.CustomerContact(a.id, a.name, a.email, a.phone)
+            from Account a
             where a.id = :id""")
     Optional<CustomerContact> findContact(@Param("id") UUID id);
 

@@ -4,8 +4,11 @@ import com.example.studiobooking.accounts.TeachingStaff;
 import com.example.studiobooking.common.error.NotFoundException;
 import com.example.studiobooking.common.web.PageResponse;
 import java.time.Clock;
+import java.util.Collection;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
@@ -52,6 +55,18 @@ public class ClassCatalogue {
         var found = classes.findById(id).orElseThrow(ClassCatalogue::notFound);
         var names = staff.names(Set.of(found.getTeacherId()));
         return views.reference(found, names.getOrDefault(found.getTeacherId(), ""));
+    }
+
+    /** Many classes as bookings show them, in two statements. For the {@code booking} module. */
+    public Map<UUID, ClassRef> references(Collection<UUID> ids) {
+        if (ids.isEmpty()) {
+            return Map.of();
+        }
+        var found = classes.findAllById(ids);
+        var names = staff.names(found.stream().map(StudioClass::getTeacherId).collect(Collectors.toSet()));
+        return found.stream()
+                .map(each -> views.reference(each, names.getOrDefault(each.getTeacherId(), "")))
+                .collect(Collectors.toMap(ClassRef::id, Function.identity()));
     }
 
     static NotFoundException notFound() {

@@ -1,5 +1,7 @@
 import type { Page } from '@playwright/test';
-import { CLASS_PATH, NOW, classDetails, problem, stubClassPage } from '../../support/booking-stubs';
+import { CLASS_PATH, NOW, classDetails, myBooking, problem, stubClassPage } from '../../support/booking-stubs';
+import { cancelledByCustomer, mine, stubMyBookings } from '../../support/my-bookings-stubs';
+import { ROSTER_PATH, stubRoster } from '../../support/roster-stubs';
 import { ADMIN_STATE, expect, test } from '../../fixtures';
 
 // Visual regression (G7): run only inside the Playwright image via `scripts/gate.sh e2e`, so baselines and
@@ -141,6 +143,50 @@ test.describe('visual', { tag: ['@visual'] }, () => {
       await card(page).getByRole('button', { name: 'Book a seat' }).click();
       await expect(card(page)).toContainText('Full');
       await picture(page, 'class-filled-up');
+    });
+  });
+
+  // US-20 to US-23: cancelling and the roster, from fixed answers.
+  test.describe('cancelling', () => {
+    const PINCH = mine('b1', 'Pinch pots', '2027-01-16T15:00:00Z');
+    const past = [cancelledByCustomer(mine('p1', 'Coil-built vessels', '2027-01-02T15:00:00Z'))];
+    const picture = async (page: Page, name: string) => {
+      await page.mouse.move(-1, -1);
+      await expect(page).toHaveScreenshot(`${name}.png`, { fullPage: true });
+    };
+    test.beforeEach(({ page }) => page.clock.setFixedTime(NOW));
+
+    test('My bookings', async ({ page }) => {
+      await stubMyBookings(page, { upcoming: [PINCH], past });
+      await page.goto('/my/bookings');
+      await expect(page.getByRole('main')).toContainText('Cancel online until');
+      await expect(page.getByRole('contentinfo')).toContainText('Fig Street Pottery');
+      await picture(page, 'my-bookings');
+    });
+
+    test('My bookings after a cancellation', async ({ page }) => {
+      await stubMyBookings(page, { upcoming: [PINCH], past });
+      await page.goto('/my/bookings');
+      await page.getByRole('button', { name: /^Cancel booking: Pinch pots/ }).click();
+      await page.getByRole('dialog').getByRole('button', { name: 'Cancel booking' }).click();
+      await expect(page.getByRole('group', { name: /Booking cancelled/ })).toBeFocused();
+      await expect(page.getByRole('contentinfo')).toContainText('Fig Street Pottery');
+      await picture(page, 'my-bookings-cancelled');
+    });
+
+    test('a booked class, with cancelling', async ({ page }) => {
+      await stubClassPage(page, { booking: myBooking });
+      await page.goto(CLASS_PATH);
+      await expect(page.getByRole('button', { name: 'Cancel booking' })).toBeVisible();
+      await expect(page.getByRole('contentinfo')).toContainText('Fig Street Pottery');
+      await picture(page, 'class-booked');
+    });
+
+    test('the class roster', async ({ page }) => {
+      await stubRoster(page);
+      await page.goto(ROSTER_PATH);
+      await expect(page.getByRole('row', { name: /Ana Ruiz/ })).toBeVisible();
+      await picture(page, 'class-roster');
     });
   });
 

@@ -76,11 +76,12 @@ describe('content pages (SCR-10)', () => {
   it.each([BookingRulesPage, TermsPage])('says first what doesn’t work online yet %#', async (component) => {
     const { element } = await render(component);
     const text = element.textContent?.replace(/\s+/g, ' ') ?? '';
-    const notice = text.indexOf('Cancelling online and the waitlist aren’t available yet.');
+    const notice = text.indexOf('The waitlist isn’t available yet.');
     expect(notice).toBeGreaterThan(-1);
     expect(notice).toBeLessThan(text.indexOf('24 hours'));
-    expect(text).not.toContain('Online booking isn’t open');
-    for (const offer of ['You can cancel online', 'You can join the waitlist']) expect(text).not.toContain(offer);
+    expect(text).toContain('You can cancel online until 24 hours before the class starts.');
+    expect(text).not.toContain('Cancelling online');
+    expect(text).not.toContain('You can join the waitlist');
   });
 
   it('breaks "Accessibility" with a hyphen, only in the heading as shown (OI-H7)', async () => {

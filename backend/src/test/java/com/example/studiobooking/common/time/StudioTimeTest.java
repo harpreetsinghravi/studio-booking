@@ -125,4 +125,16 @@ class StudioTimeTest {
             Locale.setDefault(locale);
         }
     }
+
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.CsvSource({
+        // RULE-12: a plain week, and the week that loses an hour to summer time (167 elapsed hours).
+        "2027-01-12T23:30:00Z, 2027-01-19T23:30:00Z",
+        "2027-03-09T23:30:00Z, 2027-03-16T22:30:00Z"
+    })
+    void should_closeAttendanceSevenCalendarDaysLater(java.time.Instant start, java.time.Instant closes) {
+        org.assertj.core.api.Assertions.assertThat(
+                        new StudioTime(java.time.ZoneId.of("America/New_York")).attendanceWindowEnd(start))
+                .isEqualTo(closes);
+    }
 }

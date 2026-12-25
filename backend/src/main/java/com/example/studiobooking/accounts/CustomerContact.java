@@ -1,7 +1,14 @@
 package com.example.studiobooking.accounts;
 
-/** Who to write to about a customer's booking. */
-public record CustomerContact(String name, String email) {
+import java.util.UUID;
+import org.jspecify.annotations.Nullable;
+
+/**
+ * Contract schema CustomerContact: who to write to about a booking, and what a roster shows of a customer (FR-67,
+ * FR-90). Never printed: it is all personal data.
+ */
+public record CustomerContact(
+        UUID id, String name, String email, @Nullable String phone) {
 
     @Override
     public String toString() {

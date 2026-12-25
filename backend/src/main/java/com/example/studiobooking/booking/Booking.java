@@ -41,6 +41,8 @@ class Booking extends BaseEntity {
 
     private @Nullable Instant cancelledAt;
 
+    private @Nullable UUID cancelledBy;
+
     protected Booking() {
         // for JPA
         this.classId = new UUID(0, 0);
@@ -64,8 +66,23 @@ class Booking extends BaseEntity {
         return new Booking(classId, customerId, BookingSource.SELF, bookedAt, cancelBy);
     }
 
+    /** Ends a Confirmed booking, once: the database refuses any later change (R__booking_invariants.sql). */
+    void cancel(BookingStatus as, Instant at, UUID by) {
+        if (status != BookingStatus.CONFIRMED || as == BookingStatus.CONFIRMED) {
+            throw new IllegalStateException("Only a Confirmed booking can be cancelled");
+        }
+        status = as;
+        cancelledAt = at;
+        cancelledBy = by;
+    }
+
     UUID getClassId() {
         return classId;
+    }
+
+    @Nullable
+    UUID getCustomerId() {
+        return customerId;
     }
 
     BookingStatus getStatus() {

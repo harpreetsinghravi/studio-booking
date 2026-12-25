@@ -1,8 +1,12 @@
 package com.example.studiobooking.accounts;
 
 import java.time.Instant;
+import java.util.Collection;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -28,5 +32,18 @@ public class CustomerActivity {
             return Optional.empty();
         }
         return accounts.findContact(customerId);
+    }
+
+    /**
+     * The contact details of these customers, for a roster (FR-90) or an email about their booking. An id with no
+     * customer account is left out. The caller says who may see them.
+     */
+    @Transactional(readOnly = true)
+    public Map<UUID, CustomerContact> contacts(Collection<UUID> customerIds) {
+        if (customerIds.isEmpty()) {
+            return Map.of();
+        }
+        return accounts.findContacts(customerIds).stream()
+                .collect(Collectors.toMap(CustomerContact::id, Function.identity()));
     }
 }
