@@ -31,7 +31,7 @@ No real person is at risk today: the app runs only on your Mac, with test data.
 
 **Approval:** three, in this order: **CR-3** (the change request for D4, `docs/client/changes/CR-3.md`), **A1** (the requirements, because D4 changes them) and **A2** (the design, for D1 to D4).
 
-**Without D4:** D1 to D3 need A2 alone. If you refuse D4, the limit is first taken out of the requirements and the design (list at the end of section 3); then you approve A2.
+**Without D4:** D1 to D3 need A2 alone. If you refuse D4, tell us "without D4" and run nothing yet. The limit is first taken out of the requirements and the design (list at the end of section 3); then you run only A2.
 
 **To answer:** "accept all recommendations", or name the ones you want different.
 
@@ -107,12 +107,13 @@ No real person is at risk today: the app runs only on your Mac, with test data.
 - **The page** (SCR-02): "Not booked", "You've booked very often in a short time, so your seat wasn't booked. Try again in {n} minutes, or call (212) 555-0147." Over an hour: "in about {n} hours".
 - **Where it counts:** the booking rows themselves, not the in-memory `AbuseLimiter`. The SRS keeps rate-limit counters for an hour at most, and one window is a day; a restart would also clear them. The rows are there already, so there is no migration and nothing new is stored. The booking locks the customer's account row first, so simultaneous requests can't pass the limit together. The count has a lower time bound only, because a parallel booking can carry a slightly later time (ADR-007).
 
-**Why it needs CR-3 and A1.** FR-26 promises a seat to every customer who may book, and FR-40 a waitlist place, both without this exception. And you accepted "no limit on how many different classes a customer books" (Q-11). So the limit goes into NFR-12, with a reference in FR-26 and FR-40 for the customer's own requests only; what staff book for a customer (FR-72) isn't limited. No criterion changes, because none comes near the numbers, and none is added: the tests below check NFR-12.
+**Why it needs CR-3 and A1.** FR-26 promises a seat to every customer who may book, and FR-40 a waitlist place, both without this exception. And you accepted "no limit on how many different classes a customer books" (Q-11). So the limit goes into NFR-12, with a reference in FR-26 and FR-40 for the customer's own requests only; what staff book for a customer (FR-72) isn't limited. Two criteria are added, AC-18.10 (booking, in 2c-fix) and AC-26.10 (joining, in 3a): 196 before, 198 after. No existing criterion changes, because none comes near the numbers.
 
 **Tests** (server with a fixed clock): the 20th booking in an hour passes, the 21st gets 429 with the right `Retry-After`; at 59:59 refused, at 60:00 accepted; the same for the 5th and 6th of one class around 24 hours, across a clock change too; a refusal leaves no row, email or activity date and doesn't lengthen the wait; staff bookings don't count; another customer isn't affected; cancelling at the limit works; already booked and full come before 429; two simultaneous requests at 19 for different classes → one passes, also when the one that commits first carries the later `booked_at` (`BookingLimitConcurrencyIT`). Page: both texts, a missing `Retry-After`, "Try again". In 3a: `WaitlistJoinLimitIT`, with the two accounts that cancel and rejoin in turn (`dev-plan.md`).
 
 **If D4 is refused,** this comes out before you approve A2; A1 is then not needed:
-- **Requirements:** the CR-3 sentences in NFR-12, FR-26 and FR-40, in `SRS.md` (version, Q-11, security row, counters row, counts), the note at Q-11 in `open-questions.md` and the CR-3 part of the changelog. `CR-3.md` stays, as rejected.
+- **Requirements:** the CR-3 sentences in NFR-12, FR-26 and FR-40, in `SRS.md` (version, Q-11, security row, counters row, counts), the note at Q-11 in `open-questions.md`, the CR-3 sentence in ASSUMPTION-09 (`assumptions.md`, `SRS.md`), AC-18.10 and AC-26.10 with NFR-12 in the traces of US-18 and US-26, and the CR-3 part of the changelog. `CR-3.md` stays, marked as withdrawn.
+- **Plan:** both criteria in `slice-scope.yaml` and `dev-plan.md`, with the counts (back to 196 in total, 172 Must, 15 carried, 2c 15, 3a 24, slice 2 48, slice 3 56), and the ranges in SCR-02's story line.
 - **Design:** the 429 of `createMyBooking` and `joinWaitlist` with its texts in the contract; point 5 of ADR-007 and its mentions in `architecture.md`, `data-model.md`, SCR-02 and `dev-plan.md` (the 3a test too).
 - OI-J1 and its A4 condition stay open.
 
@@ -152,15 +153,15 @@ D1 first, then D4, then the three below, as one pull request: about 0.65 session
 
 - **Order with 3a (`dev-plan.md`):** once this is approved, 2c-fix comes first. Only while the approval is open may 3a (waitlist) start before it, server first. When the approval comes, 3a stops at the next clean commit until 2c-fix is merged.
 - **3c** takes the teacher filter and price; about 0.95 session.
-- **`slice-scope.yaml`: no change.** No story, criterion or operation moves. As with 1a-fix, the gate runs 2c-fix with `increment: 2c`.
+- **`slice-scope.yaml`:** AC-18.10 is added under 2c and AC-26.10 under 3a (D4). No story, existing criterion or operation moves. As with 1a-fix, the gate runs 2c-fix with `increment: 2c`.
 - **OI-J2** was a duplicate and is joined with OI-B18.
 
 ## 6. Approval and files
 In this order:
 1. **CR-3:** `docs/client/changes/CR-3.md`, for D4.
-2. **A1:** `docs/spec/02-requirements.md` (NFR-12, FR-26, FR-40), `SRS.md`, `open-questions.md` (the note at Q-11) and `CHANGELOG.md`. All for D4 only.
+2. **A1:** `docs/spec/02-requirements.md` (NFR-12, FR-26, FR-40), `04-user-stories.md` (AC-18.10, AC-26.10), `assumptions.md` (ASSUMPTION-09), `SRS.md`, `open-questions.md` (the note at Q-11) and `CHANGELOG.md`. All for D4 only.
 3. **A2:** the design, for D1 to D4.
 
-**A2** covers every approved design file changed here: `api/openapi.yaml`, `architecture.md`, `data-model.md` (two index notes), `dev-plan.md`, `ux/pages/_shared.md`, and SCR-01, 02, 03, 06, 07, 08, 09, 11, 13 and 15 (in 11 and 15 only "2c" became "3c"). Also changed: ADR-007, ADR-009 (new), `open-issues.md` and this proposal. D1 repairs a defect and needs no change request.
+**A2** covers every approved design file changed here: `api/openapi.yaml`, `architecture.md`, `data-model.md` (two index notes), `dev-plan.md`, `slice-scope.yaml`, `ux/pages/_shared.md`, and SCR-01, 02, 03, 06, 07, 08, 09, 11, 13 and 15 (in 11 and 15 only "2c" became "3c"). Also changed: ADR-007, ADR-009 (new), `open-issues.md` and this proposal. D1 repairs a defect and needs no change request.
 
-**Not checked:** the contract needs a linter run, because it changed today. The design critic's findings on D4, the 2c texts and the cost are worked in, but it hasn't read the corrected version. No test or gate has been run on these edits.
+**Checked:** the contract passes its linter. The design critic and the spec critic pass the proposal with findings, and all are worked in; they haven't read the text again after the last corrections. No test or gate has been run on these edits.

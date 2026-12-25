@@ -450,7 +450,7 @@ AC-17.3  Given Ana is signed in
          Then My bookings asks her to sign in
 ```
 
-## US-18 [Must] As ROLE-customer, I want to book a seat in a class, so that my place is secured without phoning the studio. Traces: FR-26, FR-29, FR-30, FR-31, FR-32, FR-47, FR-94, RULE-02, RULE-03, RULE-04, RULE-19, Q-11
+## US-18 [Must] As ROLE-customer, I want to book a seat in a class, so that my place is secured without phoning the studio. Traces: FR-26, FR-29, FR-30, FR-31, FR-32, FR-47, FR-94, RULE-02, RULE-03, RULE-04, RULE-19, NFR-12, Q-11
 
 **Rules → examples**
 - RULE-02 one seat per customer per class; RULE-03 open until start; RULE-19 confirmed email; FR-32 warning after cancel-by.
@@ -490,6 +490,12 @@ AC-18.9  Given Ana has booked "Pinch pots"
          Then its sender name is the studio's name and its subject contains "Booking confirmed" and "Pinch pots"
          And its body holds only the booking details, the cancel-by time and the studio's contact details
          And its footer shows the studio's name and postal address
+AC-18.10 Given Ana made 20 bookings of her own within the last 60 minutes, or 5 for "Pinch pots" within the last 24 hours, cancelled ones included
+         And she holds no booking for "Pinch pots", which has seats left
+         When she books "Pinch pots"
+         Then it is refused, nothing is stored and no email is sent
+         And she is told when she can try again and shown the studio's phone number
+         And the same request is accepted exactly 60 minutes after the first of the 20, or exactly 24 hours after the first of the 5
 ```
 
 ## US-19 [Must] As ROLE-customer, I want the last seat to go to exactly one person, so that nobody is turned away at the studio door. Traces: FR-27, FR-28, RULE-01, NFR-03
@@ -660,7 +666,7 @@ AC-24.6  Given Ana is signed in as a customer
          Then access is refused
 ```
 
-## US-26 [Must] As ROLE-customer, I want to join the waitlist of a full class, so that I can get a seat if one frees up. Traces: FR-03, FR-30, FR-40, FR-41, FR-42, RULE-06, RULE-08, Q-05
+## US-26 [Must] As ROLE-customer, I want to join the waitlist of a full class, so that I can get a seat if one frees up. Traces: FR-03, FR-30, FR-40, FR-41, FR-42, RULE-06, RULE-08, NFR-12, Q-05
 
 **Rules → examples**
 - RULE-06 only when full and before the cut-off; order by join time.
@@ -695,6 +701,12 @@ AC-26.8  Given Ana is signed in as a customer and "Pinch pots" is full
 AC-26.9  Given a full class starts Sun 14 Mar 2027 at 4:00 AM EDT, so its promotion cut-off is 1:00 AM EST (2 elapsed hours before)
          When Ben asks to join its waitlist at Sun 14 Mar 2027 1:00:00 AM EST
          Then it is refused with "The waitlist for this class has closed."
+AC-26.10 Given Ana joined 20 waitlists herself within the last 60 minutes, or the "Pinch pots" waitlist 5 times within the last 24 hours, left and ended places included
+         And "Pinch pots" is full, its waitlist is open, and she holds no booking or Waiting entry for it
+         When she asks to join its waitlist
+         Then it is refused, nothing is stored and no email is sent
+         And she is told when she can try again and shown the studio's phone number
+         And the same request is accepted exactly 60 minutes after the first of the 20, or exactly 24 hours after the first of the 5
 ```
 
 ## US-27 [Must] As ROLE-customer, I want to leave a waitlist, so that I'm not given a seat I no longer want. Traces: FR-43, RULE-06

@@ -1,5 +1,5 @@
 # SCR-02 Class details
-**Pattern:** Detail, art-directed (prototype: `prototype/directions/*/class.html`). **Route:** `/classes/:id`. **Roles:** visitor, customer, teacher, admin. **Stories:** US-10 (AC-10.1..10.3), US-17 (AC-17.1), US-18 (AC-18.1..18.9), US-19 (AC-19.1..19.3), US-21, US-26 (AC-26.1..26.9), US-27 (AC-27.1). Shell: G1.
+**Pattern:** Detail, art-directed (prototype: `prototype/directions/*/class.html`). **Route:** `/classes/:id`. **Roles:** visitor, customer, teacher, admin. **Stories:** US-10 (AC-10.1..10.3), US-17 (AC-17.1), US-18 (AC-18.1..18.10), US-19 (AC-19.1..19.3), US-21, US-26 (AC-26.1..26.10), US-27 (AC-27.1). Shell: G1.
 
 ## Wireframe (desktop)
 ```

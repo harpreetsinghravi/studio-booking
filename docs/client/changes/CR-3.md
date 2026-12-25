@@ -19,12 +19,18 @@
 
 **This changes an earlier answer.** On 2026-12-21 you accepted, in question Q-11: "There is no limit on how many different classes a customer books." A person can still book any number of different classes, just not more than 20 in one hour.
 
-**Acceptance criteria:** none changes and none is added. No criterion comes near these numbers. The limit is tested against NFR-12, like the other limits there.
+**Acceptance criteria**
+| Criterion | Change |
+|---|---|
+| AC-18.10 (new) | The 21st own booking within 60 minutes, or the 6th of the same class within 24 hours, is refused. Nothing is stored or emailed. The page says when to try again and gives the studio's phone number. At exactly 60 minutes or 24 hours booking works again |
+| AC-26.10 (new) | The same for joining waitlists |
+
+No other criterion changes.
 
 ## Impact analysis
 | Area | Impact |
 |---|---|
-| Requirements (FR/US/AC added, changed, removed) | Changed: NFR-12 (the limit), FR-26 and FR-40 (a reference to it, for the customer's own requests only). A note at Q-11. Added or removed: none. Criteria: 196, as before |
+| Requirements (FR/US/AC added, changed, removed) | Changed: NFR-12 (the limit), FR-26 and FR-40 (a reference to it, for the customer's own requests only). ASSUMPTION-09 (rebooking and rejoining within the limit). A note at Q-11. Added: AC-18.10, AC-26.10. Removed: none. Criteria: 196 before, 198 after |
 | Design (architecture, data model, API contract, screens) | ADR-007 point 5; threat D-4; one more answer ("too many") when booking and when joining a waitlist, which doesn't break older clients; one message each on the class page. No database change |
 | Plan (slices affected; done slices to reopen) | Bookings in 2c-fix, waitlists with joining in 3a. Both before real emails go out |
 | Compliance (obligations register, legal pages) | No new data is stored: the existing bookings are counted. The privacy notice gets one sentence about this use when the limit is built. It stays a draft that a lawyer must review before real customers use the site |
@@ -38,7 +44,7 @@ About 0.15 factory session, joining included (judgement, not calibrated ⚠️).
 - **Schedule impact:** no milestone moves.
 
 ## If you refuse
-Change proposal 3 can go on without it: D1 to D3 then need only A2, after the limit has been taken out of the documents (list in change-proposal-3.md §3). The gap must then be closed another way before real emails go out.
+Tell us "without D4" and run nothing yet. We take the limit out of the documents first (list in change-proposal-3.md §3) and mark this change request as withdrawn. Then you run only A2, for D1 to D3. The gap must then be closed another way before real emails go out.
 
 ## Decision
-**Not yet recorded.** The owner records it with `/factory-approve studio-booking CR-3` (approve, approve with notes, or reject). The edits are ready on the branch `design/change-proposal-3`. They take effect, and code is written, only after CR-3, A1 and A2 are recorded.
+**Not yet recorded.** To accept it, the owner runs `/factory-approve studio-booking CR-3`. To refuse it, no command is needed: see "If you refuse". The edits are ready on the branch `design/change-proposal-3`. They take effect, and code is written, only after CR-3, A1 and A2 are recorded.

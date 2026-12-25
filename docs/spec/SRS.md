@@ -166,7 +166,7 @@ Every assumption, with its impact (high: data model or core workflow; medium: a 
 | ASSUMPTION-06 | Capacity 1–30; duration 30 min–8 h in 15-min steps | low |
 | ASSUMPTION-07 | No draft state; schedule shows all future classes | medium |
 | ASSUMPTION-08 | Seat counts refresh on load/action; no live push | low |
-| ASSUMPTION-09 | Unlimited waitlists by join time; leave any time; rejoin at the back; rebook after cancelling | medium |
+| ASSUMPTION-09 | Unlimited waitlists by join time; leave any time; rejoin at the back; rebook after cancelling; both within NFR-12 (CR-3) | medium |
 | ASSUMPTION-10 | One location; no overlap checks | low |
 | ASSUMPTION-11 | US English, USD | low |
 | ASSUMPTION-12 | Attendance tells the studio who came; 7-day window; no no-show consequence | medium |
@@ -311,7 +311,7 @@ Non-blocking items for A1:
 | 6 | PA-09 (local UAT environment) and PA-10 (owner time) remain ⚠️ | Orchestrator | UAT plan |
 
 ## 9. Traceability summary
-QA owns the full matrix (`traceability.md`, from slice 0). Counts (after CR-2; CR-3 changes none): 11 BR · 96 FR (87 Must, 9 Should) · 29 NFR · 20 RULE · 4 ROLE · 40 US (34 Must, 6 Should) · 196 AC · 17 SCR · 36 ASSUMPTION + 10 PA · 48 legal register rows.
+QA owns the full matrix (`traceability.md`, from slice 0). Counts (after CR-3): 11 BR · 96 FR (87 Must, 9 Should) · 29 NFR · 20 RULE · 4 ROLE · 40 US (34 Must, 6 Should) · 198 AC · 17 SCR · 36 ASSUMPTION + 10 PA · 48 legal register rows.
 
 **BR → FR** (every BR has at least one FR):
 | BR | FRs |
