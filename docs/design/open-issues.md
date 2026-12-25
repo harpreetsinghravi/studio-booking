@@ -143,6 +143,8 @@ The page specs are frozen at A2; the build shows the wording below until they ar
 
 ## Recorded in 2b
 
+**Change proposal 3 (2026-12-24, waiting for approval)** covers OI-H1, OI-I2, OI-I3 and OI-I5 (documents), OI-I4 (2c, ADR-009), and OI-H2, OI-H4 and OI-H6 (2c-fix). OI-H7 and OI-I1 stay open.
+
 | ID | Source | Issue | Proposed change |
 |---|---|---|---|
 | OI-I1 | Frontend 2b, product owner on 2a | **Temporary.** Until cancelling works, texts differ from the page specs, AC-10.1 and AC-12.3: "Cancelling online isn't available yet ... call the studio" instead of "Cancel online until {t}"; no "See my bookings", "Join the waitlist" or "Open roster"; full classes say "See class"; the time-lock texts don't tell staff to cancel the class; the booking email says "You can cancel until {t}. Cancelling online isn't available yet: call the studio" (AC-18.1); a teacher who still teaches: "Reassign it first" without "or cancel" (AC-04.3) | Restore the approved texts: cancelling, My bookings and roster in 2c, waitlist in 3a, cancelling a class in 3b. 2b is not opened to customers without 2c |

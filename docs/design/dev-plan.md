@@ -54,6 +54,8 @@ Against A1: +1.4 sessions (+8%) expected; the expected value stays inside A1's 1
 
 **Change proposal 2 (2026-12-23, with CR-2):** about +1.2 sessions (0.6 to 2.2; judgement ⚠️), one review pass included (change-proposal-2.md §8). So about 19.9 becomes about 21.1 expected sessions, inside the 16–22 accepted at A2. The table in §1 keeps the A1 session figures. The work is placed in 2a-fix (§6), 2c and 4b. Finishing 2a and 2a-fix as one pull request saves some review and gate work; the saving is not measured and not subtracted.
 
+**Change proposal 3 (2026-12-24):** about +0.6 session (0.3 to 1.1; judgement ⚠️): 0.15 for the account check in 2c, 0.35 for 2c-fix and 0.10 for its review pass. So about 21.1 becomes about 21.7 expected sessions, inside the 16–22 accepted at A2 but close to its top. Moving D2 from 2c to 3c adds nothing.
+
 ## 2. How the plan is run
 **Flow (agile-delivery):**
 - WIP 1, worked in the order of §1.
@@ -444,7 +446,7 @@ This section describes the finished increment, 2a-fix (below) included.
 **Early warning, not part of the DoD:** a G8 k6 dry run with the booking write scenario, to see write p95 under contention (ADR-001 ⚠️ estimate).
 **Exploratory charter:** "Explore booking the last seat with two browsers, double clicks, a throttled network and a second tab, to discover overbooking, duplicate emails or confusing states."
 
-### 2c: My bookings, cancel, roster, staff cancel (≈ 0.88 session) **HR** (threat I-1, deadlines R5)
+### 2c: My bookings, cancel, roster, staff cancel (≈ 1.0 session) **HR** (threat I-1, deadlines R5)
 **Stories:** US-20, US-21, US-22, US-23.
 **ACs:** AC-20.3..20.5, AC-21.1..21.5, AC-22.1..22.4, AC-23.1..23.3 (15). AC-20.1 is carried to 3a and AC-20.2 to 3c.
 **Endpoints (5):** `listMyBookingItems` (UPCOMING, PAST; bookings only until 3a), `getMyBooking`, `cancelMyBooking`, `getRoster`, `cancelBookingForCustomer`.
@@ -461,8 +463,15 @@ This section describes the finished increment, 2a-fix (below) included.
 - AC-22.4: no list or export endpoint exists (contract check).
 - AC-14.2 can now be set up with a real cancelled booking; its test still lands in 3b.
 **Change proposal 1:** K11: `listMyBookingItems` uses the shared page check of 1a-fix, with a test.
-**Change proposal 2:** D2: `teacherId` filter and `priceUsd` in the staff class list, with SCR-11 and the "See classes" link (≈ 0.12, so 2c is about 1.0, the limit for one increment; if it runs over, D2 moves to 3c). Tests: change-proposal-2.md §3.
+**Change proposal 2:** D2 moves to 3c (change proposal 3). Its API part is built.
+**Change proposal 3 (≈ 0.15), part of the definition of done:** the account check of ADR-009. The shared server check with `createMyBooking` and `cancelMyBooking`, the class page and My bookings; the check after a lost answer. Later operations bring it with them: `joinWaitlist` and `leaveWaitlist` in 3a, `closeMyAccount` and `updateMyProfile` in 4a, `requestEmailChange` in 4b. Tests: change-proposal-3.md §2. It can come first or last in 2c; the rest of 2c doesn't wait for it. **The site isn't opened to customers without it.**
 **Exploratory charter:** "Explore cancelling around the 24-hour line and across the 14 Mar 2027 DST change, and change ids in URLs and bodies, to discover wrong deadlines or other people's data."
+
+### 2c-fix: icon font, emails, reopened link page (≈ 0.35 session, plus ≈ 0.1 for its review pass)
+After 2c is merged and before 3a, with its own pull request. No new stories, ACs, operations or migrations, so `slice-scope.yaml` doesn't change and the gate runs with `increment: 2c`.
+- **OI-H2:** only the icons in use are delivered, instead of the 4.0 MB font. Test: the build fails when an icon in use is missing from the subset. Port to the factory pack.
+- **OI-H4:** one layout for every email template: the studio's name in the brand colour, a system-safe serif heading, one button with the link's address visible below it, a readable width, no remote images, the phone number, "If it wasn't you, ignore this email" as its own paragraph. Sentences fixed by an AC stay word for word, the plain-text part too. Before 3a and 3b add three more templates.
+- **OI-H6:** the state "No link in the address" of SCR-07. Tests: reload, Back after the password is set, `/set-password` opened by hand (no request is sent), a cut-off token still "isn't valid"; axe and visual baseline.
 
 **Slice 2 review:** the product-owner accepts US-40, 15, 16, 17, 18, 21, 22, 23, plus the carried AC-12.1 (completing US-12) and AC-06.7 (added to US-06 by CR-1). US-19 and US-20 complete in slice 3.
 
@@ -519,7 +528,7 @@ This section describes the finished increment, 2a-fix (below) included.
 - **`MixedOperationsConcurrencyIT` v2 × 20:** the clock moves past the cut-off mid-run while the job runs; capacity changes; class cancellation in 10 of 20 runs (ADR-001).
 **Exploratory charter:** "Explore a class through its last 3 hours (capacity changes, cancellations, the cut-off, studio cancellation) to discover promotions after the cut-off or customers left without an email."
 
-### 3c: waitlist on roster, attendance, staff booking (≈ 0.86 session)
+### 3c: waitlist on roster, attendance, staff booking (≈ 0.95 session)
 **Stories:** US-32, US-33, US-24 (Should).
 **ACs:** AC-32.1..32.3, AC-33.1..33.8, AC-24.1..24.6, plus the carried AC-20.2 (18).
 **Endpoints (5):** `getClassWaitlist`, `markAttendance`, `searchCustomers` (≥ 3 characters, ≤ 10 results, Active only), `bookForCustomer`, `addToWaitlistForCustomer`.
@@ -537,6 +546,8 @@ This section describes the finished increment, 2a-fix (below) included.
 **Change proposal 1:**
 - K2: `markAttendance` answers 503 `busy` when the booking row stays locked.
 - K11: `getClassWaitlist` uses the shared page check of 1a-fix, with a test.
+
+**Change proposal 2, moved here from 2c by change proposal 3:** D2, the page part: teacher filter and price in the staff class list (SCR-11) and the "See classes" link. Tests: change-proposal-2.md §3.
 
 **Milestone M4 checkpoint (after 3c):** a slice review with evidence and screenshots. A full owner demo is optional; D2 follows slice 4.
 

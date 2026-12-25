@@ -27,7 +27,7 @@ Upcoming in start order: Booked / Waitlist position n / promoted ("You have a se
 ## States
 - **Loading:** 3 skeleton rows.
 - **Empty (AC-20.3):** "You have no bookings yet." + [See the schedule] link-button (outline). If only past items exist: Coming up shows "Nothing booked. See the schedule." and the past list is shown.
-- **Error:** "We couldn't load your bookings. Try again." + phone; per-action error: banner above the row with what did not change.
+- **Error:** "We couldn't load your bookings. Try again." + phone; per-action error: banner above the row with what did not change. Another account signed in meanwhile (409 `different-account`, ADR-009): "A different account is signed in. You're now signed in as {name}. Nothing was cancelled." (leaving a waitlist: "Nothing was changed."), and the list is read again for that person.
 - **Populated:** as above.
 ## Responsive
 Handset: date numeral 72 px left, actions stack under text, full-width 44 px. 

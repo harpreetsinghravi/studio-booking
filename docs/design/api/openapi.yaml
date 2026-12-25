@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Studio Booking API
-  version: 0.3.0
+  version: 0.4.0
   license:
     name: Proprietary
     url: https://example.com/license
@@ -23,6 +23,11 @@ info:
     in, confirmEmail is for email changes only, resendEmailConfirmation needs a token, email-not-confirmed
     is gone. inviteStaff accepts the address of an Unconfirmed customer account. Additive: listStaffClasses
     filters by teacherId, StaffClassListItem gains priceUsd, LinkCheckResponse gains email.
+    0.4.0 (change proposal 3) BREAKING for older clients: the seven state-changing /me operations
+    (updateMyProfile, requestEmailChange, closeMyAccount, createMyBooking, cancelMyBooking, joinWaitlist,
+    leaveWaitlist) require the X-Account-Id header (missing answers 400) and refuse another account than the
+    signed-in one with 409 different-account (ADR-009). Descriptions only: when existingId and waitlistOpen
+    can be absent.
 servers:
   - url: /api/v1
 security:
@@ -464,6 +469,7 @@ paths:
       x-ownership: principal's own account; the body carries no account id (AC-25.3)
       x-requirements: [FR-23]
       parameters:
+        - $ref: '#/components/parameters/AccountId'
         - $ref: '#/components/parameters/IfMatch'
       requestBody:
         required: true
@@ -487,6 +493,8 @@ paths:
           $ref: '#/components/responses/Unauthenticated'
         '403':
           $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
         '412':
           $ref: '#/components/responses/PreconditionFailed'
         '428':
@@ -507,6 +515,8 @@ paths:
       x-roles: [CUSTOMER]
       x-ownership: principal's own account
       x-requirements: [FR-24, NFR-12]
+      parameters:
+        - $ref: '#/components/parameters/AccountId'
       requestBody:
         required: true
         content:
@@ -565,6 +575,8 @@ paths:
       x-roles: [CUSTOMER]
       x-ownership: principal's own account only (AC-37.5)
       x-requirements: [FR-83, FR-84, FR-85, FR-44, FR-49]
+      parameters:
+        - $ref: '#/components/parameters/AccountId'
       requestBody:
         required: true
         content:
@@ -580,6 +592,8 @@ paths:
           $ref: '#/components/responses/Unauthenticated'
         '403':
           $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
         '422':
           $ref: '#/components/responses/BusinessRule'
         '503':
@@ -651,11 +665,14 @@ paths:
         409 already-booked or already-waiting with existingId (FR-29;
         a double submit within 2 s lands here and the SPA shows the booked state, NFR-05); 409 class-full
         with waitlistOpen (FR-28); 422 class-started or class-cancelled (FR-31). From the cut-off a still
-        Waiting entry of the caller becomes Not promoted in the same operation (FR-26). The request has no
-        customer field; unknown properties are rejected with 400 (AC-18.8).
+        Waiting entry of the caller becomes Not promoted in the same operation (FR-26). The body has no
+        customer field; unknown properties are rejected with 400 (AC-18.8). X-Account-Id doesn't choose whom
+        to book for: another account than the signed-in one answers 409 different-account.
       x-roles: [CUSTOMER]
       x-ownership: always books for the principal
       x-requirements: [FR-26, FR-27, FR-28, FR-29, FR-30, FR-31, FR-46, FR-47, FR-96, NFR-03, NFR-05]
+      parameters:
+        - $ref: '#/components/parameters/AccountId'
       requestBody:
         required: true
         content:
@@ -724,6 +741,8 @@ paths:
       x-roles: [CUSTOMER]
       x-ownership: principal's own booking; another customer's id answers 404 (AC-21.4)
       x-requirements: [FR-37, FR-38, FR-44, FR-48, FR-49, NFR-04, NFR-05]
+      parameters:
+        - $ref: '#/components/parameters/AccountId'
       responses:
         '200':
           description: Cancelled booking
@@ -731,12 +750,16 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/MyBooking'
+        '400':
+          $ref: '#/components/responses/ValidationProblem'
         '401':
           $ref: '#/components/responses/Unauthenticated'
         '403':
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
         '422':
           $ref: '#/components/responses/BusinessRule'
         '503':
@@ -753,6 +776,8 @@ paths:
       x-roles: [CUSTOMER]
       x-ownership: always joins for the principal (AC-26.8)
       x-requirements: [FR-40, FR-41, FR-42, FR-29, FR-30, NFR-04, NFR-05]
+      parameters:
+        - $ref: '#/components/parameters/AccountId'
       requestBody:
         required: true
         content:
@@ -819,6 +844,8 @@ paths:
       x-roles: [CUSTOMER]
       x-ownership: principal's own entry; another customer's id answers 404 (AC-27.3)
       x-requirements: [FR-43, NFR-04, NFR-05]
+      parameters:
+        - $ref: '#/components/parameters/AccountId'
       responses:
         '200':
           description: The entry, now Left
@@ -826,12 +853,16 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/MyWaitlistEntry'
+        '400':
+          $ref: '#/components/responses/ValidationProblem'
         '401':
           $ref: '#/components/responses/Unauthenticated'
         '403':
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
         '422':
           $ref: '#/components/responses/BusinessRule'
         '503':
@@ -1539,6 +1570,18 @@ components:
       description: ETag of the version being edited (optimistic locking); missing answers 428, stale 412
       schema:
         type: string
+    AccountId:
+      name: X-Account-Id
+      in: header
+      required: true
+      description: >-
+        CurrentUser.id of the person the page was showing when the button was pressed. Only compared with the
+        session's own account, before anything is read or changed; it never selects an account and is never
+        looked up (ADR-009). Any other id, existing or not, answers the same 409 different-account; missing or
+        malformed answers 400.
+      schema:
+        type: string
+        format: uuid
   headers:
     ETag:
       description: Version of the resource, quoted (for example "3")
@@ -1580,7 +1623,10 @@ components:
           schema:
             $ref: '#/components/schemas/ProblemDetail'
     Conflict:
-      description: 409 state conflict (email-in-use, class-full, already-booked, already-waiting, seats-available)
+      description: >-
+        409 state conflict (email-in-use, class-full, already-booked, already-waiting, seats-available), or
+        different-account on a state-changing /me operation: X-Account-Id isn't the signed-in account; nothing
+        was changed (ADR-009)
       content:
         application/problem+json:
           schema:
@@ -2645,7 +2691,7 @@ components:
           description: >-
             Stable URI (app.problems.base-uri + slug). Generic: bad-request, validation, unauthenticated,
             session-ended, forbidden, csrf-token, not-found, stale-version, if-match-required, rate-limited,
-            busy, conflict, internal-error. Auth: invalid-credentials, sign-in-locked, email-in-use, link-expired,
+            busy, conflict, different-account, internal-error. Auth: invalid-credentials, sign-in-locked, email-in-use, link-expired,
             link-used, link-superseded, link-invalid, wrong-password. Booking:
             class-full, already-booked, already-waiting, seats-available, waitlist-closed, class-started,
             class-cancelled, too-late-to-cancel, entry-not-waiting, booking-not-confirmed,
@@ -2680,10 +2726,14 @@ components:
         existingId:
           type: string
           format: uuid
-          description: already-booked or already-waiting (the caller's existing booking or entry)
+          description: >-
+            already-booked or already-waiting (the caller's existing booking or entry). Absent when the
+            database's own check refused, the backstop behind the class lock (ADR-001)
         waitlistOpen:
           type: boolean
-          description: class-full (whether joining the waitlist is offered, FR-28)
+          description: >-
+            class-full (whether joining the waitlist is offered, FR-28). Absent when the database's own check
+            refused, the backstop behind the class lock (ADR-001)
         upcomingClassCount:
           type: integer
           description: teaches-upcoming-classes

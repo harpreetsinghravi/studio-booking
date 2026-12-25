@@ -27,12 +27,21 @@ You need an account to book. It's free. We'll email you a link to choose your pa
 ## Actions
 | Label | Role | Result |
 |---|---|---|
-| Create account | visitor | Success: page "Check your email" with "We've sent a link to eve@example.com. Open it to choose your password. It works for 24 hours. Nothing arrived? Check your spam folder." [Send it again] (outline; repeats the sign-up; "If nothing arrives in a few minutes, try again in an hour.", status message), the link "Wrong address? Go back and correct it" (the form with the entries kept) and a link to the schedule. No filled button: the next step is in the inbox. **The person is not signed in** (dev-plan OI-5). The page is the same for a new and for an unconfirmed address (AC-15.6) |
+| Create account | visitor | Success: page "Check your email" with "We've sent a link to eve@example.com. Open it to choose your password. It works for 24 hours. Nothing arrived? Check your spam folder." [Send it again] (outline; repeats the sign-up; its answers are below), the link "Wrong address? Go back and correct it" (the form with the entries kept) and a link to the schedule. No filled button: the next step is in the inbox. **The person is not signed in** (dev-plan OI-5). The page is the same for a new and for an unconfirmed address (AC-15.6) |
+
+**Answers after "Send it again"** (status message; the button says "Sending…" meanwhile). None says "sent": over the hourly limit the server's answer is the same.
+- Accepted: "We've got your request. If a new email arrives, use that one: older links stop working. If nothing arrives in a few minutes, try again in an hour."
+- The address has an account by now: the page heading becomes "You already have an account", with "eve@example.com already has an account. Sign in or reset your password." (links to SCR-04 and SCR-06). "We've sent a link" and the button go; no email is coming.
+- Rate limit: "Too many attempts. Try again in {n} minutes."
+- No answer: "We couldn't confirm whether another email was sent. Check your inbox and spam folder."
+- Failed: "We couldn't send it again. Try again in a moment."
+
+**Opened from a class** (`?return=`): under the intro, "After you sign up, we'll take you back to {class}, if you open our email's link in this browser."
 
 ## States
 - **Loading (submitting):** button text "Creating account…", disabled, `aria-busy`.
 - **Empty:** initial form.
-- **Error:** summary at top (focus moves to it) + inline; server error: "We couldn't create your account. Nothing was saved. Try again in a moment."; rate limit: "Too many attempts. Try again in 15 minutes."
+- **Error:** summary at top (focus moves to it) + inline; server error: "We couldn't create your account. Nothing was saved. Try again in a moment."; no answer: "We couldn't confirm whether your account was created. Check your email for a link from us. If none arrives, try again."; rate limit: "Too many attempts. Try again in {n} minutes.", with the server's wait or 15 if it gives none.
 - **Populated/success:** "Check your email" state.
 
 ## Responsive
