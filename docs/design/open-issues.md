@@ -155,7 +155,7 @@ The page specs are frozen at A2; the build shows the wording below until they ar
 
 | ID | Source | Issue | Proposed change |
 |---|---|---|---|
-| OI-J1 | Security review 2c, R3 | Somebody with a script can book and cancel one class in a loop. Only nginx's 100 requests a second per address limit it; every round leaves a row and two emails, and My bookings loads all rows of a customer (threat D-3) | Before real email goes out (A4): a limit per customer, for example 20 bookings an hour and 5 for the same class a day, answered with 429 as at sign-up; page My bookings in SQL if G8 shows it. Contract change (429 on `createMyBooking`): with the next proposal |
+| OI-J1 | Security review 2c, R3 | Somebody with a script can book and cancel one class in a loop, or join and leave its waitlist (3a, R5). Only nginx's 100 requests a second per address limit it; every round leaves a row and two emails, and My bookings loads all rows of a customer (threat D-3) | Before real email goes out (A4): a limit per customer, for example 20 bookings an hour and 5 for the same class a day, answered with 429 as at sign-up; page My bookings in SQL if G8 shows it. Contract change (429 on `createMyBooking`): with the next proposal |
 | OI-J2 | QA 2c, Q4 | An address with `%00` gets nginx's bare "400 Bad Request" page (no language, not the studio's look). Older; nobody gets there by a link | A static 400 page as for 404, with the next change to the nginx files |
 | OI-J3 | QA 2c, Q1; design round 2 | The roster shows cards below 1024 px (64em) instead of 860, and its rows by customer name; a question that doesn't fit its window opens at its title, not on the safe answer | SCR-13 and `_shared.md` G7 at the next approval, with SCR-08's new texts (`.factory/reports/fix-2c.md`) |
 
@@ -168,3 +168,11 @@ The page specs are frozen at A2; the build shows the wording below until they ar
 | OI-K3 | Fix after 2c | nginx's error log still quotes the whole request line, query string included, when the API can't be reached or answers badly (the access log and the rate-limit messages don't) | **Before A4:** decide retention and access for the web container's log, or lower the error log to what carries no request line; write it in the runbook |
 | OI-K4 | Fix after 2c | The approved documents don't name what was added: the `edge` network with Caddy's fixed address and Compose 2.23.1 (architecture §12, "Later (A4)"), and dev-plan's "set_real_ip_from Caddy's network" is now one address. architecture §12 does not mention that the edge is IPv4 only | **Before A4:** bring them in line at the next approval |
 | OI-K5 | Review of the log and address fixes, P1 to P3 | Caddy's own error log may record an address with its query when `web` is down; `LogPiiIT` sends no refused body to link checks, resend and password reset; `StrictUuidAdvice` checks only the length (36 odd characters can name another id); refused access and staff changes aren't in the security log. The factory pack has the last two | With 3a's server work, Caddy's log before A4 |
+
+## Recorded in 3a
+
+| ID | Source | Issue | Proposed change |
+|---|---|---|---|
+| OI-L1 | Frontend 3a | Differences from the page specs: leaving on the class page asks in a dialog, not in place; the cancel questions and their answers no longer promise a free seat, because the waitlist may take it; other wording in `.factory/reports/frontend-dev-3a.md` | SCR-02, 08 and 13 at the next approval |
+| OI-L2 | Frontend 3a | My bookings works out the waitlist's cut-off itself (start minus 2 hours): `MyWaitlistEntry.classInfo` has no `promotionCutoff` | Add it with the next contract change |
+| OI-L3 | Review 3a | The first run of 3b's closing job reaches entries of classes already started | 3b: decide whether they still get the "no seat" email; recommended: end them without one |
