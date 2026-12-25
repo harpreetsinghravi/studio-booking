@@ -5,14 +5,14 @@
 ```
 Reset your password
 Enter the email address you signed up with. We'll send you a link.
- Email [                        ]
+ Email address [                ]
  [ Send the link ]        Back to sign in
  Just signed up? Enter your address and we'll send a new link to choose your password.
 ```
 The page names no period: a reset link works for 60 minutes, a new sign-up link for 24 hours, and saying which one goes out would tell something about the address.
 The "Just signed up?" line is always there, for everyone, so it reveals nothing about an address (change proposal 2).
 ## Fields
-Email (text with `inputmode="email"`, `autocomplete="email"`, as built), required: "Enter your email address".
+Email address (text with `inputmode="email"`, `autocomplete="email"`, as built), required: "Enter your email address".
 ## Actions
 | Label | Result |
 |---|---|

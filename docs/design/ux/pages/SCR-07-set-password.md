@@ -16,8 +16,8 @@ The sign-up line is plain text directly before the button, part of the form for 
 | Field | Validation |
 |---|---|
 | Email address (all kinds of link) | None: it isn't sent with the form. It shows whom the password is for, as a label and a line of text. A hidden read-only input (`autocomplete="username"`, `aria-hidden`, never focused) lets a password manager save it with the user name. The address comes from the link check and only for a valid link (`LinkCheckResponse.email`), so every other state on this page shows none: whoever has no working link learns nothing (ADR-004). A long address wraps, is always shown in full, and never widens the page (320 px) |
-| New password (`new-password`) | "Use at least 15 characters" (AC-06.6); "Use 64 characters or fewer"; "That password is too common. Try a few unrelated words." (AC-03.3) |
-| Confirm | "The passwords don't match" |
+| New password (`new-password`) | Empty: "Enter a new password"; "Use at least 15 characters" (AC-06.6); "Use 64 characters or fewer"; "That password is too common. Try a few unrelated words." (AC-03.3) |
+| Confirm password | Empty: "Enter the password again"; "The passwords don't match" |
 ## Actions
 Set password → customer: "Your password is changed. Your other sessions were signed out." [Sign in]; staff first time: "Your account is ready. You can sign in now." [Sign in] (AC-03.2); sign-up: "Your account is ready. You can sign in with your new password." [Sign in] (AC-16.1); after a sign-up that began on a class page in this browser, Sign in returns to that class (FR-19). Resetting ends all sessions (AC-06.3).
 ## States

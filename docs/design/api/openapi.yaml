@@ -1575,10 +1575,10 @@ components:
       in: header
       required: true
       description: >-
-        CurrentUser.id of the person the page was showing when the button was pressed. Only compared with the
-        session's own account, before anything is read or changed; it never selects an account and is never
-        looked up (ADR-009). Any other id, existing or not, answers the same 409 different-account; missing or
-        malformed answers 400.
+        CurrentUser.id of the person the form, list or dialog was loaded for. Only compared with the session's
+        own account; it never selects an account and is never looked up (ADR-009). Any other id, existing or
+        not, answers the same 409 different-account; missing or malformed answers 400 bad-request. Checked
+        after 401 and 403 and before everything else (body, path ids, If-Match).
       schema:
         type: string
         format: uuid

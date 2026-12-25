@@ -15,7 +15,7 @@ YOUR TEACHER Mira Chen ...                    | PRICE $45, paid at studio  |
                                               | [ Book a seat ]            |
                                               +----------------------------+
 ```
-Handset: the booking card comes **first** (above the article) so the action is above the fold; article follows.
+Handset: the booking card follows the article; the jump link under the title says what is there and leads to it (see Responsive).
 
 ## Components
 `app-page-header` (h1 = class title), booking card (`aside aria-labelledby`), seat indicator (G4), `app-status-chip`, notes (info/warn/error styles), `app-confirm-dialog` not used (in-place confirm step), `app-empty-state` (not found), `app-error-state`.
@@ -25,7 +25,7 @@ Handset: the booking card comes **first** (above the article) so the action is a
 |---|---|---|
 | Visitor, seats left | Facts + free-to-cancel note computed as if booking now | **Sign in to book** (returns here, AC-17.1); secondary text link "New here? Create an account". The same for someone who hasn't finished signing up: SCR-04 tells everyone how to (AC-18.3, AC-26.7) |
 | Customer, seats left, before cancel-by | Facts + success note | **Book a seat** → success state below |
-| Customer, seats left, after cancel-by (AC-18.4) | Warn note (G3) | **Book anyway**, then the question "Book {title} on Sat 16 Jan, 10:00 AM EST?" with "Yes, book this seat" and "Go back" |
+| Customer, seats left, after cancel-by (AC-18.4) | Warn note (G3) | **Book anyway**, then the question "Book {title} on Sat 16 Jan, 10:00 AM EST?" with "Yes, book this seat" and "Go back". The question's group takes the focus, and its accessible name is the late warning followed by the question |
 | Customer, own booking not read yet | "Checking your booking…" (for screen readers; a skeleton for the eye) | none |
 | Customer, own booking can't be read | Error note "We couldn't check whether you've already booked this class." | none filled; outline **Try again** |
 | Customer, already booked | Chip "• Booked", "Cancel online until {…}" or "Too late..." (G3) | None filled; outline **Cancel booking** (danger) opens confirm "Cancel your booking for Wheel throwing basics on Tue 12 Jan?" [Keep my seat] [Cancel booking]. Primary = none; page then has no filled button, which is allowed because the booking exists |
@@ -56,8 +56,19 @@ Before a booking is sent, the page reads again who is signed in and the class it
 | No answer, and no booking found | "We're not sure yet" | "We lost the connection while booking." (server error: "Something went wrong while booking.") "We can't see a booking for you yet." "Try again: we'll check first, so you can't be booked twice." |
 | No answer, and the check failed too | "We're not sure yet" | As above, with "We can't check your bookings right now." and "Check your email before you rely on it, or try again: we'll check first, so you can't be booked twice. You can also call (212) 555-0147." |
 | **The class has changed:** title, time or price is no longer what the page showed; nothing is sent, and a second press books | "This class has changed" | "It's now {title}, Sat 16 Jan, 10:00 AM-12:00 PM EST." "The price is $45." "You haven't been booked. If this still suits you, book below." While an earlier try is unsettled: "We can't see a booking for you yet." instead of "You haven't been booked." |
-| **Another account is signed in:** seen by the page, or refused by the server (409 `different-account`, ADR-009) | "A different account is signed in" | "You're now signed in as {name}." and, only if that account can book here, "If you book now, the seat will be for {name}." While an earlier try is unsettled: "We couldn't confirm whether the earlier try booked a seat for the other account. Check that account's email or call (212) 555-0147." |
+| **Another account is signed in:** seen by the page, or refused by the server (409 `different-account`, ADR-009) | "A different account is signed in" | After a press that was refused or not sent: "You haven't been booked." Then "You're now signed in as {name}." and, only if that account can book here, "If you book now, the seat will be for {name}." While an earlier try is unsettled, instead of "You haven't been booked.": "We couldn't confirm whether the earlier try booked a seat for the other account. Check that account's email or call (212) 555-0147." |
 | **Signed out elsewhere** before the answer to a booking came | "You've been signed out" | "We couldn't confirm whether your seat was booked. Check your email, or sign in and open this class again." |
+
+**Who is signed in is asked again after a 409 `different-account` and after every read-back of a booking:**
+
+| Who is signed in now | After the 409: this press booked nothing | After a read-back: what was read isn't trusted yet |
+|---|---|---|
+| Someone else | The row "Another account is signed in" | The same row, as unsettled; what was read is dropped |
+| Nobody | The signed-out page, which leads back to this class; while an earlier try is unsettled, the row "Signed out elsewhere" | The row "Signed out elsewhere"; what was read is dropped |
+| The same person (back again) | "Not booked": "Something went wrong, so your seat wasn't booked."; a new press sends again | What was read counts |
+| Can't be read | As the same person; nobody is named | "We're not sure yet", with "We can't check your bookings right now."; what was read is dropped |
+
+While an earlier try is unsettled, "Not booked" in this table becomes the matching "We're not sure yet" row.
 
 After a failure the button says "Try again". Cancelling, joining and leaving on this page treat another account the same way, with "Nothing was cancelled." or "Nothing was changed." in place of the sentence about booking.
 Join waitlist: success "You're number 1 on the waitlist" (AC-26.1). Refusals: free seat exists "A seat is free now. Book it instead." + [Book a seat] (AC-26.3); already on it "You're already on the waitlist for this class" (AC-26.6); closed "The waitlist for this class has closed." (AC-26.5).
@@ -65,7 +76,7 @@ Leave: "You left the waitlist for Pinch pots." Positions of others update on the
 
 ## States
 - **Loading:** skeleton for title, 3 paragraphs and the card (fixed height).
-- **Empty / not found (AC-10.3):** page "Class not found. That class may have been removed or the link may be wrong." [See the schedule]. HTTP 404 semantics, title "Class not found | Fig Street Pottery". Also used for ids of other people's records where relevant (FR-35).
+- **Empty / not found (AC-10.3):** page "Class not found. That class may have been removed, or the link is wrong." [See the schedule]. HTTP 404 semantics, title "Class not found | Fig Street Pottery". Also used for ids of other people's records where relevant (FR-35).
 - **Page failed to load:** heading "We couldn't load this class", "Check your connection and try again. Or call the studio on (212) 555-0147." [Try again]. It says nothing about a booking.
 - **Error (booking failed):** see "Actions and results". **Error (cancelling, joining or leaving failed):** card-level error: "We couldn't complete that. Your booking has not been changed. Try again, or call (212) 555-0147." [Try again]; only when that is known.
 - **Populated:** above.
@@ -74,7 +85,7 @@ Leave: "You left the waitlist for Pinch pots." Positions of others update on the
 Desktop two columns (article | sticky card 380 px). Below 860: single column in DOM order (title, then content, then the booking card), so reading order equals visual order (WCAG 1.3.2; A2 fix, the card is no longer reordered above the `h1`). A "Book a seat: 3 left, $45" jump link under the `h1` reaches the card, and the card heading names the class ("Book Wheel throwing basics, Tue 12 Jan"). Sticky card disabled on handset (no obscured focus, WCAG 2.4.11).
 
 ## Accessibility
-Focus order: nav, breadcrumb, h1, article, booking card (card appears after article in DOM on desktop, before on handset via order; DOM order must match reading order, so the card is placed **before** the article in the DOM and positioned right with CSS grid). Action outcomes announced in a single `role="status"` region; errors `role="alert"`. Buttons name the class for screen readers only where several exist on the page (not here). The disabled-looking states are text, not disabled buttons, where an action does not exist. 24 px minimum target (2.5.8) met (44 px).
+Focus order: nav, breadcrumb, h1, article, booking card. The card comes **after** the article in the DOM at every width, so reading order equals visual order; on a handset the jump link under the `h1` reaches it. Action outcomes announced in a single `role="status"` region; errors `role="alert"`. Buttons name the class for screen readers only where several exist on the page (not here). The disabled-looking states are text, not disabled buttons, where an action does not exist. 24 px minimum target (2.5.8) met (44 px).
 
 ## Open issues
 OI-2: Teacher bio and "What you will make" are extra class fields the data model may not have (06-screens lists description only). Default: all in `description` as simple paragraphs; "Good to know" is a studio-wide block (C-07/C-08), not per class.

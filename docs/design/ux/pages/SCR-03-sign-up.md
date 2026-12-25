@@ -6,7 +6,7 @@
 Create an account
 You need an account to book. It's free. We'll email you a link to choose your password.
  Name*            [ Eve Novak                 ]
- Email*           [ eve@example.com           ]
+ Email address*   [ eve@example.com           ]
  Phone (optional) [                           ]  Only used if the studio needs to reach you about a class.
  [ ] I'm 18 or older*
  By creating an account you agree to the Terms of booking and have read the Privacy notice. (links)
@@ -20,7 +20,7 @@ You need an account to book. It's free. We'll email you a link to choose your pa
 | Field | Type | Required | Validation / message | Help |
 |---|---|---|---|---|
 | Name | text, `autocomplete="name"` | yes | "Enter your name" (AC-25.2 wording) | |
-| Email | text with `inputmode="email"`, `autocomplete="email"` (as built), `autocapitalize="none"` | yes | "Enter an email address like name@example.com" (AC-15.3); duplicate: "An account with this email already exists. Sign in or reset your password." (AC-15.4; links to SCR-04, SCR-06) | |
+| Email address | text with `inputmode="email"`, `autocomplete="email"` (as built), `autocapitalize="none"` | yes | "Enter an email address like name@example.com" (AC-15.3); duplicate: "An account with this email already exists. Sign in or reset your password." (AC-15.4; links to SCR-04, SCR-06) | |
 | Phone | `type="tel"`, `autocomplete="tel"` | no | "Enter a phone number, for example 555-0142" (AC-15.3) | |
 | 18+ | checkbox | yes | "You must be 18 or older to book classes" (AC-15.2) | "Our classes are for adults." |
 
