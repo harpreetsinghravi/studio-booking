@@ -150,8 +150,7 @@
     <p class="small-print">
       Times are New York time. Classes are for adults, 18 and over.
       @if (studio.details(); as details) {
-        <!-- 2c: interim until a booking can be cancelled online. -->
-        Cancelling online isn’t available yet: to cancel a booking, call the studio on
+        You can cancel online until 24 hours before a class; after that, call the studio on
         <a class="nowrap" [href]="telHref(details.phone)">{{ details.phone }}</a>.
       }
     </p>

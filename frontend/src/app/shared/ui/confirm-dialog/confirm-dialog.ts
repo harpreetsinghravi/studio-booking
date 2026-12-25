@@ -24,18 +24,28 @@ export interface ConfirmDialogData {
   template: `
     <h2 mat-dialog-title>{{ data.title }}</h2>
     <mat-dialog-content
-      ><p>{{ data.message }}</p></mat-dialog-content
+      ><p id="confirm-consequence">{{ data.message }}</p></mat-dialog-content
     >
     <mat-dialog-actions align="end">
-      <button matButton type="button" [mat-dialog-close]="false" cdkFocusInitial>
+      <button matButton type="button" aria-describedby="confirm-consequence" [mat-dialog-close]="false" cdkFocusInitial>
         {{ data.cancelLabel ?? 'Cancel' }}
       </button>
-      <button matButton="filled" type="button" [class.destructive]="data.destructive" [mat-dialog-close]="true">
+      <button
+        matButton="filled"
+        type="button"
+        aria-describedby="confirm-consequence"
+        [class.destructive]="data.destructive"
+        [mat-dialog-close]="true"
+      >
         {{ data.confirmLabel }}
       </button>
     </mat-dialog-actions>
   `,
   styles: `
+    h2,
+    p {
+      overflow-wrap: anywhere;
+    }
     .destructive {
       --mat-button-filled-container-color: var(--mat-sys-error);
       --mat-button-filled-label-text-color: var(--mat-sys-on-error);

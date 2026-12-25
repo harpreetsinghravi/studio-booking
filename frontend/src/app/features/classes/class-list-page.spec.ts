@@ -105,7 +105,7 @@ describe('ClassListPage (SCR-11)', () => {
     expect(rows[0]).toContain('2 waiting');
     expect(rows[0]).toContain('Full');
     expect(rows[1]).toContain('Scheduled');
-    expect(root.querySelector('a.title')?.getAttribute('href')).toBe('/office/classes/k1/edit');
+    expect(root.querySelector('a.title')?.getAttribute('href')).toBe('/office/classes/k1');
     expect(notifier.announce).toHaveBeenCalledWith('2 classes');
   });
 
@@ -162,12 +162,12 @@ describe('ClassListPage (SCR-11)', () => {
   it('offers edit and copy, and delete only where nobody is booked or waiting', async () => {
     const { load, menu } = await setup();
     await load([item({ confirmedCount: 0, waitingCount: 0 })]);
-    expect(await menu('Wheel throwing basics')).toEqual(['Edit', 'Copy', 'Delete']);
+    expect(await menu('Wheel throwing basics')).toEqual(['Open roster', 'Edit', 'Copy', 'Delete']);
   });
 
   it.each([
-    ['Full one', ['Edit', 'Copy']],
-    ['Started one', ['Copy', 'Delete']],
+    ['Full one', ['Open roster', 'Edit', 'Copy']],
+    ['Started one', ['Open roster', 'Copy', 'Delete']],
   ])('offers %s only what applies', async (title, expected) => {
     const { load, menu } = await setup();
     await load([

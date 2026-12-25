@@ -1,0 +1,219 @@
+import { LiveAnnouncer } from '@angular/cdk/a11y';
+import { DestroyRef, Service, Signal, computed, inject, linkedSignal } from '@angular/core';
+import { Router } from '@angular/router';
+import { cancelMyBooking, getMyBooking } from '../../api/sdk.gen';
+import type { CurrentUser, MyBooking } from '../../api/types.gen';
+import { ApiError, unwrap } from '../http/api-error';
+import { isBusy, isOutcomeUnknown } from '../http/outcome';
+
+/** Where the cancelling of one booking stands (US-21). */
+export type CancelOutcome =
+  /** `unsettled`: the request has gone, now or with an earlier press, and whether it cancelled isn't known yet. */
+  | { readonly kind: 'sending'; readonly unsettled: boolean }
+  /** `checked`: no answer came back at first, and reading the booking showed it cancelled. */
+  | { readonly kind: 'cancelled'; readonly checked: boolean }
+  /** Read before sending: this customer had cancelled it already (another tab or device). */
+  | { readonly kind: 'already' }
+  | { readonly kind: 'by-studio' }
+  | { readonly kind: 'class-cancelled' }
+  | { readonly kind: 'too-late'; readonly studioPhone: string | null }
+  | { readonly kind: 'started' }
+  /** Nothing was sent: the class is no longer what the person was asked about. */
+  | { readonly kind: 'changed' }
+  | { readonly kind: 'gone' }
+  /**
+   * `failed`: nothing was cancelled. `busy`: the same, the server gave up waiting. `unknown`: no answer, and the booking
+   * still reads as booked. `unread`: no answer, and it couldn't be checked either.
+   */
+  | {
+      readonly kind: 'failed';
+      readonly problem: 'failed' | 'busy' | 'unknown' | 'unread';
+      readonly noAnswer: boolean;
+    }
+  | { readonly kind: 'switched'; readonly unsure: boolean }
+  | { readonly kind: 'signed-out' };
+
+/** An outcome and the booking as it was last read. */
+export type CancelState = CancelOutcome & { readonly booking: MyBooking };
+
+/** Who is signed in. The page hands this over (the auth store): stores don't import each other. */
+export interface CancelSession {
+  readonly user: Signal<CurrentUser | null>;
+  refresh(): Promise<boolean>;
+  refreshCsrfToken(): Promise<void>;
+}
+
+const PROGRESS_AFTER_MS = 500;
+
+/**
+ * Cancelling one's own booking, from My bookings (SCR-08) and the class page (SCR-02). Before anything is sent, who is
+ * signed in and the booking are read again, so that nothing is sent for somebody else, nothing but what was shown is
+ * cancelled, and a request whose answer was lost is never repeated blindly. After every wait the same person must still
+ * be signed in, or nothing more is sent, kept or shown.
+ */
+@Service({ autoProvided: false })
+export class CancelBookingStore {
+  readonly #router = inject(Router);
+  readonly #announcer = inject(LiveAnnouncer);
+  readonly #destroyRef = inject(DestroyRef);
+
+  /** Call from an injection context. `scope`: what the outcome belongs to; a change forgets it. */
+  open(session: CancelSession, scope: Signal<string>) {
+    const userId = computed(() => session.user()?.id ?? null);
+    const state = linkedSignal<{ scope: string; user: string | null }, CancelState | null>({
+      source: () => ({ scope: scope(), user: userId() }),
+      computation: (now, previous) => {
+        const before = previous?.source;
+        const value = previous?.value;
+        if (!value || !before || before.scope !== now.scope) return null;
+        if (!before.user || before.user === now.user) return value;
+        const unsure = isUnsure(value);
+        if (now.user) return { kind: 'switched', unsure, booking: value.booking };
+        return unsure ? { kind: 'signed-out', booking: value.booking } : null;
+      },
+    });
+
+    const send = async (shown: MyBooking, askedBy: string): Promise<void> => {
+      const last = state();
+      if (last?.kind === 'sending') return;
+      const user = session.user();
+      // Somebody else has signed in while the question was open: nothing is sent.
+      if (!user || user.id !== askedBy) {
+        if (user) state.set({ kind: 'switched', unsure: false, booking: shown });
+        return;
+      }
+      const at = scope();
+      const lost = !!last && last.booking.id === shown.id && isUnsure(last);
+      const left = () => this.#destroyRef.destroyed || scope() !== at;
+      // Then the outcome is already `switched` (or nothing), by the linkedSignal above.
+      const gone = () => left() || session.user()?.id !== user.id;
+      const set = (outcome: CancelOutcome, booking = shown) => state.set({ ...outcome, booking });
+      const failed = (problem: 'failed' | 'busy' | 'unknown' | 'unread', noAnswer = false) =>
+        set({ kind: 'failed', problem, noAnswer });
+      /** `undefined`: it couldn't be read. `null`: there is no such booking (of this person). */
+      const read = async (): Promise<MyBooking | null | undefined> => {
+        try {
+          return (await unwrap(getMyBooking({ path: { bookingId: shown.id } }))).data;
+        } catch (error) {
+          return error instanceof ApiError && error.status === 404 ? null : undefined;
+        }
+      };
+
+      set({ kind: 'sending', unsettled: lost });
+
+      const answered = await session.refresh();
+      if (left()) return;
+      const now = session.user();
+      if (answered && !now) {
+        await this.#router.navigate(['/signed-out'], { queryParams: { return: this.#router.url } });
+        return;
+      }
+      if (now?.id !== user.id) return set({ kind: 'switched', unsure: lost });
+      if (!answered) return failed(lost ? 'unread' : 'failed');
+
+      const before = await read();
+      if (gone()) return;
+      if (before === undefined) return failed(lost ? 'unread' : 'failed');
+      if (before === null) return set({ kind: 'gone' });
+      const over = ended(before);
+      if (over) {
+        if (over === 'by-customer')
+          return set(lost ? { kind: 'cancelled', checked: true } : { kind: 'already' }, before);
+        return set({ kind: over }, before);
+      }
+      if (!sameClass(shown, before)) return set({ kind: 'changed' }, before);
+
+      set({ kind: 'sending', unsettled: true }, before);
+      try {
+        const { data } = await unwrap(cancelMyBooking({ path: { bookingId: shown.id } }));
+        if (gone()) return;
+        set({ kind: 'cancelled', checked: false }, data);
+      } catch (error) {
+        if (gone()) return;
+        if (!(error instanceof ApiError)) throw error;
+        if (isBusy(error)) return failed('busy');
+        if (isOutcomeUnknown(error)) {
+          const noAnswer = error.status === 0;
+          const found = await read();
+          if (gone()) return;
+          if (!found) return failed('unread', noAnswer);
+          const result = ended(found);
+          if (!result) return failed('unknown', noAnswer);
+          return set(result === 'by-customer' ? { kind: 'cancelled', checked: true } : { kind: result }, found);
+        }
+        // The session ended: the signed-out page takes over (error interceptor).
+        if (error.status === 401) return state.set(null);
+        const slug = error.problem?.type.split('/').pop();
+        if (slug === 'too-late-to-cancel') {
+          // The refusal is the newest word on this booking: nothing goes on offering to cancel it.
+          return set(
+            { kind: 'too-late', studioPhone: error.problem?.studioPhone ?? null },
+            { ...before, cancellableOnline: false },
+          );
+        }
+        if (slug === 'class-started') return set({ kind: 'started' }, { ...before, cancellableOnline: false });
+        if (slug === 'booking-not-confirmed') {
+          const found = await read();
+          if (gone()) return;
+          const result = found && ended(found);
+          if (!result) return failed('failed');
+          return set({ kind: result === 'by-customer' ? 'already' : result }, found);
+        }
+        if (error.status === 404) return set({ kind: 'gone' });
+        if (error.status === 403 && !error.isCsrfRefusal) {
+          // Not a customer any more: somebody else signed in between the check above and this request.
+          await session.refresh();
+          const signedIn = session.user();
+          if (left() || !signedIn) return;
+          return signedIn.id !== user.id ? set({ kind: 'switched', unsure: false }) : failed('failed');
+        }
+        if (error.isCsrfRefusal) await session.refreshCsrfToken();
+        if (!gone()) failed('failed');
+      }
+    };
+
+    return {
+      state: state.asReadonly(),
+      /** `askedBy`: who was signed in when the question was asked. `shown`: the booking it asked about. */
+      cancel: async (shown: MyBooking, askedBy: string): Promise<void> => {
+        if (state()?.kind === 'sending') return;
+        // Said only when it takes a moment, and taken back at the end: an outcome is never followed by "Cancelling".
+        let announced = false;
+        const progress = setTimeout(() => {
+          if (this.#destroyRef.destroyed || state()?.kind !== 'sending') return;
+          announced = true;
+          void this.#announcer.announce('Cancelling your booking…', 'polite');
+        }, PROGRESS_AFTER_MS);
+        try {
+          await send(shown, askedBy);
+        } finally {
+          clearTimeout(progress);
+          if (announced) void this.#announcer.announce('', 'polite');
+        }
+      },
+      clear: (): void => {
+        if (state()?.kind !== 'sending') state.set(null);
+      },
+    };
+  }
+}
+
+/** Why a booking is no longer one to cancel, or null while it is. */
+function ended(booking: MyBooking): 'by-customer' | 'by-studio' | 'class-cancelled' | null {
+  if (booking.status === 'CANCELLED_BY_STUDIO' || booking.classInfo.status === 'CANCELLED') return 'class-cancelled';
+  if (booking.status === 'CANCELLED_BY_CUSTOMER') return 'by-customer';
+  return booking.status === 'CANCELLED_BY_STAFF' ? 'by-studio' : null;
+}
+
+/** What the question named: the class and when it is. */
+function sameClass(shown: MyBooking, now: MyBooking): boolean {
+  const { title, startAt, endAt } = shown.classInfo;
+  return title === now.classInfo.title && startAt === now.classInfo.startAt && endAt === now.classInfo.endAt;
+}
+
+/** Whether this leaves it unknown that the booking was cancelled. */
+function isUnsure(state: CancelOutcome): boolean {
+  if (state.kind === 'sending') return state.unsettled;
+  if (state.kind === 'switched') return state.unsure;
+  return state.kind === 'failed' && (state.problem === 'unknown' || state.problem === 'unread');
+}

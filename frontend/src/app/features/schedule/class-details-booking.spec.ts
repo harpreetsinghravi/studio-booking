@@ -161,8 +161,8 @@ describe('ClassDetailsPage booking (SCR-02; US-18, US-19)', () => {
     expect(element.querySelector('[role=status]')?.textContent).toContain('Your seat is confirmed');
     expect(said()).toContain('Pinch pots, Sat\u00a016\u00a0Jan, 10:00\u00a0AM\u00a0EST. Pay $35 at the studio.');
     expect(said()).toContain('We’ve emailed the details to ana@example.com.');
-    expect(said()).toContain('You can cancel until Fri\u00a015\u00a0Jan 2027, 10:00\u00a0AM\u00a0EST.');
-    expect(said()).toContain('Cancelling online isn’t available yet: call the studio on (212) 555-0147.');
+    expect(said()).toContain('Cancel online until Fri\u00a015\u00a0Jan 2027, 10:00\u00a0AM\u00a0EST.');
+    expect(element.querySelector('aside a[href="/my/bookings"]')?.textContent).toBe('See my bookings');
     // No chip repeating it, and no "Full" shouted at the person who has the last seat.
     expect(element.querySelector('aside app-status-chip')).toBeNull();
     expect(element.querySelector('aside app-seat-indicator')).toBeNull();
@@ -171,21 +171,20 @@ describe('ClassDetailsPage booking (SCR-02; US-18, US-19)', () => {
     expect(document.activeElement?.id).toBe('seats');
   });
 
-  it('shows a class that is already booked as booked, with nothing to press', async () => {
+  it('shows a class that is already booked as booked, with cancelling and a way to the list', async () => {
     await render(ana, booking);
     expect(text()).toContain('Booked');
-    expect(text()).toContain('You can cancel until Fri 15 Jan 2027, 10:00 AM EST.');
+    expect(text()).toContain('Cancel online until Fri 15 Jan 2027, 10:00 AM EST.');
     expect(said().trim()).toBe(''); // what was there on arrival is not announced
-    expect(element.querySelector('aside button')).toBeNull();
+    expect(element.querySelector('aside button')?.textContent?.trim()).toBe('Cancel booking');
+    expect(element.querySelector('aside a[href="/my/bookings"]')).not.toBeNull();
     expect(element.querySelector('.jump')?.textContent).toBe('You’ve booked this class');
   });
 
   it('says it is too late, not until when, for a booking past its cancel-by time', async () => {
     await render(ana, { ...booking, cancellableOnline: false });
-    expect(text()).toContain(
-      'This booking can’t be cancelled online. Call the studio on (212) 555-0147 if you can’t come.',
-    );
-    expect(text()).not.toContain('You can cancel until');
+    expect(text()).toContain('Too late to cancel online. Please call the studio on (212) 555-0147.');
+    expect(text()).not.toContain('Cancel online until');
   });
 
   it('leaves out the price in the confirmation of a class that has none', async () => {
@@ -672,5 +671,75 @@ describe('ClassDetailsPage booking (SCR-02; US-18, US-19)', () => {
     await press('Try again');
     await answer(STATE, state(null));
     expect(button()).not.toBeNull();
+  });
+
+  describe('cancelling from the class page (US-21)', () => {
+    const MINE = '/api/v1/me/bookings/b1';
+    const dialog = () => document.querySelector('mat-dialog-container');
+    const ask = async () => {
+      named('Cancel booking')?.click();
+      await settle();
+    };
+    const choose = async (label: string) => {
+      [...(dialog()?.querySelectorAll('button') ?? [])].find((b) => b.textContent?.trim() === label)?.click();
+      await settle();
+      await vi.waitFor(() => expect(dialog()).toBeNull());
+    };
+    const cancelled: MyBooking = { ...booking, status: 'CANCELLED_BY_CUSTOMER', cancellableOnline: false };
+
+    it('asks, cancels, says a seat is free and offers booking again (AC-21.1, AC-21.5)', async () => {
+      await render(ana, booking);
+      await ask();
+      expect(dialog()?.querySelector('h2')?.textContent).toBe('Cancel your booking for Pinch pots on Sat 16 Jan?');
+      await choose('Cancel booking');
+      await answer(ME, ana);
+      await answer(MINE, booking);
+      await answer(`${MINE}/cancel`, cancelled);
+      await answer(CLASS, details({ seatsLeft: 2 }));
+      expect(said()).toContain('Booking cancelled');
+      expect(said()).toContain('1 seat is free again.');
+      expect(text()).toContain('2 seats left of 6');
+      expect(document.activeElement?.id).toBe('seats');
+      expect(button()?.textContent?.trim()).toBe('Book a seat');
+
+      await press();
+      await precheck({ seatsLeft: 2 });
+      await answer(BOOK, booking, 201);
+      await answer(CLASS, details({ seatsLeft: 1 }));
+      expect(said()).toContain('Your seat is confirmed');
+      expect(said()).not.toContain('Booking cancelled');
+    });
+
+    it('says a refusal as an alert and takes the button away (AC-21.3)', async () => {
+      await render(ana, booking);
+      await ask();
+      await choose('Cancel booking');
+      await answer(ME, ana);
+      await answer(MINE, booking);
+      await refuse(`${MINE}/cancel`, 422, 'too-late-to-cancel');
+      await answer(CLASS, details());
+      expect(alert()).toContain('Too late to cancel online. Please contact the studio.');
+      expect(alert()).toContain('(212) 555-0147');
+      expect(named('Cancel booking')).toBeUndefined();
+    });
+
+    it('keeps the button, focused, after a failure', async () => {
+      await render(ana, booking);
+      await ask();
+      await choose('Cancel booking');
+      await answer(ME, ana);
+      await answer(MINE, booking);
+      await refuse(`${MINE}/cancel`, 503, 'busy');
+      expect(alert()).toContain('was not cancelled');
+      expect(document.activeElement).toBe(named('Cancel booking'));
+    });
+
+    it('sends nothing for "Keep my seat"', async () => {
+      await render(ana, booking);
+      await ask();
+      await choose('Keep my seat');
+      backend.expectNone(ME);
+      backend.expectNone(`${MINE}/cancel`);
+    });
   });
 });

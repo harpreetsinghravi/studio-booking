@@ -68,6 +68,7 @@ async function setup(url = '/office/classes/k1/edit') {
       provideRouter([
         { path: 'office/classes/new', component: ClassFormPage },
         { path: 'office/classes/:id/edit', component: ClassFormPage },
+        { path: 'office/classes/:id', component: Elsewhere },
         { path: 'office/classes', component: Elsewhere },
         { path: 'elsewhere', component: Elsewhere },
       ]),
@@ -196,7 +197,7 @@ describe('ClassFormPage (SCR-12, edit)', () => {
     put.flush(wheel);
     await settle();
     expect(notifier.success).toHaveBeenCalledWith(CHANGES_SAVED);
-    expect(router.url).toBe('/office/classes');
+    expect(router.url).toBe('/office/classes/k1');
   });
 
   it('locks date, start time and length when people are booked, with the reason (AC-12.3)', async () => {
@@ -312,7 +313,7 @@ describe('ClassFormPage (SCR-12, edit)', () => {
     (await request('GET', '/staff/classes/k1')).flush({ ...wheel, title: 'New title' });
     await settle();
     expect(notifier.success).toHaveBeenCalledWith(CHANGES_SAVED);
-    expect(router.url).toBe('/office/classes');
+    expect(router.url).toBe('/office/classes/k1');
   });
 
   it.each([

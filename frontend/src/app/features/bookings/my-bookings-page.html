@@ -1,0 +1,141 @@
+<div class="page">
+  <h1 tabindex="-1">My bookings</h1>
+
+  @let top = said();
+  @if (top && !saidAt()) {
+    <ng-container *ngTemplateOutlet="outcomeBox; context: { $implicit: top }" />
+  }
+
+  @switch (list.status()) {
+    @case ('loading') {
+      <app-slow-notice />
+      <div class="skeleton" aria-busy="true" aria-label="Loading your bookings">
+        @for (row of [1, 2, 3]; track row) {
+          <span></span>
+        }
+      </div>
+    }
+    @case ('failed') {
+      <app-error-state
+        heading="We couldn’t load your bookings"
+        message="Try again."
+        [phone]="studio.details()?.phone"
+        [reference]="list.reference()"
+        (retry)="retry()"
+      />
+    }
+    @default {
+      @if (isEmpty()) {
+        <app-empty-state heading="You have no bookings yet.">
+          <a matButton="outlined" routerLink="/">See the schedule</a>
+        </app-empty-state>
+      } @else {
+        <h2 id="coming-up" class="section">Coming up</h2>
+        @if (upcoming().length === 0) {
+          <p class="nothing">Nothing booked. <a routerLink="/">See the schedule</a>.</p>
+        } @else {
+          <ol class="list" aria-labelledby="coming-up">
+            @for (row of upcoming(); track row.id) {
+              <li class="row" [attr.data-id]="row.id">
+                <p class="date">
+                  <span class="visually-hidden">{{ row.spokenDate }}</span>
+                  <span class="day" aria-hidden="true">{{ row.day }}</span>
+                  <span class="month" aria-hidden="true">{{ row.weekdayMonth }}</span>
+                </p>
+                <div class="what">
+                  @if (saidAt() === row.id && said(); as here) {
+                    <ng-container *ngTemplateOutlet="outcomeBox; context: { $implicit: here }" />
+                  }
+                  <h3 class="title">
+                    <a [routerLink]="['/classes', row.classId]">{{ row.title }}</a>
+                  </h3>
+                  <p class="meta">{{ row.time }}</p>
+                  <p class="meta">with {{ row.teacher }}</p>
+                  <app-status-chip [label]="row.status.label" [tone]="row.status.tone" [icon]="row.status.icon" />
+                  @if (row.booking.cancellableOnline) {
+                    <p class="terms">Cancel online until {{ row.cancelBy }}</p>
+                  } @else {
+                    <p class="terms">
+                      @if (studio.details(); as details) {
+                        Too late to cancel online. To cancel, call the studio on
+                        <a class="nowrap" [href]="telHref(details.phone)">{{ details.phone }}</a>.
+                      } @else {
+                        Too late to cancel online. To cancel, call the studio.
+                      }
+                    </p>
+                  }
+                </div>
+                @if (row.booking.cancellableOnline) {
+                  <div class="action">
+                    <button
+                      matButton="outlined"
+                      type="button"
+                      class="cancel-button"
+                      [disabled]="busyId() === row.id"
+                      disabledInteractive
+                      (click)="cancel(row)"
+                    >
+                      {{ busyId() === row.id ? 'Cancelling…' : 'Cancel booking'
+                      }}<span class="visually-hidden">: {{ row.title }}, {{ row.shortDay }}</span>
+                    </button>
+                    @if (busyId() === row.id) {
+                      <mat-progress-bar mode="indeterminate" aria-label="Cancelling your booking" />
+                    }
+                  </div>
+                }
+              </li>
+            }
+          </ol>
+          <ng-container *ngTemplateOutlet="more; context: { $implicit: 'UPCOMING', label: 'Show more' }" />
+        }
+
+        @if (past().length > 0) {
+          <h2 id="past" class="section">Past and cancelled</h2>
+          <ol class="list past" aria-labelledby="past">
+            @for (row of past(); track row.id) {
+              <li class="row" [attr.data-id]="row.id">
+                <p class="date">
+                  <span class="visually-hidden">{{ row.spokenDate }}</span>
+                  <span class="day" aria-hidden="true">{{ row.day }}</span>
+                  <span class="month" aria-hidden="true">{{ row.weekdayMonth }}</span>
+                </p>
+                <div class="what">
+                  <h3 class="title" tabindex="-1">{{ row.title }}</h3>
+                  <p class="meta">{{ row.time }}</p>
+                  <app-status-chip [label]="row.status.label" [tone]="row.status.tone" [icon]="row.status.icon" />
+                </div>
+              </li>
+            }
+          </ol>
+          <ng-container *ngTemplateOutlet="more; context: { $implicit: 'PAST', label: 'Show older' }" />
+        }
+      }
+    }
+  }
+</div>
+
+<ng-template #outcomeBox let-said>
+  <app-outcome [heading]="said.heading" [tone]="said.tone">
+    <app-cancel-message [state]="said.state" [phone]="studio.details()?.phone" [name]="auth.user()?.name ?? ''" />
+  </app-outcome>
+</ng-template>
+
+<ng-template #more let-scope let-label="label">
+  @if (list.hasMore(scope)) {
+    <div class="more">
+      @if (list.moreFailed() === scope) {
+        <p class="more-error" role="alert">We couldn’t load more bookings. Check your connection and try again.</p>
+      }
+      <button
+        matButton="outlined"
+        type="button"
+        class="more-button"
+        [disabled]="list.loadingMore() === scope"
+        disabledInteractive
+        (click)="showMore(scope)"
+      >
+        {{ list.loadingMore() === scope ? 'Loading…' : label }}
+      </button>
+    </div>
+  }
+</ng-template>

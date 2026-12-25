@@ -1,0 +1,145 @@
+// SCR-13 (prototype/office/roster.html): a summary, then the booked customers as a table, or cards below 860px.
+:host {
+  display: block;
+}
+
+.crumb {
+  margin-bottom: var(--space-3);
+  font: var(--mat-sys-body-medium);
+  overflow-wrap: anywhere;
+  span[aria-hidden] {
+    margin-inline: var(--space-1);
+  }
+  a {
+    display: inline-block;
+    min-height: 24px;
+  }
+}
+
+.reason {
+  margin: calc(-1 * var(--space-3)) 0 var(--space-4);
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.summary {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(12rem, 100%), 1fr));
+  gap: var(--space-3);
+  margin: var(--space-4) 0;
+  padding: var(--space-4);
+  border: 1px solid var(--mat-sys-outline-variant);
+  border-radius: 12px;
+  overflow-wrap: anywhere;
+  dt {
+    color: var(--mat-sys-on-surface-variant);
+    font: var(--mat-sys-label-medium);
+  }
+  dd {
+    margin: 0;
+    font-weight: 600;
+  }
+}
+
+h2 {
+  margin: var(--space-5) 0 var(--space-3);
+  font: var(--mat-sys-title-medium);
+}
+
+.scroll {
+  position: relative;
+  overflow-x: auto;
+  border: 1px solid var(--mat-sys-outline-variant);
+  border-radius: 12px;
+  &:focus-visible {
+    outline: var(--focus-width) solid var(--c-focus);
+    outline-offset: 2px;
+  }
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+  th,
+  td {
+    padding: var(--space-2) var(--space-3);
+    border-bottom: 1px solid var(--mat-sys-outline-variant);
+    text-align: left;
+    vertical-align: middle;
+    overflow-wrap: anywhere;
+  }
+  thead th {
+    background: var(--mat-sys-surface-container);
+    font-weight: 700;
+  }
+  tbody tr:last-child > * {
+    border-bottom: 0;
+  }
+}
+
+.cards {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.card {
+  min-width: 0;
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--mat-sys-outline-variant);
+  border-radius: 12px;
+  overflow-wrap: anywhere;
+  h3 {
+    margin: 0 0 var(--space-1);
+    font: var(--mat-sys-title-medium);
+  }
+  p {
+    margin: 0;
+  }
+  p a {
+    display: inline-block;
+    min-height: 24px;
+  }
+  summary {
+    min-height: var(--hit);
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    font-weight: 600;
+    cursor: pointer;
+    &::before {
+      content: '▸' / '';
+    }
+  }
+  details[open] summary::before {
+    content: '▾' / '';
+  }
+}
+
+.label {
+  margin-top: var(--space-2);
+  color: var(--mat-sys-on-surface-variant);
+  font: var(--mat-sys-label-medium);
+}
+
+.cancel-button {
+  height: auto;
+  min-height: var(--hit);
+  padding-block: var(--space-2);
+  --mat-button-outlined-label-text-color: var(--mat-sys-error);
+}
+
+.card .cancel-button {
+  width: 100%;
+}
+
+.skeleton span {
+  display: block;
+  height: 3.5rem;
+  margin-bottom: var(--space-2);
+  border-radius: var(--radius-m);
+  background: var(--c-surface-2);
+}

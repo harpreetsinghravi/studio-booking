@@ -93,6 +93,11 @@
               <p class="note">You’re already booked for this class.</p>
             }
           }
+          @if (cancelSaid(); as said) {
+            @if (said.tone === 'ok' || said.tone === 'info') {
+              <ng-container *ngTemplateOutlet="cancelNote; context: { $implicit: said }" />
+            }
+          }
         </div>
         <!-- A refusal that says the class is closed is said below, as an alert: not twice. -->
         @if (v.closed && phase.kind !== 'refused') {
@@ -131,117 +136,125 @@
           <app-status-chip class="state" label="Cancelled" icon="close" />
         }
         <div class="problem" role="alert">
-          @switch (phase.kind) {
-            @case ('refused') {
-              <div class="note error">
-                <h3>{{ phase.reason === 'full' ? 'Class full' : 'Not booked' }}</h3>
-                <p>
-                  @switch (phase.reason) {
-                    @case ('full') {
-                      This class has just filled up.
-                    }
-                    @case ('started') {
-                      This class has already started.
-                    }
-                    @default {
-                      This class has been cancelled.
-                    }
-                  }
-                  You haven’t been booked.
-                </p>
-              </div>
+          @if (cancelSaid(); as said) {
+            @if (said.tone === 'warn' || said.tone === 'error') {
+              <ng-container *ngTemplateOutlet="cancelNote; context: { $implicit: said }" />
             }
-            @case ('switched') {
-              <!-- Said once, so only when it is known what this account may do here. -->
-              @if (viewer() !== 'customer' || booking.state.hasValue() || booking.state.error()) {
-                <div class="note warn">
-                  <h3>A different account is signed in</h3>
-                  <p class="wrap">
-                    You’re now signed in as {{ auth.user()?.name }}.
-                    @if (offered()) {
-                      If you book now, the seat will be for {{ auth.user()?.name }}.
-                    }
-                  </p>
-                  @if (phase.unsure) {
-                    <p>
-                      We couldn’t confirm whether the earlier try booked a seat for the other account. Check that
-                      account’s email
-                      @if (studio.details(); as details) {
-                        or call <a class="nowrap" [href]="telHref(details.phone)">{{ details.phone }}</a>.
-                      } @else {
-                        or call the studio.
+          }
+          <!-- What the cancellation says about another account is said once, by it. -->
+          @if (!(cancelSaid() && phase.kind === 'switched')) {
+            @switch (phase.kind) {
+              @case ('refused') {
+                <div class="note error">
+                  <h3>{{ phase.reason === 'full' ? 'Class full' : 'Not booked' }}</h3>
+                  <p>
+                    @switch (phase.reason) {
+                      @case ('full') {
+                        This class has just filled up.
                       }
-                    </p>
-                  }
+                      @case ('started') {
+                        This class has already started.
+                      }
+                      @default {
+                        This class has been cancelled.
+                      }
+                    }
+                    You haven’t been booked.
+                  </p>
                 </div>
               }
-            }
-            @case ('signed-out') {
-              <div class="note warn">
-                <h3>You’ve been signed out</h3>
-                <p>
-                  We couldn’t confirm whether your seat was booked. Check your email, or sign in and open this class
-                  again.
-                </p>
-              </div>
-            }
-            @case ('changed') {
-              <div class="note warn">
-                <h3>This class has changed</h3>
-                <p class="wrap">It’s now {{ v.item.title }}{{ v.cardDay }}, {{ v.time }}.</p>
-                @if (v.price) {
-                  <p>The price is {{ v.price }}.</p>
+              @case ('switched') {
+                <!-- Said once, so only when it is known what this account may do here. -->
+                @if (viewer() !== 'customer' || booking.state.hasValue() || booking.state.error()) {
+                  <div class="note warn">
+                    <h3>A different account is signed in</h3>
+                    <p class="wrap">
+                      You’re now signed in as {{ auth.user()?.name }}.
+                      @if (offered()) {
+                        If you book now, the seat will be for {{ auth.user()?.name }}.
+                      }
+                    </p>
+                    @if (phase.unsure) {
+                      <p>
+                        We couldn’t confirm whether the earlier try booked a seat for the other account. Check that
+                        account’s email
+                        @if (studio.details(); as details) {
+                          or call <a class="nowrap" [href]="telHref(details.phone)">{{ details.phone }}</a>.
+                        } @else {
+                          or call the studio.
+                        }
+                      </p>
+                    }
+                  </div>
                 }
-                <p>
-                  {{ phase.unsure ? 'We can’t see a booking for you yet.' : 'You haven’t been booked.' }}
-                  If this still suits you, book below.
-                </p>
-              </div>
-            }
-            @case ('failed') {
-              @if (phase.problem === 'unknown' || phase.problem === 'unread') {
+              }
+              @case ('signed-out') {
                 <div class="note warn">
-                  <h3>We’re not sure yet</h3>
+                  <h3>You’ve been signed out</h3>
                   <p>
-                    {{
-                      phase.noAnswer ? 'We lost the connection while booking.' : 'Something went wrong while booking.'
-                    }}
-                    {{
-                      phase.problem === 'unknown'
-                        ? 'We can’t see a booking for you yet.'
-                        : 'We can’t check your bookings right now.'
-                    }}
+                    We couldn’t confirm whether your seat was booked. Check your email, or sign in and open this class
+                    again.
                   </p>
-                  @if (phase.problem === 'unknown') {
-                    <p>Try again: we’ll check first, so you can’t be booked twice.</p>
-                  } @else {
-                    <p>
-                      Check your email before you rely on it, or try again: we’ll check first, so you can’t be booked
-                      twice.
-                      @if (studio.details(); as details) {
-                        You can also call
-                        <a class="nowrap" [href]="telHref(details.phone)">{{ details.phone }}</a>.
-                      }
-                    </p>
-                  }
                 </div>
-              } @else {
-                <div class="note error">
-                  <h3>Not booked</h3>
-                  @if (phase.problem === 'busy') {
-                    <p>The booking system is busy, so your seat wasn’t booked. Try again in a moment.</p>
-                  } @else {
-                    <p>Something went wrong, so your seat wasn’t booked.</p>
-                    <p>
-                      Try again,
-                      @if (studio.details(); as details) {
-                        or call <a class="nowrap" [href]="telHref(details.phone)">{{ details.phone }}</a>.
-                      } @else {
-                        or call the studio.
-                      }
-                    </p>
+              }
+              @case ('changed') {
+                <div class="note warn">
+                  <h3>This class has changed</h3>
+                  <p class="wrap">It’s now {{ v.item.title }}{{ v.cardDay }}, {{ v.time }}.</p>
+                  @if (v.price) {
+                    <p>The price is {{ v.price }}.</p>
                   }
+                  <p>
+                    {{ phase.unsure ? 'We can’t see a booking for you yet.' : 'You haven’t been booked.' }}
+                    If this still suits you, book below.
+                  </p>
                 </div>
+              }
+              @case ('failed') {
+                @if (phase.problem === 'unknown' || phase.problem === 'unread') {
+                  <div class="note warn">
+                    <h3>We’re not sure yet</h3>
+                    <p>
+                      {{
+                        phase.noAnswer ? 'We lost the connection while booking.' : 'Something went wrong while booking.'
+                      }}
+                      {{
+                        phase.problem === 'unknown'
+                          ? 'We can’t see a booking for you yet.'
+                          : 'We can’t check your bookings right now.'
+                      }}
+                    </p>
+                    @if (phase.problem === 'unknown') {
+                      <p>Try again: we’ll check first, so you can’t be booked twice.</p>
+                    } @else {
+                      <p>
+                        Check your email before you rely on it, or try again: we’ll check first, so you can’t be booked
+                        twice.
+                        @if (studio.details(); as details) {
+                          You can also call
+                          <a class="nowrap" [href]="telHref(details.phone)">{{ details.phone }}</a>.
+                        }
+                      </p>
+                    }
+                  </div>
+                } @else {
+                  <div class="note error">
+                    <h3>Not booked</h3>
+                    @if (phase.problem === 'busy') {
+                      <p>The booking system is busy, so your seat wasn’t booked. Try again in a moment.</p>
+                    } @else {
+                      <p>Something went wrong, so your seat wasn’t booked.</p>
+                      <p>
+                        Try again,
+                        @if (studio.details(); as details) {
+                          or call <a class="nowrap" [href]="telHref(details.phone)">{{ details.phone }}</a>.
+                        } @else {
+                          or call the studio.
+                        }
+                      </p>
+                    }
+                  </div>
+                }
               }
             }
           }
@@ -255,6 +268,21 @@
               <div class="terms">
                 <ng-container *ngTemplateOutlet="cancelTerms; context: { $implicit: booked }" />
               </div>
+              @if (booked.cancellableOnline) {
+                <button
+                  matButton="outlined"
+                  type="button"
+                  class="action-button cancel-button"
+                  [disabled]="cancelBusy()"
+                  disabledInteractive
+                  (click)="cancel(booked)"
+                >
+                  {{ cancelBusy() ? 'Cancelling…' : 'Cancel booking' }}
+                </button>
+                @if (cancelBusy()) {
+                  <mat-progress-bar mode="indeterminate" aria-label="Cancelling your booking" />
+                }
+              }
             }
           }
         } @else if (v.full && !v.closed) {
@@ -280,15 +308,19 @@
               @if (v.item.cancellableOnlineIfBookedNow) {
                 <div class="note ok">
                   <p><strong>Free to cancel</strong></p>
-                  <p>If you book now, you can cancel until {{ v.cancelBy }}.</p>
-                  <ng-container *ngTemplateOutlet="forNow" />
+                  <p>If you book now, you can cancel online until {{ v.cancelBy }}.</p>
                 </div>
               } @else {
                 <div class="note warn" id="late-note">
                   <p><strong>Can’t be cancelled online</strong></p>
                   <p>
                     This class starts in less than 24 hours, so this booking can’t be cancelled online.
-                    <ng-container *ngTemplateOutlet="ifNotComing" />
+                    @if (studio.details(); as details) {
+                      To cancel later, call the studio on
+                      <a class="nowrap" [href]="telHref(details.phone)">{{ details.phone }}</a>.
+                    } @else {
+                      To cancel later, call the studio.
+                    }
                   </p>
                 </div>
               }
@@ -353,6 +385,12 @@
             }
           }
         }
+        @if (booked || phase.kind === 'booked' || phase.kind === 'found' || phase.kind === 'already') {
+          <p class="more"><a routerLink="/my/bookings">See my bookings</a></p>
+        }
+        @if (viewer() === 'staff') {
+          <p class="more"><a [routerLink]="['/office/classes', v.item.id]">Open roster</a></p>
+        }
       </aside>
     } @else if (!failed()) {
       <div class="card card-skeleton" aria-hidden="true">
@@ -374,43 +412,30 @@
   <p class="more"><a routerLink="/">See other classes</a></p>
 </ng-template>
 
-<!-- What holds for a seat that is booked (server-computed: cancelBy and cancellableOnline), in the email's words. -->
+<!-- What holds for a seat that is booked (server-computed: cancelBy and cancellableOnline). -->
 <ng-template #cancelTerms let-mine>
   @if (mine.cancellableOnline) {
-    <p>You can cancel until {{ formatDate(mine.cancelBy) }}.</p>
-    <!-- 2c: interim until a booking can be cancelled online. -->
+    <p>Cancel online until {{ formatDate(mine.cancelBy) }}.</p>
+  } @else {
     <p>
-      Cancelling online isn’t available yet:
+      Too late to cancel online.
       @if (studio.details(); as details) {
-        call the studio on <a class="nowrap" [href]="telHref(details.phone)">{{ details.phone }}</a>.
+        Please call the studio on <a class="nowrap" [href]="telHref(details.phone)">{{ details.phone }}</a>.
       } @else {
-        call the studio.
+        Please call the studio.
       }
     </p>
-  } @else {
-    <p>
-      This booking can’t be cancelled online.
-      <ng-container *ngTemplateOutlet="ifNotComing" />
-    </p>
   }
 </ng-template>
 
-<ng-template #ifNotComing>
-  @if (studio.details(); as details) {
-    Call the studio on <a class="nowrap" [href]="telHref(details.phone)">{{ details.phone }}</a> if you can’t come.
-  } @else {
-    Call the studio if you can’t come.
-  }
-</ng-template>
-
-<!-- 2c: interim until a booking can be cancelled online. -->
-<ng-template #forNow>
-  <p>
-    For now,
-    @if (studio.details(); as details) {
-      call the studio on <a class="nowrap" [href]="telHref(details.phone)">{{ details.phone }}</a> to cancel.
-    } @else {
-      call the studio to cancel.
-    }
-  </p>
+<ng-template #cancelNote let-said>
+  <div
+    class="note"
+    [class.ok]="said.tone === 'ok'"
+    [class.warn]="said.tone === 'warn'"
+    [class.error]="said.tone === 'error'"
+  >
+    <h3>{{ said.heading }}</h3>
+    <app-cancel-message [state]="said.state" [phone]="studio.details()?.phone" [name]="auth.user()?.name ?? ''" />
+  </div>
 </ng-template>
