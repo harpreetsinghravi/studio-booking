@@ -5,7 +5,7 @@ import java.time.Instant;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 
-/** Contract schema MyWaitlistEntry. There are no waitlist entries until slice 3a. */
+/** Contract schema MyWaitlistEntry. */
 public record MyWaitlistEntry(
         UUID id,
         ClassRef classInfo,

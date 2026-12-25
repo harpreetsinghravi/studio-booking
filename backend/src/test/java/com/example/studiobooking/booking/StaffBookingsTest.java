@@ -77,6 +77,9 @@ class StaffBookingsTest {
     @Mock
     TransactionRetry retry;
 
+    @Mock
+    SeatAllocator allocator;
+
     private final Booking booking = Booking.bySelf(CLASS, ANA, START.minusSeconds(999_999), START);
 
     @BeforeEach
@@ -110,7 +113,15 @@ class StaffBookingsTest {
 
     private StaffBookings service(Instant now) {
         return new StaffBookings(
-                bookings, locks, catalogue, customers, staff, notifications, retry, Clock.fixed(now, ZoneOffset.UTC));
+                bookings,
+                locks,
+                catalogue,
+                customers,
+                staff,
+                notifications,
+                retry,
+                allocator,
+                Clock.fixed(now, ZoneOffset.UTC));
     }
 
     @Test

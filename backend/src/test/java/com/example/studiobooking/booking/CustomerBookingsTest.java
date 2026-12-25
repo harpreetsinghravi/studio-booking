@@ -78,6 +78,12 @@ class CustomerBookingsTest {
     @Mock
     TransactionRetry retry;
 
+    @Mock
+    WaitlistEntryRepository entries;
+
+    @Mock
+    SeatAllocator allocator;
+
     @BeforeEach
     void setUp() {
         var principal = new AppUserPrincipal(ANA, Set.of("CUSTOMER"), 0, NOW);
@@ -106,6 +112,9 @@ class CustomerBookingsTest {
                 retry,
                 new StudioTime(ZoneId.of("America/New_York")),
                 new StudioInfo("Studio", List.of(), "(212) 555-0147", "hello@example.com", "America/New_York"),
+                entries,
+                allocator,
+                new SeatRules(new StudioTime(ZoneId.of("America/New_York"))),
                 Clock.fixed(now, ZoneOffset.UTC));
     }
 

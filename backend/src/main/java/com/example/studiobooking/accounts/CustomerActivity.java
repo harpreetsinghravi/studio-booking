@@ -35,6 +35,15 @@ public class CustomerActivity {
     }
 
     /**
+     * Locks this account until the transaction ends, so that a closure can't run beside what is stored for it. False
+     * when there is no Active customer with this id. Call it after any class lock (ADR-001 §2).
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public boolean lockActiveCustomer(UUID customerId) {
+        return accounts.lockActiveCustomer(customerId).isPresent();
+    }
+
+    /**
      * The contact details of these customers, for a roster (FR-90) or an email about their booking. An id with no
      * customer account is left out. The caller says who may see them.
      */
