@@ -2881,3 +2881,179 @@ slices:
         fixer: null
         verified_by: null
         at: "2026-12-25T18:54:59Z"
+      - id: F-6
+        round: 1
+        reviewer: design
+        severity: major
+        summary: D1 Automatic booking not unmistakable before joining
+        where: class-details-page
+        status: fixed
+        fixer: a559123ea897f120b
+        verified_by: null
+        at: "2026-12-25T19:38:58Z"
+        fixed_at: "2026-12-25T21:42:38Z"
+      - id: F-7
+        round: 1
+        reviewer: design
+        severity: major
+        summary: D2 The rule disappears once waiting
+        where: class-details-page
+        status: fixed
+        fixer: a559123ea897f120b
+        verified_by: null
+        at: "2026-12-25T19:38:58Z"
+        fixed_at: "2026-12-25T21:42:38Z"
+      - id: F-8
+        round: 1
+        reviewer: design
+        severity: major
+        summary: D3 Closed waitlist unclear for those who waited
+        where: class-details-page
+        status: fixed
+        fixer: a559123ea897f120b
+        verified_by: null
+        at: "2026-12-25T19:38:58Z"
+        fixed_at: "2026-12-25T21:42:38Z"
+      - id: F-9
+        round: 1
+        reviewer: design
+        severity: minor
+        summary: D4 Chances unknown until joining
+        where: class-details-page
+        status: fixed
+        fixer: a559123ea897f120b
+        verified_by: null
+        at: "2026-12-25T19:38:58Z"
+        fixed_at: "2026-12-25T21:42:38Z"
+      - id: F-10
+        round: 1
+        reviewer: design
+        severity: minor
+        summary: D5 Good news in red
+        where: class-details-page
+        status: fixed
+        fixer: a559123ea897f120b
+        verified_by: null
+        at: "2026-12-25T19:38:58Z"
+        fixed_at: "2026-12-25T21:42:38Z"
+      - id: F-11
+        round: 1
+        reviewer: design
+        severity: minor
+        summary: D6 Full said four times
+        where: class-details-page
+        status: fixed
+        fixer: a559123ea897f120b
+        verified_by: null
+        at: "2026-12-25T19:38:58Z"
+        fixed_at: "2026-12-25T21:42:38Z"
+      - id: F-12
+        round: 1
+        reviewer: design
+        severity: minor
+        summary: D7 Moved up reads as a contradiction
+        where: class-details-page
+        status: fixed
+        fixer: a559123ea897f120b
+        verified_by: null
+        at: "2026-12-25T19:38:58Z"
+        fixed_at: "2026-12-25T21:42:38Z"
+      - id: F-13
+        round: 1
+        reviewer: design
+        severity: minor
+        summary: D8 System words
+        where: class-details-page
+        status: fixed
+        fixer: a559123ea897f120b
+        verified_by: null
+        at: "2026-12-25T19:38:58Z"
+        fixed_at: "2026-12-25T21:42:38Z"
+      - id: F-14
+        round: 1
+        reviewer: design
+        severity: minor
+        summary: D9 Jump link reads as a fee
+        where: class-details-page
+        status: fixed
+        fixer: a559123ea897f120b
+        verified_by: null
+        at: "2026-12-25T19:38:58Z"
+        fixed_at: "2026-12-25T21:42:38Z"
+      - id: F-15
+        round: 1
+        reviewer: design
+        severity: minor
+        summary: D10 Cancel question implies rebooking
+        where: class-details-page
+        status: fixed
+        fixer: a559123ea897f120b
+        verified_by: null
+        at: "2026-12-25T19:38:58Z"
+        fixed_at: "2026-12-25T21:42:38Z"
+      - id: F-16
+        round: 1
+        reviewer: design
+        severity: minor
+        summary: D11 Terms in short omit automatic booking
+        where: class-details-page
+        status: fixed
+        fixer: a559123ea897f120b
+        verified_by: null
+        at: "2026-12-25T19:38:58Z"
+        fixed_at: "2026-12-25T21:42:38Z"
+      - id: F-17
+        round: 1
+        reviewer: code
+        severity: major
+        summary: R6 The device clock decides the cut-off
+        where: waitlist-closing.ts
+        status: fixed
+        fixer: a559123ea897f120b
+        verified_by: null
+        at: "2026-12-25T19:39:33Z"
+        fixed_at: "2026-12-25T21:42:38Z"
+      - id: F-18
+        round: 1
+        reviewer: code
+        severity: minor
+        summary: R7 Outcome of leaving hides a booking or keeps a place
+        where: class-details-page.ts
+        status: fixed
+        fixer: a559123ea897f120b
+        verified_by: null
+        at: "2026-12-25T19:39:33Z"
+        fixed_at: "2026-12-25T21:42:38Z"
+      - id: F-19
+        round: 1
+        reviewer: code
+        severity: minor
+        summary: R8 Join works while a booking is under way
+        where: class-details-page.ts
+        status: fixed
+        fixer: a559123ea897f120b
+        verified_by: null
+        at: "2026-12-25T19:39:33Z"
+        fixed_at: "2026-12-25T21:42:39Z"
+      - id: F-20
+        round: 1
+        reviewer: code
+        severity: minor
+        summary: "R9 Waiting: automatic booking not said"
+        where: class-details-page.html
+        status: fixed
+        fixer: a559123ea897f120b
+        verified_by: null
+        at: "2026-12-25T19:39:33Z"
+        fixed_at: "2026-12-25T21:42:39Z"
+      - id: F-21
+        round: 1
+        reviewer: code
+        severity: minor
+        summary: "R10 Tests that can't notice R6; a loose match"
+        where: waitlist.spec.ts
+        status: fixed
+        fixer: a559123ea897f120b
+        verified_by: null
+        at: "2026-12-25T19:39:33Z"
+        fixed_at: "2026-12-25T21:42:39Z"
