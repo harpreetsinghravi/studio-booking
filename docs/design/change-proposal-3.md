@@ -8,7 +8,7 @@ Customers can book and cancel, and staff see who is booked (increments 2b and 2c
 
 **Gap 1: the wrong person.** Ana and Ben share a computer. Ana has a class open in one tab, and Ben signs in in another. If Ana presses "Book a seat" at that moment, the seat can be booked for Ben. The page checks who is signed in just before it books, so only a switch within the last seconds slips through, but the page can't rule it out by itself. Joining a waitlist and changing one's name, phone or email address would have the same gap once they are built. Cancelling doesn't: the server already refuses to cancel somebody else's booking.
 
-**Gap 2: a loop.** Someone with a script can book and cancel the same class without end. Every round sends two emails.
+**Gap 2: a loop.** Someone with a script can book and cancel the same class without end. Every round sends two emails. Once waitlists exist, two accounts could do the same with a full class by cancelling and rejoining in turn.
 
 No real person is at risk today: the app runs only on your Mac, with test data.
 
@@ -19,17 +19,19 @@ No real person is at risk today: the app runs only on your Mac, with test data.
 | D1 | Let the page say whose account a change is meant for, and let the server refuse when someone else is signed in? | **Yes** | Almost nobody notices. In the rare case above nothing is booked or changed, and the page says "A different account is signed in" | A seat can still, rarely, be booked for the wrong person, and later a waitlist place, or one person's details saved in another's account. I advise against opening the site like that: you would have to accept the risk in writing before the release |
 | D2 | Approve the wording and layout as built on the schedule, class, sign-up, password, My bookings and roster pages? | **Yes** | Nothing: they are on the pages now | The pages go back to the older approved words, which are less clear and in a few places not true |
 | D3 | Add one small increment before the waitlist: a smaller icon file, emails that look like the studio's, and a clearer page when someone reloads the "Set your password" page? | **Yes** | Pages with icons load less (the icon file is 4 MB today). Emails show the studio's name and a clear button. A reload no longer says "This link isn't valid" when the link still works | Icons and emails move to just before the release. The waitlist work then adds more plain emails to redo |
-| D4 | Limit how often one customer can book: 20 times an hour, and the same class 5 times in 24 hours? | **Yes** | Normal customers never meet it. Over the limit the page says when to try again and gives the phone number. Cancelling is never limited, and staff can still book for the customer once that is built | Someone could flood a mailbox and the class with bookings. It would then have to be settled another way before real emails go out |
+| D4 | Limit how often one customer can book: 20 times an hour, and the same class 5 times in 24 hours? The same for joining waitlists, counted separately | **Yes** | **It changes your earlier answer to Q-11** ("no limit on how many different classes a customer books"): any number is still possible, just not more than 20 in one hour. Normal customers never meet the limit. Over it the page says when to try again and gives the phone number. Cancelling is never limited, and staff can still book for the customer once that is built | Someone could flood a mailbox and the class with bookings. It would then have to be settled another way before real emails go out |
 
 **For your information.** The teacher filter and price in the staff class list, approved in proposal 2, move from 2c to 3c. The approved plan allows this.
 
-**Cost.** About **0.75 factory session**, one review pass included (0.4 to 1.4; judgement, not calibrated ⚠️): D1 0.15, D2 nothing to build, D3 0.45, D4 0.15. The project goes from about 21.1 to about **21.9 expected sessions**. That is inside the 16 to 22 you accepted, **with nothing to spare**: the next change goes over it, unless something is left out. The optional stories are worth about 1.3 sessions. The price and the hosting cost stay $0. No new service or technology.
+**Cost.** About **0.75 factory session**, one review pass included (0.4 to 1.4; judgement, not calibrated ⚠️): D1 0.15, D2 nothing to build, D3 0.45, D4 0.15. The project goes from about 21.1 to about **21.9 expected sessions**. That is inside the 16 to 22 you accepted, **with nothing to spare**. **With the high estimate it is 22.5, above the 22.** The next change of this size goes over in any case, unless something is left out. The optional stories are worth about 1.3 sessions. The price and the hosting cost stay $0. No new service or technology.
 
-**When.** D1, D3 and D4 are built together as increment 2c-fix, right after your approval. Until then the work goes on with the waitlist. **The site must not open to customers before D1 is in, and no real emails go out before D4 is.**
+**When.** D1, D3 and D4 are built together as increment 2c-fix, right after your approval; the limit on joining waitlists comes with joining itself (3a). Until then the work goes on with the waitlist. **The site must not open to customers before D1 is in, and no real emails go out before D4 is.**
 
 **Not seen yet.** The new state of the "Set your password" page, the new emails, the "different account" message on My account and the "too many bookings" message exist only as text. They will be checked on desktop and phone before they are merged.
 
-**Approval:** **A2** (design) only. No text of the requirements changes, so there is no CR-3 and no new A1. For D4 this is my reading; section 3 gives the reason.
+**Approval:** three, in this order: **CR-3** (the change request for D4, `docs/client/changes/CR-3.md`), **A1** (the requirements, because D4 changes them) and **A2** (the design, for D1 to D4).
+
+**Without D4:** D1 to D3 need A2 alone. If you refuse D4, the limit is first taken out of the requirements and the design (list at the end of section 3); then you approve A2.
 
 **To answer:** "accept all recommendations", or name the ones you want different.
 
@@ -95,19 +97,24 @@ No real person is at risk today: the app runs only on your Mac, with test data.
 
 ## 3. D4. A limit on bookings per customer
 
-**Source:** OI-J1 (security review of 2c, R3). **Decision record:** `adr/ADR-007-abuse-limits-in-memory.md`, point 5. **Built in** 2c-fix; **A4 condition "booking limit"**: before real email goes out.
+**Source:** OI-J1 (security review of 2c, R3). **Decision record:** `adr/ADR-007-abuse-limits-in-memory.md`, point 5. **Change request:** `docs/client/changes/CR-3.md`. **Built in** 2c-fix, for waitlists in 3a; **A4 condition "booking limit"**: before real email goes out.
 
-- **Numbers:** 20 bookings in any 60 minutes, and 5 of the same class in any 24 hours, per customer. Cancelled ones count; bookings by staff, promotions and refused tries don't. ⚠️ Judgement: a customer who books a whole season stays below 20, and nobody changes their mind about one class five times a day. At most 40 emails an hour are left.
-- **Cancelling is never refused** (FR-37). Every cancellation needs a booking, so the limit on bookings covers both.
+- **Numbers:** 20 bookings in any 60 minutes, and 5 of the same class in any 24 hours, per customer. Cancelled ones count; bookings by staff, promotions and refused tries don't. ⚠️ Judgement: a customer who books a whole season stays below 20, and nobody changes their mind about one class five times a day.
+- **Joining a waitlist** (`joinWaitlist`, 3a) has the same numbers in a count of its own. Otherwise two accounts could cancel and rejoin a full class in turn, each cancellation giving the other the seat. The promotion itself is never limited (FR-44).
+- **Cancelling is never refused** (FR-37). Every cancellation needs a booking or a waitlist place, so the two limits cover it.
+- **Emails left:** each own booking or waitlist place leads to at most two. One account can start at most 80 an hour, and at most 20 a day through one class. Waitlist places joined earlier can still be promoted later, all together (ADR-007).
 - **Answer:** 429 with the existing `rate-limited` problem and `Retry-After`. It comes last, after "already booked", "full", "started" and "cancelled". Additive in the contract.
 - **The page** (SCR-02): "Not booked", "You've booked very often in a short time, so your seat wasn't booked. Try again in {n} minutes, or call (212) 555-0147." Over an hour: "in about {n} hours".
-- **Where it counts:** the booking rows themselves, not the in-memory `AbuseLimiter`. The SRS keeps rate-limit counters for an hour at most, and one window is a day; a restart would also clear them. The rows are there already, so there is no migration and nothing new is stored. The booking locks the customer's account row first, so simultaneous requests can't pass the limit together.
+- **Where it counts:** the booking rows themselves, not the in-memory `AbuseLimiter`. The SRS keeps rate-limit counters for an hour at most, and one window is a day; a restart would also clear them. The rows are there already, so there is no migration and nothing new is stored. The booking locks the customer's account row first, so simultaneous requests can't pass the limit together. The count has a lower time bound only, because a parallel booking can carry a slightly later time (ADR-007).
 
-**Why A2 is enough ⚠️ (my reading).** NFR-12 lists limits that must exist; it doesn't say there are no others. The limit per connection on sign-ups was approved in the same way, in the design only (ADR-007). No criterion comes near the numbers. Read strictly, FR-26 promises a seat to every customer who may book, without this exception. If you want it written there, that is a new A1. I suggest adding it to NFR-12 the next time the requirements are opened (noted in OI-J1).
+**Why it needs CR-3 and A1.** FR-26 promises a seat to every customer who may book, and FR-40 a waitlist place, both without this exception. And you accepted "no limit on how many different classes a customer books" (Q-11). So the limit goes into NFR-12, with a reference in FR-26 and FR-40 for the customer's own requests only; what staff book for a customer (FR-72) isn't limited. No criterion changes, because none comes near the numbers, and none is added: the tests below check NFR-12.
 
-**Tests** (server with a fixed clock): the 20th booking in an hour passes, the 21st gets 429 with the right `Retry-After`; at 59:59 refused, at 60:00 accepted; the same for the 5th and 6th of one class around 24 hours, across a clock change too; a refusal leaves no row, email or activity date and doesn't lengthen the wait; staff bookings don't count; another customer isn't affected; cancelling at the limit works; already booked and full come before 429; two simultaneous requests at 19 for different classes → one passes. Page: both texts, a missing `Retry-After`, "Try again".
+**Tests** (server with a fixed clock): the 20th booking in an hour passes, the 21st gets 429 with the right `Retry-After`; at 59:59 refused, at 60:00 accepted; the same for the 5th and 6th of one class around 24 hours, across a clock change too; a refusal leaves no row, email or activity date and doesn't lengthen the wait; staff bookings don't count; another customer isn't affected; cancelling at the limit works; already booked and full come before 429; two simultaneous requests at 19 for different classes → one passes, also when the one that commits first carries the later `booked_at` (`BookingLimitConcurrencyIT`). Page: both texts, a missing `Retry-After`, "Try again". In 3a: `WaitlistJoinLimitIT`, with the two accounts that cancel and rejoin in turn (`dev-plan.md`).
 
-**If D4 is refused:** the 429 comes out of `createMyBooking`, and point 5 out of ADR-007 with its mentions in `architecture.md`, `data-model.md`, SCR-02 and `dev-plan.md`. OI-J1 and its A4 condition stay open.
+**If D4 is refused,** this comes out before you approve A2; A1 is then not needed:
+- **Requirements:** the CR-3 sentences in NFR-12, FR-26 and FR-40, in `SRS.md` (version, Q-11, security row, counters row, counts), the note at Q-11 in `open-questions.md` and the CR-3 part of the changelog. `CR-3.md` stays, as rejected.
+- **Design:** the 429 of `createMyBooking` and `joinWaitlist` with its texts in the contract; point 5 of ADR-007 and its mentions in `architecture.md`, `data-model.md`, SCR-02 and `dev-plan.md` (the 3a test too).
+- OI-J1 and its A4 condition stay open.
 
 ## 4. D2. Documents in line with what is built
 
@@ -117,13 +124,13 @@ The full replacement texts are in the page specs on this branch, taken from the 
 |---|---|---|---|
 | Contract | 2c review R1; OI-I3 | `booking-not-confirmed` listed without its case; `existingId` and `waitlistOpen` always there | When the other side, or the cancelled class, has already cancelled the booking; "Absent when the database's own check refused" |
 | `architecture.md` §3.1 | 2c review, R2 | `booking` doesn't use `studio` | It does, for the phone in "too late to cancel" (FR-38) |
-| SCR-01 | 2c | "Cancel online up to 24 hours before" in the introduction | In the small print: "You can cancel online until 24 hours before a class; after that, call the studio on ..." |
+| SCR-01 | 2c | "Cancel online up to 24 hours before" in the introduction | In the small print: "You can cancel online until 24 hours before a class; after that, call the studio on ..."; cancelled rows also say "Not taking place" |
 | SCR-02 | OI-I2 | "Seat confirmed.", one error for everything, a second step without a question | "Your seat is confirmed", one row per outcome, "Book {title} on Sat 16 Jan, 10:00 AM EST?", a different account, own booking not readable |
 | SCR-02 | OI-I5 | nothing | "This class has changed" (nothing sent, second press books) and "You've been signed out" |
 | SCR-02, 08 | 2c | "Your seat will go to someone else."; one success and one refusal | "Your seat becomes free for others to book. You can book again only while seats are left."; twelve outcomes with heading and text; the chip "Not checked" |
 | SCR-08 | 2c | Price in the row; "Seat confirmed" banner | Neither; "Class started" and "Class finished"; the year on past rows; "Changed your mind? See {title} to book again while seats are left." |
-| SCR-13 | OI-J3, 2c | Cards below 860 px; order not stated | Cards below 64em (1024 px); order by customer name; "Keep booking"; seven outcomes; "We can't find that class" |
-| `_shared.md` G3, G7 | OI-J3, 2c | A disabled cancel button after the deadline; focus on the safest button | No button, only the reason and the phone; a question that doesn't fit its window opens at its title |
+| SCR-13 | OI-J3, 2c | Cards below 860 px; order not stated | Cards below 64em (1024 px); order by customer name; "2 / 6 booked"; "Keep booking"; seven outcomes; "We can't find that class" |
+| `_shared.md` G3, G7 | OI-J3, 2c | A disabled cancel button after the deadline; focus on the safest button | No button, only the reason and the phone ("To cancel, call the studio on ..." in My bookings, "Please call the studio on ..." on the class page); a question that doesn't fit its window opens at its title |
 | SCR-03 | OI-H1 | One sentence after "Send it again" | Five answers; none claims that an email was sent; "After you sign up, we'll take you back to {class} ..." |
 | SCR-06 | OI-H1 | "a link that works for 60 minutes" | "We'll send you a link." and "The email says how long it works." |
 | SCR-07 | OI-H1 | "Welcome... Didn't sign up? Close this page."; address in a field; "We've sent a new link" | "Someone used this address to sign up at Fig Street Pottery. If it was you, ..."; address as text; answers that promise no email |
@@ -149,6 +156,11 @@ D1 first, then D4, then the three below, as one pull request: about 0.65 session
 - **OI-J2** was a duplicate and is joined with OI-B18.
 
 ## 6. Approval and files
-**A2** covers every approved file changed here: `api/openapi.yaml`, `architecture.md`, `data-model.md` (one index note), `dev-plan.md`, `ux/pages/_shared.md`, and SCR-01, 02, 03, 06, 07, 08, 09, 11, 13 and 15 (in 11 and 15 only "2c" became "3c"). Also changed: ADR-007, ADR-009 (new), `open-issues.md` and this proposal. No file covered by A1 changes. D1 repairs a defect, and D4 is a protection from the threat model; neither is a change request ⚠️ (my reading).
+In this order:
+1. **CR-3:** `docs/client/changes/CR-3.md`, for D4.
+2. **A1:** `docs/spec/02-requirements.md` (NFR-12, FR-26, FR-40), `SRS.md`, `open-questions.md` (the note at Q-11) and `CHANGELOG.md`. All for D4 only.
+3. **A2:** the design, for D1 to D4.
 
-**Not checked:** the contract needs a linter run, because it changed today. The design critic saw D1 to D3 but not D4 or the 2c texts. No test or gate has been run on these edits.
+**A2** covers every approved design file changed here: `api/openapi.yaml`, `architecture.md`, `data-model.md` (two index notes), `dev-plan.md`, `ux/pages/_shared.md`, and SCR-01, 02, 03, 06, 07, 08, 09, 11, 13 and 15 (in 11 and 15 only "2c" became "3c"). Also changed: ADR-007, ADR-009 (new), `open-issues.md` and this proposal. D1 repairs a defect and needs no change request.
+
+**Not checked:** the contract needs a linter run, because it changed today. The design critic's findings on D4, the 2c texts and the cost are worked in, but it hasn't read the corrected version. No test or gate has been run on these edits.

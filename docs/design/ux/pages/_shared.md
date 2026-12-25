@@ -13,7 +13,7 @@ Toolbar → side nav (`nav aria-label="Back office"`) → `main` → none. `app-
 | Booking after the cancel-by time (FR-32) | Warning note "Can't be cancelled online": "This class starts in less than 24 hours, so this booking can't be cancelled online. To cancel later, call the studio on (212) 555-0147." Button label becomes "Book anyway"; first press opens the confirm step in place (not a modal), second confirms | SCR-02; the first sentence also in the SCR-12 preview |
 | Class ends on another day | "11:00 PM – Sat 6 Mar, 7:00 AM EST": the end names its day | Wherever start and end are shown as a range (SCR-01, SCR-02) |
 | Booked, before cancel-by | "Cancel online until {…}" next to the Booked chip | SCR-08, SCR-02 |
-| Booked, after cancel-by | "Too late to cancel online. To cancel, call the studio on (212) 555-0147." No cancel button | SCR-08, SCR-02 |
+| Booked, after cancel-by | SCR-08: "Too late to cancel online. To cancel, call the studio on (212) 555-0147." SCR-02: "Too late to cancel online. Please call the studio on (212) 555-0147." No cancel button | SCR-08, SCR-02 |
 | Cancel refused by server after the line passed (FR-38) | Error banner "Too late to cancel online. Please contact the studio." + phone number; booking stays Booked | SCR-08 |
 | Promoted from waitlist after the 24-hour mark (RULE-09) | Booked chip + "You have a seat. Cancel online until {Tue 12 Jan 2027, 4:30 PM EST}." | SCR-08 |
 | Class full, waitlist open | "Full. The waitlist closes {Sat 16 Jan 2027, 8:00 AM EST}. Join it and we'll email you if a seat comes free." | SCR-02, SCR-01 row ("Waitlist open until Sat 16 Jan, 8:00 AM EST") |

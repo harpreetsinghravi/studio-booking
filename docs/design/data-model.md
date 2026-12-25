@@ -246,7 +246,7 @@ Only Confirmed bookings of started classes can be marked, within the window (app
 | `uq_bookings_promoted_from_entry_id` | (promoted_from_entry_id) where promoted_from_entry_id is not null | FK; one booking per promoted entry |
 | `ix_waitlist_entries_class_status_queue` | (class_id, status, queue_no) | FK; earliest Waiting `where class_id = ? and status = 'WAITING' order by queue_no limit 1`; positions; roster waitlist page; bulk close at cut-off |
 | `uq_waitlist_entries_class_customer_waiting` | (class_id, customer_id) where status = 'WAITING' | RULE-02 enforcement; "my state for this class" |
-| `ix_waitlist_entries_customer_id` | (customer_id) | FK (on delete set null); My bookings; data export; closure |
+| `ix_waitlist_entries_customer_id` | (customer_id) | FK (on delete set null); My bookings; data export; closure; the limit on joins (ADR-007 point 5) |
 | `uq_waitlist_entries_queue_no` | (queue_no) | Uniqueness of join order |
 | `uq_attendance_marks_booking_id` | (booking_id) | FK; roster join; upsert of a mark |
 | `ix_email_outbox_due` | (next_attempt_at) where status = 'PENDING' | Sender claim `where status = 'PENDING' and next_attempt_at <= :now and (claimed_until is null or claimed_until < :now) order by next_attempt_at limit 20 for update skip locked` |

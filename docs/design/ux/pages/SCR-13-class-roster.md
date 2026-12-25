@@ -14,7 +14,7 @@ WAITLIST (2)   Position | Customer | Email | Phone | Joined
 ```
 ## Components
 `app-page-header` (title, status chip, actions; primary = "Book for a customer"), `app-detail-list` summary, two `app-data-table`s (booked: at most 30 rows, so it loads all rows with no pager; waitlist, same), segmented radio group for attendance (`role="radiogroup"` with visually hidden radios), `app-confirm-dialog`, `app-empty-state`, SCR-14 dialog.
-Booked customers stand in order of name, whatever their capitals and accents, with former customers last. The page doesn't say so. A customer without a phone: "No phone number" (in the table a dash, read out as that). The summary says "Seats: 2 / 6" where the wireframe has "Booked".
+Booked customers stand in order of name, whatever their capitals and accents, with former customers last. The page doesn't say so. A customer without a phone: "No phone number" (in the table a dash, read out as that). The summary says "Seats: 2 / 6 booked" where the wireframe has "Booked".
 ## Behaviour by time
 Every header action and row action has a defined state at each time (A2 fix; AC-12.4, AC-23.2, AC-31.3, RULE-05, RULE-12). A control that is closed is either removed (row actions) or shown disabled with its reason as visible text, not a tooltip: header buttons use `aria-disabled="true"` (so they stay focusable and announce the reason through `aria-describedby`) and one reason line under the actions: "Closed because the class has started: it can't be edited, cancelled or booked into, and bookings can't be cancelled." Until cancelling a class (3b) and booking for a customer (3c) exist, it says "it can't be edited, and bookings can't be cancelled."
 

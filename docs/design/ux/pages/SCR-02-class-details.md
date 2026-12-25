@@ -73,7 +73,7 @@ While an earlier try is unsettled, "Not booked" in this table becomes the matchi
 
 After a failure the button says "Try again".
 **Cancelling** ends with SCR-08's headings and texts, in the card: "Booking cancelled" as `role="status"`, refusals and failures as `role="alert"`. Cancelling, joining and leaving on this page treat another account the same way, with "Nothing was cancelled." or "Nothing was changed." in place of the sentence about booking.
-Join waitlist: success "You're number 1 on the waitlist" (AC-26.1). Refusals: free seat exists "A seat is free now. Book it instead." + [Book a seat] (AC-26.3); already on it "You're already on the waitlist for this class" (AC-26.6); closed "The waitlist for this class has closed." (AC-26.5).
+Join waitlist: success "You're number 1 on the waitlist" (AC-26.1). Refusals: free seat exists "A seat is free now. Book it instead." + [Book a seat] (AC-26.3); already on it "You're already on the waitlist for this class" (AC-26.6); closed "The waitlist for this class has closed." (AC-26.5); joined too often (429, ADR-007 point 5) "You've joined waitlists very often in a short time, so you're not on this one. Try again in {n} minutes, or call (212) 555-0147.", with the wait as in "Too many bookings".
 Leave: "You left the waitlist for Pinch pots." Positions of others update on their next view.
 
 ## States

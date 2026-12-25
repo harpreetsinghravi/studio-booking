@@ -4,7 +4,7 @@ IEEE 29148-inspired. No TBDs in Must scope; NFRs quantified.
 
 | | |
 |---|---|
-| Version | 1.3 for change request CR-2 · 2026-12-23; before it 1.2 for CR-1 · 2026-12-22 and 1.1 for A1 · 2026-12-21 · product analyst (P3; A1 fix round 1 after the spec-critic, `.factory/reports/product-analyst-a1-fixes.md`) |
+| Version | 1.4 for change request CR-3 · 2026-12-25; before it 1.3 for CR-2 · 2026-12-23, 1.2 for CR-1 · 2026-12-22 and 1.1 for A1 · 2026-12-21 · product analyst (P3; A1 fix round 1 after the spec-critic, `.factory/reports/product-analyst-a1-fixes.md`) |
 | Status | Draft for the spec-critic and approval A1 |
 | Approved scope | Proposal (A0 approved 2026-12-21), `docs/client/proposal.md` |
 | How to read it | This document consolidates and points. The requirement text lives in one place only: business, functional and non-functional requirements and business rules in `02-requirements.md`, roles in `03-roles-permissions.md`, stories and acceptance criteria in `04-user-stories.md`, state models in `05-workflows.md`, screens in `06-screens.md`. Where this document and those files disagree, those files win and this document is corrected. |
@@ -139,7 +139,7 @@ All 13 discovery questions are answered (owner, 2026-12-21: every recommended de
 | Q-08 | Roles Admin and Teacher; customer data only on rosters; no directory or export |
 | Q-09 | Self-service closure and download; identity kept 24 months after a class; inactive accounts closed after a 30-day warning |
 | Q-10 | NYC, America/New_York; GDPR-standard rights for all customers |
-| Q-11 | One seat per customer per class; never booked and waiting at once |
+| Q-11 | One seat per customer per class; never booked and waiting at once; any number of different classes, but not more than 20 own bookings in one hour (NFR-12, CR-3) |
 | Q-12 | Single sessions only; no multi-week courses |
 | Q-13 | Staff may book a seat or waitlist place for an existing Active customer |
 
@@ -224,7 +224,7 @@ Stateful entities and their transitions (who may trigger each, side effects): cl
 | Performance | NFR-01, NFR-02 | API reads p95 < 500 ms, writes p95 < 800 ms at 50 virtual users on 2 vCPU/4 GB with 10× data; LCP ≤ 2.5 s, INP ≤ 200 ms, CLS ≤ 0.1 | G8 load test, Lighthouse |
 | Functional correctness (concurrency, time) | NFR-03, NFR-04, NFR-06 | 20 simultaneous last-seat requests → 1 Confirmed, 50 runs; 200 mixed operations (incl. staff cancel, account closure, class cancellation and the cut-off job racing promotion) × 20 runs keep all invariants (incl. nothing Confirmed or Waiting on a Cancelled class, one terminal status per entry); cut-off judged on the committing transaction's server time; −1 s/0 s/+1 s at every boundary incl. DST 14 Mar and 7 Nov 2027 | Concurrency tests, unit tests |
 | Reliability | NFR-05, NFR-07, NFR-08, NFR-09 | Double submit within 2 s = one change; RPO ≤ 24 h, RTO ≤ 2 h; ≥ 5 email retries over 24 h; waitlist closure ≤ 5 min after cut-off; missed jobs run ≤ 5 min after start-up | API/E2E tests, restore drill, integration tests |
-| Security | NFR-10..NFR-14, NFR-24, NFR-26 | NIST SP 800-63B-4 passwords (15–64, blocklist ≥ 10,000, adaptive hash); secure cookies, CSRF, 60 min idle/12 h sessions; 5 failures/15 min per email and 30/15 min per IP; authz-negative test per restricted cell; audit actor and time; HTTPS + HSTS ≥ 1 year off localhost; security programme and breach procedure in the runbook | Unit, API and security tests (G4/G9), release audit (G10), tabletop |
+| Security | NFR-10..NFR-14, NFR-24, NFR-26 | NIST SP 800-63B-4 passwords (15–64, blocklist ≥ 10,000, adaptive hash); secure cookies, CSRF, 60 min idle/12 h sessions; 5 failures/15 min per email and 30/15 min per IP; per customer 20 own bookings/60 min and 5 of one class/24 h, the same for waitlist joins (CR-3); authz-negative test per restricted cell; audit actor and time; HTTPS + HSTS ≥ 1 year off localhost; security programme and breach procedure in the runbook | Unit, API and security tests (G4/G9), release audit (G10), tabletop |
 | Privacy | NFR-15..NFR-17, NFR-27..NFR-29 | No third-party origins, CSP self only, strictly necessary cookies; logs without PII, 30 days; erased data gone from backups ≤ 30 days; sample data on reserved ranges (0 exceptions); outbox 30 days; 100% of responses carry `X-Robots-Tag: noindex` until A4, robots.txt blocks nothing | E2E network check, log test, restore drill, CI scan, integration test, header test (AC-09.7) |
 | Interaction capability (accessibility, learnability) | NFR-18, NFR-20 | WCAG 2.2 AA: 0 axe violations in every state, keyboard-only key journeys, SC 4.1.3, 2.5.8, reflow at 320 px; UAT tasks without help, schedule → confirmed booking ≤ 5 min | G7 + NVDA run by a tool (limits in NFR-18), UAT script |
 | Compatibility | NFR-19 | Browsers and widths in §2.3 | Playwright browser projects |
@@ -244,7 +244,7 @@ Stateful entities and their transitions (who may trigger each, side effects): cl
 | Classes | No limit; they hold no customer data (Q-09) | — | Q-09 |
 | Confirmation, reset and set-password links | Until used, superseded or expired (≤ 72 h) | Unusable; removed with the account | FR-12..14, FR-20, FR-74 |
 | Sessions | 60 minutes idle or 12 hours | Ended | NFR-11 |
-| Rate-limit counters (email address, IP address) | The limit window (≤ 1 hour) | Discarded | NFR-12 |
+| Rate-limit counters (email address, IP address) | The limit window (≤ 1 hour). The limits on bookings and waitlist joins keep no counter: they count the records themselves (CR-3) | Discarded | NFR-12 |
 | Email outbox entries | 30 days after sent or final failure | Deleted | NFR-28, ASSUMPTION-33 |
 | Application logs (user IDs only) | 30 days | Deleted | NFR-16 |
 | Closure log (account IDs only) | While a backup older than the closure exists (≤ 30 days) | Deleted | NFR-17 |
@@ -311,7 +311,7 @@ Non-blocking items for A1:
 | 6 | PA-09 (local UAT environment) and PA-10 (owner time) remain ⚠️ | Orchestrator | UAT plan |
 
 ## 9. Traceability summary
-QA owns the full matrix (`traceability.md`, from slice 0). Counts (after CR-2): 11 BR · 96 FR (87 Must, 9 Should) · 29 NFR · 20 RULE · 4 ROLE · 40 US (34 Must, 6 Should) · 196 AC · 17 SCR · 36 ASSUMPTION + 10 PA · 48 legal register rows.
+QA owns the full matrix (`traceability.md`, from slice 0). Counts (after CR-2; CR-3 changes none): 11 BR · 96 FR (87 Must, 9 Should) · 29 NFR · 20 RULE · 4 ROLE · 40 US (34 Must, 6 Should) · 196 AC · 17 SCR · 36 ASSUMPTION + 10 PA · 48 legal register rows.
 
 **BR → FR** (every BR has at least one FR):
 | BR | FRs |

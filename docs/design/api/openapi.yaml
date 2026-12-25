@@ -28,7 +28,8 @@ info:
     leaveWaitlist) require the X-Account-Id header (missing answers 400) and refuse another account than the
     signed-in one with 409 different-account (ADR-009). Descriptions only: when existingId and waitlistOpen
     can be absent; when the two cancel operations answer booking-not-confirmed. Additive: createMyBooking
-    answers 429 rate-limited over 20 own bookings an hour, or 5 of the same class in 24 hours (ADR-007).
+    answers 429 rate-limited over 20 own bookings an hour, or 5 of the same class in 24 hours, and
+    joinWaitlist the same for own waitlist joins, counted separately (CR-3, ADR-007).
 servers:
   - url: /api/v1
 security:
@@ -779,7 +780,10 @@ paths:
       description: >-
         Refusals: 409 already-booked or already-waiting with existingId
         (FR-29, NFR-05); 409 seats-available (FR-41); 422 waitlist-closed at or after the cut-off (FR-42),
-        class-started or class-cancelled. Position is returned (FR-40).
+        class-started or class-cancelled. After all these refusals, 429 rate-limited when the caller joined
+        20 waitlists in the last 60 minutes, or this one 5 times in the last 24 hours, left and ended places
+        included and entries by staff not (NFR-12, ADR-007); Retry-After says when the next one is possible,
+        and nothing was joined. Position is returned (FR-40).
       x-roles: [CUSTOMER]
       x-ownership: always joins for the principal (AC-26.8)
       x-requirements: [FR-40, FR-41, FR-42, FR-29, FR-30, NFR-04, NFR-05]
@@ -813,6 +817,8 @@ paths:
           $ref: '#/components/responses/Conflict'
         '422':
           $ref: '#/components/responses/BusinessRule'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
         '503':
           $ref: '#/components/responses/Busy'
   /me/waitlist-entries/{entryId}:
@@ -1668,8 +1674,8 @@ components:
             $ref: '#/components/schemas/ProblemDetail'
     TooManyRequests:
       description: >-
-        429 rate-limited: a per-IP limit (NFR-12); for createMyBooking only, the caller's own booking limit
-        (ADR-007); or, for login only, a sign-in that waited 10 seconds for
+        429 rate-limited: a per-IP limit (NFR-12); for createMyBooking and joinWaitlist only, the caller's
+        own limit (NFR-12, ADR-007); or, for login only, a sign-in that waited 10 seconds for
         one of its address's five places (Retry-After 1, ADR-007)
       headers:
         Retry-After:
