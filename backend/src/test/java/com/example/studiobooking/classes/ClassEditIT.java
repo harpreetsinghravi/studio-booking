@@ -339,7 +339,7 @@ class ClassEditIT {
     }
 
     @Test
-    @DisplayName("AC-12.2 title, description, teacher, price and capacity change with people booked and waiting")
+    @DisplayName("FR-58 FR-61 title, description, teacher, price and capacity change with people booked and waiting")
     void should_editDetailsOfABookedClass() {
         var id = pots();
         classes.book(id, 6);

@@ -133,6 +133,7 @@ class MixedOperationsConcurrencyIT {
         var running = new AtomicBoolean(true);
         var broken = new ArrayList<String>();
         var snapshots = 0;
+        var answers = new ArrayList<BookingFixture.Answer>();
         try (var pool = Executors.newFixedThreadPool(8)) {
             var results = operations.stream().map(pool::submit).toList();
             var watcher = Executors.newSingleThreadExecutor();
@@ -148,7 +149,6 @@ class MixedOperationsConcurrencyIT {
                 }
                 return taken;
             });
-            var answers = new ArrayList<BookingFixture.Answer>();
             try {
                 for (var result : results) {
                     result.get(60, TimeUnit.SECONDS).ifPresent(answers::add);
@@ -158,10 +158,6 @@ class MixedOperationsConcurrencyIT {
                 snapshots = watched.get(60, TimeUnit.SECONDS);
                 watcher.shutdown();
             }
-            assertThat(answers)
-                    .as("seed %s", seed)
-                    .allSatisfy(answer ->
-                            assertThat(answer.status()).as(answer.body()).isIn(RULE_ANSWERS));
         }
 
         assertThat(snapshots).isGreaterThanOrEqualTo(SNAPSHOTS);
@@ -170,6 +166,11 @@ class MixedOperationsConcurrencyIT {
                         status -> jdbc.sql(VIOLATIONS).query(String.class).single()))
                 .as("seed %s, at the end", seed)
                 .isEmpty();
+        // After the invariants: a fault shows as what it breaks, not only as the status codes it leads to.
+        assertThat(answers)
+                .as("seed %s", seed)
+                .allSatisfy(
+                        answer -> assertThat(answer.status()).as(answer.body()).isIn(RULE_ANSWERS));
         assertThat(tx.<Long>execute(status -> jdbc.sql("select count(*) from bookings where source = 'PROMOTION'")
                         .query(Long.class)
                         .single()))

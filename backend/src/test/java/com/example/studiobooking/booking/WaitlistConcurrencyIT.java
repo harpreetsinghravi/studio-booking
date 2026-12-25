@@ -14,6 +14,7 @@ import java.util.UUID;
 import java.util.function.Supplier;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.RepeatedTest;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -21,8 +22,12 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.support.TransactionTemplate;
 
 /**
- * Waitlist commands that meet on one class, in an order the test forces (ADR-001). Each is answered by the rule, which
- * read the class under its lock; without the lock they answer differently or break RULE-07.
+ * Waitlist commands that meet on one class, most in an order the test forces (ADR-001). What each proves about the
+ * class lock differs. With the lock taken out, a join against a cancellation (both orders), the double join and the
+ * two joiners fail: the rule answers differently or RULE-07 breaks. The leaver already promoted fails only in some
+ * runs, depending on which side PostgreSQL then stops as a deadlock. Two cancellations with two waiting, a leaver
+ * ahead of a cancellation, and a capacity increase beside a cancellation and a join check the outcome only: they pass
+ * without it, since the counter triggers lock the class row too.
  */
 @IntegrationTest
 class WaitlistConcurrencyIT {
@@ -53,6 +58,7 @@ class WaitlistConcurrencyIT {
     private UUID ben;
     private UUID cara;
     private UUID dan;
+    private UUID mira;
     private UUID pots;
     private UUID carasBooking;
     private UUID dansBooking;
@@ -63,7 +69,7 @@ class WaitlistConcurrencyIT {
         accounts.reset();
         app = new BookingFixture(mvc, clock, jdbc, tx);
         app.now("2027-01-04T10:00");
-        var mira = accounts.active("mira@example.com", "Mira Chen", Role.TEACHER);
+        mira = accounts.active("mira@example.com", "Mira Chen", Role.TEACHER);
         ana = accounts.customer("ana@example.com", "Ana Ruiz", true);
         ben = accounts.customer("ben@example.com", "Ben Okafor", true);
         cara = accounts.customer("cara@example.com", "Cara Li", true);
@@ -129,6 +135,32 @@ class WaitlistConcurrencyIT {
         assertThat(seats()).isEqualTo("2 0 2 0");
         assertThat(outbox.rowsTo("ana@example.com")).hasSize(1);
         assertThat(outbox.rowsTo("ben@example.com")).hasSize(1);
+    }
+
+    @RepeatedTest(10)
+    @DisplayName("NFR-04 capacity raised while somebody cancels and somebody joins: the queue takes the seats in turn")
+    void should_keepTheQueueThroughARaiseACancellationAndAJoin() throws Exception {
+        waiting(ana);
+        waiting(ben);
+        var eve = accounts.customer("eve@example.com", "Eve Park", true);
+
+        var answers = LockWaits.together(List.<Supplier<BookingFixture.Answer>>of(
+                () -> app.edit(mira, pots, "Pinch pots", "2027-01-16T10:00", 120, 3),
+                () -> app.cancel(cara, carasBooking),
+                () -> app.join(eve, pots)));
+
+        assertThat(answers)
+                .extracting(BookingFixture.Answer::status)
+                .as(answers.toString())
+                .containsExactly(200, 200, 201);
+        // Dan, Ana and Ben hold the three seats; Eve is next, whatever the order.
+        assertThat(seats()).isEqualTo("3 1 3 1");
+        assertThat(app.state(eve, pots)
+                        .json()
+                        .get("waitlistEntry")
+                        .get("position")
+                        .asInt())
+                .isEqualTo(1);
     }
 
     @Test
