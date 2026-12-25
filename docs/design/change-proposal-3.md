@@ -164,4 +164,4 @@ In this order:
 
 **A2** covers every approved design file changed here: `api/openapi.yaml`, `architecture.md`, `data-model.md` (two index notes), `dev-plan.md`, `slice-scope.yaml`, `ux/pages/_shared.md`, and SCR-01, 02, 03, 06, 07, 08, 09, 11, 13 and 15 (in 11 and 15 only "2c" became "3c"). Also changed: ADR-007, ADR-009 (new), `open-issues.md` and this proposal. D1 repairs a defect and needs no change request.
 
-**Checked:** the contract passes its linter. The design critic and the spec critic pass the proposal with findings, and all are worked in; they have passed it; the spec critic read the final text (2026-12-25) after the last corrections. No test or gate has been run on these edits.
+**Checked:** the contract passes its linter. The design critic and the spec critic pass the proposal with findings, and all are worked in. The spec critic has read and passed the final text (2026-12-25). No test or gate has been run on these edits.
