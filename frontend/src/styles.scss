@@ -238,6 +238,10 @@ a {
     font-size: min(1.5rem, 7.5vw);
     line-height: 1.25;
   }
+  // The title takes the focus where the dialog doesn't fit: the ring goes inside, or the surface's edge cuts it off.
+  .mat-mdc-dialog-title:focus-visible {
+    outline-offset: -3px;
+  }
 }
 
 // The public header's quiet button ("Sign in", "Menu"). DI-02: the label is centred in its box.

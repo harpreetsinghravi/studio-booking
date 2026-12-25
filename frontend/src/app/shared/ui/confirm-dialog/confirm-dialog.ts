@@ -1,7 +1,6 @@
 import { Component, ElementRef, inject } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
-import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
+import { MAT_DIALOG_DATA, MatDialogModule } from '@angular/material/dialog';
 
 export interface ConfirmDialogData {
   /** A question naming the object, e.g. "Disable user Sam Lee?" */
@@ -27,6 +26,7 @@ export interface ConfirmDialogData {
 @Component({
   selector: 'app-confirm-dialog',
   imports: [MatDialogModule, MatButtonModule],
+  host: { '(focusin)': 'openAtTheQuestion()' },
   template: `
     <h2 mat-dialog-title>{{ data.title }}</h2>
     <mat-dialog-content
@@ -69,21 +69,25 @@ export interface ConfirmDialogData {
 export class ConfirmDialog {
   protected readonly data = inject<ConfirmDialogData>(MAT_DIALOG_DATA);
 
-  constructor() {
-    if (!this.data.safeFirst) return;
-    const host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
-    // D8: focus on a button below the fold would open the dialog scrolled past what it asks. The title then takes the
-    // focus: its name is the question, and the buttons are next in the tab order.
-    inject(MatDialogRef)
-      .afterOpened()
-      .pipe(takeUntilDestroyed())
-      .subscribe(() => {
-        const surface = host.closest<HTMLElement>('.mat-mdc-dialog-surface');
-        const title = host.querySelector<HTMLElement>('h2');
-        if (!surface || !title || surface.scrollHeight <= surface.clientHeight) return;
-        title.tabIndex = -1;
-        title.focus({ preventScroll: true });
-        surface.scrollTop = 0;
-      });
+  readonly #host = inject<ElementRef<HTMLElement>>(ElementRef);
+  #opened = false;
+
+  /**
+   * D8: focus on a button below the fold opens the dialog scrolled past what it asks. The title then takes the focus:
+   * its name is the question, and the buttons are next in the tab order. Run by the dialog's own first focus, which is
+   * when its size is known.
+   */
+  protected openAtTheQuestion(): void {
+    if (this.#opened || !this.data.safeFirst) return;
+    this.#opened = true;
+    queueMicrotask(() => {
+      const host = this.#host.nativeElement;
+      const surface = host.closest<HTMLElement>('.mat-mdc-dialog-surface');
+      const title = host.querySelector<HTMLElement>('h2');
+      if (!surface || !title || surface.scrollHeight <= surface.clientHeight) return;
+      title.tabIndex = -1;
+      title.focus({ preventScroll: true });
+      surface.scrollTop = 0;
+    });
   }
 }
