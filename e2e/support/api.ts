@@ -24,9 +24,17 @@ export function adminApi(baseURL: string) {
   return playwrightRequest.newContext({ baseURL, storageState: ADMIN_STATE });
 }
 
+/**
+ * A context with no session. Said outright: without it a new context takes the `storageState` of the test it is made in,
+ * and a test signed in as the admin would sign up, or in, as the admin.
+ */
+export function anonymousApi(baseURL: string) {
+  return playwrightRequest.newContext({ baseURL, storageState: { cookies: [], origins: [] } });
+}
+
 /** A fresh context signed in through the API. */
 export async function signedInApi(baseURL: string, email: string, password: string) {
-  const api = await playwrightRequest.newContext({ baseURL });
+  const api = await anonymousApi(baseURL);
   await post(api, '/auth/login', { email, password }, 200);
   return api;
 }
@@ -93,7 +101,7 @@ export async function activeStaff(
 ): Promise<Staff> {
   const staff = await inviteStaff(baseURL, { name, role });
   const { token } = linkIn(await newestMailTo(staff.email));
-  const anonymous = await playwrightRequest.newContext({ baseURL });
+  const anonymous = await anonymousApi(baseURL);
   try {
     await post(anonymous, '/auth/password-sets', { token, newPassword: TEST_PASSWORD }, 204);
   } finally {

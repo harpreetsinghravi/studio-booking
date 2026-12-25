@@ -32,11 +32,12 @@ import { EmptyState } from '../../shared/ui/empty-state/empty-state';
 import { ErrorState } from '../../shared/ui/error-state/error-state';
 import { PageHeader } from '../../shared/ui/page-header/page-header';
 import { SlowNotice } from '../../shared/ui/slow-notice/slow-notice';
-import { StatusChip, StatusTone } from '../../shared/ui/status-chip/status-chip';
+import { StatusChip } from '../../shared/ui/status-chip/status-chip';
 import { formatDuration } from '../../shared/util/class-format';
 import { formatStudioDay, keepTogether, studioParts } from '../../shared/util/studio-date';
 import { ClassListPlace } from './class-list-place';
 import { ClassListStore, PAGE_SIZE } from './class-list-store';
+import { ClassStatusChip, classStatus } from './class-status';
 
 /** Far beyond any studio's list; a larger number in the address is not a page. */
 const MAX_PAGE = 100_000;
@@ -54,12 +55,7 @@ interface ClassRow {
   readonly booked: string;
   readonly bookedSpoken: string;
   readonly waiting: string;
-  readonly status: {
-    readonly label: string;
-    readonly tone: StatusTone;
-    readonly icon?: string;
-    readonly filled?: boolean;
-  };
+  readonly status: ClassStatusChip;
   readonly canEdit: boolean;
   /** Nobody is booked or waiting. Whether anyone ever was is asked before deleting (FR-66). */
   readonly canDelete: boolean;
@@ -330,7 +326,7 @@ function toRow(item: StaffClassListItem, now: number): ClassRow {
     booked: `${item.confirmedCount} / ${item.capacity} booked`,
     bookedSpoken: `${item.confirmedCount} of ${item.capacity} booked`,
     waiting: `${item.waitingCount} waiting`,
-    status: statusOf(item),
+    status: classStatus(item),
     canEdit: !item.started && item.status === 'SCHEDULED',
     canDelete: item.confirmedCount === 0 && item.waitingCount === 0,
   };
@@ -341,12 +337,4 @@ function nextDay(dayKey: string): string {
   const day = new Date(`${dayKey}T00:00:00Z`);
   day.setUTCDate(day.getUTCDate() + 1);
   return day.toISOString().slice(0, 10);
-}
-
-function statusOf(item: StaffClassListItem): ClassRow['status'] {
-  if (item.status === 'CANCELLED') return { label: 'Cancelled', tone: 'neutral', icon: 'close' };
-  if (item.started) return { label: 'Ended', tone: 'neutral', icon: 'check' };
-  // A full class is good news: a filled circle, not a warning triangle (SCR-11 "Full ●").
-  if (item.confirmedCount >= item.capacity) return { label: 'Full', tone: 'warning', icon: 'circle', filled: true };
-  return { label: 'Scheduled', tone: 'success' };
 }

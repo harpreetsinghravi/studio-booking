@@ -76,7 +76,6 @@ export const routes: Routes = [
         loadComponent: () => import('./features/auth/sign-up-page').then((m) => m.SignUpPage),
       },
       {
-        // SCR-08 arrives in increment 2c; until then the page says that there is nothing to list.
         path: 'my/bookings',
         title: 'My bookings',
         canActivate: [authGuard, customerGuard],

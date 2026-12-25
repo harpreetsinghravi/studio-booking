@@ -167,7 +167,7 @@ test.describe('US-18 booking states', () => {
       page.removeAllListeners('console');
       await book(page).click();
       await expect(card(page).getByRole('status')).toContainText('Your seat is booked');
-      await expect(card(page).getByRole('status')).toContainText('You can cancel until');
+      await expect(card(page).getByRole('status')).toContainText('Cancel online until');
       await expect(card(page).getByRole('button')).toHaveCount(0);
       expect(stubs.sent).toHaveLength(1);
     },

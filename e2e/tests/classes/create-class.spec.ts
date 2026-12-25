@@ -75,10 +75,10 @@ test.describe('US-08 create a class', () => {
       await expect(page.getByText(`Ends ${dayText(date)}, 8:30 PM ${zoneOf(date)}.`)).toBeVisible();
       await save(page).click();
 
-      // The class's public page: Scheduled, its seats free, focus on its heading.
+      // The new class's roster (SCR-13): nobody booked, focus on its heading.
       await expect(page.getByRole('heading', { level: 1, name: title })).toBeFocused();
       await expect(page.getByText('Class created. It’s on the public schedule.')).toBeVisible();
-      await expect(page.getByRole('complementary')).toContainText('8 seats left of 8');
+      await expect(page.getByRole('main')).toContainText('No one has booked yet');
       await expectAccessible();
 
       const listed = await (await page.request.get(`/api/v1/classes/${page.url().split('/').pop()}`)).json();
@@ -148,9 +148,9 @@ test.describe('US-08 create a class', () => {
       await page.goto('/office/classes/new');
       await fill(page, { title: uniqueTitle(`Seats ${capacity}`), teacher: teacher.name, date: farDate(), capacity });
       await save(page).click();
-      await expect(page.getByRole('complementary')).toContainText(
-        capacity === '1' ? '1 seat left of 1' : '30 seats left of 30',
-      );
+      // Creating leads to the new class's roster (SCR-12).
+      await expect(page).toHaveURL(/\/office\/classes\/[0-9a-f-]{36}$/);
+      await expect(page.getByRole('main')).toContainText(`0 / ${capacity} booked`);
     }
   });
 

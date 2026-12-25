@@ -52,3 +52,11 @@
 - Root causes: "is this still the same page" was asked, "is this still the same person" was not; a concurrency test that a second safety net made pass without the first.
 - Worked well: backend and frontend built side by side on an approved contract; the real stack from a second checkout while fixes went on; removing the lock on purpose to see the test fail; exploratory testing with the database counted afterwards.
 - Improvement: every concurrency test is shown failing without its lock before review; every store that waits for an answer checks the person after each wait.
+
+## 2c (2026-12-25), slice 2 complete
+- Gate: two red runs, all on the tests' side: three expectations from before 2c, a helper that signed up "a new customer" with the admin's session, a locator that didn't know the phone layout.
+- Review: 31 findings, 0 blockers, 5 major: a cancel question in library dress with the dangerous answer loudest; no way to book again; past classes that looked live; names cut in two on the roster; the outdated tests.
+- Exploratory testing found what nobody had looked at: the width between phone and desk (860 px), and a double click that closes a question, or answers it on a phone.
+- Root causes: pictures only at 1280, 390 and 320; new pages tested one press at a time; no agreed look for questions on customer pages.
+- Worked well: NVDA green at the first try (labels, names and wrapped lines were in the brief); the lessons of 2b in the hand-offs, so nothing of one person was shown to another; the fixer on the real stack.
+- Improvement: pictures also at 860 and 1024 for tables; a double click on every button that opens a question; a browser test that no word is split.

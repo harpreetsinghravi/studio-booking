@@ -105,14 +105,17 @@ describe('ClassListPage (SCR-11)', () => {
     expect(rows[0]).toContain('2 waiting');
     expect(rows[0]).toContain('Full');
     expect(rows[1]).toContain('Scheduled');
-    expect(root.querySelector('a.title')?.getAttribute('href')).toBe('/office/classes/k1/edit');
+    expect(root.querySelector('a.title')?.getAttribute('href')).toBe('/office/classes/k1');
     expect(notifier.announce).toHaveBeenCalledWith('2 classes');
   });
 
   it('shows the last 30 days under their own tab, ended or cancelled', async () => {
     const { root, load, tabs } = await setup({ url: '/office/classes?period=recent' });
     await load(
-      [item({ started: true }), item({ id: 'k2', title: 'Glazing', status: 'CANCELLED', started: true })],
+      [
+        item({ started: true, startAt: '2027-01-05T23:30:00Z' }),
+        item({ id: 'k2', title: 'Glazing', status: 'CANCELLED', started: true }),
+      ],
       3,
       'RECENT',
     );
@@ -162,12 +165,12 @@ describe('ClassListPage (SCR-11)', () => {
   it('offers edit and copy, and delete only where nobody is booked or waiting', async () => {
     const { load, menu } = await setup();
     await load([item({ confirmedCount: 0, waitingCount: 0 })]);
-    expect(await menu('Wheel throwing basics')).toEqual(['Edit', 'Copy', 'Delete']);
+    expect(await menu('Wheel throwing basics')).toEqual(['Open roster', 'Edit', 'Copy', 'Delete']);
   });
 
   it.each([
-    ['Full one', ['Edit', 'Copy']],
-    ['Started one', ['Copy', 'Delete']],
+    ['Full one', ['Open roster', 'Edit', 'Copy']],
+    ['Started one', ['Open roster', 'Copy', 'Delete']],
   ])('offers %s only what applies', async (title, expected) => {
     const { load, menu } = await setup();
     await load([
@@ -201,7 +204,7 @@ describe('ClassListPage (SCR-11)', () => {
 
   it('marks full and ended classes with a filled circle and a tick, not a warning', async () => {
     const { root, load } = await setup();
-    await load([item(), item({ id: 'k2', started: true })]);
+    await load([item(), item({ id: 'k2', started: true, startAt: '2027-01-05T23:30:00Z' })]);
     const icons = [...root.querySelectorAll('tr[mat-row] app-status-chip mat-icon')];
     expect(icons.map((icon) => icon.getAttribute('data-mat-icon-name') ?? icon.getAttribute('fonticon'))).toEqual([
       'circle',

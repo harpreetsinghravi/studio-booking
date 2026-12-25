@@ -42,7 +42,7 @@ test('booking a seat: what it costs to cancel, the button, and that it is confir
   );
   await listening.open('/classes/c1', 'Wheel throwing basics');
   const before = await listening.readTo(/Book a seat, button|button, Book a seat/);
-  expect(before).toMatch(/For now, call the studio/);
+  expect(before).toMatch(/you can cancel online until/i);
   const said = await listening.heard(() => book(page).click());
   expect(said).toMatch(/Your seat is confirmed/i);
   expect(said).toMatch(/ana at example/i);

@@ -186,7 +186,7 @@ class EmailRendererTest {
                 Sat 16 Jan 2027, 10:00 AM EST
                 Teacher: Mira Chen
 
-                You can cancel until Fri 15 Jan 2027, 10:00 AM EST. Cancelling online isn’t available yet: call the studio on (212) 555-0147.
+                Cancel online until Fri 15 Jan 2027, 10:00 AM EST.
 
                 Questions? Call (212) 555-0147 or write to hello@example.com.
 
@@ -195,23 +195,22 @@ class EmailRendererTest {
                 Brooklyn, NY 11201
                 """);
         assertThat(email.html())
-                .contains("You can cancel until Fri 15 Jan 2027, 10:00 AM EST.")
+                .contains("Cancel online until Fri 15 Jan 2027, 10:00 AM EST.")
                 .contains("Fig Street Pottery<br>41 Fig Street<br>Brooklyn, NY 11201")
                 .doesNotContain("<a ");
     }
 
-    // 2c: the confirmation's interim wording about cancelling.
     @Test
     @DisplayName("FR-32 a seat booked at the cancel-by time is cancellable; one second later the email says it is not")
     void should_sayWhenItCantBeCancelled() {
         var atTheLine = renderer.render(EmailTemplate.BOOKING_CONFIRMED, booking("2027-01-15T15:00:00Z", "Pinch pots"));
         var late = renderer.render(EmailTemplate.BOOKING_CONFIRMED, booking("2027-01-15T15:00:01Z", "Pinch pots"));
 
-        assertThat(atTheLine.text()).contains("You can cancel until");
+        assertThat(atTheLine.text()).contains("Cancel online until");
         assertThat(late.text())
                 .contains("This class starts in less than 24 hours, so this booking can’t be cancelled online.")
                 .contains("Call the studio on (212) 555-0147 if you can’t come.")
-                .doesNotContain("You can cancel until");
+                .doesNotContain("Cancel online until");
     }
 
     @Test
@@ -222,5 +221,39 @@ class EmailRendererTest {
 
         assertThat(email.subject()).doesNotContain("\r").doesNotContain("\n");
         assertThat(email.html()).doesNotContain("<b>").contains("&lt;b&gt;");
+    }
+
+    @Test
+    @DisplayName("FR-49 FR-94 the cancellation email names the class and the studio, and nothing else")
+    void should_renderTheCancellation() {
+        var email = renderer.render(
+                EmailTemplate.BOOKING_CANCELLED,
+                java.util.Map.of(
+                        "name", "Ana Ruiz",
+                        "classTitle", "<Pinch> pots",
+                        "teacherName", "Mira Chen",
+                        "startAt", "2027-01-16T15:00:00Z"));
+
+        assertThat(email.subject()).isEqualTo("Booking cancelled: <Pinch> pots, Sat 16 Jan 2027, 10:00 AM EST");
+        assertThat(email.text()).isEqualTo("""
+                Hello Ana Ruiz,
+
+                Your booking has been cancelled.
+
+                <Pinch> pots
+                Sat 16 Jan 2027, 10:00 AM EST
+                Teacher: Mira Chen
+
+                Questions? Call (212) 555-0147 or write to hello@example.com.
+
+                Fig Street Pottery
+                41 Fig Street
+                Brooklyn, NY 11201
+                """);
+        assertThat(email.html())
+                .contains("Your booking has been cancelled.")
+                .contains("&lt;Pinch&gt; pots")
+                .doesNotContain("<Pinch>")
+                .doesNotContain("<a ");
     }
 }

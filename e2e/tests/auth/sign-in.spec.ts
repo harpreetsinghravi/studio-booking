@@ -1,6 +1,5 @@
-import { activeStaff, post, TEST_PASSWORD } from '../../support/api';
+import { anonymousApi, activeStaff, post, TEST_PASSWORD } from '../../support/api';
 import { expect, isHandset, signInAs, signInAsAdmin, test } from '../../fixtures';
-import { request as playwrightRequest } from '@playwright/test';
 
 test.describe('US-02 sign in and out', () => {
   test('sign-in page is accessible', { tag: ['@smoke', '@a11y'] }, async ({ page, expectAccessible }) => {
@@ -65,7 +64,7 @@ test.describe('US-02 sign in and out', () => {
       { tag: ['@US-02', '@AC-02.3', '@a11y'] },
       async ({ page, baseURL, expectAccessible }) => {
         const mira = await activeStaff(baseURL!, 'Mira Chen');
-        const anonymous = await playwrightRequest.newContext({ baseURL });
+        const anonymous = await anonymousApi(baseURL!);
         try {
           for (let attempt = 0; attempt < 5; attempt++) {
             await post(anonymous, '/auth/login', { email: mira.email, password: 'wrong password here' }, 401);

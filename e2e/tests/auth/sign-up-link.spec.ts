@@ -1,5 +1,14 @@
-import { request as playwrightRequest, type Page } from '@playwright/test';
-import { createClass, farDate, inviteStaff, post, TEST_PASSWORD, uniqueName, uniqueTitle } from '../../support/api';
+import { type Page } from '@playwright/test';
+import {
+  anonymousApi,
+  createClass,
+  farDate,
+  inviteStaff,
+  post,
+  TEST_PASSWORD,
+  uniqueName,
+  uniqueTitle,
+} from '../../support/api';
 import { signedUpCustomer, signUpLink } from '../../support/customers';
 import { expectNoSidewaysScroll } from '../../support/layout';
 import { linkIn, newestMailTo } from '../../support/mailpit';
@@ -17,7 +26,7 @@ async function choosePassword(page: Page, password = TEST_PASSWORD): Promise<voi
 
 /** What the server answers to a sign-in, asked without the page. */
 async function signInStatus(baseURL: string, email: string, password: string): Promise<number> {
-  const api = await playwrightRequest.newContext({ baseURL });
+  const api = await anonymousApi(baseURL!);
   try {
     return (await post(api, '/auth/login', { email, password })).status();
   } finally {

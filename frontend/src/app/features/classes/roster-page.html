@@ -1,0 +1,243 @@
+@if (notFound()) {
+  <app-system-message heading="We can’t find that class" message="The link may be old or mistyped.">
+    <a matButton="filled" routerLink="/office/classes">Back to classes</a>
+  </app-system-message>
+} @else {
+  <nav class="crumb" aria-label="Breadcrumb">
+    <a routerLink="/office/classes" [queryParams]="listParams">Classes</a>
+    @if (view(); as v) {
+      <span aria-hidden="true">/</span> <span class="crumb-title" aria-current="page">{{ v.title }}</span>
+    }
+  </nav>
+  <app-page-header [heading]="view()?.title ?? 'Class roster'" [context]="view()?.when">
+    <ng-container pageActions>
+      @if (view(); as v) {
+        @if (!v.cancelled) {
+          @if (v.started) {
+            <button matButton="outlined" type="button" disabled disabledInteractive aria-describedby="closed-reason">
+              Edit class
+            </button>
+          } @else {
+            <a matButton="outlined" [routerLink]="['/office/classes', v.id, 'edit']">Edit class</a>
+          }
+        }
+      }
+    </ng-container>
+  </app-page-header>
+
+  @if (view(); as v) {
+    @if (v.started && !v.cancelled) {
+      <p class="reason" id="closed-reason">
+        Closed because the class has started: it can’t be edited, and bookings can’t be cancelled.
+      </p>
+    }
+    <app-status-chip
+      [label]="v.status.label"
+      [tone]="v.status.tone"
+      [icon]="v.status.icon"
+      [filled]="v.status.filled ?? false"
+    />
+    <dl class="summary">
+      <div>
+        <dt>Teacher</dt>
+        <dd>{{ v.teacher }}</dd>
+      </div>
+      <div>
+        <dt>Seats</dt>
+        <dd>
+          <span aria-hidden="true">{{ v.booked }}</span><span class="visually-hidden">{{ v.bookedSpoken }}</span>
+        </dd>
+      </div>
+      @if (v.price) {
+        <div>
+          <dt>Price</dt>
+          <dd>{{ v.price }}</dd>
+        </div>
+      }
+    </dl>
+  }
+
+  @if (said(); as said) {
+    <app-outcome [heading]="said.heading" [tone]="said.tone">
+      <div #outcomeText>
+        @let s = said.state;
+        @switch (s.kind) {
+          @case ('cancelled') {
+            <p>{{ s.name }}’s booking was cancelled.</p>
+            @if (s.checked) {
+              <p>No answer came back at first, so we checked.</p>
+            }
+          }
+          @case ('already') {
+            <p>{{ s.name }}’s booking had already been cancelled.</p>
+          }
+          @case ('started') {
+            <p>The class has started, so {{ s.name }}’s booking was not cancelled.</p>
+          }
+          @case ('changed') {
+            <p>Nothing was cancelled. Check the class above, then try again.</p>
+          }
+          @case ('switched') {
+            <p>You’re now signed in as {{ auth.user()?.name }}.</p>
+            @if (s.unsure) {
+              <p>We couldn’t confirm whether {{ s.name }}’s booking was cancelled. Check the list below.</p>
+            } @else {
+              <p>Nothing was cancelled.</p>
+            }
+          }
+          @case ('failed') {
+            @switch (s.problem) {
+              @case ('failed') {
+                <p>{{ s.name }} is still booked. Try again.</p>
+              }
+              @case ('busy') {
+                <p>The booking system is busy. {{ s.name }} is still booked.</p>
+                <p>Try again in a moment.</p>
+              }
+              @case ('unknown') {
+                <p>
+                  {{
+                    s.noAnswer ? 'We lost the connection while cancelling.' : 'Something went wrong while cancelling.'
+                  }}
+                </p>
+                <p>{{ s.name }} still shows as booked. Try again: we’ll check first, so nothing is done twice.</p>
+              }
+              @default {
+                <p>We couldn’t confirm whether {{ s.name }}’s booking was cancelled.</p>
+                <p>Try again: we’ll check first, so nothing is done twice.</p>
+              }
+            }
+          }
+        }
+      </div>
+    </app-outcome>
+  }
+
+  @if (store.roster.error() && !data()) {
+    <app-error-state
+      heading="We couldn’t load this class"
+      message="Try again."
+      [reference]="errorReference()"
+      (retry)="retry()"
+    />
+  } @else if (!data()) {
+    <app-slow-notice />
+    <div class="skeleton" aria-busy="true" aria-label="Loading the roster">
+      @for (row of [1, 2, 3, 4, 5]; track row) {
+        <span></span>
+      }
+    </div>
+  } @else if (view(); as v) {
+    <h2 id="booked-heading">Booked ({{ rows().length }})</h2>
+    @if (rows().length === 0) {
+      <p class="empty">
+        @if (v.cancelled) {
+          This class has been cancelled. Nobody is booked on it.
+        } @else if (v.started) {
+          Nobody was booked on this class
+        } @else {
+          No one has booked yet
+        }
+      </p>
+    } @else if (isCompact()) {
+      <ul class="cards" aria-labelledby="booked-heading">
+        @for (row of rows(); track row.id) {
+          <li class="card" [attr.data-booking]="row.id">
+            <h3>{{ row.name }}</h3>
+            @if (row.email) {
+              <p>
+                <a [href]="'mailto:' + row.email"><app-email-text [email]="row.email" /></a>
+              </p>
+            }
+            @if (row.phone) {
+              <p>
+                <a class="nowrap" [href]="telHref(row.phone)">{{ row.phone }}</a>
+              </p>
+            } @else if (row.email) {
+              <p>No phone number</p>
+            }
+            <p class="label">Booked</p>
+            <p>{{ row.booked }}</p>
+            @if (row.cancellable) {
+              <details [open]="busyId() === row.id">
+                <summary>
+                  More<span class="visually-hidden"> for {{ row.name }}</span>
+                </summary>
+                <ng-container *ngTemplateOutlet="cancelButton; context: { $implicit: row, named: true }" />
+              </details>
+            }
+          </li>
+        }
+      </ul>
+    } @else {
+      <div class="scroll" role="region" aria-label="Booked customers" tabindex="0">
+        <table class="table">
+          <caption class="visually-hidden">
+            Customers booked on this class
+          </caption>
+          <thead>
+            <tr>
+              <th scope="col">Customer</th>
+              <th scope="col">Email</th>
+              <th scope="col">Phone</th>
+              <th scope="col">Booked</th>
+              @if (!v.started && !v.cancelled) {
+                <th scope="col"><span class="visually-hidden">Actions</span></th>
+              }
+            </tr>
+          </thead>
+          <tbody>
+            @for (row of rows(); track row.id) {
+              <tr [attr.data-booking]="row.id">
+                <th scope="row">{{ row.name }}</th>
+                <td>
+                  @if (row.email) {
+                    <a [href]="'mailto:' + row.email"><app-email-text [email]="row.email" /></a>
+                  }
+                </td>
+                <td>
+                  @if (row.phone) {
+                    <a class="nowrap" [href]="telHref(row.phone)">{{ row.phone }}</a>
+                  } @else {
+                    <span aria-hidden="true">–</span><span class="visually-hidden">No phone number</span>
+                  }
+                </td>
+                <td>{{ row.booked }}</td>
+                @if (!v.started && !v.cancelled) {
+                  <td>
+                    @if (row.cancellable) {
+                      <ng-container *ngTemplateOutlet="cancelButton; context: { $implicit: row, named: false }" />
+                    }
+                  </td>
+                }
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+  }
+}
+
+<ng-template #cancelButton let-row let-named="named">
+  <button
+    matButton="outlined"
+    type="button"
+    class="cancel-button"
+    [disabled]="busyId() !== null"
+    disabledInteractive
+    [attr.aria-label]="busyId() === row.id || named ? null : 'Cancel booking: ' + row.name"
+    (click)="cancel(row)"
+  >
+    @if (busyId() === row.id) {
+      Cancelling…
+    } @else if (named) {
+      Cancel booking: {{ row.name }}
+    } @else {
+      Cancel booking
+    }
+  </button>
+  @if (busyId() === row.id) {
+    <mat-progress-bar mode="indeterminate" aria-label="Cancelling the booking" />
+  }
+</ng-template>

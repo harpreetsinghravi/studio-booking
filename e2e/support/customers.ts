@@ -1,5 +1,5 @@
-import { expect, request as playwrightRequest } from '@playwright/test';
-import { post, TEST_PASSWORD, uniqueEmail } from './api';
+import { expect } from '@playwright/test';
+import { anonymousApi, post, TEST_PASSWORD, uniqueEmail } from './api';
 import { linkIn, newestMailTo, type EmailedLink } from './mailpit';
 
 export interface Customer {
@@ -9,7 +9,7 @@ export interface Customer {
 
 /** Signs up through the API, as the form does. Unconfirmed, and without a password, until the link is used. */
 export async function signedUpCustomer(baseURL: string, email = uniqueEmail('eve'), name = 'Eve Novak') {
-  const api = await playwrightRequest.newContext({ baseURL });
+  const api = await anonymousApi(baseURL);
   try {
     await post(api, '/auth/sign-up', { name, email, adultConfirmed: true }, 201);
   } finally {
@@ -37,7 +37,7 @@ export async function activeCustomer(
 ): Promise<Customer> {
   const customer = await signedUpCustomer(baseURL, email, name);
   const { token } = await signUpLink(customer.email);
-  const api = await playwrightRequest.newContext({ baseURL });
+  const api = await anonymousApi(baseURL);
   try {
     await post(api, '/auth/password-sets', { token, newPassword: TEST_PASSWORD }, 204);
   } finally {

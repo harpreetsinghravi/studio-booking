@@ -156,6 +156,11 @@ export class ClassFormPage implements UnsavedPage {
   readonly #copyId: string | null = this.#editId ? null : this.#route.queryParamMap.get('copyOf');
   readonly #formKey = this.#editId ? `edit:${this.#editId}` : this.#copyId ? `copy:${this.#copyId}` : 'new';
 
+  /** Read while the navigation to this form is under way: it is gone afterwards. */
+  readonly #fromList = /^\/office\/classes([?#]|$)/.test(
+    this.#router.currentNavigation()?.previousNavigation?.finalUrl?.toString() ?? '',
+  );
+  protected readonly editId = this.#editId;
   protected readonly editing = this.#editId !== null;
   protected readonly copying = this.#copyId !== null;
   protected readonly source = this.#store.source;
@@ -404,12 +409,11 @@ export class ClassFormPage implements UnsavedPage {
   /** The tab and page of the list that was left. */
   protected readonly listParams = this.#place.params();
 
+  /** Back to where the person came from: the list, or the class's roster (also when the form was opened directly). */
   protected cancel(): void {
-    void this.#toList();
-  }
-
-  #toList(): Promise<boolean> {
-    return this.#router.navigate(['/office/classes'], { queryParams: this.listParams });
+    const roster = this.#editId && !this.closed() && !this.#fromList;
+    if (roster) void this.#router.navigate(['/office/classes', this.#editId]);
+    else void this.#router.navigate(['/office/classes'], { queryParams: this.listParams });
   }
 
   protected reloadTeachers(): void {
@@ -440,7 +444,7 @@ export class ClassFormPage implements UnsavedPage {
         const id = await this.#store.create(input, teacher?.name ?? '');
         this.#saved = true;
         this.#notifier.success(CLASS_CREATED);
-        if (!this.#left) await this.#router.navigate(['/classes', id]);
+        if (!this.#left) await this.#router.navigate(['/office/classes', id]);
         return undefined;
       } catch (error) {
         if (error instanceof SimilarClass) {
@@ -492,7 +496,7 @@ export class ClassFormPage implements UnsavedPage {
           this.#saved = true;
           this.#unconfirmed.length = 0;
           this.#notifier.success(this.#left ? `Changes to ${loaded.title} saved.` : CHANGES_SAVED);
-          if (!this.#left) await this.#toList();
+          if (!this.#left) await this.#router.navigate(['/office/classes', id]);
           return undefined;
         }
         refused();

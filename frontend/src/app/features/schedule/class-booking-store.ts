@@ -255,6 +255,12 @@ export class ClassBookingStore {
       phase: phase.asReadonly(),
       booking,
       book,
+      /** Reads the class again, for what has happened to its seats or state since. */
+      refreshClass,
+      /** What a booking attempt said no longer holds, e.g. the booking has been cancelled since. */
+      reset: (): void => {
+        if (phase().kind !== 'sending') phase.set(IDLE);
+      },
       /** "Go back" from the FR-32 question: nothing has been sent. */
       goBack: (): void => {
         // Material leaves a `disabledInteractive` native button clickable: once the answer is being sent it is too late.

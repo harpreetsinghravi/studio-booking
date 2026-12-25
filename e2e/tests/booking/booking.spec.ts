@@ -1,5 +1,14 @@
-import { request as playwrightRequest, type Browser, type Page } from '@playwright/test';
-import { TEST_PASSWORD, createClass, farDate, post, signedInApi, studioDateIn, uniqueTitle } from '../../support/api';
+import { type Browser, type Page } from '@playwright/test';
+import {
+  anonymousApi,
+  TEST_PASSWORD,
+  createClass,
+  farDate,
+  post,
+  signedInApi,
+  studioDateIn,
+  uniqueTitle,
+} from '../../support/api';
 import { activeCustomer, signedUpCustomer, type Customer } from '../../support/customers';
 import { expectNoSidewaysScroll } from '../../support/layout';
 import { mailCountTo, newestMailTo } from '../../support/mailpit';
@@ -29,7 +38,7 @@ async function readyToBook(browser: Browser, baseURL: string, classId: string, w
 }
 
 async function seatsLeft(baseURL: string, classId: string): Promise<number> {
-  const api = await playwrightRequest.newContext({ baseURL });
+  const api = await anonymousApi(baseURL!);
   try {
     return ((await (await api.get(`/api/v1/classes/${classId}`)).json()) as { seatsLeft: number }).seatsLeft;
   } finally {
@@ -71,7 +80,7 @@ test.describe('US-18 book a seat', () => {
       await book(page).click();
       await expect(card(page).getByRole('status')).toContainText(`We’ve emailed the details to ${ana.email}.`);
       await expect(card(page)).toContainText('5 seats left of 6');
-      await expect(card(page).getByRole('status')).toContainText('You can cancel until');
+      await expect(card(page).getByRole('status')).toContainText('Cancel online until');
       await expect(card(page)).toBeFocused();
       await expect(card(page).getByRole('button')).toHaveCount(0);
       await expectAccessible();
@@ -84,7 +93,8 @@ test.describe('US-18 book a seat', () => {
       // Already booked, also after a reload.
       await page.reload();
       await expect(card(page)).toContainText('Booked');
-      await expect(card(page).getByRole('button')).toHaveCount(0);
+      // Nothing more to book; the one button is the way to cancel.
+      await expect(card(page).getByRole('button')).toHaveText(['Cancel booking']);
     },
   );
 
