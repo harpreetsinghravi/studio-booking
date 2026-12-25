@@ -54,16 +54,22 @@ test('joining the waitlist: when it closes, the button, and the number in line',
   await page.route('**/api/v1/me/waitlist-entries', (route) => route.fulfill({ status: 201, json: place(2) }));
   await listening.open('/classes/c1', 'Wheel throwing basics');
   const before = await listening.readTo(/Join the waitlist, button|button, Join the waitlist/);
+  // What happens with a free seat is read before the button (D1).
+  expect(before).toMatch(/If a seat comes free, we book it for you/);
   expect(before).toMatch(/waitlist closes/i);
   const said = await listening.heard(() => page.getByRole('button', { name: 'Join the waitlist' }).click());
   expect(said).toMatch(/number 2 on the waitlist/i);
 });
 
-test('waiting: the place in line is read as a sentence', async ({ page, listening }) => {
+test('waiting: the place in line and what happens with a free seat are read before the way out', async ({
+  page,
+  listening,
+}) => {
   await signedIn(page, { waitlistEntry: place(2) });
   await listening.open('/classes/c1', 'Wheel throwing basics');
   const said = await listening.readTo(/Leave the waitlist, button|button, Leave the waitlist/);
-  expect(said).toMatch(/You.re number 2 on the waitlist/);
+  expect(said.match(/number 2 on the waitlist/gi)).toHaveLength(1);
+  expect(said).toMatch(/If a seat comes free, we book it for you and email you/);
 });
 
 test('leaving: the question names the class, and that it was left is said', async ({ page, listening }) => {

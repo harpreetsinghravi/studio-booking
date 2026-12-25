@@ -64,7 +64,7 @@ test.describe('the waitlist', () => {
       await expect(card(page).getByRole('status')).toContainText('You’re number 2 on the waitlist');
 
       await signIn(page, ana.email);
-      await expect(row(page, item.title)).toContainText('Waitlist position 1');
+      await expect(row(page, item.title)).toContainText('Number 1 on the waitlist');
       await page.getByRole('button', { name: new RegExp(`^Leave waitlist: ${item.title}`) }).click();
       await page.getByRole('dialog').getByRole('button', { name: 'Leave waitlist' }).click();
       await expect(page.getByRole('group', { name: /You left the waitlist/ })).toBeFocused();
@@ -73,7 +73,7 @@ test.describe('the waitlist', () => {
 
       await signIn(page, ben.email);
       await page.goto(`/classes/${item.id}`);
-      await expect(card(page)).toContainText('You’re number 1 on the waitlist.');
+      await expect(card(page)).toContainText('Number 1 on the waitlist');
 
       await signIn(page, ana.email);
       await page.goto(`/classes/${item.id}`);
@@ -91,7 +91,7 @@ test.describe('the waitlist', () => {
       await expectAccessible();
 
       await signIn(page, ana.email);
-      await expect(row(page, item.title).first()).toContainText('Waitlist position 1');
+      await expect(row(page, item.title).first()).toContainText('Number 1 on the waitlist');
       await page.goto(`/classes/${item.id}`);
       await expect(card(page)).toContainText('Full');
     },
@@ -140,7 +140,7 @@ test.describe('the waitlist', () => {
         await expect(join(page)).toBeVisible();
         await send(baseURL!, item.cara, `/me/bookings/${item.booking}/cancel`);
         await join(page).click();
-        await expect(card(page).getByRole('alert')).toContainText('A seat is free now. Book it instead.');
+        await expect(card(page).getByRole('status')).toContainText('A seat has just come free');
         await card(page).getByRole('button', { name: 'Book a seat' }).click();
         await expect(card(page).getByRole('status')).toContainText('Your seat is confirmed');
       },
@@ -199,7 +199,11 @@ test.describe('the waitlist', () => {
         const ana = await activeCustomer(baseURL!);
         await send(baseURL!, ana, '/me/waitlist-entries', { classId: item.id });
         await page.goto('/office/classes');
-        await expect(await listedClass(page, item.title)).toContainText('1');
+        const listed = await listedClass(page, item.title);
+        // The table has the number in its own column, the cards say it: never the date's or the capacity's "1".
+        await expect(
+          listed.getByText('1 waiting').or(listed.locator('.mat-column-waiting').filter({ hasText: /^\s*1\s*$/ })),
+        ).toBeVisible();
         await page.goto(`/office/classes/${item.id}`);
         const booked = page.getByRole('row').or(page.getByRole('listitem')).filter({ hasText: 'Cara Diaz' });
         const more = booked.getByText('More');

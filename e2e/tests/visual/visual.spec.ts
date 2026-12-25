@@ -236,7 +236,7 @@ test.describe('visual', { tag: ['@visual'] }, () => {
         places: [waiting('e1', 'Hand building', '2027-01-23T15:00:00Z')],
       });
       await page.goto('/my/bookings');
-      await expect(page.getByRole('main')).toContainText('Waitlist position 2');
+      await expect(page.getByRole('main')).toContainText('Number 2 on the waitlist');
       await picture(page, 'my-bookings-waitlist');
     });
   });

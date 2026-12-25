@@ -26,7 +26,8 @@ test.describe('US-26 join the waitlist', () => {
       await page.setViewportSize({ width: 320, height: 568 });
       await page.goto(CLASS_PATH);
       await enlarge(page);
-      await expect(card(page)).toContainText('Full. The waitlist closes Sat 16 Jan 2027, 8:00 AM EST.');
+      await expect(card(page)).toContainText('If a seat comes free, we book it for you. We don’t ask first');
+      await expect(card(page)).toContainText('The waitlist closes Sat 16 Jan, 8:00 AM EST.');
       await expectAccessible();
       await expectNoSidewaysScroll(page, 'a full class');
       await join(page).dblclick();
@@ -35,6 +36,7 @@ test.describe('US-26 join the waitlist', () => {
       await expect(card(page)).toBeFocused();
       await expectInWindow(page, card(page).getByRole('heading', { name: 'You’re number 1 on the waitlist' }));
       await expect(leave(page)).toBeVisible();
+      await expect(card(page)).toContainText('If a seat comes free, we book it for you and email you.');
       await expectAccessible();
       await expectNoSidewaysScroll(page, 'joined');
       expect(stubs.joins).toEqual([{ classId: 'c1' }]);
@@ -42,8 +44,20 @@ test.describe('US-26 join the waitlist', () => {
   );
 
   for (const refusal of [
-    { slug: 'seats-available', status: 409, ac: '@AC-26.3', said: 'A seat is free now. Book it instead.' },
-    { slug: 'waitlist-closed', status: 422, ac: '@AC-26.5', said: 'The waitlist for this class has closed.' },
+    {
+      slug: 'seats-available',
+      status: 409,
+      ac: '@AC-26.3',
+      role: 'status',
+      said: 'You weren’t added to the waitlist. Book the seat now if you want it.',
+    },
+    {
+      slug: 'waitlist-closed',
+      status: 422,
+      ac: '@AC-26.5',
+      role: 'alert',
+      said: 'The waitlist for this class has closed.',
+    },
   ]) {
     test(`refused: ${refusal.slug}`, { tag: ['@US-26', refusal.ac, '@a11y'] }, async ({ page, expectAccessible }) => {
       const stubs = await stubClassPage(page, { details: fullClass() });
@@ -56,7 +70,7 @@ test.describe('US-26 join the waitlist', () => {
       };
       await page.goto(CLASS_PATH);
       await join(page).press('Enter');
-      await expect(card(page).getByRole('alert')).toContainText(refusal.said);
+      await expect(card(page).getByRole(refusal.role as 'status' | 'alert')).toContainText(refusal.said);
       await expect(join(page)).toHaveCount(0);
       if (refusal.slug === 'seats-available') {
         await expect(card(page).getByRole('button', { name: 'Book a seat' })).toBeVisible();
@@ -77,7 +91,9 @@ test.describe('US-26 join the waitlist', () => {
       await page.goto(CLASS_PATH);
       await join(page).press('Enter');
       await expect(card(page).getByRole('status')).toContainText('You’re number 1 on the waitlist');
-      await expect(card(page).getByRole('status')).toContainText('so we checked');
+      await expect(card(page).getByRole('status')).toContainText(
+        'That took longer than usual, but you’re on the list.',
+      );
       expect(stubs.joins).toHaveLength(1);
       await expectAccessible();
     },
@@ -161,7 +177,8 @@ test.describe('US-27 leave the waitlist', () => {
       await page.setViewportSize({ width: 320, height: 568 });
       await page.goto(CLASS_PATH);
       await enlarge(page);
-      await expect(card(page)).toContainText('You’re number 2 on the waitlist.');
+      await expect(card(page)).toContainText('Number 2 on the waitlist');
+      await expect(card(page)).toContainText('Can’t come any more? Leave the waitlist.');
       await expectNoSidewaysScroll(page, 'waiting');
       await expectAccessible();
       await leave(page).dblclick();
@@ -203,7 +220,8 @@ test.describe('US-20 and US-28 in My bookings', () => {
       const row = (title: string) => main.getByRole('listitem').filter({ hasText: title });
       await expect(row('Wheel throwing basics')).toContainText('You have a seat from the waitlist.');
       await expect(row('Wheel throwing basics')).toContainText('Cancel online until Mon 11 Jan 2027, 6:30 PM EST');
-      await expect(row('Hand building')).toContainText('Waitlist position 2');
+      await expect(row('Hand building')).toContainText('Number 2 on the waitlist');
+      await expect(row('Hand building')).toContainText('we book it for you and email you.');
       await expect(row('Hand building')).toContainText('The waitlist closes Sat 23 Jan, 8:00 AM EST.');
       await expectAccessible();
       await expectNoSidewaysScroll(page, 'places');
@@ -218,15 +236,103 @@ test.describe('US-20 and US-28 in My bookings', () => {
     },
   );
 
+  // ADR-003: nothing depends on this device's clock. Wrong by hours either way, the page says the same facts.
+  for (const [clock, now] of [
+    ['slow', '2027-01-23T08:00:00Z'],
+    ['fast', '2027-01-23T19:00:00Z'],
+  ]) {
+    test(
+      `a waiting place keeps its way out on a device whose clock is hours ${clock}`,
+      { tag: ['@US-20', '@US-27', '@a11y'] },
+      async ({ page, expectAccessible }) => {
+        await page.clock.setFixedTime(new Date(now));
+        await stubMyBookings(page, { places: [PLACE] });
+        await page.goto('/my/bookings');
+        const main = page.getByRole('main');
+        await expect(main).toContainText('Number 2 on the waitlist');
+        await expect(main).toContainText(
+          'The waitlist closes Sat 23 Jan, 8:00 AM EST. If you have no seat by then, you won’t get one from the waitlist',
+        );
+        await expect(page.getByRole('button', { name: 'Leave waitlist: Hand building, Sat 23 Jan' })).toBeVisible();
+        await expectAccessible();
+        await expectNoSidewaysScroll(page, 'waiting place');
+      },
+    );
+  }
+
   test(
-    'after the cut-off a place reads as closed, with nothing to press',
-    { tag: ['@US-20', '@a11y'] },
+    'the number has changed: nothing is sent, and the new one is said',
+    { tag: ['@US-27', '@a11y'] },
     async ({ page, expectAccessible }) => {
-      await page.clock.setFixedTime(new Date('2027-01-23T13:00:00Z'));
-      await stubMyBookings(page, { places: [PLACE] });
+      const stubs = await stubMyBookings(page, { places: [PLACE] });
       await page.goto('/my/bookings');
-      await expect(page.getByRole('main')).toContainText('Waitlist closed, no seat');
-      await expect(page.getByRole('button', { name: /Leave/ })).toHaveCount(0);
+      await page.getByRole('button', { name: /^Leave waitlist/ }).press('Enter');
+      stubs.places = [{ ...PLACE, position: 1 }];
+      await dialog(page).getByRole('button', { name: 'Leave waitlist' }).press('Enter');
+      await expect(page.getByRole('group', { name: /You’ve moved up/ })).toContainText(
+        'You’re now number 1 for Hand building on Sat 23 Jan, and still on the waitlist.',
+      );
+      expect(stubs.left).toEqual([]);
+      await expectAccessible();
+    },
+  );
+});
+
+test.describe('the class page by the server’s word (ADR-003)', () => {
+  for (const [clock, now] of [
+    ['slow', '2027-01-16T08:00:00Z'],
+    ['fast', '2027-01-16T19:00:00Z'],
+  ]) {
+    test(
+      `a clock hours ${clock} neither closes an open place nor hides a free seat`,
+      { tag: ['@US-27', '@a11y'] },
+      async ({ page, expectAccessible }) => {
+        await page.clock.setFixedTime(new Date(now));
+        const stubs = await stubClassPage(page, { details: fullClass(), entry: place(1) });
+        await page.goto(CLASS_PATH);
+        await expect(card(page)).toContainText('Number 1 on the waitlist');
+        await expect(leave(page)).toBeVisible();
+        stubs.details = fullClass({ seatsLeft: 1, availability: 'AVAILABLE', waitlistOpen: false });
+        await page.reload();
+        await expect(card(page)).toContainText('The waitlist has closed and you didn’t get a seat from it.');
+        await expect(card(page)).toContainText('One is free now, and anyone can book it.');
+        await expect(card(page).getByRole('button', { name: 'Book a seat' })).toBeVisible();
+        await expect(leave(page)).toHaveCount(0);
+        await expectAccessible();
+        await expectNoSidewaysScroll(page, 'closed, a seat free');
+      },
+    );
+  }
+
+  test('closed while the class is still full', { tag: ['@US-26', '@a11y'] }, async ({ page, expectAccessible }) => {
+    await stubClassPage(page, { details: fullClass({ waitlistOpen: false }), entry: place(1) });
+    await page.goto(CLASS_PATH);
+    await expect(card(page)).toContainText('If a seat comes free, you can still book it here.');
+    await expect(join(page)).toHaveCount(0);
+    await expect(leave(page)).toHaveCount(0);
+    await expectAccessible();
+  });
+});
+
+test.describe('US-27 leaving a place that is already over (R7)', () => {
+  test(
+    'a seat had just been booked for the person: it is said, with cancelling',
+    { tag: ['@US-27', '@US-28', '@a11y'] },
+    async ({ page, expectAccessible }) => {
+      const stubs = await stubClassPage(page, { details: fullClass(), entry: place(1) });
+      await page.goto(CLASS_PATH);
+      await leave(page).press('Enter');
+      stubs.entry = place(null, { status: 'PROMOTED' });
+      stubs.booking = { ...myBooking, source: 'PROMOTION' };
+      await page.route('**/api/v1/me/class-states/c1', (route) =>
+        route.fulfill({ json: { classId: 'c1', booking: stubs.booking, waitlistEntry: null } }),
+      );
+      await dialog(page).getByRole('button', { name: 'Leave waitlist' }).press('Enter');
+      await expect(card(page).getByRole('alert')).toContainText('A seat came free and you’re booked for Pinch pots');
+      await expect(card(page).getByRole('button', { name: 'Cancel booking' })).toBeVisible();
+      await expect(card(page)).not.toContainText('Number 1');
+      await expect(join(page)).toHaveCount(0);
+      expect(stubs.leaves).toEqual([]);
       await expectAccessible();
     },
   );
@@ -248,3 +354,73 @@ test(
     await expectAccessible();
   },
 );
+
+// The states between: each said on the card or the row, and checked for accessibility.
+test.describe('US-26 and US-27 in between', () => {
+  test.use({ expectedHttpErrors: [409, 500] });
+
+  test(
+    'already waiting: the number, what happens with a free seat and the way out',
+    { tag: ['@US-26', '@AC-26.6', '@a11y'] },
+    async ({ page, expectAccessible }) => {
+      const stubs = await stubClassPage(page, { details: fullClass() });
+      stubs.join = (route) => {
+        stubs.entry = place(3);
+        return problem(route, 409, 'already-waiting');
+      };
+      await page.goto(CLASS_PATH);
+      await join(page).press('Enter');
+      const said = card(page).getByRole('status');
+      await expect(said).toContainText('You’re number 3 on the waitlist.');
+      await expect(said).toContainText('If a seat comes free, we book it for you and email you.');
+      await expect(leave(page)).toBeVisible();
+      await expectAccessible();
+      await expectNoSidewaysScroll(page, 'already waiting');
+    },
+  );
+
+  // No axe scan here: the progress bar never stops moving, and the scan waits for animations to end.
+  test('joining under way keeps the focus on the button that says so', { tag: ['@US-26'] }, async ({ page }) => {
+    const stubs = await stubClassPage(page, { details: fullClass() });
+    stubs.join = () => new Promise(() => {});
+    await page.goto(CLASS_PATH);
+    await join(page).press('Enter');
+    await expect(card(page).getByRole('button', { name: 'Joining…' })).toBeFocused();
+    await expect(card(page).getByRole('progressbar', { name: 'Joining the waitlist' })).toBeVisible();
+  });
+
+  test(
+    'leaving with a lost answer that can’t be checked claims neither',
+    { tag: ['@US-27', '@a11y'] },
+    async ({ page, expectAccessible }) => {
+      const stubs = await stubClassPage(page, { details: fullClass(), entry: place(2) });
+      stubs.leave = async (route) => {
+        await page.route('**/api/v1/me/waitlist-entries/e1', (each) => problem(each, 500, 'internal-error'));
+        return problem(route, 500, 'internal-error');
+      };
+      await page.goto(CLASS_PATH);
+      await leave(page).press('Enter');
+      await dialog(page).getByRole('button', { name: 'Leave waitlist' }).press('Enter');
+      await expect(card(page).getByRole('alert')).toContainText('We couldn’t confirm whether you left the waitlist');
+      await expect(card(page)).toContainText('Not checked');
+      await expectAccessible();
+    },
+  );
+
+  test(
+    'leaving fails in My bookings: still on the list, with the number',
+    { tag: ['@US-27', '@a11y'] },
+    async ({ page, expectAccessible }) => {
+      await stubMyBookings(page, { places: [waiting('e1', 'Hand building', '2027-01-23T15:00:00Z')] });
+      await page.route('**/api/v1/me/waitlist-entries/e1/leave', (route) => problem(route, 500, 'internal-error'));
+      await page.goto('/my/bookings');
+      await page.getByRole('button', { name: /^Leave waitlist/ }).press('Enter');
+      await dialog(page).getByRole('button', { name: 'Leave waitlist' }).press('Enter');
+      const outcome = page.getByRole('group', { name: /Still on the waitlist/ });
+      await expect(outcome).toContainText('We couldn’t take you off the waitlist just now.');
+      await expect(outcome).toContainText('You’re still number 2.');
+      await expectAccessible();
+      await expectNoSidewaysScroll(page, 'leave failed');
+    },
+  );
+});
