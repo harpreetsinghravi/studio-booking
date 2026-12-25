@@ -16,10 +16,12 @@ import com.example.studiobooking.common.error.BusinessRuleException;
 import com.example.studiobooking.common.error.NotFoundException;
 import com.example.studiobooking.common.error.ProblemSecurityHandlers;
 import com.example.studiobooking.common.error.SessionEndedException;
+import com.example.studiobooking.common.web.PageResponse;
 import com.example.studiobooking.config.TestSecurityImports;
 import com.example.studiobooking.support.TestPrincipals;
 import java.sql.SQLException;
 import java.time.Instant;
+import java.util.List;
 import java.util.UUID;
 import org.hibernate.exception.ConstraintViolationException;
 import org.junit.jupiter.api.DisplayName;
@@ -199,6 +201,82 @@ class MyBookingControllerTest {
         mvc.perform(get("/api/v1/me/class-states/pots").with(TestPrincipals.customer()))
                 .andExpect(status().isNotFound());
         verifyNoMore();
+    }
+
+    @Test
+    @DisplayName("AC-20.3 the list is a page; scope is required and page and size are bounded (K11)")
+    void should_listMyItems() throws Exception {
+        when(bookings.items(MyItemScope.UPCOMING, 0, 20))
+                .thenReturn(new PageResponse<>(List.of(), new PageResponse.PageMetadata(0, 20, 0, 0)));
+        var items = "/api/v1/me/booking-items";
+
+        mvc.perform(get(items + "?scope=UPCOMING").with(TestPrincipals.customer()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content").isEmpty())
+                .andExpect(jsonPath("$.page.totalElements").value(0));
+        for (var query : new String[] {
+            "",
+            "?scope=",
+            "?scope=ALL",
+            "?scope=PAST&page=-1",
+            "?scope=PAST&size=0",
+            "?scope=PAST&size=101",
+            "?scope=PAST&page=2147483647&size=100"
+        }) {
+            mvc.perform(get(items + query).with(TestPrincipals.customer())).andExpect(status().isBadRequest());
+        }
+        mvc.perform(get(items + "?scope=PAST")).andExpect(status().isUnauthorized());
+        mvc.perform(get(items + "?scope=PAST").with(TestPrincipals.teacher())).andExpect(status().isForbidden());
+        mvc.perform(get(items + "?scope=PAST").with(TestPrincipals.admin())).andExpect(status().isForbidden());
+    }
+
+    @Test
+    @DisplayName("AC-20.4 AC-21.4 one booking: 200, or the same 404 for an unknown, foreign or odd id")
+    void should_readAndCancelOne() throws Exception {
+        var one = "/api/v1/me/bookings/" + BOOKING;
+        when(bookings.one(BOOKING)).thenReturn(booking()).thenThrow(BookingIds.notFound());
+        when(bookings.cancel(BOOKING))
+                .thenReturn(booking())
+                .thenThrow(new TooLateToCancelException("(212) 555-0147"), new NotConfirmedException());
+
+        mvc.perform(get(one).with(TestPrincipals.customer()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(BOOKING.toString()));
+        mvc.perform(get(one).with(TestPrincipals.customer()))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.detail").value("This booking doesn’t exist."));
+        for (var odd : new String[] {"pots", "1-1-1-1-1"}) {
+            mvc.perform(get("/api/v1/me/bookings/" + odd).with(TestPrincipals.customer()))
+                    .andExpect(status().isNotFound());
+            mvc.perform(post("/api/v1/me/bookings/" + odd + "/cancel")
+                            .with(TestPrincipals.customer())
+                            .with(csrf()))
+                    .andExpect(status().isNotFound());
+        }
+        mvc.perform(post(one + "/cancel").with(TestPrincipals.customer()).with(csrf()))
+                .andExpect(status().isOk());
+        mvc.perform(post(one + "/cancel").with(TestPrincipals.customer()).with(csrf()))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.type").value("https://example.com/problems/too-late-to-cancel"))
+                .andExpect(jsonPath("$.detail").value("Too late to cancel online. Please contact the studio."))
+                .andExpect(jsonPath("$.studioPhone").value("(212) 555-0147"));
+        mvc.perform(post(one + "/cancel").with(TestPrincipals.customer()).with(csrf()))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.type").value("https://example.com/problems/booking-not-confirmed"));
+    }
+
+    @Test
+    @DisplayName("NFR-13 cancelling needs a customer and a CSRF token")
+    void should_refuseOtherCancellers() throws Exception {
+        var cancel = "/api/v1/me/bookings/" + BOOKING + "/cancel";
+
+        mvc.perform(post(cancel).with(csrf())).andExpect(status().isUnauthorized());
+        mvc.perform(post(cancel).with(TestPrincipals.teacher()).with(csrf())).andExpect(status().isForbidden());
+        mvc.perform(post(cancel).with(TestPrincipals.customer())).andExpect(status().isForbidden());
+        mvc.perform(get("/api/v1/me/bookings/" + BOOKING).with(TestPrincipals.admin()))
+                .andExpect(status().isForbidden());
+
+        verifyNoInteractions(bookings);
     }
 
     private void verifyNoMore() {

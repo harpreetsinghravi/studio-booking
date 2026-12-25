@@ -21,6 +21,7 @@ public final class StudioTime {
     private static final Duration PROMOTION_CUTOFF_BEFORE_START = Duration.ofHours(2);
     private static final int IDENTITY_RETENTION_MONTHS = 24;
     private static final int RECENT_CLASS_DAYS = 30;
+    private static final int ATTENDANCE_WINDOW_DAYS = 7;
 
     private static final DateTimeFormatter LOCAL = DateTimeFormatter.ofPattern("uuuu-MM-dd'T'HH:mm", Locale.US);
     private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("EEE d MMM uuuu", Locale.US);
@@ -78,6 +79,11 @@ public final class StudioTime {
     /** When the waitlist closes: 2 elapsed hours before the start (RULE-08). */
     public Instant promotionCutoff(Instant start) {
         return start.minus(PROMOTION_CUTOFF_BEFORE_START);
+    }
+
+    /** The last moment attendance can be marked: 7 calendar days after the start, inclusive (RULE-12). */
+    public Instant attendanceWindowEnd(Instant start) {
+        return calendar(start, time -> time.plusDays(ATTENDANCE_WINDOW_DAYS));
     }
 
     /** Until when a class keeps who was in it: start plus 24 calendar months (RULE-17). */

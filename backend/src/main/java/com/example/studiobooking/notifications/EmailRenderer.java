@@ -30,6 +30,7 @@ class EmailRenderer {
             case RESET_PASSWORD -> resetPassword(payload);
             case CONFIRM_EMAIL -> confirmEmail(payload);
             case BOOKING_CONFIRMED -> bookingConfirmed(payload);
+            case BOOKING_CANCELLED -> bookingCancelled(payload);
         };
         return new RenderedEmail(email.subject(), email.text(), document(email.subject(), email.html()));
     }
@@ -193,18 +194,57 @@ class EmailRenderer {
         return new RenderedEmail(subject, text, html);
     }
 
-    /**
-     * What the confirmation says about cancelling. Interim until 2c, which builds online cancelling (restore
-     * "Cancel online until {time}" of AC-18.1 then): until then only the studio can be asked.
-     */
+    /** What the confirmation says about cancelling (AC-18.1, FR-32). */
     private String cancellingBy(Instant bookedAt, Instant cancelBy) {
-        // 2c: interim text.
         if (bookedAt.isAfter(cancelBy)) {
             return "This class starts in less than 24 hours, so this booking can’t be cancelled online. Call the studio on "
                     + plain(studio.phone()) + " if you can’t come.";
         }
-        return "You can cancel until " + studioTime.display(cancelBy)
-                + ". Cancelling online isn’t available yet: call the studio on " + plain(studio.phone()) + ".";
+        return "Cancel online until " + studioTime.display(cancelBy) + ".";
+    }
+
+    /** The same words whoever cancelled: the class, and how to reach the studio (FR-49, FR-94). */
+    private RenderedEmail bookingCancelled(Map<String, String> payload) {
+        var name = payload.getOrDefault("name", "");
+        var title = payload.getOrDefault("classTitle", "");
+        var teacher = payload.getOrDefault("teacherName", "");
+        var when = studioTime.display(Instant.parse(payload.getOrDefault("startAt", "")));
+        var subject = headerValue("Booking cancelled: " + title + ", " + when);
+        var text = """
+                Hello %s,
+
+                Your booking has been cancelled.
+
+                %s
+                %s
+                Teacher: %s
+
+                Questions? Call %s or write to %s.
+
+                %s
+                """.formatted(
+                        plain(name),
+                        plain(title),
+                        when,
+                        plain(teacher),
+                        plain(studio.phone()),
+                        plain(studio.email()),
+                        footerText());
+        var html = """
+                <p>Hello %s,</p>
+                <p>Your booking has been cancelled.</p>
+                <p><strong>%s</strong><br>%s<br>Teacher: %s</p>
+                <p>Questions? Call %s or write to %s.</p>
+                <p>%s</p>
+                """.formatted(
+                        escape(name),
+                        escape(title),
+                        escape(when),
+                        escape(teacher),
+                        escape(studio.phone()),
+                        escape(studio.email()),
+                        footerHtml());
+        return new RenderedEmail(subject, text, html);
     }
 
     /** "a Teacher" or "an Admin" (the label is a fixed word chosen by the server, never user input). */

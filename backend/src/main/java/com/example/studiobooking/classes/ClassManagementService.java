@@ -104,6 +104,14 @@ public class ClassManagementService {
         return PageResponse.of(rows, row -> views.listItem(row, names.getOrDefault(row.teacherId(), ""), now));
     }
 
+    /** One class as the back-office list shows it, for the roster of the {@code booking} module. 404 if none. */
+    @Transactional(readOnly = true)
+    public StaffClassListItem listItem(UUID id, Instant now) {
+        var found = find(id);
+        var names = staff.names(Set.of(found.getTeacherId()));
+        return views.listItem(found, names.getOrDefault(found.getTeacherId(), ""), now);
+    }
+
     /** One class for editing, also what a copy is filled from (FR-64). */
     @Transactional(readOnly = true)
     public StaffClass get(UUID id) {
