@@ -2074,7 +2074,7 @@ slices:
     author: "a794971fc1a26e455,a74b33be3977c56d1"
     round: 1
     started: "2026-12-24T21:24:37Z"
-    closed: null
+    closed: "2026-12-25T00:17:00Z"
     skipped_kinds: []
     findings:
       - id: F-1
@@ -2425,3 +2425,9 @@ slices:
         at: "2026-12-24T23:24:14Z"
         fixed_at: "2026-12-24T23:24:14Z"
         verified_at: "2026-12-24T23:26:08Z"
+    reviewed_by:
+      - gates
+      - design
+      - security
+      - code
+      - a11y
