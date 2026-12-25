@@ -76,7 +76,7 @@ flowchart TB
 | `auth` (pack) | Sign-in, sign-out, current user, CSRF, `AbuseLimiter`, `AccountSessionFilter`, password change | — | — (web only); implements `ConfirmationEmailLimit` | accounts, common | FR-15..18, FR-25, FR-79 (effect), NFR-11, NFR-12 |
 | `staff` (pack `user-admin`, adapted) | Staff accounts: list, invite, role, deactivate; first-admin invitation at start-up | — (uses `StaffAccountStore`) | — (web and start-up only) | accounts, classes, notifications, common | FR-73, FR-74, FR-76..81 |
 | `classes` | Class lifecycle and schedule reading: create, edit, delete, cancel, capacity; public schedule and details; staff class list; teacher picker | `classes` | `ClassCatalogue` (read models), `ClassLocks` (`lockForSeatChange(id)` → `ClassSeatSnapshot`), `TeachingSchedule`; **port** `ClassSeatHooks` (implemented by `booking`) | accounts, common | FR-01..06, FR-54..66, FR-95 |
-| `booking` | Seat allocation, bookings, waitlist, promotion, attendance, rosters, My bookings, cut-off job | `bookings`, `waitlist_entries`, `attendance_marks` | `SeatReleases` (release all for a customer, for closure), `BookingRecords` (export and anonymise for a customer or a class); implements `ClassSeatHooks` | classes, accounts, notifications, common | FR-26..46, FR-61 and FR-63 (seat side), FR-67..70, FR-72 |
+| `booking` | Seat allocation, bookings, waitlist, promotion, attendance, rosters, My bookings, cut-off job | `bookings`, `waitlist_entries`, `attendance_marks` | `SeatReleases` (release all for a customer, for closure), `BookingRecords` (export and anonymise for a customer or a class); implements `ClassSeatHooks` | classes, accounts, notifications, common, studio (the phone in `too-late-to-cancel`) | FR-26..46, FR-61 and FR-63 (seat side), FR-67..70, FR-72 |
 | `notifications` | Email outbox, templates, sender job | `email_outbox` | `Notifications.enqueue(EmailRequest)` (`Propagation.MANDATORY`) | studio, common | FR-47..53, FR-85 (send), FR-94, NFR-08, NFR-28 |
 | `privacy` | Data download, account closure, daily retention run, closure log | `account_closures` | `AccountClosure` | accounts, booking, notifications, common | FR-82..89, FR-96 (backstop), NFR-17 |
 
@@ -90,6 +90,7 @@ flowchart LR
     booking --> classes
     booking --> accounts
     booking --> notifications
+    booking --> studio
     privacy --> accounts
     privacy --> booking
     privacy --> notifications

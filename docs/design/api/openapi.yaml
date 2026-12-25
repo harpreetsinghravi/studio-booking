@@ -27,7 +27,7 @@ info:
     (updateMyProfile, requestEmailChange, closeMyAccount, createMyBooking, cancelMyBooking, joinWaitlist,
     leaveWaitlist) require the X-Account-Id header (missing answers 400) and refuse another account than the
     signed-in one with 409 different-account (ADR-009). Descriptions only: when existingId and waitlistOpen
-    can be absent.
+    can be absent; when the two cancel operations answer booking-not-confirmed.
 servers:
   - url: /api/v1
 security:
@@ -737,7 +737,8 @@ paths:
         Allowed while the transaction's time is at or before cancelBy (FR-37, RULE-04, RULE-09); later
         answers 422 too-late-to-cancel with studioPhone (FR-38). Frees the seat and promotes the earliest
         Waiting entry before the cut-off in the same operation (FR-44). Repeating it on a booking already
-        Cancelled by customer answers 200 with the unchanged booking (NFR-05).
+        Cancelled by customer answers 200 with the unchanged booking (NFR-05); one already cancelled by staff,
+        or with its class, answers 422 booking-not-confirmed.
       x-roles: [CUSTOMER]
       x-ownership: principal's own booking; another customer's id answers 404 (AC-21.4)
       x-requirements: [FR-37, FR-38, FR-44, FR-48, FR-49, NFR-04, NFR-05]
@@ -1218,7 +1219,8 @@ paths:
         Allowed while the transaction's time is before the class start (FR-39, RULE-05); later answers 422
         class-started. Frees the seat with promotion before the cut-off (FR-44). The customer gets a
         cancellation email; staff get none (FR-52). Repeating on a booking already Cancelled by staff
-        answers 200 unchanged.
+        answers 200 unchanged; one already cancelled by the customer, or with its class, answers 422
+        booking-not-confirmed.
       x-roles: [TEACHER, ADMIN]
       x-ownership: any booking
       x-requirements: [FR-39, FR-44, FR-48, FR-49, FR-52, NFR-04]

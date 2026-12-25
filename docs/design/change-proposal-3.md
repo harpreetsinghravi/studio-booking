@@ -94,6 +94,8 @@ The full replacement texts are in the page specs on this branch, taken from the 
 
 | Document | Issue | What the approved spec said | What it says now |
 |---|---|---|---|
+| Contract (`cancelMyBooking`, `cancelBookingForCustomer`) | Review of 2c, R1 | The answer 422 `booking-not-confirmed` was listed, not when it occurs | When the other side, or the cancelled class, has already cancelled the booking. As built in 2c |
+| `architecture.md` §3.1 | Review of 2c, R2 | `booking` doesn't use `studio` | It does, for the studio's phone in "too late to cancel" (FR-38) |
 | SCR-02 | OI-I2 | "Seat confirmed." | "Your seat is confirmed", with class, time, price and address |
 | SCR-02 | OI-I2 | One error for everything: "Your booking has not been changed" | A table with one row per outcome: "Class full", "Not booked", "We're not sure yet", "Your seat is booked" |
 | SCR-02 | OI-I2 | Second step without a question | "Book {title} on Sat 16 Jan, 10:00 AM EST?" |
