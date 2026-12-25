@@ -54,7 +54,8 @@
                   <app-status-chip [label]="row.status.label" [tone]="row.status.tone" [icon]="row.status.icon" />
                   @if (row.booking.cancellableOnline) {
                     <p class="terms">Cancel online until {{ row.cancelBy }}</p>
-                  } @else {
+                  } @else if (saidAt() !== row.id || said()?.state?.kind !== 'too-late') {
+                    <!-- A refusal just above has said it, with the number: not twice. -->
                     <p class="terms">
                       @if (studio.details(); as details) {
                         Too late to cancel online. To cancel, call the studio on

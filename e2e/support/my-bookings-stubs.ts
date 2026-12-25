@@ -86,6 +86,9 @@ export async function stubMyBookings(page: Page, over: Partial<MyBookingsStubs> 
         return stubs.user ? route.fulfill({ json: stubs.user }) : problem(route, 401, 'unauthenticated');
       case 'GET /studio':
         return route.fulfill({ json: STUDIO });
+      // "See the schedule" leads there.
+      case 'GET /classes':
+        return route.fulfill({ json: { content: [], page: { number: 0, size: 20, totalElements: 0, totalPages: 0 } } });
       case 'GET /me/booking-items': {
         const all = url.searchParams.get('scope') === 'PAST' ? stubs.past : stubs.upcoming;
         const number = Number(url.searchParams.get('page'));

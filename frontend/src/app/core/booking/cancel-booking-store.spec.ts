@@ -136,6 +136,15 @@ describe('CancelBookingStore (US-21)', () => {
     expect(cancelling.state()?.kind).toBe('by-studio');
   });
 
+  it('takes "not confirmed" as settled also when the booking can’t be read again', async () => {
+    const done = press();
+    await answer(BOOKING, booking());
+    await refuse(CANCEL, 422, 'booking-not-confirmed');
+    await lose(BOOKING);
+    await done;
+    expect(cancelling.state()?.kind).toBe('not-confirmed');
+  });
+
   it('says nothing was cancelled when the server was busy', async () => {
     const done = press();
     await answer(BOOKING, booking());

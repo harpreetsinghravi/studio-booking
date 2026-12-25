@@ -286,6 +286,7 @@ export class ClassDetailsPage {
       case 'already':
       case 'by-studio':
       case 'class-cancelled':
+      case 'not-confirmed':
       case 'gone':
         this.booking.reset();
         held(null);

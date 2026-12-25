@@ -82,8 +82,11 @@ h1 {
   color: var(--c-ink-muted);
 }
 
+// "Cancelled by the studio" wraps: at 320px with 200% text it is wider than its column (WCAG 1.4.10).
 app-status-chip {
+  max-width: 100%;
   margin-top: var(--space-2);
+  white-space: normal;
 }
 
 .terms {

@@ -265,9 +265,12 @@
           @if (phase.kind !== 'booked' && phase.kind !== 'found') {
             <app-status-chip class="state" label="Booked" icon="check_circle" tone="success" />
             @if (!v.started) {
-              <div class="terms">
-                <ng-container *ngTemplateOutlet="cancelTerms; context: { $implicit: booked }" />
-              </div>
+              <!-- A refusal has just said it, with the number: not twice. -->
+              @if (cancelSaid()?.state?.kind !== 'too-late') {
+                <div class="terms">
+                  <ng-container *ngTemplateOutlet="cancelTerms; context: { $implicit: booked }" />
+                </div>
+              }
               @if (booked.cancellableOnline) {
                 <button
                   matButton="outlined"

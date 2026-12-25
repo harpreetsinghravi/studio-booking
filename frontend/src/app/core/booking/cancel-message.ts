@@ -12,6 +12,7 @@ export function cancelHeading(state: CancelState): { readonly heading: string; r
       return { heading: 'Booking cancelled', tone: 'ok' };
     case 'already':
     case 'by-studio':
+    case 'not-confirmed':
       return { heading: 'Already cancelled', tone: 'info' };
     case 'class-cancelled':
       return { heading: 'Class cancelled', tone: 'warn' };
@@ -50,6 +51,9 @@ export function cancelHeading(state: CancelState): { readonly heading: string; r
       }
       @case ('by-studio') {
         <p>The studio had already cancelled your booking for {{ named() }}.</p>
+      }
+      @case ('not-confirmed') {
+        <p>Your booking for {{ named() }} has already been cancelled.</p>
       }
       @case ('class-cancelled') {
         <p>{{ named() }} has been cancelled, so there is nothing for you to cancel.</p>

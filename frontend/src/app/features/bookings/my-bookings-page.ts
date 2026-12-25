@@ -51,7 +51,16 @@ interface Row {
 }
 
 /** Outcomes after which the booking is no longer in the upcoming list, so they are said above the lists. */
-const LEAVES_THE_LIST = ['cancelled', 'already', 'by-studio', 'class-cancelled', 'gone', 'switched', 'signed-out'];
+const LEAVES_THE_LIST = [
+  'cancelled',
+  'already',
+  'by-studio',
+  'not-confirmed',
+  'class-cancelled',
+  'gone',
+  'switched',
+  'signed-out',
+];
 
 /** SCR-08 My bookings: upcoming and past, with cancelling (US-20, US-21). The waitlist joins them in 3a. */
 @Component({
@@ -161,6 +170,7 @@ export class MyBookingsPage {
         void this.list.reload();
         return;
       case 'gone':
+      case 'not-confirmed':
         this.list.remove(state.booking.id);
         void this.list.reload();
         return;

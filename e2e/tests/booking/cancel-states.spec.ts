@@ -193,6 +193,24 @@ test.describe('US-21 cancel a booking', () => {
   );
 
   test(
+    'cancelled by the studio between the read and the press: said as settled, with nothing to try again',
+    { tag: ['@US-21'] },
+    async ({ page }) => {
+      const stubs = await stubMyBookings(page, { upcoming: [PINCH] });
+      stubs.cancel = (route) => {
+        stubs.upcoming = [];
+        stubs.past = [{ ...PINCH, status: 'CANCELLED_BY_STAFF', cancellableOnline: false }];
+        return problem(route, 422, 'booking-not-confirmed');
+      };
+      await page.goto('/my/bookings');
+      await cancel(page, 'Pinch pots');
+      await expect(outcome(page)).toContainText('The studio had already cancelled your booking for Pinch pots');
+      await expect(row(page, 'Pinch pots')).toContainText('Cancelled by the studio');
+      await expect(cancelButton(page, 'Pinch pots')).toHaveCount(0);
+    },
+  );
+
+  test(
     'a booking that isn’t this person’s is not found (another customer’s id answers 404)',
     { tag: ['@US-21', '@AC-21.4'] },
     async ({ page }) => {

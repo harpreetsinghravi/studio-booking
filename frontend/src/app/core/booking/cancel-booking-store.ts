@@ -15,6 +15,8 @@ export type CancelOutcome =
   /** Read before sending: this customer had cancelled it already (another tab or device). */
   | { readonly kind: 'already' }
   | { readonly kind: 'by-studio' }
+  /** The server says it is cancelled already (not by this customer), and by whom couldn't be read. */
+  | { readonly kind: 'not-confirmed' }
   | { readonly kind: 'class-cancelled' }
   | { readonly kind: 'too-late'; readonly studioPhone: string | null }
   | { readonly kind: 'started' }
@@ -152,11 +154,12 @@ export class CancelBookingStore {
           );
         }
         if (slug === 'class-started') return set({ kind: 'started' }, { ...before, cancellableOnline: false });
+        // Cancelled already by the other side: a settled answer, never one to try again.
         if (slug === 'booking-not-confirmed') {
           const found = await read();
           if (gone()) return;
           const result = found && ended(found);
-          if (!result) return failed('failed');
+          if (!result) return set({ kind: 'not-confirmed' }, before);
           return set({ kind: result === 'by-customer' ? 'already' : result }, found);
         }
         if (error.status === 404) return set({ kind: 'gone' });
