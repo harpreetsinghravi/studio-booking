@@ -203,7 +203,8 @@ class CsrfCookieIT {
         for (var change : changes) {
             var parts = change.split(" ");
             var path = parts[1].replace("{staffId}", UUID.randomUUID().toString())
-                    .replace("{classId}", UUID.randomUUID().toString());
+                    .replace("{classId}", UUID.randomUUID().toString())
+                    .replace("{bookingId}", UUID.randomUUID().toString());
             for (var cookies : List.of(Map.<String, String>of(), admin.cookies())) {
                 assertRefused(send(parts[0], path, cookies, null, null), change + " nothing");
                 assertRefused(send(parts[0], path, cookies, token, null), change + " header only");
