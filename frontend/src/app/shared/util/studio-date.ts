@@ -70,6 +70,12 @@ export function formatStudioDay(value: string | Date): string {
   return `${p.weekday} ${p.day} ${p.month} ${p.year}`;
 }
 
+/** "Sat 16 Jan, 8:00 AM EST": a time whose year the page already makes plain (SCR-01). */
+export function formatShortStudioDate(value: string | Date): string {
+  const p = studioParts(value);
+  return `${p.weekday} ${p.day} ${p.month}, ${p.clock} ${p.zone}`;
+}
+
 /**
  * "6:30 PM – 8:30 PM EST"; each time keeps its own zone when the clocks change in between. An end on another day names
  * it: "11:00 PM – Sat 6 Mar, 7:00 AM EST".

@@ -101,6 +101,9 @@
 
 .state {
   margin-bottom: var(--space-3);
+  // "Waitlist closed, no seat" wraps at 320px with 200% text (WCAG 1.4.10).
+  max-width: 100%;
+  white-space: normal;
 }
 
 .card-status {
@@ -167,8 +170,14 @@
   margin: 0;
 }
 
-.cancel-button {
+.cancel-button,
+.leave-button {
   --mat-button-outlined-label-text-color: var(--mat-sys-error);
+}
+
+.promoted {
+  margin: 0 0 var(--space-2);
+  font-weight: 600;
 }
 
 // The card's heading names the class where the card stands alone (handset); beside the h1 it is for screen readers.

@@ -7,9 +7,11 @@ import { provideRouter } from '@angular/router';
 import type { ClassDetails } from '../../api/types.gen';
 import { StudioStore } from '../../core/studio/studio-store';
 import { CancelBookingStore } from '../../core/booking/cancel-booking-store';
+import { LeaveWaitlistStore } from '../../core/booking/leave-waitlist-store';
 import { ClassBookingStore } from './class-booking-store';
 import { ClassDetailsPage } from './class-details-page';
 import { ClassDetailsStore } from './class-details-store';
+import { WaitlistJoinStore } from './waitlist-join-store';
 
 const details = (over: Partial<ClassDetails> = {}): ClassDetails => ({
   id: 'c1',
@@ -59,6 +61,8 @@ async function render(value: ClassDetails | undefined, errorStatus?: number) {
         { provide: ClassDetailsStore, useValue: { read: () => resource } },
         ClassBookingStore,
         CancelBookingStore,
+        WaitlistJoinStore,
+        LeaveWaitlistStore,
       ],
     },
   });
@@ -116,7 +120,7 @@ describe('ClassDetailsPage (SCR-02)', () => {
   it('gives a full class a way on', async () => {
     const { element } = await render(details({ seatsLeft: 0, availability: 'FULL' }));
     const card = element.querySelector('aside');
-    expect(card?.textContent).toContain('This class is full.');
+    expect(card?.textContent).toContain('The waitlist for this class has closed. If a seat comes free');
     expect(card?.querySelector('a[href="/"]')?.textContent).toBe('See other classes');
   });
 

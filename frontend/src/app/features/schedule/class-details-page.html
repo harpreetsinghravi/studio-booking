@@ -56,6 +56,8 @@
         <h2 id="seats-heading" class="card-heading">{{ offered() ? 'Book ' : '' }}{{ v.item.title }}{{ v.cardDay }}</h2>
         @let phase = booking.phase();
         @let booked = booking.booking();
+        @let join = joining.phase();
+        @let waiting = entry();
         <!-- Both regions are there before they have anything to say, so that what arrives is announced. -->
         <div class="outcome" role="status">
           @switch (phase.kind) {
@@ -92,6 +94,33 @@
             @case ('already') {
               <p class="note">You’re already booked for this class.</p>
             }
+            @case ('waiting') {
+              <p class="note">You’re already on the waitlist for this class.</p>
+            }
+          }
+          @switch (join.kind) {
+            @case ('joined') {
+              <ng-container *ngTemplateOutlet="joinedNote; context: { $implicit: join, v: v }" />
+            }
+            @case ('found') {
+              <ng-container *ngTemplateOutlet="joinedNote; context: { $implicit: join, v: v }" />
+            }
+            @case ('already') {
+              <div class="note">
+                <p>You’re already on the waitlist for this class.</p>
+                @if (join.position) {
+                  <p>You’re number {{ join.position }} on the waitlist.</p>
+                }
+              </div>
+            }
+            @case ('booked') {
+              <p class="note">You’re already booked for this class.</p>
+            }
+          }
+          @if (leaveSaid(); as said) {
+            @if (said.tone === 'ok' || said.tone === 'info') {
+              <ng-container *ngTemplateOutlet="leaveNote; context: { $implicit: said }" />
+            }
           }
           @if (cancelSaid(); as said) {
             @if (said.tone === 'ok' || said.tone === 'info') {
@@ -100,7 +129,7 @@
           }
         </div>
         <!-- A refusal that says the class is closed is said below, as an alert: not twice. -->
-        @if (v.closed && phase.kind !== 'refused') {
+        @if (v.closed && phase.kind !== 'refused' && join.kind !== 'refused') {
           <div class="card-status">
             <ng-container *ngTemplateOutlet="closedNote; context: { $implicit: v }" />
           </div>
@@ -132,7 +161,7 @@
           }
         </dl>
 
-        @if (v.cancelled && phase.kind === 'refused') {
+        @if (v.cancelled && (phase.kind === 'refused' || join.kind === 'refused')) {
           <app-status-chip class="state" label="Cancelled" icon="close" />
         }
         <div class="problem" role="alert">
@@ -141,8 +170,108 @@
               <ng-container *ngTemplateOutlet="cancelNote; context: { $implicit: said }" />
             }
           }
-          <!-- What the cancellation says about another account is said once, by it. -->
-          @if (!(cancelSaid() && phase.kind === 'switched')) {
+          @if (leaveSaid(); as said) {
+            @if (said.tone === 'warn' || said.tone === 'error') {
+              <ng-container *ngTemplateOutlet="leaveNote; context: { $implicit: said }" />
+            }
+          }
+          @switch (join.kind) {
+            @case ('refused') {
+              <div class="note error">
+                <h3>{{ join.reason === 'seats' ? 'A seat is free' : 'Not on the waitlist' }}</h3>
+                <p>
+                  @switch (join.reason) {
+                    @case ('seats') {
+                      A seat is free now. Book it instead.
+                    }
+                    @case ('closed') {
+                      The waitlist for this class has closed.
+                    }
+                    @case ('started') {
+                      This class has already started.
+                    }
+                    @default {
+                      This class has been cancelled.
+                    }
+                  }
+                </p>
+              </div>
+            }
+            @case ('changed') {
+              <div class="note warn">
+                <h3>This class has changed</h3>
+                <p class="wrap">It’s now {{ v.item.title }}{{ v.cardDay }}, {{ v.time }}.</p>
+                @if (v.price) {
+                  <p>The price is {{ v.price }}.</p>
+                }
+                <p>
+                  {{ join.unsure ? 'We can’t see you on the waitlist yet.' : 'You haven’t joined the waitlist.' }}
+                </p>
+              </div>
+            }
+            @case ('failed') {
+              @if (join.problem === 'unknown' || join.problem === 'unread') {
+                <div class="note warn">
+                  <h3>We’re not sure yet</h3>
+                  <p>
+                    {{
+                      join.noAnswer ? 'We lost the connection while joining.' : 'Something went wrong while joining.'
+                    }}
+                    {{
+                      join.problem === 'unknown'
+                        ? 'We can’t see you on the waitlist yet.'
+                        : 'We can’t check the waitlist right now.'
+                    }}
+                  </p>
+                  <p>Try again: we’ll check first, so you aren’t added twice.</p>
+                  @if (join.problem === 'unread' && studio.details(); as details) {
+                    <p>
+                      Or call <a class="nowrap" [href]="telHref(details.phone)">{{ details.phone }}</a>.
+                    </p>
+                  }
+                </div>
+              } @else {
+                <div class="note error">
+                  <h3>Not on the waitlist</h3>
+                  @if (join.problem === 'busy') {
+                    <p>The booking system is busy, so you weren’t added. Try again in a moment.</p>
+                  } @else {
+                    <p>Something went wrong, so you weren’t added.</p>
+                    <p>
+                      Try again,
+                      @if (studio.details(); as details) {
+                        or call <a class="nowrap" [href]="telHref(details.phone)">{{ details.phone }}</a>.
+                      } @else {
+                        or call the studio.
+                      }
+                    </p>
+                  }
+                </div>
+              }
+            }
+            @case ('switched') {
+              <div class="note warn">
+                <h3>A different account is signed in</h3>
+                <p class="wrap">You’re now signed in as {{ auth.user()?.name }}.</p>
+                @if (join.unsure) {
+                  <p>We couldn’t confirm whether the other account joined the waitlist.</p>
+                }
+              </div>
+            }
+            @case ('signed-out') {
+              <div class="note warn">
+                <h3>You’ve been signed out</h3>
+                <p>We couldn’t confirm whether you joined the waitlist. Sign in and open this class again to check.</p>
+              </div>
+            }
+          }
+          <!-- What the cancellation or the waitlist says about another account is said once, by it. -->
+          @if (
+            !(
+              (cancelSaid() || leaveSaid() || join.kind === 'switched' || join.kind === 'signed-out') &&
+              (phase.kind === 'switched' || phase.kind === 'signed-out')
+            )
+          ) {
             @switch (phase.kind) {
               @case ('refused') {
                 <div class="note error">
@@ -268,6 +397,9 @@
             } @else {
               <app-status-chip class="state" label="Booked" icon="check_circle" tone="success" />
             }
+            @if (booked.source === 'PROMOTION') {
+              <p class="promoted">You have a seat from the waitlist.</p>
+            }
             @if (!v.started) {
               <!-- A refusal has just said it, with the number: not twice. -->
               @if (cancelSaid()?.state?.kind !== 'too-late') {
@@ -292,107 +424,217 @@
               }
             }
           }
-        } @else if (v.full && !v.closed) {
-          @if (phase.kind !== 'refused') {
-            <p class="note">This class is full.</p>
-          }
-          <p class="more"><a routerLink="/">See other classes</a></p>
-        } @else if (phase.kind === 'refused' || phase.kind === 'already') {
-          <!-- "Already booked" holds also when the booking can't be read: nothing more is offered. -->
-          <p class="more"><a routerLink="/">See other classes</a></p>
-        } @else if (v.bookable && viewer() !== 'staff') {
-          @if (viewer() === 'customer' && booking.state.error()) {
-            <div class="note error" role="alert">
-              <p>We couldn’t check whether you’ve already booked this class.</p>
+        } @else if (waiting && !v.closed && !v.cutoffPassed) {
+          <!-- Just after joining the confirmation above says it all. -->
+          @if (join.kind !== 'joined' && join.kind !== 'found' && join.kind !== 'already') {
+            @if (leaveUnchecked()) {
+              <app-status-chip class="state" label="Not checked" icon="help" />
+            } @else if (waiting.position) {
+              <app-status-chip
+                class="state"
+                [label]="'Waitlist position ' + waiting.position"
+                icon="schedule"
+                tone="warning"
+              />
+            }
+            <div class="terms">
+              @if (waiting.position && !leaveUnchecked()) {
+                <p>You’re number {{ waiting.position }} on the waitlist.</p>
+              }
+              <p>We’ll email you if a seat comes free. The waitlist closes {{ v.cutoff }}.</p>
             </div>
-            <button matButton="outlined" type="button" class="action-button" (click)="checkBooking()">Try again</button>
-          } @else if (viewer() === 'customer' && !booking.state.hasValue()) {
-            <div class="state-skeleton" aria-hidden="true"></div>
-            <p class="visually-hidden" role="status">Checking your booking…</p>
-          } @else {
-            <!-- After a failure the problem stands right above "Try again". -->
-            @if (phase.kind !== 'failed') {
-              @if (v.item.cancellableOnlineIfBookedNow) {
-                <div class="note ok">
-                  <p><strong>Free to cancel</strong></p>
-                  <p>If you book now, you can cancel online until {{ v.cancelBy }}.</p>
+          }
+          <button
+            matButton="outlined"
+            type="button"
+            class="action-button leave-button"
+            [disabled]="leaveBusy()"
+            disabledInteractive
+            (click)="leave(waiting)"
+          >
+            {{ leaveBusy() ? 'Leaving…' : 'Leave the waitlist' }}
+          </button>
+          @if (leaveBusy()) {
+            <mat-progress-bar mode="indeterminate" aria-label="Leaving the waitlist" />
+          }
+        } @else {
+          @if (waiting && !v.closed) {
+            <app-status-chip class="state" label="Waitlist closed, no seat" icon="close" />
+          }
+          @if (v.full && !v.closed) {
+            @if (v.item.waitlistOpen) {
+              @if (viewer() === 'customer' && booking.state.error()) {
+                <div class="note error" role="alert">
+                  <p>We couldn’t check whether you’re on the waitlist.</p>
+                </div>
+                <button matButton="outlined" type="button" class="action-button" (click)="checkBooking()">
+                  Try again
+                </button>
+              } @else if (viewer() === 'customer' && !booking.state.hasValue()) {
+                <div class="state-skeleton" aria-hidden="true"></div>
+                <p class="visually-hidden" role="status">Checking your booking…</p>
+              } @else {
+                <!-- After a failure the problem stands right above "Try again". -->
+                @if (join.kind !== 'failed') {
+                  <div class="note warn">
+                    @if (viewer() === 'staff') {
+                      <p>Full. The waitlist closes {{ v.cutoff }}.</p>
+                    } @else {
+                      <p>Full. The waitlist closes {{ v.cutoff }}. Join it and we’ll email you if a seat comes free.</p>
+                      <p>
+                        A seat that comes free is booked for you.
+                        @if (v.item.cancellableOnlineIfBookedNow) {
+                          If that happens less than 24 hours before the class, you can cancel online until
+                          {{ v.cutoff }}.
+                        } @else {
+                          If you get a seat, you can cancel it online until {{ v.cutoff }}.
+                        }
+                      </p>
+                    }
+                  </div>
+                }
+                @if (viewer() === 'visitor') {
+                  <p class="account-action">
+                    <a matButton="filled" routerLink="/sign-in" [queryParams]="{ return: '/classes/' + v.item.id }"
+                      >Sign in to join the waitlist</a
+                    >
+                  </p>
+                  <p class="more">
+                    <a routerLink="/sign-up" [queryParams]="{ return: '/classes/' + v.item.id }"
+                      >New here? Create an account</a
+                    >
+                  </p>
+                } @else if (joinable()) {
+                  <button
+                    matButton="filled"
+                    type="button"
+                    class="action-button join-button"
+                    [disabled]="join.kind === 'sending'"
+                    disabledInteractive
+                    (click)="joinWaitlist()"
+                  >
+                    {{ joinLabel() }}
+                  </button>
+                  @if (join.kind === 'sending') {
+                    <mat-progress-bar mode="indeterminate" aria-label="Joining the waitlist" />
+                  }
+                }
+              }
+            } @else {
+              <!-- A refusal has just said that it closed: not twice. -->
+              @if (join.kind !== 'refused') {
+                <p class="note">
+                  The waitlist for this class has closed. If a seat comes free, you can still book it here.
+                </p>
+              }
+              <p class="more"><a routerLink="/">See other classes</a></p>
+            }
+          } @else if (phase.kind === 'refused' || phase.kind === 'already' || (v.closed && join.kind === 'refused')) {
+            <!-- "Already booked" holds also when the booking can't be read: nothing more is offered. -->
+            <p class="more"><a routerLink="/">See other classes</a></p>
+          } @else if (v.bookable && viewer() !== 'staff') {
+            @if (viewer() === 'customer' && booking.state.error()) {
+              <div class="note error" role="alert">
+                <p>We couldn’t check whether you’ve already booked this class.</p>
+              </div>
+              <button matButton="outlined" type="button" class="action-button" (click)="checkBooking()">
+                Try again
+              </button>
+            } @else if (viewer() === 'customer' && !booking.state.hasValue()) {
+              <div class="state-skeleton" aria-hidden="true"></div>
+              <p class="visually-hidden" role="status">Checking your booking…</p>
+            } @else {
+              <!-- After a failure the problem stands right above "Try again". -->
+              @if (phase.kind !== 'failed') {
+                @if (v.item.cancellableOnlineIfBookedNow) {
+                  <div class="note ok">
+                    <p><strong>Free to cancel</strong></p>
+                    <p>If you book now, you can cancel online until {{ v.cancelBy }}.</p>
+                  </div>
+                } @else {
+                  <div class="note warn" id="late-note">
+                    <p><strong>Can’t be cancelled online</strong></p>
+                    <p>
+                      This class starts in less than 24 hours, so this booking can’t be cancelled online.
+                      @if (studio.details(); as details) {
+                        To cancel later, call the studio on
+                        <a class="nowrap" [href]="telHref(details.phone)">{{ details.phone }}</a>.
+                      } @else {
+                        To cancel later, call the studio.
+                      }
+                    </p>
+                  </div>
+                }
+              }
+              @if (viewer() === 'visitor') {
+                <p class="account-action">
+                  <a matButton="filled" routerLink="/sign-in" [queryParams]="{ return: '/classes/' + v.item.id }"
+                    >Sign in to book</a
+                  >
+                </p>
+                <p class="more">
+                  <a routerLink="/sign-up" [queryParams]="{ return: '/classes/' + v.item.id }"
+                    >New here? Create an account</a
+                  >
+                </p>
+              } @else if (asking()) {
+                <!-- Takes the focus, so its name has the warning too (AC-18.4): the cut-off may have
+                passed since the page was read, and NVDA says no description of a group. -->
+                <div
+                  class="confirm"
+                  id="confirm-question"
+                  role="group"
+                  tabindex="-1"
+                  aria-labelledby="late-note confirm-text"
+                >
+                  <p id="confirm-text" class="wrap">Book {{ v.item.title }} on {{ v.shortDay }}, {{ v.startClock }}?</p>
+                  <button
+                    matButton="filled"
+                    type="button"
+                    class="action-button"
+                    [disabled]="phase.kind === 'sending'"
+                    disabledInteractive
+                    (click)="book()"
+                  >
+                    {{ phase.kind === 'sending' ? 'Booking…' : 'Yes, book this seat' }}
+                  </button>
+                  <button
+                    matButton="outlined"
+                    type="button"
+                    class="action-button"
+                    [disabled]="phase.kind === 'sending'"
+                    disabledInteractive
+                    (click)="goBack()"
+                  >
+                    Go back
+                  </button>
                 </div>
               } @else {
-                <div class="note warn" id="late-note">
-                  <p><strong>Can’t be cancelled online</strong></p>
-                  <p>
-                    This class starts in less than 24 hours, so this booking can’t be cancelled online.
-                    @if (studio.details(); as details) {
-                      To cancel later, call the studio on
-                      <a class="nowrap" [href]="telHref(details.phone)">{{ details.phone }}</a>.
-                    } @else {
-                      To cancel later, call the studio.
-                    }
-                  </p>
-                </div>
-              }
-            }
-            @if (viewer() === 'visitor') {
-              <p class="account-action">
-                <a matButton="filled" routerLink="/sign-in" [queryParams]="{ return: '/classes/' + v.item.id }"
-                  >Sign in to book</a
-                >
-              </p>
-              <p class="more">
-                <a routerLink="/sign-up" [queryParams]="{ return: '/classes/' + v.item.id }"
-                  >New here? Create an account</a
-                >
-              </p>
-            } @else if (asking()) {
-              <!-- Takes the focus, so its name has the warning too (AC-18.4): the cut-off may have
-              passed since the page was read, and NVDA says no description of a group. -->
-              <div
-                class="confirm"
-                id="confirm-question"
-                role="group"
-                tabindex="-1"
-                aria-labelledby="late-note confirm-text"
-              >
-                <p id="confirm-text" class="wrap">Book {{ v.item.title }} on {{ v.shortDay }}, {{ v.startClock }}?</p>
                 <button
                   matButton="filled"
                   type="button"
-                  class="action-button"
+                  class="action-button book-button"
                   [disabled]="phase.kind === 'sending'"
                   disabledInteractive
                   (click)="book()"
                 >
-                  {{ phase.kind === 'sending' ? 'Booking…' : 'Yes, book this seat' }}
+                  {{ actionLabel() }}
                 </button>
-                <button
-                  matButton="outlined"
-                  type="button"
-                  class="action-button"
-                  [disabled]="phase.kind === 'sending'"
-                  disabledInteractive
-                  (click)="goBack()"
-                >
-                  Go back
-                </button>
-              </div>
-            } @else {
-              <button
-                matButton="filled"
-                type="button"
-                class="action-button book-button"
-                [disabled]="phase.kind === 'sending'"
-                disabledInteractive
-                (click)="book()"
-              >
-                {{ actionLabel() }}
-              </button>
-            }
-            @if (phase.kind === 'sending') {
-              <mat-progress-bar mode="indeterminate" aria-label="Booking your seat" />
+              }
+              @if (phase.kind === 'sending') {
+                <mat-progress-bar mode="indeterminate" aria-label="Booking your seat" />
+              }
             }
           }
         }
-        @if (booked || phase.kind === 'booked' || phase.kind === 'found' || phase.kind === 'already') {
+        @if (
+          booked ||
+          waiting ||
+          leaveSaid()?.state?.kind === 'left' ||
+          phase.kind === 'booked' ||
+          phase.kind === 'found' ||
+          phase.kind === 'already'
+        ) {
           <p class="more"><a routerLink="/my/bookings">See my bookings</a></p>
         }
         @if (viewer() === 'staff') {
@@ -433,6 +675,36 @@
       }
     </p>
   }
+</ng-template>
+
+<!-- The place is what happened: it is the heading (AC-26.1). -->
+<ng-template #joinedNote let-join let-v="v">
+  <div class="note ok">
+    <h3>
+      @if (join.position) {
+        You’re number {{ join.position }} on the waitlist
+      } @else {
+        You’re on the waitlist
+      }
+    </h3>
+    <p class="wrap">{{ v.item.title }}{{ v.cardDay }}, {{ v.startClock }}.</p>
+    <p>We’ll email you if a seat comes free. The waitlist closes {{ v.cutoff }}.</p>
+    @if (join.kind === 'found') {
+      <p>No answer came back at first, so we checked.</p>
+    }
+  </div>
+</ng-template>
+
+<ng-template #leaveNote let-said>
+  <div
+    class="note"
+    [class.ok]="said.tone === 'ok'"
+    [class.warn]="said.tone === 'warn'"
+    [class.error]="said.tone === 'error'"
+  >
+    <h3>{{ said.heading }}</h3>
+    <app-leave-message [state]="said.state" [phone]="studio.details()?.phone" [name]="auth.user()?.name ?? ''" />
+  </div>
 </ng-template>
 
 <ng-template #cancelNote let-said>

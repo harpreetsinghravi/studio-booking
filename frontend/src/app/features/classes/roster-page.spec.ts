@@ -113,6 +113,21 @@ describe('RosterPage (SCR-13; US-22, US-23)', () => {
   };
   const outcome = () => element.querySelector('app-outcome')?.textContent?.replace(/\s+/g, ' ').trim();
 
+  it.each([
+    [2, '2030-01-15T23:30:00Z', 'Ana will be emailed and the seat goes to the next person on the waitlist.'],
+    [
+      2,
+      '2020-01-15T23:30:00Z',
+      'Ana will be emailed. The waitlist has closed, so the seat becomes free to book and is not offered to anyone automatically.',
+    ],
+  ])('asks by what cancelling does with %i waiting, class at %s (RULE-07, RULE-08)', async (waiting, startAt, said) => {
+    await render();
+    await answer(ROSTER, roster([ana], { waitingCount: waiting, startAt }));
+    cancelButtons()[0].click();
+    await settle();
+    expect(dialog()?.querySelector('p')?.textContent).toBe(said);
+  });
+
   it('lists the booked customers with contact links and the count (AC-22.1)', async () => {
     await render();
     await answer(ROSTER, roster([ana, ben]));

@@ -18,11 +18,15 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatDialog, MatDialogRef } from '@angular/material/dialog';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { Router, RouterLink } from '@angular/router';
-import type { MyBooking, MyBookingItem, MyItemScope } from '../../api/types.gen';
+import type { MyBooking, MyBookingItem, MyItemScope, MyWaitlistEntry } from '../../api/types.gen';
 import { AuthStore } from '../../core/auth/auth-store';
 import { CancelBookingStore, CancelState } from '../../core/booking/cancel-booking-store';
 import { CancelMessage, cancelHeading, looksBookable } from '../../core/booking/cancel-message';
 import { askToCancel, shortStudioDay } from '../../core/booking/cancel-question';
+import { LeaveMessage, leaveHeading } from '../../core/booking/leave-message';
+import { askToLeave } from '../../core/booking/leave-question';
+import { LeaveState, LeaveWaitlistStore } from '../../core/booking/leave-waitlist-store';
+import { hasClosed, waitlistClosesAt } from '../../core/booking/waitlist-closing';
 import { StudioStore } from '../../core/studio/studio-store';
 import type { ConfirmDialog } from '../../shared/ui/confirm-dialog/confirm-dialog';
 import { EmptyState } from '../../shared/ui/empty-state/empty-state';
@@ -30,7 +34,13 @@ import { ErrorState } from '../../shared/ui/error-state/error-state';
 import { Outcome } from '../../shared/ui/outcome/outcome';
 import { SlowNotice } from '../../shared/ui/slow-notice/slow-notice';
 import { StatusChip, StatusTone } from '../../shared/ui/status-chip/status-chip';
-import { formatStudioDate, formatTimeRange, keepTogether, studioParts } from '../../shared/util/studio-date';
+import {
+  formatShortStudioDate,
+  formatStudioDate,
+  formatTimeRange,
+  keepTogether,
+  studioParts,
+} from '../../shared/util/studio-date';
 import { telHref } from '../../shared/util/tel-href';
 import { MyBookingsStore } from './my-bookings-store';
 
@@ -48,24 +58,31 @@ interface Row {
   readonly shortDay: string;
   readonly time: string;
   readonly teacher: string;
-  readonly booking: MyBooking;
+  /** A row is either a booking or a waitlist place. */
+  readonly booking: MyBooking | null;
   readonly cancelBy: string;
+  readonly entry: MyWaitlistEntry | null;
+  /** When the waitlist closes, while the place is still one to leave; null once it has closed or ended. */
+  readonly closes: string | null;
   readonly status: { readonly label: string; readonly tone: StatusTone; readonly icon: string };
 }
 
-/** Outcomes after which the booking is no longer in the upcoming list, so they are said above the lists. */
+/** Outcomes after which the row is no longer in the upcoming list, so they are said above the lists. */
 const LEAVES_THE_LIST = [
   'cancelled',
   'already',
   'by-studio',
   'not-confirmed',
   'class-cancelled',
+  'left',
+  'promoted',
+  'ended',
   'gone',
   'switched',
   'signed-out',
 ];
 
-/** SCR-08 My bookings: upcoming and past, with cancelling (US-20, US-21). The waitlist joins them in 3a. */
+/** SCR-08 My bookings: upcoming and past, with cancelling and leaving a waitlist (US-20, US-21, US-27, US-28). */
 @Component({
   selector: 'app-my-bookings-page',
   imports: [
@@ -74,13 +91,14 @@ const LEAVES_THE_LIST = [
     MatButtonModule,
     MatProgressBarModule,
     CancelMessage,
+    LeaveMessage,
     EmptyState,
     ErrorState,
     Outcome,
     SlowNotice,
     StatusChip,
   ],
-  providers: [MyBookingsStore, CancelBookingStore],
+  providers: [MyBookingsStore, CancelBookingStore, LeaveWaitlistStore],
   templateUrl: './my-bookings-page.html',
   styleUrl: './my-bookings-page.scss',
 })
@@ -97,8 +115,9 @@ export class MyBookingsPage {
 
   protected readonly list = inject(MyBookingsStore).open(this.auth);
   protected readonly cancelling = inject(CancelBookingStore).open(this.auth, signal('my-bookings'));
+  protected readonly leaving = inject(LeaveWaitlistStore).open(this.auth, signal('my-bookings'));
   private readonly outcome = viewChild(Outcome);
-  private readonly message = viewChild(CancelMessage, { read: ElementRef });
+  private readonly message = viewChild('message', { read: ElementRef });
   /** The open question, and who it is asked of. */
   #question: { readonly ref: MatDialogRef<ConfirmDialog, boolean>; readonly askedBy: string } | null = null;
   #left = false;
@@ -107,28 +126,36 @@ export class MyBookingsPage {
   protected readonly past = computed(() => this.list.past().flatMap(toRow));
   protected readonly isEmpty = computed(() => this.upcoming().length === 0 && this.past().length === 0);
 
-  /** The outcome to show, unless the cancellation is still under way. */
+  /** The outcome to show, unless the request is still under way. One at a time: a new action forgets the last. */
   protected readonly said = computed(() => {
-    const state = this.cancelling.state();
-    return state && state.kind !== 'sending' ? { state, ...cancelHeading(state) } : null;
+    const cancel = this.cancelling.state();
+    if (cancel && cancel.kind !== 'sending') return { cancel, leave: null, ...cancelHeading(cancel) };
+    const leave = this.leaving.state();
+    return leave && leave.kind !== 'sending' ? { cancel: null, leave, ...leaveHeading(leave) } : null;
   });
   /** The row the outcome stands above: one that is still there to act on. */
   protected readonly saidAt = computed(() => {
     const said = this.said();
-    if (!said || LEAVES_THE_LIST.includes(said.state.kind)) return null;
-    const id = said.state.booking.id;
-    return this.upcoming().some((row) => row.id === id) ? id : null;
+    if (!said) return null;
+    const kind = said.cancel?.kind ?? said.leave?.kind ?? '';
+    if (LEAVES_THE_LIST.includes(kind)) return null;
+    const id = said.cancel?.booking.id ?? said.leave?.entry.id;
+    return this.upcoming().some((row) => row.id === id) ? (id ?? null) : null;
   });
-  /** A booking that may or may not be cancelled: its chip claims neither (D5). */
+  /** A booking or a place that may or may not be given up: its chip claims neither (D5). */
   protected readonly uncheckedId = computed(() => {
-    const state = this.cancelling.state();
-    return state?.kind === 'failed' && state.problem === 'unread' ? state.booking.id : null;
+    const cancel = this.cancelling.state();
+    if (cancel?.kind === 'failed' && cancel.problem === 'unread') return cancel.booking.id;
+    const leave = this.leaving.state();
+    return leave?.kind === 'failed' && leave.problem === 'unread' ? leave.entry.id : null;
   });
   protected readonly notChecked: Row['status'] = { label: 'Not checked', tone: 'neutral', icon: 'help' };
-  /** The booking being cancelled: its button says so. */
+  /** The row being worked on: its button says so, and the others wait (R9). */
   protected readonly busyId = computed(() => {
-    const state = this.cancelling.state();
-    return state?.kind === 'sending' ? state.booking.id : null;
+    const cancel = this.cancelling.state();
+    if (cancel?.kind === 'sending') return cancel.booking.id;
+    const leave = this.leaving.state();
+    return leave?.kind === 'sending' ? leave.entry.id : null;
   });
 
   constructor() {
@@ -146,22 +173,66 @@ export class MyBookingsPage {
 
   protected cancel(row: Row): void {
     const askedBy = this.auth.user()?.id;
-    if (!askedBy || this.#question || this.busyId()) return;
-    const ref = askToCancel(this.#dialog, row.title, row.booking.classInfo.startAt);
+    const booking = row.booking;
+    if (!askedBy || !booking || this.#question || this.busyId()) return;
+    const ref = askToCancel(this.#dialog, row.title, booking.classInfo.startAt);
     this.#question = { ref, askedBy };
     ref.afterClosed().subscribe((confirmed) => {
       this.#question = null;
-      if (confirmed) void this.#send(row.booking, askedBy);
+      if (confirmed) void this.#send(booking, askedBy);
     });
   }
 
+  protected leave(row: Row): void {
+    const askedBy = this.auth.user()?.id;
+    const entry = row.entry;
+    if (!askedBy || !entry || this.#question || this.busyId()) return;
+    const ref = askToLeave(this.#dialog, row.title, entry.classInfo.startAt, entry.position ?? null);
+    this.#question = { ref, askedBy };
+    ref.afterClosed().subscribe((confirmed) => {
+      this.#question = null;
+      if (confirmed) void this.#sendLeave(entry, askedBy);
+    });
+  }
+
+  async #sendLeave(entry: MyWaitlistEntry, askedBy: string): Promise<void> {
+    this.cancelling.clear();
+    await this.leaving.leave(entry, askedBy);
+    if (this.#left) return;
+    const state = this.leaving.state();
+    if (!state) return;
+    this.#applyLeave(state);
+    this.#afterRender(() => this.#tell(state.entry.id, leaveHeading(state).heading));
+  }
+
+  #applyLeave(state: LeaveState): void {
+    switch (state.kind) {
+      case 'left':
+      case 'already':
+      case 'ended':
+        this.list.settleEntry(state.entry);
+        // The places behind it move up.
+        void this.list.reload();
+        return;
+      case 'gone':
+      case 'promoted':
+        this.list.remove(state.entry.id);
+        void this.list.reload();
+        return;
+      case 'moved':
+      case 'changed':
+        this.list.settleEntry(state.entry);
+    }
+  }
+
   async #send(booking: MyBooking, askedBy: string): Promise<void> {
+    this.leaving.clear();
     await this.cancelling.cancel(booking, askedBy);
     if (this.#left) return;
     const state = this.cancelling.state();
     if (!state) return;
     this.#apply(state);
-    this.#afterRender(() => this.#tell(state));
+    this.#afterRender(() => this.#tell(state.booking.id, cancelHeading(state).heading));
   }
 
   /** The lists show what is now known, and are then read again. */
@@ -187,14 +258,14 @@ export class MyBookingsPage {
   }
 
   /** Said once: by taking focus, or, where the person has gone elsewhere meanwhile, by announcing it. */
-  #tell(state: CancelState): void {
+  #tell(id: string, heading: string): void {
     const outcome = this.outcome();
     if (!outcome) return;
     const active = this.#document.activeElement;
-    const stayed = active === this.#document.body || !!active?.closest(`li[data-id="${state.booking.id}"]`);
+    const stayed = active === this.#document.body || !!active?.closest(`li[data-id="${id}"]`);
     if (stayed) return outcome.focus();
     const text = (this.message()?.nativeElement as HTMLElement | undefined)?.textContent ?? '';
-    void this.#announcer.announce(`${cancelHeading(state).heading}. ${text.replace(/\s+/g, ' ').trim()}`, 'polite');
+    void this.#announcer.announce(`${heading}. ${text.replace(/\s+/g, ' ').trim()}`, 'polite');
   }
 
   protected async retry(): Promise<void> {
@@ -204,7 +275,10 @@ export class MyBookingsPage {
 
   /** Announces what arrived and moves to the first of it. */
   protected async showMore(scope: MyItemScope): Promise<void> {
-    const added = await this.list.showMore(scope);
+    const loaded = await this.list.showMore(scope);
+    // A place that became a seat has no row of its own: the booking says it.
+    const shown = new Set([...this.upcoming(), ...this.past()].map((row) => row.id));
+    const added = loaded.filter((id) => shown.has(id));
     if (this.#left || added.length === 0) return;
     const count = added.length;
     void this.#announcer.announce(`${count} more ${count === 1 ? 'booking' : 'bookings'} loaded`, 'polite');
@@ -221,32 +295,55 @@ export class MyBookingsPage {
   }
 }
 
-/** Bookings only: waitlist entries arrive with joining (3a). */
 function toRow(item: MyBookingItem): Row[] {
-  const booking = item.booking;
-  if (!booking) return [];
-  const { classInfo } = booking;
+  const booking = item.booking ?? null;
+  const entry = booking ? null : (item.waitlistEntry ?? null);
+  // A place that became a seat is shown by its booking.
+  const id = booking?.id ?? entry?.id;
+  if (!id || entry?.status === 'PROMOTED') return [];
+  const { classInfo } = item;
   const start = studioParts(classInfo.startAt);
+  const cutoff = waitlistClosesAt(classInfo.startAt);
+  const open = entry?.status === 'WAITING' && classInfo.status !== 'CANCELLED' && !hasClosed(cutoff);
+  const offBy = booking
+    ? booking.status === 'CANCELLED_BY_CUSTOMER' || booking.status === 'CANCELLED_BY_STAFF'
+    : entry?.status === 'LEFT';
   return [
     {
-      id: booking.id,
+      id,
       classId: classInfo.id,
       title: classInfo.title,
       day: start.day,
       year: start.year,
-      rebookable:
-        (booking.status === 'CANCELLED_BY_CUSTOMER' || booking.status === 'CANCELLED_BY_STAFF') &&
-        looksBookable(classInfo),
+      rebookable: offBy && looksBookable(classInfo),
       weekdayMonth: `${start.weekday} ${start.month}`,
       spokenDate: `${start.weekday} ${start.day} ${start.month} ${start.year}`,
       shortDay: shortStudioDay(classInfo.startAt),
       time: keepTogether(formatTimeRange(classInfo.startAt, classInfo.endAt)),
       teacher: classInfo.teacherName,
       booking,
-      cancelBy: keepTogether(formatStudioDate(booking.cancelBy)),
-      status: statusOf(booking),
+      cancelBy: booking ? keepTogether(formatStudioDate(booking.cancelBy)) : '',
+      entry,
+      closes: open ? keepTogether(formatShortStudioDate(cutoff)) : null,
+      status: booking ? statusOf(booking) : entryStatus(entry?.status, entry?.position, classInfo, open),
     },
   ];
+}
+
+function entryStatus(
+  status: MyWaitlistEntry['status'] | undefined,
+  position: number | null | undefined,
+  classInfo: MyBookingItem['classInfo'],
+  open: boolean,
+): Row['status'] {
+  if (status === 'LEFT') return { label: 'Left the waitlist', tone: 'neutral', icon: 'close' };
+  if (status === 'CANCELLED_BY_STUDIO' || classInfo.status === 'CANCELLED') {
+    return { label: 'Class cancelled', tone: 'neutral', icon: 'close' };
+  }
+  // Still "waiting" on the server after the cut-off, until the studio's closing run (3b).
+  if (!open) return { label: 'Waitlist closed, no seat', tone: 'neutral', icon: 'close' };
+  const label = position ? `Waitlist position ${position}` : 'On the waitlist';
+  return { label, tone: 'warning', icon: 'schedule' };
 }
 
 function statusOf(booking: MyBooking): Row['status'] {

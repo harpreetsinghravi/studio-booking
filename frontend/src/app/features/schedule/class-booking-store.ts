@@ -3,9 +3,10 @@ import { DestroyRef, Service, Signal, computed, inject, linkedSignal } from '@an
 import { Router } from '@angular/router';
 import { getMyClassStateResource } from '../../api/@angular/common.gen';
 import { createMyBooking, getClassDetails, getMyClassState } from '../../api/sdk.gen';
-import type { ClassDetails, CurrentUser, MyBooking } from '../../api/types.gen';
+import type { ClassDetails, MyBooking, MyClassState } from '../../api/types.gen';
 import { ApiError, unwrap } from '../../core/http/api-error';
 import { isBusy, isOutcomeUnknown } from '../../core/http/outcome';
+import { ClassOnPage, Session, sameOffer } from './class-on-page';
 
 /**
  * Where a booking made from the class page stands. `confirmed` marks that the person has already answered the
@@ -22,6 +23,8 @@ export type BookingPhase =
   /** The answer was lost, and reading back found the booking. */
   | { readonly kind: 'found' }
   | { readonly kind: 'already' }
+  /** Refused: this person is on the waitlist, and seats are not booked past it (RULE-07). */
+  | { readonly kind: 'waiting' }
   | { readonly kind: 'refused'; readonly reason: 'full' | 'started' | 'cancelled' }
   /**
    * `failed`: nothing was booked. `busy`: the same, the server gave up waiting. `unknown`: no answer, and no booking
@@ -46,22 +49,6 @@ export type BookingPhase =
 
 const IDLE: BookingPhase = { kind: 'idle' };
 const PROGRESS_AFTER_MS = 500;
-
-/** The part of the page's class resource that booking brings up to date. */
-export interface ClassOnPage {
-  value(): ClassDetails | undefined;
-  set(value: ClassDetails): void;
-  update(change: (value: ClassDetails | undefined) => ClassDetails | undefined): void;
-  reload(): boolean;
-}
-
-/** Who is signed in. The page hands this over (the auth store): stores don't import each other. */
-export interface Session {
-  readonly user: Signal<CurrentUser | null>;
-  readonly isCustomer: Signal<boolean>;
-  refresh(): Promise<boolean>;
-  refreshCsrfToken(): Promise<void>;
-}
 
 /** The signed-in customer's booking of the class on the page (SCR-02; US-18, US-19). */
 @Service({ autoProvided: false })
@@ -104,17 +91,21 @@ export class ClassBookingStore {
     };
 
     /**
-     * The booking as the server has it now; `undefined` when it can't be read. Kept only while `userId`, who asked for
-     * it, is still the person signed in.
+     * The person's booking and waitlist place as the server has them now; `undefined` when they can't be read. Kept only
+     * while `userId`, who asked for them, is still the person signed in.
      */
-    const readBooking = async (id: string, userId: string): Promise<MyBooking | null | undefined> => {
+    const readState = async (id: string, userId: string): Promise<MyClassState | undefined> => {
       try {
         const { data } = await unwrap(getMyClassState({ path: { classId: id } }));
         if (classId() === id && session.user()?.id === userId) state.set(data);
-        return data.booking;
+        return data;
       } catch {
         return undefined;
       }
+    };
+    const readBooking = async (id: string, userId: string): Promise<MyBooking | null | undefined> => {
+      const mine = await readState(id, userId);
+      return mine && mine.booking;
     };
 
     /**
@@ -205,11 +196,20 @@ export class ClassBookingStore {
           await refreshClass(id); // another tab has taken a seat: the count on the page is old
           return;
         }
+        if (slug === 'already-waiting') {
+          await readState(id, user.id);
+          if (gone()) return;
+          phase.set({ kind: 'waiting' });
+          await refreshClass(id);
+          return;
+        }
         const reason = slug ? REFUSALS[slug] : undefined;
         if (reason) {
           phase.set({ kind: 'refused', reason });
           // The refusal is the newest word on the class: nothing on the page contradicts it, also if the read fails.
-          page.update((shown) => shown && { ...shown, ...REFUSED_FACTS[reason] });
+          // Whether there is a waitlist to offer instead comes with the refusal (AC-19.2, 19.3).
+          const waitlistOpen = reason === 'full' && !!error.problem?.waitlistOpen;
+          page.update((shown) => shown && { ...shown, ...REFUSED_FACTS[reason], waitlistOpen });
           await refreshClass(id);
           return;
         }
@@ -255,6 +255,9 @@ export class ClassBookingStore {
       phase: phase.asReadonly(),
       booking,
       book,
+      /** The person's state, for what joining and leaving the waitlist change. */
+      set: (value: MyClassState): void => state.set(value),
+      readState,
       /** Reads the class again, for what has happened to its seats or state since. */
       refreshClass,
       /** What a booking attempt said no longer holds, e.g. the booking has been cancelled since. */
@@ -284,16 +287,6 @@ const REFUSED_FACTS: Record<'full' | 'started' | 'cancelled', Partial<ClassDetai
   started: { started: true },
   cancelled: { status: 'CANCELLED', availability: 'CANCELLED' },
 };
-
-/** Whether the class is still what somebody decided to book: which class, when, and for how much. */
-function sameOffer(shown: ClassDetails, now: ClassDetails): boolean {
-  return (
-    shown.title === now.title &&
-    shown.startAt === now.startAt &&
-    shown.endAt === now.endAt &&
-    shown.priceUsd === now.priceUsd
-  );
-}
 
 /** Whether this phase leaves it unknown that a seat was booked. */
 function isUnsure(phase: BookingPhase): boolean {

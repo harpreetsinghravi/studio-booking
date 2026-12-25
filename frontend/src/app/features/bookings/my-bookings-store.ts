@@ -1,6 +1,6 @@
 import { Service, Signal, computed, effect, linkedSignal, untracked } from '@angular/core';
 import { listMyBookingItems } from '../../api/sdk.gen';
-import type { CurrentUser, MyBooking, MyBookingItem, MyItemScope } from '../../api/types.gen';
+import type { CurrentUser, MyBooking, MyBookingItem, MyItemScope, MyWaitlistEntry } from '../../api/types.gen';
 import { toProblem, unwrap } from '../../core/http/api-error';
 
 export const MY_PAGE_SIZE = 20;
@@ -29,7 +29,7 @@ interface ScopeList {
 const NONE: ScopeList = { items: [], pages: 1, totalPages: 0 };
 const LOADING: Lists = { status: 'loading', upcoming: NONE, past: NONE };
 
-/** The signed-in customer's bookings, upcoming and past (SCR-08; US-20). Provided by the page. */
+/** The signed-in customer's bookings and waitlist places, upcoming and past (SCR-08; US-20). Provided by the page. */
 @Service({ autoProvided: false })
 export class MyBookingsStore {
   /** Call from an injection context. */
@@ -167,7 +167,32 @@ export class MyBookingsStore {
         });
       },
 
-      /** Takes away a booking that isn't there any more. */
+      /** Shows at once what is now known of a waitlist place: one that has ended moves to the past list. */
+      settleEntry: (entry: MyWaitlistEntry): void => {
+        reads++;
+        lists.update((value) => {
+          const item: MyBookingItem = {
+            kind: 'WAITLIST_ENTRY',
+            id: entry.id,
+            classInfo: entry.classInfo,
+            sortAt: entry.classInfo.startAt,
+            waitlistEntry: entry,
+          };
+          if (entry.status === 'WAITING') {
+            const items = value.upcoming.items.map((other) => (other.id === entry.id ? item : other));
+            return { ...value, upcoming: { ...value.upcoming, items } };
+          }
+          const others = (list: ScopeList) => list.items.filter((other) => other.id !== entry.id);
+          const past = [...others(value.past), item].sort((a, b) => Date.parse(b.sortAt) - Date.parse(a.sortAt));
+          return {
+            ...value,
+            upcoming: { ...value.upcoming, items: others(value.upcoming) },
+            past: { ...value.past, items: past },
+          };
+        });
+      },
+
+      /** Takes away a booking or a place that isn't there any more. */
       remove: (id: string): void => {
         reads++;
         lists.update((value) => ({

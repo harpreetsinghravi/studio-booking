@@ -73,15 +73,14 @@ describe('content pages (SCR-10)', () => {
     vi.unstubAllGlobals();
   });
 
-  it.each([BookingRulesPage, TermsPage])('says first what doesn’t work online yet %#', async (component) => {
+  it.each([BookingRulesPage, TermsPage])('states the waitlist rules as they now work %#', async (component) => {
     const { element } = await render(component);
     const text = element.textContent?.replace(/\s+/g, ' ') ?? '';
-    const notice = text.indexOf('The waitlist isn’t available yet.');
-    expect(notice).toBeGreaterThan(-1);
-    expect(notice).toBeLessThan(text.indexOf('24 hours'));
+    expect(text).not.toContain('isn’t available yet');
     expect(text).toContain('You can cancel online until 24 hours before the class starts.');
-    expect(text).not.toContain('Cancelling online');
-    expect(text).not.toContain('You can join the waitlist');
+    expect(text).toContain('A full class has a waitlist');
+    // RULE-09: a seat given late can be cancelled until the waitlist closes.
+    expect(text).toMatch(/less than 24 hours before the class, you can cancel it online until the waitlist closes/);
   });
 
   it('breaks "Accessibility" with a hyphen, only in the heading as shown (OI-H7)', async () => {
@@ -145,7 +144,7 @@ describe('content pages (SCR-10)', () => {
       'changes',
       'adults',
     ]);
-    expect(element.textContent).toContain('Effective date: 24 December 2026.');
+    expect(element.textContent).toContain('Effective date: 25 December 2026.');
   });
 
   it('states the retention periods, and that nothing deletes by itself yet (AC-40.2)', async () => {

@@ -162,6 +162,13 @@
 .action {
   grid-column: 4;
   justify-self: end;
+  // "Join the waitlist" wraps inside its button at large text.
+  a {
+    height: auto;
+    min-height: var(--hit);
+    padding-block: var(--space-2);
+    text-align: center;
+  }
 }
 
 .more {

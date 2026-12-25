@@ -2,6 +2,7 @@ import type { ClassSummary } from '../../api/types.gen';
 import { formatDuration, formatPrice } from '../../shared/util/class-format';
 import {
   formatDayAndMonth,
+  formatShortStudioDate,
   formatStudioDate,
   formatTimeRange,
   keepTogether,
@@ -21,6 +22,10 @@ export interface ScheduleRow {
   readonly length: string;
   /** "$45"; null without a price, and for a cancelled class (SCR-01). */
   readonly price: string | null;
+  /** "Sat 16 Jan, 8:00 AM EST" while a full class's waitlist is open, else null. */
+  readonly waitlistUntil: string | null;
+  /** Full, and nobody can join any more. */
+  readonly waitlistClosed: boolean;
   /** Names the class for the row's link: "Wheel throwing basics, Tue 12 Jan 2027, 6:30 PM EST". */
   readonly context: string;
 }
@@ -56,6 +61,8 @@ export function scheduleWeeks(classes: readonly ClassSummary[], now: Date): Sche
       time: keepTogether(formatTimeRange(item.startAt, item.endAt)),
       length: keepTogether(formatDuration(item.durationMinutes)),
       price: item.priceUsd && item.availability !== 'CANCELLED' ? formatPrice(item.priceUsd) : null,
+      waitlistUntil: item.waitlistOpen ? keepTogether(formatShortStudioDate(item.promotionCutoff)) : null,
+      waitlistClosed: item.availability === 'FULL' && !item.waitlistOpen,
       context: `${item.title}, ${formatStudioDate(item.startAt)}`,
     });
   }

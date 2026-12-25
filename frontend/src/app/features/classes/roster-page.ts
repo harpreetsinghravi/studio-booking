@@ -23,6 +23,7 @@ import { Router, RouterLink } from '@angular/router';
 import { map } from 'rxjs';
 import type { RosterBooking } from '../../api/types.gen';
 import { AuthStore } from '../../core/auth/auth-store';
+import { hasClosed, waitlistClosesAt } from '../../core/booking/waitlist-closing';
 import { toProblem } from '../../core/http/api-error';
 import { AppTitleStrategy } from '../../core/layout/app-title-strategy';
 import { ConfirmDialog, ConfirmDialogData } from '../../shared/ui/confirm-dialog/confirm-dialog';
@@ -115,6 +116,7 @@ export class RosterPage {
       id: item.id,
       title: item.title,
       startAt: item.startAt,
+      waiting: item.waitingCount,
       when: keepTogether(`${formatStudioDay(item.startAt)}, ${formatTimeRange(item.startAt, endAt)}`),
       teacher: item.teacherName,
       booked: `${item.confirmedCount} / ${item.capacity} booked`,
@@ -168,7 +170,7 @@ export class RosterPage {
     const ref = this.#dialog.open<ConfirmDialog, ConfirmDialogData, boolean>(ConfirmDialog, {
       data: {
         title: `Cancel ${row.name}’s booking for ${view.title}?`,
-        message: `${first} will be emailed and the seat becomes free to book.`,
+        message: afterCancelling(first, view.waiting, view.startAt),
         confirmLabel: 'Cancel booking',
         cancelLabel: 'Keep booking',
         destructive: true,
@@ -209,6 +211,14 @@ export class RosterPage {
     this.#host.nativeElement.querySelector<HTMLElement>('h1')?.focus();
     this.store.roster.reload();
   }
+}
+
+/** What cancelling does, by the state of the class's waitlist (SCR-13; RULE-07, RULE-08). */
+function afterCancelling(name: string, waiting: number, startAt: string): string {
+  if (waiting === 0) return `${name} will be emailed and the seat becomes free to book.`;
+  return hasClosed(waitlistClosesAt(startAt))
+    ? `${name} will be emailed. The waitlist has closed, so the seat becomes free to book and is not offered to anyone automatically.`
+    : `${name} will be emailed and the seat goes to the next person on the waitlist.`;
 }
 
 // The server answers in booking order. Staff look people up by name; case and accents don't count.

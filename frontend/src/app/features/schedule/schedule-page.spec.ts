@@ -108,9 +108,22 @@ describe('SchedulePage (SCR-01)', () => {
     );
   });
 
-  it('offers no "Book a seat" for a full class: joining its waitlist arrives in 3a', async () => {
-    const { element } = await render({ classes: [summary({ seatsLeft: 0, availability: 'FULL' })] });
+  it('leads from a full class to its waitlist, and says until when it is open (AC-09.2)', async () => {
+    const { element } = await render({
+      classes: [
+        summary({ seatsLeft: 0, availability: 'FULL', waitlistOpen: true, promotionCutoff: '2030-01-15T21:30:00Z' }),
+      ],
+    });
+    expect(text(element.querySelector('.action a'))).toContain('Join the waitlist: ');
+    expect(text(element.querySelector('.seats'))).toContain('Waitlist open until Tue 15 Jan, 4:30 PM EST');
+  });
+
+  it('says that the waitlist of a full class has closed, and offers only a look at it', async () => {
+    const { element } = await render({
+      classes: [summary({ seatsLeft: 0, availability: 'FULL', waitlistOpen: false })],
+    });
     expect(text(element.querySelector('.action a'))).toContain('See class: ');
+    expect(text(element.querySelector('.seats'))).toContain('Waitlist closed');
   });
 
   it('leads from an empty schedule to the booking rules', async () => {
