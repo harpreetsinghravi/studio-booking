@@ -18,7 +18,7 @@ export class PrivacyPage {
   protected readonly telHref = telHref;
   protected readonly summary = [
     'You can read the schedule without an account. You need an account to book.',
-    'If you create an account, we keep your name, your email address, your phone number if you give it, and your bookings.',
+    'If you create an account, we keep your name, your email address, your phone number if you give it, and your bookings and waitlist places.',
     'We don’t sell or share information about you, and we don’t track you.',
     'The only cookies are the ones the site needs to work.',
   ];

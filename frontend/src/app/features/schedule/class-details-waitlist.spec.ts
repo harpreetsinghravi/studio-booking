@@ -260,6 +260,15 @@ describe('ClassDetailsPage waitlist (SCR-02; US-19, US-26, US-27, US-28)', () =>
     expect(said()).toContain('You’re number 3 on the waitlist.');
   });
 
+  it('says a failed join once, on the card: no global message beside it', async () => {
+    await render(ana);
+    await press('Join the waitlist');
+    await precheck();
+    await refuse(JOIN, 503, 'busy');
+    expect(alert()).toContain('The booking system is busy, so you weren’t added.');
+    expect(TestBed.inject(Notifier).error).not.toHaveBeenCalled();
+  });
+
   it('after a lost answer reads the place back and says so', async () => {
     await render(ana);
     await press('Join the waitlist');
@@ -329,6 +338,18 @@ describe('ClassDetailsPage waitlist (SCR-02; US-19, US-26, US-27, US-28)', () =>
     await answer(CLASS, full());
     expect(said()).toContain('You left the waitlist for Pinch pots.');
     expect(button('Join the waitlist')).toBeDefined();
+  });
+
+  it('says a failed leaving once, on the card: no global message beside it', async () => {
+    await render(ana, state(entry(2)));
+    await press('Leave the waitlist');
+    await choose('Leave waitlist');
+    await answer(ME, ana);
+    await answer(ENTRY, entry(2));
+    await refuse(LEAVE, 500, 'internal-error');
+    await answer(ENTRY, entry(2));
+    expect(alert()).toContain('You still show as on the waitlist');
+    expect(TestBed.inject(Notifier).error).not.toHaveBeenCalled();
   });
 
   it('shows the seat when one came free before the leaving was sent', async () => {

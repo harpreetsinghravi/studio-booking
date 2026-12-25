@@ -206,6 +206,9 @@
                 }
                 <p>
                   {{ join.unsure ? 'We can’t see you on the waitlist yet.' : 'You haven’t joined the waitlist.' }}
+                  @if (joinable()) {
+                    If this still suits you, join below.
+                  }
                 </p>
               </div>
             }
