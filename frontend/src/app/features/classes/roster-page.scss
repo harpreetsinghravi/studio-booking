@@ -1,4 +1,5 @@
-// SCR-13 (prototype/office/roster.html): a summary, then the booked customers as a table, or cards below 860px.
+// SCR-13 (prototype/office/roster.html): a summary, then the booked customers as a table, or cards below 64em (1024px), where the
+// table beside the navigation would cut names in two.
 :host {
   display: block;
 }
@@ -71,6 +72,18 @@ h2 {
   thead th {
     background: var(--mat-sys-surface-container);
     font-weight: 700;
+    white-space: nowrap;
+    // Room for whole words; the table scrolls sideways before it splits them. Customer, email, phone, booked.
+    &:nth-child(1) {
+      min-width: 8.5rem;
+    }
+    &:nth-child(2) {
+      min-width: 9.5rem;
+    }
+    &:nth-child(3),
+    &:nth-child(4) {
+      min-width: 7.5rem;
+    }
   }
   tbody tr:last-child > * {
     border-bottom: 0;

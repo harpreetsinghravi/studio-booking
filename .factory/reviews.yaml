@@ -2696,52 +2696,112 @@ slices:
         severity: minor
         summary: R11 Seven tests rely on an inherited empty session
         where: e2e/tests
-        status: fixed
+        status: closed
         fixer: orchestrator
-        verified_by: null
+        verified_by: ab65a40356c9449ee
         at: "2026-12-25T04:51:35Z"
         fixed_at: "2026-12-25T05:09:16Z"
+        verified_at: "2026-12-25T05:09:43Z"
       - id: F-23
         round: 1
         reviewer: design
         severity: minor
         summary: N1 Title caps too small at 320px and limit enlargement
         where: my-bookings-page.scss
-        status: fixed
+        status: closed
         fixer: orchestrator
-        verified_by: null
+        verified_by: ab65a40356c9449ee
         at: "2026-12-25T04:51:48Z"
         fixed_at: "2026-12-25T05:09:16Z"
+        verified_at: "2026-12-25T05:09:43Z"
       - id: F-24
         round: 1
         reviewer: design
         severity: minor
         summary: N2 Card heading keeps the old title after a change
         where: class-details-page.html
-        status: fixed
+        status: closed
         fixer: orchestrator
-        verified_by: null
+        verified_by: ab65a40356c9449ee
         at: "2026-12-25T04:51:48Z"
         fixed_at: "2026-12-25T05:09:16Z"
+        verified_at: "2026-12-25T05:09:43Z"
       - id: F-25
         round: 1
         reviewer: design
         severity: minor
         summary: N3 Ended while the class has only started
         where: class-status.ts
-        status: fixed
+        status: closed
         fixer: orchestrator
-        verified_by: null
+        verified_by: ab65a40356c9449ee
         at: "2026-12-25T04:51:48Z"
         fixed_at: "2026-12-25T05:09:16Z"
+        verified_at: "2026-12-25T05:09:43Z"
       - id: F-26
         round: 1
         reviewer: design
         severity: minor
         summary: N4 Staff question that does not fit keeps focus on the button
         where: confirm-dialog
+        status: closed
+        fixer: orchestrator
+        verified_by: ab65a40356c9449ee
+        at: "2026-12-25T04:51:48Z"
+        fixed_at: "2026-12-25T05:09:16Z"
+        verified_at: "2026-12-25T05:09:43Z"
+      - id: F-27
+        round: 1
+        reviewer: a11y
+        severity: minor
+        summary: R12 Focus ring of staff dialog titles can be clipped
+        where: "styles.scss:242"
         status: fixed
         fixer: orchestrator
         verified_by: null
-        at: "2026-12-25T04:51:48Z"
-        fixed_at: "2026-12-25T05:09:16Z"
+        at: "2026-12-25T05:09:43Z"
+        fixed_at: "2026-12-25T05:09:43Z"
+      - id: F-28
+        round: 1
+        reviewer: design
+        severity: major
+        summary: Q1 Roster table splits words in the middle at 860 px and at large text
+        where: roster-page.scss
+        status: fixed
+        fixer: orchestrator
+        verified_by: null
+        at: "2026-12-25T05:40:46Z"
+        fixed_at: "2026-12-25T05:44:10Z"
+      - id: F-29
+        round: 1
+        reviewer: code
+        severity: minor
+        summary: Q2 Told to press Cancel booking when the button is gone
+        where: cancel-message.ts
+        status: fixed
+        fixer: orchestrator
+        verified_by: null
+        at: "2026-12-25T05:40:46Z"
+        fixed_at: "2026-12-25T05:44:10Z"
+      - id: F-30
+        round: 1
+        reviewer: code
+        severity: minor
+        summary: Q3 A double click opens and closes the question
+        where: cancel-question.ts
+        status: fixed
+        fixer: orchestrator
+        verified_by: null
+        at: "2026-12-25T05:40:46Z"
+        fixed_at: "2026-12-25T05:44:10Z"
+      - id: F-31
+        round: 1
+        reviewer: code
+        severity: minor
+        summary: "Q4 /office/classes/%00 answers a bare nginx page"
+        where: nginx
+        status: fixed
+        fixer: orchestrator
+        verified_by: null
+        at: "2026-12-25T05:40:46Z"
+        fixed_at: "2026-12-25T05:44:10Z"

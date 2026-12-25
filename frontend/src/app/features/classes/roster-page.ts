@@ -89,7 +89,8 @@ export class RosterPage {
   protected readonly store = inject(RosterStore).open(this.id, this.auth);
   protected readonly isCompact = toSignal(
     inject(BreakpointObserver)
-      .observe('(max-width: 859.98px)')
+      // In em, so that a larger text size of the browser gets the cards too: names stay whole (Q1).
+      .observe('(max-width: 63.99em)')
       .pipe(map((state) => state.matches)),
     { initialValue: false },
   );

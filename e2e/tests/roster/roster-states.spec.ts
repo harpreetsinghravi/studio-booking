@@ -119,6 +119,49 @@ test.describe('US-23 cancel for a customer', () => {
     },
   );
 
+  for (const width of [860, 1023, 1024, 1280])
+    test(
+      `names, dates and headings stay whole at ${width}px, with cards where the table has no room`,
+      { tag: ['@US-22', '@AC-22.1'] },
+      async ({ page }) => {
+        await stubRoster(page);
+        await page.setViewportSize({ width, height: 800 });
+        await page.goto(ROSTER_PATH);
+        await expect(page.getByText('Ben Okafor').first()).toBeVisible();
+        await expect(page.getByRole('table')).toHaveCount(width < 1024 ? 0 : 1);
+        const split = await page.getByRole('main').evaluate((main) => {
+          // A word is split when its letters stand on more than one line.
+          const found: string[] = [];
+          const texts = document.createTreeWalker(main, NodeFilter.SHOW_TEXT);
+          for (let node = texts.nextNode(); node; node = texts.nextNode()) {
+            if (node.parentElement?.closest('.visually-hidden, app-email-text, mat-icon')) continue;
+            for (const word of (node.textContent ?? '').matchAll(/[\p{L}\d]+/gu)) {
+              const range = document.createRange();
+              range.setStart(node, word.index);
+              range.setEnd(node, word.index + word[0].length);
+              if (new Set([...range.getClientRects()].map((box) => Math.round(box.top))).size > 1) found.push(word[0]);
+            }
+          }
+          return found;
+        });
+        expect(split).toEqual([]);
+      },
+    );
+
+  test(
+    'a double click on "Cancel booking" leaves the question open and answers nothing',
+    { tag: ['@US-23', '@AC-23.1'] },
+    async ({ page }) => {
+      const stubs = await stubRoster(page);
+      await page.goto(ROSTER_PATH);
+      await page.getByRole('button', { name: 'Cancel booking: Ana Ruiz' }).dblclick();
+      const keep = page.getByRole('dialog').getByRole('button', { name: 'Keep booking' });
+      await keep.click(); // only possible with the dialog there, once it takes clicks
+      await expect(page.getByRole('dialog')).toHaveCount(0);
+      expect(stubs.sent).toEqual([]);
+    },
+  );
+
   test(
     'the question is read first where the window can’t hold it all (320px, large text)',
     { tag: ['@US-23', '@a11y'] },

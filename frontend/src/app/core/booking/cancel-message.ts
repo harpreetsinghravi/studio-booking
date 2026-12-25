@@ -88,7 +88,9 @@ export function looksBookable(classInfo: MyBooking['classInfo']): boolean {
       }
       @case ('changed') {
         <p>It’s now {{ s.booking.classInfo.title }}, {{ now() }}. Nothing was cancelled.</p>
-        <p>If you still want to cancel, press Cancel booking.</p>
+        @if (s.booking.cancellableOnline) {
+          <p>If you still want to cancel, press Cancel booking.</p>
+        }
       }
       @case ('failed') {
         @switch (s.problem) {
