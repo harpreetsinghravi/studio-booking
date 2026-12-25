@@ -1,6 +1,7 @@
 package com.example.studiobooking.auth;
 
 import com.example.studiobooking.common.security.AppUserPrincipal;
+import com.example.studiobooking.common.security.SecurityLog;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;

@@ -2,6 +2,7 @@ package com.example.studiobooking.auth;
 
 import com.example.studiobooking.accounts.PasswordSetByLink;
 import com.example.studiobooking.accounts.UnconfirmedAccountRemoved;
+import com.example.studiobooking.common.security.SecurityLog;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.event.TransactionalEventListener;
 
