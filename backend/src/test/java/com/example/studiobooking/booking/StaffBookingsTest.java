@@ -46,7 +46,7 @@ import org.springframework.security.authentication.UsernamePasswordAuthenticatio
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.test.util.ReflectionTestUtils;
 
-/** The staff cancellation's rules, with the database mocked. The real one is in StaffBookingApiIT. */
+/** The staff cancellation's rules, with the database mocked. The real one is in CancellationApiIT. */
 @ExtendWith(MockitoExtension.class)
 class StaffBookingsTest {
 

@@ -150,3 +150,9 @@ The page specs are frozen at A2; the build shows the wording below until they ar
 | OI-I3 | Code review 2b, R6 | The database's own checks behind the booking rules answer 409 without `existingId` and `waitlistOpen`. Unreachable while the class lock holds, and the page doesn't need them | Say so in the contract at the next change. Keep it: `LastSeatConcurrencyIT` tells the lock from the backstop by it |
 | OI-I4 | Fix round 2b, R1 | The page checks who is signed in directly before it books and before it shows an answer. The server is asked who is signed in before the class is read again; right before sending, only this tab's memory is. A switch in another window in between (seconds on a slow network), or during the automatic CSRF resend, stays invisible, because the request and `MyBooking` name no customer | 2c, with the contract: the page sends the account it books for, and the server refuses another one |
 | OI-I5 | QA 2b, Q6 and Q7 | Two states the specs don't have: "This class has changed" (title, time or price differ from what the page showed: nothing is sent, the new facts are shown, a second press books) and "You've been signed out" (signed out elsewhere before the booking's answer came) | Add both to SCR-02 at the next approval |
+
+## Recorded in 2c
+
+| ID | Source | Issue | Proposed change |
+|---|---|---|---|
+| OI-J1 | Security review 2c, R3 | Somebody with a script can book and cancel one class in a loop. Only nginx's 100 requests a second per address limit it; every round leaves a row and two emails, and My bookings loads all rows of a customer (threat D-3) | Before real email goes out (A4): a limit per customer, for example 20 bookings an hour and 5 for the same class a day, answered with 429 as at sign-up; page My bookings in SQL if G8 shows it. Contract change (429 on `createMyBooking`): with the next proposal |

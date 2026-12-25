@@ -39,7 +39,7 @@
         <Field name="supersededAt"/>
         <Bug pattern="UWF_UNWRITTEN_FIELD"/>
     </Match>
-    <!-- Who cancelled: written by the cancel commands, kept for the audit trail and read by the data export (4a). -->
+    <!-- Who cancelled: written by the cancel commands, kept for the audit trail (threat R-1). -->
     <Match>
         <Class name="com.example.studiobooking.booking.Booking"/>
         <Field name="cancelledBy"/>
