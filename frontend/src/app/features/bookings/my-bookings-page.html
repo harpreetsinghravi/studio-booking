@@ -73,10 +73,12 @@
                       class="cancel-button"
                       [disabled]="busyId() === row.id"
                       disabledInteractive
+                      [attr.aria-label]="
+                        busyId() === row.id ? null : 'Cancel booking: ' + row.title + ', ' + row.shortDay
+                      "
                       (click)="cancel(row)"
                     >
-                      {{ busyId() === row.id ? 'Cancelling…' : 'Cancel booking'
-                      }}<span class="visually-hidden">: {{ row.title }}, {{ row.shortDay }}</span>
+                      {{ busyId() === row.id ? 'Cancelling…' : 'Cancel booking' }}
                     </button>
                     @if (busyId() === row.id) {
                       <mat-progress-bar mode="indeterminate" aria-label="Cancelling your booking" />

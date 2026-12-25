@@ -227,6 +227,7 @@
     class="cancel-button"
     [disabled]="busyId() === row.id"
     disabledInteractive
+    [attr.aria-label]="busyId() === row.id || named ? null : 'Cancel booking: ' + row.name"
     (click)="cancel(row)"
   >
     @if (busyId() === row.id) {
@@ -234,7 +235,7 @@
     } @else if (named) {
       Cancel booking: {{ row.name }}
     } @else {
-      Cancel booking<span class="visually-hidden">: {{ row.name }}</span>
+      Cancel booking
     }
   </button>
   @if (busyId() === row.id) {

@@ -126,7 +126,8 @@ test.describe('back office', () => {
       await page.route('**/api/v1/staff/classes/p11', (route) =>
         route.fulfill({ headers: { etag: '"1"' }, json: { ...item, ...row(11) } }),
       );
-      await page.getByRole('link', { name: 'Class 11', exact: true }).click();
+      await page.getByRole('button', { name: 'Actions for Class 11' }).click();
+      await page.getByRole('menuitem', { name: 'Edit' }).click();
       await page.getByRole('button', { name: 'Cancel' }).click();
       await expect(page).toHaveURL(/\/office\/classes\?page=2$/);
       await expect(page.getByRole('link', { name: 'Class 11', exact: true })).toBeVisible();

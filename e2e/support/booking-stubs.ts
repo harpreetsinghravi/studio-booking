@@ -50,6 +50,16 @@ export const myBooking = {
   cancellableOnline: true,
 };
 
+export const cancelledBooking = { ...myBooking, status: 'CANCELLED_BY_CUSTOMER', cancellableOnline: false };
+
+export const STUDIO = {
+  name: 'Fig Street Pottery',
+  addressLines: ['41 Fig Street', 'Brooklyn, NY 11201'],
+  phone: '(212) 555-0147',
+  email: 'hello@example.com',
+  timeZone: 'America/New_York',
+};
+
 export const problem = (route: Route, status: number, slug: string) =>
   route.fulfill({ status, contentType: 'application/problem+json', json: { type: `x/${slug}`, title: 'x', status } });
 
@@ -62,6 +72,10 @@ export interface ClassPageStubs {
   sent: unknown[];
   /** How the next POST is answered; the default books the seat. */
   book: (route: Route) => Promise<unknown>;
+  /** Each POST …/cancel, by booking id. */
+  cancels: string[];
+  /** How the next cancellation is answered; the default cancels it. */
+  cancel: (route: Route) => Promise<unknown>;
 }
 
 /** Stubs every call the class page makes. Change the returned object to change what the server says next. */
@@ -76,6 +90,12 @@ export async function stubClassPage(page: Page, over: Partial<ClassPageStubs> = 
       stubs.details = classDetails({ seatsLeft: 0, availability: 'FULL' });
       return route.fulfill({ status: 201, json: myBooking });
     },
+    cancels: [],
+    cancel: (route) => {
+      stubs.booking = null;
+      stubs.details = classDetails({ seatsLeft: 1 });
+      return route.fulfill({ json: cancelledBooking });
+    },
     ...over,
   };
   await page.route('**/api/v1/**', (route) => {
@@ -87,15 +107,7 @@ export async function stubClassPage(page: Page, over: Partial<ClassPageStubs> = 
       case 'GET /auth/me':
         return stubs.user ? route.fulfill({ json: stubs.user }) : problem(route, 401, 'unauthenticated');
       case 'GET /studio':
-        return route.fulfill({
-          json: {
-            name: 'Fig Street Pottery',
-            addressLines: ['41 Fig Street', 'Brooklyn, NY 11201'],
-            phone: '(212) 555-0147',
-            email: 'hello@example.com',
-            timeZone: 'America/New_York',
-          },
-        });
+        return route.fulfill({ json: STUDIO });
       case 'GET /classes/c1':
         return route.fulfill({ json: stubs.details });
       case 'GET /me/class-states/c1':
@@ -103,6 +115,11 @@ export async function stubClassPage(page: Page, over: Partial<ClassPageStubs> = 
       case 'POST /me/bookings':
         stubs.sent.push(request.postDataJSON());
         return stubs.book(route);
+      case 'GET /me/bookings/b1':
+        return route.fulfill({ json: stubs.booking ?? cancelledBooking });
+      case 'POST /me/bookings/b1/cancel':
+        stubs.cancels.push('b1');
+        return stubs.cancel(route);
       default:
         return problem(route, 404, 'not-found');
     }

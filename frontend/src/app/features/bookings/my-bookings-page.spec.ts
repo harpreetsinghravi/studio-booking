@@ -129,7 +129,7 @@ describe('MyBookingsPage (SCR-08; US-20, US-21)', () => {
       expect(text()).toContain(status);
     }
     expect(buttons()).toHaveLength(1);
-    expect(buttons()[0].textContent?.replace(/\s+/g, ' ').trim()).toBe('Cancel booking: Glazing workshop, Sun 14 Mar');
+    expect(buttons()[0].getAttribute('aria-label')).toBe('Cancel booking: Glazing workshop, Sun 14 Mar');
   });
 
   it('says there are no bookings, with the schedule (AC-20.3)', async () => {

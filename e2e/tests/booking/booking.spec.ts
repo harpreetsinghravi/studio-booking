@@ -71,7 +71,7 @@ test.describe('US-18 book a seat', () => {
       await book(page).click();
       await expect(card(page).getByRole('status')).toContainText(`We’ve emailed the details to ${ana.email}.`);
       await expect(card(page)).toContainText('5 seats left of 6');
-      await expect(card(page).getByRole('status')).toContainText('You can cancel until');
+      await expect(card(page).getByRole('status')).toContainText('Cancel online until');
       await expect(card(page)).toBeFocused();
       await expect(card(page).getByRole('button')).toHaveCount(0);
       await expectAccessible();

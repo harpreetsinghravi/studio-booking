@@ -112,7 +112,7 @@ describe('RosterPage (SCR-13; US-22, US-23)', () => {
     expect(element.querySelector('a[href="mailto:b1@example.com"]')).not.toBeNull();
     expect(element.querySelector('a[href="tel:5550142"]')).not.toBeNull();
     expect(text()).toContain('No phone number');
-    expect(cancelButtons()[0].textContent?.replace(/\s+/g, ' ').trim()).toBe('Cancel booking: Ana Ruiz');
+    expect(cancelButtons()[0].getAttribute('aria-label')).toBe('Cancel booking: Ana Ruiz');
   });
 
   it('says when nobody has booked (AC-22.2)', async () => {
