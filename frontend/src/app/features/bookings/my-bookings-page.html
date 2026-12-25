@@ -25,7 +25,8 @@
       />
     }
     @default {
-      @if (isEmpty()) {
+      <!-- After a cancellation "you have no bookings yet" would not be true (D6). -->
+      @if (isEmpty() && !said()) {
         <app-empty-state heading="You have no bookings yet.">
           <a matButton="outlined" routerLink="/">See the schedule</a>
         </app-empty-state>
@@ -51,7 +52,8 @@
                   </h3>
                   <p class="meta">{{ row.time }}</p>
                   <p class="meta">with {{ row.teacher }}</p>
-                  <app-status-chip [label]="row.status.label" [tone]="row.status.tone" [icon]="row.status.icon" />
+                  @let status = row.id === uncheckedId() ? notChecked : row.status;
+                  <app-status-chip [label]="status.label" [tone]="status.tone" [icon]="status.icon" />
                   @if (row.booking.cancellableOnline) {
                     <p class="terms">Cancel online until {{ row.cancelBy }}</p>
                   } @else if (saidAt() !== row.id || said()?.state?.kind !== 'too-late') {
@@ -72,7 +74,7 @@
                       matButton="outlined"
                       type="button"
                       class="cancel-button"
-                      [disabled]="busyId() === row.id"
+                      [disabled]="busyId() !== null"
                       disabledInteractive
                       [attr.aria-label]="
                         busyId() === row.id ? null : 'Cancel booking: ' + row.title + ', ' + row.shortDay
@@ -103,8 +105,16 @@
                   <span class="month" aria-hidden="true">{{ row.weekdayMonth }}</span>
                 </p>
                 <div class="what">
-                  <h3 class="title" tabindex="-1">{{ row.title }}</h3>
-                  <p class="meta">{{ row.time }}</p>
+                  <h3 class="title" tabindex="-1">
+                    @if (row.rebookable) {
+                      <a [routerLink]="['/classes', row.classId]">{{ row.title }}</a>
+                    } @else {
+                      {{ row.title }}
+                    }
+                  </h3>
+                  <p class="meta">
+                    <span aria-hidden="true">{{ row.year }}, </span>{{ row.time }}
+                  </p>
                   <app-status-chip [label]="row.status.label" [tone]="row.status.tone" [icon]="row.status.icon" />
                 </div>
               </li>
@@ -119,7 +129,12 @@
 
 <ng-template #outcomeBox let-said>
   <app-outcome [heading]="said.heading" [tone]="said.tone">
-    <app-cancel-message [state]="said.state" [phone]="studio.details()?.phone" [name]="auth.user()?.name ?? ''" />
+    <app-cancel-message
+      [state]="said.state"
+      [phone]="studio.details()?.phone"
+      [name]="auth.user()?.name ?? ''"
+      [offerRebooking]="true"
+    />
   </app-outcome>
 </ng-template>
 

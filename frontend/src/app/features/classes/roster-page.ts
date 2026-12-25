@@ -129,7 +129,7 @@ export class RosterPage {
     const view = this.view();
     if (!data || !view) return [];
     const open = !view.started && !view.cancelled;
-    return data.bookings.map((booking) => toRow(booking, open));
+    return [...data.bookings].sort(byCustomerName).map((booking) => toRow(booking, open));
   });
 
   protected readonly said = computed(() => {
@@ -208,6 +208,15 @@ export class RosterPage {
     this.#host.nativeElement.querySelector<HTMLElement>('h1')?.focus();
     this.store.roster.reload();
   }
+}
+
+// The server answers in booking order. Staff look people up by name; case and accents don't count.
+const NAMES = new Intl.Collator('en', { sensitivity: 'base' });
+
+/** By customer name, with former customers last (they keep the order they came in). */
+function byCustomerName(a: RosterBooking, b: RosterBooking): number {
+  if (!a.customer || !b.customer) return Number(!a.customer) - Number(!b.customer);
+  return NAMES.compare(a.customer.name, b.customer.name);
 }
 
 function toRow(booking: RosterBooking, open: boolean): Row {

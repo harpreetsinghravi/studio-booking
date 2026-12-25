@@ -1,8 +1,5 @@
 @if (notFound()) {
-  <app-system-message
-    heading="We can’t find that page"
-    message="The link may be old or mistyped. Classes that have finished are removed from the schedule."
-  >
+  <app-system-message heading="We can’t find that class" message="The link may be old or mistyped.">
     <a matButton="filled" routerLink="/office/classes">Back to classes</a>
   </app-system-message>
 } @else {
@@ -156,6 +153,8 @@
               <p>
                 <a class="nowrap" [href]="telHref(row.phone)">{{ row.phone }}</a>
               </p>
+            } @else if (row.email) {
+              <p>No phone number</p>
             }
             <p class="label">Booked</p>
             <p>{{ row.booked }}</p>
@@ -225,7 +224,7 @@
     matButton="outlined"
     type="button"
     class="cancel-button"
-    [disabled]="busyId() === row.id"
+    [disabled]="busyId() !== null"
     disabledInteractive
     [attr.aria-label]="busyId() === row.id || named ? null : 'Cancel booking: ' + row.name"
     (click)="cancel(row)"

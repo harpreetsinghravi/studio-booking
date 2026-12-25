@@ -97,7 +97,15 @@ describe('MyBookingsPage (SCR-08; US-20, US-21)', () => {
     document.body.append(element);
   }
 
-  afterEach(() => document.body.replaceChildren());
+  // "Today" decides what is finished and what can still be booked; only the date is faked.
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2027-01-04T15:00:00Z'));
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    document.body.replaceChildren();
+  });
 
   const text = (selector = '.page') => element.querySelector(selector)?.textContent?.replace(/\s+/g, ' ').trim() ?? '';
   const buttons = () => [...element.querySelectorAll<HTMLButtonElement>('.cancel-button')];
@@ -177,7 +185,7 @@ describe('MyBookingsPage (SCR-08; US-20, US-21)', () => {
     const outcome = element.querySelector('app-outcome') as HTMLElement;
     expect(document.activeElement).toBe(outcome);
     expect(outcome.textContent?.replace(/\s+/g, ' ')).toContain('Booking cancelled');
-    expect(outcome.textContent).toContain('1 seat is free again.');
+    expect(outcome.textContent).toContain('to book again while seats are left.');
     expect(rows('past')).toEqual(['Glazing workshop']);
     await lists(pageOf([]), pageOf([after]));
     expect(text()).toContain('Cancelled by you');
@@ -233,5 +241,84 @@ describe('MyBookingsPage (SCR-08; US-20, US-21)', () => {
     await answer('/auth/me', { ...ana, id: 'u2', name: 'Ben Cole' });
     expect(text()).not.toContain('Glazing workshop');
     await lists(pageOf([]), pageOf([])).catch(() => undefined);
+  });
+
+  const pinch = booking('b3', 'Pinch pots', '2027-01-16T15:00:00Z');
+  const gone = (mine: MyBooking) => ({ ...mine, status: 'CANCELLED_BY_CUSTOMER', cancellableOnline: false }) as const;
+  const cancelFirst = async () => {
+    buttons()[0].click();
+    await settle();
+    await choose('Cancel booking');
+    await answer('/auth/me', ana);
+  };
+  const chips = () => [...element.querySelectorAll('app-status-chip')].map((chip) => chip.textContent?.trim());
+
+  it('invites back to a class that is still ahead, from the outcome and the past title (D2)', async () => {
+    await render();
+    await lists(pageOf([pinch]), pageOf([]));
+    await cancelFirst();
+    await answer('/me/bookings/b3', pinch);
+    await answer('/me/bookings/b3/cancel', gone(pinch));
+    expect(text('app-outcome')).toContain('Changed your mind? See Pinch pots to book again while seats are left.');
+    expect(text('app-outcome')).not.toContain('1 seat is free again.');
+    expect(element.querySelector('app-outcome a')?.getAttribute('href')).toBe('/classes/class-b3');
+    expect(element.querySelector('ol[aria-labelledby="past"] h3 a')?.getAttribute('href')).toBe('/classes/class-b3');
+  });
+
+  it('does not invite back to a class that has started or was cancelled (D2)', async () => {
+    await render();
+    const started = gone(booking('p1', 'Coil pots', '2027-01-04T14:00:00Z'));
+    const off = gone(booking('p2', 'Tiles', '2027-01-20T15:00:00Z'));
+    await lists(pageOf([]), pageOf([{ ...off, classInfo: { ...off.classInfo, status: 'CANCELLED' } }, started]));
+    expect(rows('past')).toEqual(['Tiles', 'Coil pots']);
+    expect(element.querySelector('ol[aria-labelledby="past"] h3 a')).toBeNull();
+  });
+
+  it('says of a past booking that its class is running or finished, never "Booked" (D3), with the year (D7)', async () => {
+    await render();
+    await lists(
+      pageOf([]),
+      pageOf([booking('p1', 'Coil pots', '2027-01-04T14:00:00Z'), booking('p2', 'Tiles', '2026-12-30T15:00:00Z')]),
+    );
+    expect(chips()).toEqual([expect.stringContaining('Class started'), expect.stringContaining('Class finished')]);
+    expect(text('li[data-id="p2"] .meta')).toBe('2026, 10:00 AM – 12:00 PM EST');
+  });
+
+  it('claims neither "Booked" nor cancelled when that can’t be checked (D5)', async () => {
+    await render();
+    await lists(pageOf([pinch]), pageOf([]));
+    await cancelFirst();
+    await answer('/me/bookings/b3', pinch);
+    (await take('/me/bookings/b3/cancel')).error(new ProgressEvent('error'));
+    await settle();
+    await answer('/me/bookings/b3', {}, 500);
+    backend.match(() => true).forEach((request) => request.flush({}, { status: 500, statusText: 'x' }));
+    await settle();
+    expect(text('app-outcome')).toContain(
+      'We couldn’t confirm whether your booking for Pinch pots on Sat 16 Jan was cancelled.',
+    );
+    expect(text('app-outcome')).toContain('Try again: we’ll check first.');
+    expect(text('app-outcome')).toContain('Or call (212) 555-0147.');
+    expect(chips()).toEqual([expect.stringContaining('Not checked')]);
+  });
+
+  it('does not say "no bookings yet" after a cancellation that leaves nothing (D6)', async () => {
+    await render();
+    await lists(pageOf([pinch]), pageOf([]));
+    await cancelFirst();
+    await answer('/me/bookings/b3', {}, 404);
+    await lists(pageOf([]), pageOf([]));
+    expect(text()).toContain('Nothing booked. See the schedule.');
+    expect(text()).not.toContain('You have no bookings yet.');
+  });
+
+  it('disables every cancel button while one cancellation is under way (R9)', async () => {
+    await render();
+    await lists(pageOf([pinch, dst]), pageOf([]));
+    await cancelFirst();
+    expect(buttons().map((button) => button.getAttribute('aria-disabled'))).toEqual(['true', 'true']);
+    expect(buttons().map((button) => button.textContent?.trim())).toEqual(['Cancelling…', 'Cancel booking']);
+    await answer('/me/bookings/b3', {}, 500);
+    expect(buttons().map((button) => button.getAttribute('aria-disabled'))).not.toContain('true');
   });
 });

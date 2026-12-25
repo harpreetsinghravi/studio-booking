@@ -263,7 +263,11 @@
         @if (booked && !v.cancelled) {
           <!-- After a booking the confirmation above says it all. -->
           @if (phase.kind !== 'booked' && phase.kind !== 'found') {
-            <app-status-chip class="state" label="Booked" icon="check_circle" tone="success" />
+            @if (cancelUnchecked()) {
+              <app-status-chip class="state" label="Not checked" icon="help" />
+            } @else {
+              <app-status-chip class="state" label="Booked" icon="check_circle" tone="success" />
+            }
             @if (!v.started) {
               <!-- A refusal has just said it, with the number: not twice. -->
               @if (cancelSaid()?.state?.kind !== 'too-late') {

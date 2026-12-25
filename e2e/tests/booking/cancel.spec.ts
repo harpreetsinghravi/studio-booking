@@ -109,7 +109,7 @@ test.describe('US-22 and US-23 the roster', () => {
   );
 
   test(
-    'the back office offers no list or export of customers',
+    'the back office navigation has no customers link, and the class list no export button',
     { tag: ['@US-22', '@AC-22.4'] },
     async ({ page }) => {
       await page.goto('/office/classes');

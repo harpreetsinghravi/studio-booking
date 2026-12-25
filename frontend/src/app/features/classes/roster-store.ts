@@ -55,15 +55,19 @@ export class RosterStore {
   open(classId: Signal<string>, session: StaffSession) {
     const userId = computed(() => session.user()?.id ?? null);
     const roster = getRosterResource(() => (session.isStaff() ? { path: { classId: classId() } } : undefined));
-    const state = linkedSignal<{ id: string; user: string | null }, StaffCancelState | null>({
-      source: () => ({ id: classId(), user: userId() }),
+    const state = linkedSignal<{ id: string; user: string | null; staff: boolean }, StaffCancelState | null>({
+      source: () => ({ id: classId(), user: userId(), staff: session.isStaff() }),
       computation: (now, previous) => {
         const before = previous?.source;
         const value = previous?.value;
-        if (!value || !before || before.id !== now.id || !now.user) return null;
-        if (!before.user || before.user === now.user) return value;
+        // Whoever isn't staff is shown nothing of it: it names a customer.
+        if (!value || !before || before.id !== now.id || !now.staff) return null;
+        if (before.user === now.user || value.kind === 'switched') return value;
+        // Another staff member. A settled outcome was the other's: it is dropped. What may still be under way is said.
+        const unsure = isUnsure(value);
+        if (value.kind !== 'sending' && !unsure) return null;
         const { bookingId, name } = value;
-        return { kind: 'switched', unsure: isUnsure(value), bookingId, name };
+        return { kind: 'switched', unsure, bookingId, name };
       },
     });
 
@@ -73,7 +77,7 @@ export class RosterStore {
       const user = session.user();
       const { bookingId, name } = shown;
       if (!user || user.id !== askedBy) {
-        if (user) state.set({ kind: 'switched', unsure: false, bookingId, name });
+        if (session.isStaff()) state.set({ kind: 'switched', unsure: false, bookingId, name });
         return;
       }
       const id = classId();
@@ -81,7 +85,8 @@ export class RosterStore {
       const left = () => this.#destroyRef.destroyed || classId() !== id;
       // Then the outcome is already `switched` (or nothing), by the linkedSignal above.
       const gone = () => left() || session.user()?.id !== user.id;
-      const set = (outcome: StaffCancelOutcome) => state.set({ ...outcome, bookingId, name });
+      const set = (outcome: StaffCancelOutcome) =>
+        state.set(session.isStaff() ? { ...outcome, bookingId, name } : null);
       const failed = (problem: 'failed' | 'busy' | 'unknown' | 'unread', noAnswer = false) =>
         set({ kind: 'failed', problem, noAnswer });
       /** The roster as it is now, shown at once; `undefined` when it can't be read. */

@@ -38,6 +38,14 @@ const roster = (bookings: RosterBooking[], over: Partial<Roster['classInfo']> = 
 });
 const ana = row('b1', 'Ana Ruiz', '555-0142');
 const ben = row('b2', 'Ben Cole', null);
+const jo: CurrentUser = { ...mira, id: 's2', name: 'Jo Park', email: 'jo@example.com' };
+const cleo: CurrentUser = {
+  id: 'u9',
+  name: 'Cleo Diaz',
+  email: 'cleo@example.com',
+  role: 'CUSTOMER',
+  status: 'ACTIVE',
+};
 
 const ROSTER = '/api/v1/staff/classes/k1/roster';
 const CANCEL = '/api/v1/staff/bookings/b1/cancel';
@@ -81,6 +89,7 @@ describe('RosterPage (SCR-13; US-22, US-23)', () => {
     client.setConfig({ httpClient: TestBed.inject(HttpClient) });
     backend = TestBed.inject(HttpTestingController);
     vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
     const signedIn = TestBed.inject(AuthStore).refresh();
     await answer('/api/v1/auth/me', mira);
     await signedIn;
@@ -140,7 +149,9 @@ describe('RosterPage (SCR-13; US-22, US-23)', () => {
   it('answers "not found" for an unknown class', async () => {
     await render();
     await answer(ROSTER, { type: 'x/not-found', title: 'x', status: 404 }, 404);
-    expect(element.querySelector('h1')?.textContent).toBe('We can’t find that page');
+    expect(element.querySelector('h1')?.textContent).toBe('We can’t find that class');
+    expect(text()).toContain('The link may be old or mistyped.');
+    expect(text()).not.toContain('schedule');
   });
 
   it('asks by name, cancels and takes the row away (AC-23.1)', async () => {
@@ -197,5 +208,119 @@ describe('RosterPage (SCR-13; US-22, US-23)', () => {
     await answer(ROSTER, roster([]));
     backend.expectNone(CANCEL);
     expect(outcome()).toContain('Ana Ruiz’s booking was cancelled.');
+  });
+
+  it('lists by customer name, case and accents ignored, former customers last', async () => {
+    await render();
+    await answer(
+      ROSTER,
+      roster([
+        { ...row('b4', 'x', null), customer: null },
+        row('b3', 'zoe Park', null),
+        row('b2', 'Émile Roux', null),
+        row('b1', 'ben Cole', null),
+        row('b5', 'Fay Lin', null),
+      ]),
+    );
+    expect([...element.querySelectorAll('tbody th')].map((cell) => cell.textContent?.trim())).toEqual([
+      'ben Cole',
+      'Émile Roux',
+      'Fay Lin',
+      'zoe Park',
+      'Former customer',
+    ]);
+  });
+
+  it('disables every cancel button while one cancellation is under way (R9)', async () => {
+    await render();
+    await answer(ROSTER, roster([ana, ben]));
+    await confirm();
+    expect(cancelButtons().map((button) => button.getAttribute('aria-disabled'))).toEqual(['true', 'true']);
+    await answer('/api/v1/auth/me', mira);
+    await answer(ROSTER, {}, 500);
+    expect(cancelButtons().map((button) => button.getAttribute('aria-disabled'))).not.toContain('true');
+  });
+
+  /** Another tab changed the session, and something of this page read it again. */
+  const signIn = async (who: CurrentUser | null) => {
+    const read = TestBed.inject(AuthStore).refresh();
+    if (who) await answer('/api/v1/auth/me', who);
+    else await answer('/api/v1/auth/me', { type: 'x/unauthenticated', title: 'x', status: 401 }, 401);
+    await read;
+    await settle();
+  };
+  /** As far as the cancel request, which stays unanswered. */
+  const send = async () => {
+    await confirm();
+    await answer('/api/v1/auth/me', mira);
+    await answer(ROSTER, roster([ana]));
+    return take(CANCEL);
+  };
+  const flush = async (request: TestRequest) => {
+    request.flush({ id: 'b1' });
+    await settle();
+    backend.match(ROSTER).forEach((read) => !read.cancelled && read.flush(roster([])));
+    await settle();
+  };
+
+  describe('when somebody else signs in (R6, R7, R8)', () => {
+    it('before sending, another staff member: nothing was cancelled, and it says so', async () => {
+      await render();
+      await answer(ROSTER, roster([ana]));
+      await confirm();
+      await answer('/api/v1/auth/me', jo);
+      backend.expectNone(CANCEL);
+      expect(outcome()).toContain('You’re now signed in as Jo Park.');
+      expect(outcome()).toContain('Nothing was cancelled.');
+    });
+
+    it.each([
+      ['a customer', cleo],
+      ['nobody', null],
+    ] as const)('before sending, %s: nothing is sent and no name is kept', async (_name, who) => {
+      await render();
+      await answer(ROSTER, roster([ana]));
+      await confirm();
+      if (who) await answer('/api/v1/auth/me', who);
+      else await answer('/api/v1/auth/me', { type: 'x/unauthenticated', title: 'x', status: 401 }, 401);
+      backend.expectNone(CANCEL);
+      expect(outcome()).toBeUndefined();
+      expect(text()).not.toContain('Ana');
+    });
+
+    it('while sending, another staff member: not sure, and never "nothing was cancelled"', async () => {
+      await render();
+      await answer(ROSTER, roster([ana]));
+      const request = await send();
+      await signIn(jo);
+      expect(outcome()).toContain('We couldn’t confirm whether Ana Ruiz’s booking was cancelled.');
+      expect(outcome()).not.toContain('Nothing was cancelled.');
+      await flush(request);
+      expect(outcome()).toContain('We couldn’t confirm');
+    });
+
+    it.each([
+      ['a customer', cleo],
+      ['nobody', null],
+    ] as const)('while sending, %s: the customer’s name is gone at once', async (_name, who) => {
+      await render();
+      await answer(ROSTER, roster([ana]));
+      const request = await send();
+      await signIn(who);
+      expect(outcome()).toBeUndefined();
+      expect(text()).not.toContain('Ana');
+      await flush(request);
+      expect(outcome()).toBeUndefined();
+    });
+
+    it('after it was done, the outcome goes: it must not read "Nothing was cancelled"', async () => {
+      await render();
+      await answer(ROSTER, roster([ana]));
+      await flush(await send());
+      expect(outcome()).toContain('Ana Ruiz’s booking was cancelled.');
+      await signIn(jo);
+      expect(outcome()).toBeUndefined();
+      expect(text()).not.toContain('Nothing was cancelled.');
+    });
   });
 });

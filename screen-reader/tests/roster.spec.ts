@@ -43,28 +43,32 @@ async function office(page: Page) {
   });
 }
 
-test('the roster: the class, the count and each customer with how to reach them', { tag: '@AC-22.1' }, async ({
-  page,
-  listening,
-}) => {
-  await office(page);
-  await listening.open('/office/classes/c2', 'Pinch pots');
-  const said = await listening.readTo(/Cancel booking: Ana Ruiz/);
-  expect(said).toMatch(/1 of 6 booked/);
-  expect(said).toMatch(/ana at example/i);
-  expect(said).toMatch(/555/);
-});
+test(
+  'the roster: the class, the count and each customer with how to reach them',
+  { tag: '@AC-22.1' },
+  async ({ page, listening }) => {
+    await office(page);
+    await listening.open('/office/classes/c2', 'Pinch pots');
+    const said = await listening.readTo(/Cancel booking: Ana Ruiz/);
+    expect(said).toMatch(/1 of 6 booked/);
+    expect(said).toMatch(/ana at example/i);
+    expect(said).toMatch(/555/);
+  },
+);
 
-test('cancelling for a customer: the question by name, then the result', { tag: '@AC-23.1' }, async ({
-  page,
-  listening,
-}) => {
-  await office(page);
-  await listening.open('/office/classes/c2', 'Pinch pots');
-  const question = await listening.heard(() => page.getByRole('button', { name: 'Cancel booking: Ana Ruiz' }).click());
-  expect(question).toMatch(/Cancel Ana Ruiz.s booking for Pinch pots/);
-  const said = await listening.heard(() =>
-    page.getByRole('dialog').getByRole('button', { name: 'Cancel booking' }).click(),
-  );
-  expect(said).toMatch(/Ana Ruiz.s booking was cancelled/);
-});
+test(
+  'cancelling for a customer: the question by name, then the result',
+  { tag: '@AC-23.1' },
+  async ({ page, listening }) => {
+    await office(page);
+    await listening.open('/office/classes/c2', 'Pinch pots');
+    const question = await listening.heard(() =>
+      page.getByRole('button', { name: 'Cancel booking: Ana Ruiz' }).click(),
+    );
+    expect(question).toMatch(/Cancel Ana Ruiz.s booking for Pinch pots/);
+    const said = await listening.heard(() =>
+      page.getByRole('dialog').getByRole('button', { name: 'Cancel booking' }).click(),
+    );
+    expect(said).toMatch(/Ana Ruiz.s booking was cancelled/);
+  },
+);

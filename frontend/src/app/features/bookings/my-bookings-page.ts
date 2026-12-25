@@ -21,10 +21,10 @@ import { Router, RouterLink } from '@angular/router';
 import type { MyBooking, MyBookingItem, MyItemScope } from '../../api/types.gen';
 import { AuthStore } from '../../core/auth/auth-store';
 import { CancelBookingStore, CancelState } from '../../core/booking/cancel-booking-store';
-import { CancelMessage, cancelHeading } from '../../core/booking/cancel-message';
-import { cancelQuestion, shortStudioDay } from '../../core/booking/cancel-question';
+import { CancelMessage, cancelHeading, looksBookable } from '../../core/booking/cancel-message';
+import { askToCancel, shortStudioDay } from '../../core/booking/cancel-question';
 import { StudioStore } from '../../core/studio/studio-store';
-import { ConfirmDialog, ConfirmDialogData } from '../../shared/ui/confirm-dialog/confirm-dialog';
+import type { ConfirmDialog } from '../../shared/ui/confirm-dialog/confirm-dialog';
 import { EmptyState } from '../../shared/ui/empty-state/empty-state';
 import { ErrorState } from '../../shared/ui/error-state/error-state';
 import { Outcome } from '../../shared/ui/outcome/outcome';
@@ -39,6 +39,9 @@ interface Row {
   readonly classId: string;
   readonly title: string;
   readonly day: string;
+  readonly year: string;
+  /** A cancelled booking of a class that is still ahead: its title leads back to it (D2). */
+  readonly rebookable: boolean;
   readonly weekdayMonth: string;
   readonly spokenDate: string;
   /** "Tue 12 Jan", for the action's name. */
@@ -116,6 +119,12 @@ export class MyBookingsPage {
     const id = said.state.booking.id;
     return this.upcoming().some((row) => row.id === id) ? id : null;
   });
+  /** A booking that may or may not be cancelled: its chip claims neither (D5). */
+  protected readonly uncheckedId = computed(() => {
+    const state = this.cancelling.state();
+    return state?.kind === 'failed' && state.problem === 'unread' ? state.booking.id : null;
+  });
+  protected readonly notChecked: Row['status'] = { label: 'Not checked', tone: 'neutral', icon: 'help' };
   /** The booking being cancelled: its button says so. */
   protected readonly busyId = computed(() => {
     const state = this.cancelling.state();
@@ -138,11 +147,7 @@ export class MyBookingsPage {
   protected cancel(row: Row): void {
     const askedBy = this.auth.user()?.id;
     if (!askedBy || this.#question || this.busyId()) return;
-    const ref = this.#dialog.open<ConfirmDialog, ConfirmDialogData, boolean>(ConfirmDialog, {
-      data: cancelQuestion(row.title, row.booking.classInfo.startAt),
-      width: '28rem',
-      maxWidth: 'calc(100vw - 32px)',
-    });
+    const ref = askToCancel(this.#dialog, row.title, row.booking.classInfo.startAt);
     this.#question = { ref, askedBy };
     ref.afterClosed().subscribe((confirmed) => {
       this.#question = null;
@@ -228,6 +233,10 @@ function toRow(item: MyBookingItem): Row[] {
       classId: classInfo.id,
       title: classInfo.title,
       day: start.day,
+      year: start.year,
+      rebookable:
+        (booking.status === 'CANCELLED_BY_CUSTOMER' || booking.status === 'CANCELLED_BY_STAFF') &&
+        looksBookable(classInfo),
       weekdayMonth: `${start.weekday} ${start.month}`,
       spokenDate: `${start.weekday} ${start.day} ${start.month} ${start.year}`,
       shortDay: shortStudioDay(classInfo.startAt),
@@ -251,6 +260,12 @@ function statusOf(booking: MyBooking): Row['status'] {
     default:
       if (booking.attendance === 'ATTENDED') return { label: 'Attended', tone: 'neutral', icon: 'check' };
       if (booking.attendance === 'NO_SHOW') return { label: 'No-show', tone: 'neutral', icon: 'remove' };
+      if (Date.parse(booking.classInfo.endAt) <= Date.now()) {
+        return { label: 'Class finished', tone: 'neutral', icon: 'history' };
+      }
+      if (Date.parse(booking.classInfo.startAt) <= Date.now()) {
+        return { label: 'Class started', tone: 'neutral', icon: 'schedule' };
+      }
       return { label: 'Booked', tone: 'success', icon: 'check_circle' };
   }
 }

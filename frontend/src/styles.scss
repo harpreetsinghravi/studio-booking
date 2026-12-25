@@ -199,6 +199,47 @@ a {
   border: 0;
 }
 
+// D1: a customer's question in the public pages' dress (Direction A): Fraunces title, 4px corners, the buttons as on the
+// page (public-shell.scss) and 12px apart. Back office dialogs keep theirs.
+.public-dialog.mat-mdc-dialog-panel {
+  @include mat.dialog-overrides(
+    (
+      container-shape: var(--radius-m),
+      subhead-font: var(--font-display),
+      subhead-weight: 600,
+    )
+  );
+  @include mat.button-overrides(
+    (
+      filled-container-shape: var(--radius-m),
+      filled-container-height: var(--hit),
+      filled-label-text-font: var(--font-body),
+      filled-label-text-size: 1rem,
+      filled-label-text-weight: 600,
+      outlined-container-shape: var(--radius-m),
+      outlined-container-height: var(--hit),
+      outlined-label-text-font: var(--font-body),
+      outlined-label-text-size: 1rem,
+      outlined-label-text-weight: 600,
+      outlined-outline-width: 2px,
+    )
+  );
+
+  .mat-mdc-dialog-actions {
+    gap: var(--space-3);
+  }
+  .mat-mdc-dialog-actions .mat-mdc-button-base.mat-mdc-button-base {
+    margin: 0;
+  }
+
+  // D8: on a narrow window with large text the title grows no further than the words fit, so that more of the question
+  // is in view.
+  .mat-mdc-dialog-title.mat-mdc-dialog-title {
+    font-size: min(1.5rem, 7.5vw);
+    line-height: 1.25;
+  }
+}
+
 // The public header's quiet button ("Sign in", "Menu"). DI-02: the label is centred in its box.
 .quiet-button {
   display: inline-flex;

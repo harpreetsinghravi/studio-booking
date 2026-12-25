@@ -148,9 +148,9 @@ test.describe('US-08 create a class', () => {
       await page.goto('/office/classes/new');
       await fill(page, { title: uniqueTitle(`Seats ${capacity}`), teacher: teacher.name, date: farDate(), capacity });
       await save(page).click();
-      await expect(page.getByRole('complementary')).toContainText(
-        capacity === '1' ? '1 seat left of 1' : '30 seats left of 30',
-      );
+      // Creating leads to the new class's roster (SCR-12).
+      await expect(page).toHaveURL(/\/office\/classes\/[0-9a-f-]{36}$/);
+      await expect(page.getByRole('main')).toContainText(`0 / ${capacity} booked`);
     }
   });
 

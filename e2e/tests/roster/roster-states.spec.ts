@@ -20,7 +20,10 @@ test.describe('US-22 who is booked', () => {
       await expect(page).toHaveTitle('Roster: Pinch pots | Fig Street Pottery back office');
       await expect(page.getByRole('main')).toContainText('2 / 6 booked');
       const ana = page.getByRole('row', { name: /Ana Ruiz/ });
-      await expect(ana.getByRole('link', { name: 'ana@example.com' })).toHaveAttribute('href', 'mailto:ana@example.com');
+      await expect(ana.getByRole('link', { name: 'ana@example.com' })).toHaveAttribute(
+        'href',
+        'mailto:ana@example.com',
+      );
       await expect(ana.getByRole('link', { name: '555-0142' })).toHaveAttribute('href', 'tel:5550142');
       await expect(ana).toContainText('Mon 4 Jan, 9:12 AM');
       await expectAccessible();
@@ -45,17 +48,13 @@ test.describe('US-22 who is booked', () => {
     },
   );
 
-  test(
-    'says when nobody has booked',
-    { tag: ['@US-22', '@AC-22.2', '@a11y'] },
-    async ({ page, expectAccessible }) => {
-      await stubRoster(page, { bookings: [] });
-      await page.goto(ROSTER_PATH);
-      await expect(page.getByRole('main')).toContainText('No one has booked yet');
-      await expectAccessible();
-      await expectNoSidewaysScroll(page, 'empty roster');
-    },
-  );
+  test('says when nobody has booked', { tag: ['@US-22', '@AC-22.2', '@a11y'] }, async ({ page, expectAccessible }) => {
+    await stubRoster(page, { bookings: [] });
+    await page.goto(ROSTER_PATH);
+    await expect(page.getByRole('main')).toContainText('No one has booked yet');
+    await expectAccessible();
+    await expectNoSidewaysScroll(page, 'empty roster');
+  });
 
   test(
     'an id that names no class is "not found", with the way back',
@@ -63,7 +62,7 @@ test.describe('US-22 who is booked', () => {
     async ({ page, expectAccessible }) => {
       await stubRoster(page);
       await page.goto('/office/classes/someone-else');
-      await expect(page.getByRole('heading', { level: 1, name: 'We can’t find that page' })).toBeVisible();
+      await expect(page.getByRole('heading', { level: 1, name: 'We can’t find that class' })).toBeVisible();
       await expect(page.getByRole('main').getByRole('link', { name: 'Back to classes' })).toBeVisible();
       await expectAccessible();
     },

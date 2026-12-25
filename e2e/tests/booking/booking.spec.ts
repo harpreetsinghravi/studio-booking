@@ -84,7 +84,8 @@ test.describe('US-18 book a seat', () => {
       // Already booked, also after a reload.
       await page.reload();
       await expect(card(page)).toContainText('Booked');
-      await expect(card(page).getByRole('button')).toHaveCount(0);
+      // Nothing more to book; the one button is the way to cancel.
+      await expect(card(page).getByRole('button')).toHaveText(['Cancel booking']);
     },
   );
 

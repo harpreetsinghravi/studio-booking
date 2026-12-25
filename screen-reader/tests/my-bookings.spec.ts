@@ -60,32 +60,34 @@ async function signedIn(page: Page, refuse = false) {
 const cancelButton = (page: Page) => page.getByRole('button', { name: /^Cancel booking: Wheel throwing basics/ });
 const confirm = (page: Page) => page.getByRole('dialog').getByRole('button', { name: 'Cancel booking' });
 
-test('My bookings reads in order: the class, until when it can be cancelled, the button', { tag: '@US-20' }, async ({
-  page,
-  listening,
-}) => {
-  await signedIn(page);
-  await listening.open('/my/bookings', 'My bookings');
-  const said = await listening.readTo(/Cancel booking: Wheel throwing basics/);
-  expect(said).toMatch(/Coming up/i);
-  expect(said).toMatch(/12 Jan 2027/);
-  expect(said).toMatch(/Mira Chen/);
-  expect(said).toMatch(/Cancel online until/);
-});
+test(
+  'My bookings reads in order: the class, until when it can be cancelled, the button',
+  { tag: '@US-20' },
+  async ({ page, listening }) => {
+    await signedIn(page);
+    await listening.open('/my/bookings', 'My bookings');
+    const said = await listening.readTo(/Cancel booking: Wheel throwing basics/);
+    expect(said).toMatch(/Coming up/i);
+    expect(said).toMatch(/12 Jan 2027/);
+    expect(said).toMatch(/Mira Chen/);
+    expect(said).toMatch(/Cancel online until/);
+  },
+);
 
-test('cancelling: the question, then that it is cancelled and a seat is free', { tag: '@AC-21.1' }, async ({
-  page,
-  listening,
-}) => {
-  await signedIn(page);
-  await listening.open('/my/bookings', 'My bookings');
-  const question = await listening.heard(() => cancelButton(page).click());
-  expect(question).toMatch(/Cancel your booking for Wheel throwing basics on Tue/);
-  expect(question).toMatch(/Keep my seat/);
-  const said = await listening.heard(() => confirm(page).click());
-  expect(said).toMatch(/Booking cancelled/);
-  expect(said).toMatch(/1 seat is free again/);
-});
+test(
+  'cancelling: the question, then that it is cancelled and a seat is free',
+  { tag: '@AC-21.1' },
+  async ({ page, listening }) => {
+    await signedIn(page);
+    await listening.open('/my/bookings', 'My bookings');
+    const question = await listening.heard(() => cancelButton(page).click());
+    expect(question).toMatch(/Cancel your booking for Wheel throwing basics on Tue/);
+    expect(question).toMatch(/Keep my seat/);
+    const said = await listening.heard(() => confirm(page).click());
+    expect(said).toMatch(/Booking cancelled/);
+    expect(said).toMatch(/to book again while seats are left/);
+  },
+);
 
 test('a refused cancellation says why and what to do', { tag: '@AC-21.3' }, async ({ page, listening }) => {
   await signedIn(page, true);

@@ -21,10 +21,10 @@ import type { MyBooking } from '../../api/types.gen';
 import { AuthStore } from '../../core/auth/auth-store';
 import { CancelBookingStore, CancelState } from '../../core/booking/cancel-booking-store';
 import { CancelMessage, cancelHeading } from '../../core/booking/cancel-message';
-import { cancelQuestion } from '../../core/booking/cancel-question';
+import { askToCancel } from '../../core/booking/cancel-question';
 import { toProblem } from '../../core/http/api-error';
 import { StudioStore } from '../../core/studio/studio-store';
-import { ConfirmDialog, ConfirmDialogData } from '../../shared/ui/confirm-dialog/confirm-dialog';
+import type { ConfirmDialog } from '../../shared/ui/confirm-dialog/confirm-dialog';
 import { ErrorState } from '../../shared/ui/error-state/error-state';
 import { EmailText } from '../../shared/ui/email-text/email-text';
 import { SeatIndicator } from '../../shared/ui/seat-indicator/seat-indicator';
@@ -89,6 +89,11 @@ export class ClassDetailsPage {
   protected readonly cancelSaid = computed(() => {
     const state = this.cancelling.state();
     return state && state.kind !== 'sending' ? { state, ...cancelHeading(state) } : null;
+  });
+  /** A booking that may or may not be cancelled: its chip claims neither. */
+  protected readonly cancelUnchecked = computed(() => {
+    const state = this.cancelling.state();
+    return state?.kind === 'failed' && state.problem === 'unread';
   });
   protected readonly cancelBusy = computed(() => this.cancelling.state()?.kind === 'sending');
   /** Teachers and admins cannot book; a visitor is offered signing in. */
@@ -255,11 +260,7 @@ export class ClassDetailsPage {
   protected cancel(mine: MyBooking): void {
     const askedBy = this.auth.user()?.id;
     if (!askedBy || this.#question || this.cancelBusy()) return;
-    const ref = this.#dialog.open<ConfirmDialog, ConfirmDialogData, boolean>(ConfirmDialog, {
-      data: cancelQuestion(mine.classInfo.title, mine.classInfo.startAt),
-      width: '28rem',
-      maxWidth: 'calc(100vw - 32px)',
-    });
+    const ref = askToCancel(this.#dialog, mine.classInfo.title, mine.classInfo.startAt);
     this.#question = { ref, askedBy };
     ref.afterClosed().subscribe((confirmed) => {
       this.#question = null;

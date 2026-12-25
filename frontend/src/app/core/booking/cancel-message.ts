@@ -1,4 +1,7 @@
+import { NgTemplateOutlet } from '@angular/common';
 import { Component, computed, input } from '@angular/core';
+import { RouterLink } from '@angular/router';
+import type { MyBooking } from '../../api/types.gen';
 import { formatStudioDay, formatTimeRange, keepTogether } from '../../shared/util/studio-date';
 import { telHref } from '../../shared/util/tel-href';
 import type { OutcomeTone } from '../../shared/ui/outcome/outcome';
@@ -33,21 +36,31 @@ export function cancelHeading(state: CancelState): { readonly heading: string; r
   }
 }
 
+/** Whether the class can still be invited back to: not cancelled, not started. Seats are for its page to say. */
+export function looksBookable(classInfo: MyBooking['classInfo']): boolean {
+  return classInfo.status !== 'CANCELLED' && Date.parse(classInfo.startAt) > Date.now();
+}
+
 /** What happened, in sentences. The host puts it under the heading of {@link cancelHeading}. */
 @Component({
   selector: 'app-cancel-message',
+  imports: [NgTemplateOutlet, RouterLink],
   template: `
     @let s = state();
     @switch (s.kind) {
       @case ('cancelled') {
         <p>Your booking for {{ named() }} is cancelled.</p>
-        <p>1 seat is free again.</p>
+        @if (!offerRebooking()) {
+          <p>1 seat is free again.</p>
+        }
         @if (s.checked) {
           <p>No answer came back at first, so we checked.</p>
         }
+        <ng-container *ngTemplateOutlet="rebook" />
       }
       @case ('already') {
         <p>You had already cancelled your booking for {{ named() }}.</p>
+        <ng-container *ngTemplateOutlet="rebook" />
       }
       @case ('by-studio') {
         <p>The studio had already cancelled your booking for {{ named() }}.</p>
@@ -93,21 +106,20 @@ export function cancelHeading(state: CancelState): { readonly heading: string; r
             <p>The booking system is busy, so your booking for {{ named() }} was not cancelled.</p>
             <p>Try again in a moment.</p>
           }
-          @default {
+          @case ('unknown') {
             <p>
               {{ s.noAnswer ? 'We lost the connection while cancelling.' : 'Something went wrong while cancelling.' }}
             </p>
-            @if (s.problem === 'unknown') {
-              <p>Your booking for {{ named() }} still shows as booked.</p>
-              <p>Try again: we’ll check first, so nothing is done twice.</p>
-            } @else {
-              <p>We can’t check your booking for {{ named() }} right now.</p>
-              <p>Check your email before you rely on it, or try again: we’ll check first.</p>
-              @if (phone(); as number) {
-                <p>
-                  You can also call <a class="nowrap" [href]="telHref(number)">{{ number }}</a>.
-                </p>
-              }
+            <p>Your booking for {{ named() }} still shows as booked.</p>
+            <p>Try again: we’ll check first, so nothing is done twice.</p>
+          }
+          @default {
+            <p>We couldn’t confirm whether your booking for {{ named() }} was cancelled.</p>
+            <p>Try again: we’ll check first.</p>
+            @if (phone(); as number) {
+              <p>
+                Or call <a class="nowrap" [href]="telHref(number)">{{ number }}</a>.
+              </p>
             }
           }
         }
@@ -128,6 +140,15 @@ export function cancelHeading(state: CancelState): { readonly heading: string; r
         <p>Check your email, or sign in and open My bookings.</p>
       }
     }
+    <ng-template #rebook>
+      @if (offerRebooking() && bookable()) {
+        <p>
+          Changed your mind?
+          <a [routerLink]="['/classes', state().booking.classInfo.id]">See {{ state().booking.classInfo.title }}</a>
+          to book again while seats are left.
+        </p>
+      }
+    </ng-template>
   `,
   styles: `
     :host {
@@ -148,7 +169,10 @@ export class CancelMessage {
   readonly phone = input<string | undefined>();
   /** Who is signed in now. */
   readonly name = input<string>('');
+  /** A link back to the class, where the page isn't the class's own. */
+  readonly offerRebooking = input(false);
   protected readonly telHref = telHref;
+  protected readonly bookable = computed(() => looksBookable(this.state().booking.classInfo));
 
   /** "Pinch pots on Sat 16 Jan" */
   protected readonly named = computed(() => {

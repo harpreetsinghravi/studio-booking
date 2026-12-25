@@ -1,13 +1,5 @@
 import type { Page } from '@playwright/test';
-import {
-  BEN,
-  CLASS_PATH,
-  NOW,
-  classDetails,
-  myBooking,
-  problem,
-  stubClassPage,
-} from '../../support/booking-stubs';
+import { BEN, CLASS_PATH, NOW, classDetails, myBooking, problem, stubClassPage } from '../../support/booking-stubs';
 import { expectInWindow, expectNoSidewaysScroll } from '../../support/layout';
 import { cancelledByCustomer, mine, stubMyBookings } from '../../support/my-bookings-stubs';
 import { expect, test } from '../../fixtures';
@@ -103,7 +95,9 @@ test.describe('US-21 cancel a booking', () => {
 
       await cancel(page, 'Pinch pots');
       await expect(outcome(page)).toBeFocused();
-      await expect(outcome(page)).toHaveAccessibleName(/Booking cancelled .*1 seat is free again\./);
+      await expect(outcome(page)).toHaveAccessibleName(
+        /Booking cancelled .*Changed your mind\?\s*See Pinch pots\s*to book again while seats are left\./,
+      );
       await expect(row(page, 'Pinch pots')).toContainText('Cancelled by you');
       await expect(page.getByRole('main')).toContainText('Nothing booked.');
       expect(stubs.sent).toEqual(['b1']);
@@ -111,6 +105,62 @@ test.describe('US-21 cancel a booking', () => {
       await expectNoSidewaysScroll(page, 'booking cancelled');
     },
   );
+
+  test(
+    'the question is the public pages’ own: the safe answer filled, the other outlined, apart from it',
+    { tag: ['@US-21'] },
+    async ({ page }) => {
+      await stubMyBookings(page, { upcoming: [PINCH] });
+      await page.goto('/my/bookings');
+      await cancelButton(page, 'Pinch pots').press('Enter');
+      const safe = dialog(page).getByRole('button', { name: 'Keep my seat' });
+      const other = dialog(page).getByRole('button', { name: 'Cancel booking' });
+      await expect(safe).toHaveClass(/mat-mdc-unelevated-button/);
+      await expect(other).toHaveClass(/mat-mdc-outlined-button/);
+      await expect(safe).toHaveCSS('border-top-left-radius', '4px');
+      await expect(dialog(page).getByRole('heading')).toHaveCSS('font-family', /Fraunces/);
+      const [a, b] = [await safe.boundingBox(), await other.boundingBox()];
+      expect(Math.max(b!.x - (a!.x + a!.width), b!.y - (a!.y + a!.height))).toBeGreaterThanOrEqual(12);
+    },
+  );
+
+  // D8: long words, a narrow and short window, text at 200%.
+  for (const height of [640, 256]) {
+    test(
+      `at 320x${height} with large text the title isn’t cut mid-word and the question opens at its start`,
+      { tag: ['@US-21', '@a11y'] },
+      async ({ page, expectAccessible }) => {
+        const long = mine('b9', 'Extraordinarily-long Sgraffito masterclass', '2027-01-16T15:00:00Z');
+        await stubMyBookings(page, { upcoming: [long] });
+        await page.setViewportSize({ width: 320, height });
+        await page.goto('/my/bookings');
+        await expect(row(page, 'Sgraffito')).toBeVisible();
+        await page.evaluate(() => (document.documentElement.style.fontSize = '200%'));
+        const lines = await page.getByRole('heading', { level: 1 }).evaluate((h1) => {
+          const text = h1.firstChild as Text;
+          const range = document.createRange();
+          const at = text.data.indexOf('bookings');
+          range.setStart(text, at);
+          range.setEnd(text, at + 'bookings'.length);
+          return range.getClientRects().length;
+        });
+        expect(lines, '"bookings" on one line').toBe(1);
+        await cancelButton(page, 'Extraordinarily-long').press('Enter');
+        const question = dialog(page).getByRole('heading');
+        // Where it all fits, the safe answer has the focus; where it doesn't, the question itself.
+        await expect(dialog(page).locator(':focus')).toBeInViewport();
+        await expect(question).toBeInViewport({ ratio: height === 640 ? 1 : 0.5 });
+        const overflow = await dialog(page).evaluate((host) => {
+          const surface = host.closest('.mat-mdc-dialog-surface') ?? host;
+          return surface.scrollWidth - surface.clientWidth;
+        });
+        expect(overflow).toBeLessThanOrEqual(0);
+        await expectAccessible();
+        await page.keyboard.press('Tab');
+        await expect(dialog(page).locator(':focus')).toBeInViewport();
+      },
+    );
+  }
 
   test(
     'refused as too late: the words, the studio’s phone, the booking still there, no button',
@@ -140,23 +190,19 @@ test.describe('US-21 cancel a booking', () => {
     },
   );
 
-  test(
-    'a lost answer is read back; nothing is sent twice',
-    { tag: ['@US-21', '@AC-21.1'] },
-    async ({ page }) => {
-      const stubs = await stubMyBookings(page, { upcoming: [PINCH] });
-      stubs.cancel = (route, booking) => {
-        stubs.drop(booking);
-        return route.abort();
-      };
-      await page.goto('/my/bookings');
-      // A browser reports the aborted request itself; it is the point of the test.
-      page.removeAllListeners('console');
-      await cancel(page, 'Pinch pots');
-      await expect(outcome(page)).toContainText('No answer came back at first, so we checked.');
-      expect(stubs.sent).toEqual(['b1']);
-    },
-  );
+  test('a lost answer is read back; nothing is sent twice', { tag: ['@US-21', '@AC-21.1'] }, async ({ page }) => {
+    const stubs = await stubMyBookings(page, { upcoming: [PINCH] });
+    stubs.cancel = (route, booking) => {
+      stubs.drop(booking);
+      return route.abort();
+    };
+    await page.goto('/my/bookings');
+    // A browser reports the aborted request itself; it is the point of the test.
+    page.removeAllListeners('console');
+    await cancel(page, 'Pinch pots');
+    await expect(outcome(page)).toContainText('No answer came back at first, so we checked.');
+    expect(stubs.sent).toEqual(['b1']);
+  });
 
   test(
     'not sure after a server error; the next press reads first',
@@ -178,19 +224,15 @@ test.describe('US-21 cancel a booking', () => {
     },
   );
 
-  test(
-    'a class cancelled meanwhile is said, and nothing is sent',
-    { tag: ['@US-21'] },
-    async ({ page }) => {
-      const stubs = await stubMyBookings(page, { upcoming: [PINCH] });
-      await page.goto('/my/bookings');
-      await expect(row(page, 'Pinch pots')).toBeVisible();
-      stubs.upcoming = [{ ...PINCH, status: 'CANCELLED_BY_STUDIO', cancellableOnline: false }];
-      await cancel(page, 'Pinch pots');
-      await expect(outcome(page)).toContainText('has been cancelled, so there is nothing for you to cancel');
-      expect(stubs.sent).toEqual([]);
-    },
-  );
+  test('a class cancelled meanwhile is said, and nothing is sent', { tag: ['@US-21'] }, async ({ page }) => {
+    const stubs = await stubMyBookings(page, { upcoming: [PINCH] });
+    await page.goto('/my/bookings');
+    await expect(row(page, 'Pinch pots')).toBeVisible();
+    stubs.upcoming = [{ ...PINCH, status: 'CANCELLED_BY_STUDIO', cancellableOnline: false }];
+    await cancel(page, 'Pinch pots');
+    await expect(outcome(page)).toContainText('has been cancelled, so there is nothing for you to cancel');
+    expect(stubs.sent).toEqual([]);
+  });
 
   test(
     'cancelled by the studio between the read and the press: said as settled, with nothing to try again',
