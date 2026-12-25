@@ -297,7 +297,7 @@ test.describe('US-21 cancel a booking', () => {
       await card.getByRole('button', { name: 'Cancel booking' }).press('Enter');
       await expect(dialog(page).getByRole('button', { name: 'Keep my seat' })).toBeFocused();
       await dialog(page).getByRole('button', { name: 'Cancel booking' }).press('Enter');
-      await expect(card.getByRole('status')).toContainText('1 seat is free again.');
+      await expect(card.getByRole('status')).toContainText('If someone was waiting, the seat is now theirs.');
       await expect(card).toBeFocused();
       await expect(card).toContainText('1 seat left of 6');
       await expectAccessible();
