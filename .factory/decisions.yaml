@@ -301,3 +301,15 @@ decisions:
     answer: null
     agree: null
     resolved_at: null
+  - id: ACC-2c
+    category: acceptance
+    question: "Accept increment 2c and slice 2?"
+    agent: product-owner
+    prediction: accept with conditions
+    confidence: 0.87
+    reversibility: easy
+    impact: low
+    predicted_at: "2026-12-25T17:14:19Z"
+    answer: null
+    agree: null
+    resolved_at: null

@@ -2756,52 +2756,57 @@ slices:
         severity: minor
         summary: R12 Focus ring of staff dialog titles can be clipped
         where: "styles.scss:242"
-        status: fixed
+        status: closed
         fixer: orchestrator
-        verified_by: null
+        verified_by: ab65a40356c9449ee
         at: "2026-12-25T05:09:43Z"
         fixed_at: "2026-12-25T05:09:43Z"
+        verified_at: "2026-12-25T17:11:42Z"
       - id: F-28
         round: 1
         reviewer: design
         severity: major
         summary: Q1 Roster table splits words in the middle at 860 px and at large text
         where: roster-page.scss
-        status: fixed
+        status: closed
         fixer: orchestrator
-        verified_by: null
+        verified_by: ab65a40356c9449ee
         at: "2026-12-25T05:40:46Z"
         fixed_at: "2026-12-25T05:44:10Z"
+        verified_at: "2026-12-25T17:11:42Z"
       - id: F-29
         round: 1
         reviewer: code
         severity: minor
         summary: Q2 Told to press Cancel booking when the button is gone
         where: cancel-message.ts
-        status: fixed
+        status: closed
         fixer: orchestrator
-        verified_by: null
+        verified_by: ab65a40356c9449ee
         at: "2026-12-25T05:40:46Z"
         fixed_at: "2026-12-25T05:44:10Z"
+        verified_at: "2026-12-25T17:11:42Z"
       - id: F-30
         round: 1
         reviewer: code
         severity: minor
         summary: Q3 A double click opens and closes the question
         where: cancel-question.ts
-        status: fixed
+        status: closed
         fixer: orchestrator
-        verified_by: null
+        verified_by: ab65a40356c9449ee
         at: "2026-12-25T05:40:46Z"
         fixed_at: "2026-12-25T05:44:10Z"
+        verified_at: "2026-12-25T17:11:42Z"
       - id: F-31
         round: 1
         reviewer: code
         severity: minor
         summary: "Q4 /office/classes/%00 answers a bare nginx page"
         where: nginx
-        status: fixed
+        status: closed
         fixer: orchestrator
-        verified_by: null
+        verified_by: ab65a40356c9449ee
         at: "2026-12-25T05:40:46Z"
         fixed_at: "2026-12-25T05:44:10Z"
+        verified_at: "2026-12-25T17:11:42Z"
