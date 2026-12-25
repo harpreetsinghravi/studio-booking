@@ -2816,3 +2816,68 @@ slices:
       - code
       - security
       - a11y
+  - slice: 3a
+    author: "a7a0fcac039011806,a6bea26fae0512277"
+    round: 1
+    started: "2026-12-25T18:51:49Z"
+    closed: null
+    skipped_kinds: []
+    findings:
+      - id: F-1
+        round: 1
+        reviewer: code
+        severity: minor
+        summary: R1 A promotion between two reads shows neither booked nor waiting
+        where: CustomerBookings.java
+        status: closed
+        fixer: acf727ce9ff3e77c2
+        verified_by: aa8f7401654c9889f
+        at: "2026-12-25T18:54:59Z"
+        fixed_at: "2026-12-25T19:08:36Z"
+        verified_at: "2026-12-25T19:08:36Z"
+      - id: F-2
+        round: 1
+        reviewer: code
+        severity: minor
+        summary: R2 Account deadlock when two capacities are raised at once
+        where: SeatAllocator.java
+        status: closed
+        fixer: acf727ce9ff3e77c2
+        verified_by: aa8f7401654c9889f
+        at: "2026-12-25T18:54:59Z"
+        fixed_at: "2026-12-25T19:08:36Z"
+        verified_at: "2026-12-25T19:08:36Z"
+      - id: F-3
+        round: 1
+        reviewer: code
+        severity: minor
+        summary: R3 Invariant query never shown to catch anything
+        where: MixedOperationsConcurrencyIT.java
+        status: closed
+        fixer: acf727ce9ff3e77c2
+        verified_by: aa8f7401654c9889f
+        at: "2026-12-25T18:54:59Z"
+        fixed_at: "2026-12-25T19:08:36Z"
+        verified_at: "2026-12-25T19:08:36Z"
+      - id: F-4
+        round: 1
+        reviewer: code
+        severity: minor
+        summary: R4 A free seat beside waiting people is sold to a newcomer (after a rollback)
+        where: CustomerBookings.java
+        status: closed
+        fixer: acf727ce9ff3e77c2
+        verified_by: aa8f7401654c9889f
+        at: "2026-12-25T18:54:59Z"
+        fixed_at: "2026-12-25T19:08:36Z"
+        verified_at: "2026-12-25T19:08:36Z"
+      - id: F-5
+        round: 1
+        reviewer: security
+        severity: minor
+        summary: "R5 Join and leave in a loop without a limit (OI-J1, CR-3)"
+        where: Waitlist.java
+        status: open
+        fixer: null
+        verified_by: null
+        at: "2026-12-25T18:54:59Z"
