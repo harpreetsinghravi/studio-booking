@@ -2431,3 +2431,10 @@ slices:
       - security
       - code
       - a11y
+  - slice: 2c
+    author: "a907932532e25cf77,ab106538bc8d3441d"
+    round: 1
+    started: "2026-12-25T00:44:59Z"
+    closed: null
+    skipped_kinds: []
+    findings: []
