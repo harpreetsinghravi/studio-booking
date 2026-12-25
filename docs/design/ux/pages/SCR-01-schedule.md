@@ -8,7 +8,7 @@
 ------------------------------------------------------------------------
 Clay classes in Brooklyn.                         ,--.  vessel drawing
 Book a seat, pay at the studio.                  (rings)
-Small groups ... Cancel online up to 24 hours before.
+Small groups ... Booking online is free, and you pay the class price at the studio.
 ------------------------------------------------------------------------
 THIS WEEK AND NEXT ------------------------------------------------------
 12  Wheel throwing basics            oooooo...   3 seats left   [Book a seat]
@@ -18,7 +18,7 @@ SAT ...                              $35, paid at the studio
                                      Waitlist open until Sat 16 Jan, 8:00 AM EST
 WEEK OF 18 JANUARY ------------------------------------------------------
 24  ~~Tile making and glaze tests~~              Cancelled
-Times are New York time. Adults 18+. Inside 24 h? Call (212) 555-0147.
+Times are New York time. Classes are for adults, 18 and over. You can cancel online until 24 hours before a class; after that, call the studio on (212) 555-0147.
 Footer: address . phone . Privacy . Terms . Accessibility
 ```
 Handset: one column; date numeral left (72 px), title/time/teacher, seat text, action full-width below (every row, including Full rows, shows its price; the prototype A vessel drawing is hidden on handset so the first class is in the first screen). Nav is a "Menu" disclosure button.

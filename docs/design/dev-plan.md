@@ -54,7 +54,7 @@ Against A1: +1.4 sessions (+8%) expected; the expected value stays inside A1's 1
 
 **Change proposal 2 (2026-12-23, with CR-2):** about +1.2 sessions (0.6 to 2.2; judgement ⚠️), one review pass included (change-proposal-2.md §8). So about 19.9 becomes about 21.1 expected sessions, inside the 16–22 accepted at A2. The table in §1 keeps the A1 session figures. The work is placed in 2a-fix (§6), 2c and 4b. Finishing 2a and 2a-fix as one pull request saves some review and gate work; the saving is not measured and not subtracted.
 
-**Change proposal 3 (2026-12-24):** about +0.6 session (0.3 to 1.1; judgement ⚠️): 0.15 for the account check in 2c, 0.35 for 2c-fix and 0.10 for its review pass. So about 21.1 becomes about 21.7 expected sessions, inside the 16–22 accepted at A2 but close to its top. Moving D2 from 2c to 3c adds nothing.
+**Change proposal 3 (2026-12-25):** about +0.75 session (0.4 to 1.4; judgement ⚠️), all in 2c-fix: 0.15 for the account check, 0.15 for the booking limit, 0.35 for the icons, emails and link page, 0.10 for the review pass. So about 21.1 becomes about 21.9 expected sessions, inside the 16–22 accepted at A2 with nothing to spare. Moving D2 from 2c to 3c adds nothing. The lever, if the total runs over: the Should stories (about −1.3 sessions, §15).
 
 ## 2. How the plan is run
 **Flow (agile-delivery):**
@@ -446,7 +446,7 @@ This section describes the finished increment, 2a-fix (below) included.
 **Early warning, not part of the DoD:** a G8 k6 dry run with the booking write scenario, to see write p95 under contention (ADR-001 ⚠️ estimate).
 **Exploratory charter:** "Explore booking the last seat with two browsers, double clicks, a throttled network and a second tab, to discover overbooking, duplicate emails or confusing states."
 
-### 2c: My bookings, cancel, roster, staff cancel (≈ 1.0 session) **HR** (threat I-1, deadlines R5)
+### 2c: My bookings, cancel, roster, staff cancel (≈ 0.88 session) **HR** (threat I-1, deadlines R5)
 **Stories:** US-20, US-21, US-22, US-23.
 **ACs:** AC-20.3..20.5, AC-21.1..21.5, AC-22.1..22.4, AC-23.1..23.3 (15). AC-20.1 is carried to 3a and AC-20.2 to 3c.
 **Endpoints (5):** `listMyBookingItems` (UPCOMING, PAST; bookings only until 3a), `getMyBooking`, `cancelMyBooking`, `getRoster`, `cancelBookingForCustomer`.
@@ -464,12 +464,13 @@ This section describes the finished increment, 2a-fix (below) included.
 - AC-14.2 can now be set up with a real cancelled booking; its test still lands in 3b.
 **Change proposal 1:** K11: `listMyBookingItems` uses the shared page check of 1a-fix, with a test.
 **Change proposal 2:** D2 moves to 3c (change proposal 3). Its API part is built.
-**Change proposal 3 (≈ 0.15), part of the definition of done, with one exception:** if 2c is otherwise finished before change proposal 3 is approved, it is done and merged without this item and without contract 0.4.0, and the item comes first in 2c-fix. The account check of ADR-009: the server's filter with `createMyBooking` and `cancelMyBooking`, the class page and My bookings; the check after a lost answer. Later operations bring it with them: `joinWaitlist` and `leaveWaitlist` in 3a, `closeMyAccount` and `updateMyProfile` in 4a, `requestEmailChange` in 4b. Tests: change-proposal-3.md §2. The rest of 2c doesn't wait for it. **The site isn't opened to customers without it (A4 condition, OI-I4).**
+**Change proposal 3:** 2c was finished before its approval, so it is done and merged without the account check and without contract 0.4.0. Both come in 2c-fix.
 **Exploratory charter:** "Explore cancelling around the 24-hour line and across the 14 Mar 2027 DST change, and change ids in URLs and bodies, to discover wrong deadlines or other people's data."
 
-### 2c-fix: icon font, emails, reopened link page (≈ 0.35 session, plus ≈ 0.1 for its review pass)
-After 2c is merged and before 3a, with its own pull request. No new stories, ACs, operations or migrations, so `slice-scope.yaml` doesn't change and the gate runs with `increment: 2c`.
-- **OI-I4, first, only if 2c was merged without it:** the account check of ADR-009 with contract 0.4.0, as described in 2c (≈ 0.15 more). 2c-fix isn't done without it, and 3a doesn't start before.
+### 2c-fix: account check, booking limit, icon font, emails, reopened link page (≈ 0.65 session, plus ≈ 0.1 for its review pass)
+After 2c is merged, with its own pull request. **Order with 3a:** once change proposal 3 is approved, 2c-fix comes first. Only while that approval is open may 3a start before it, server first and the pages for joining and leaving last. When the approval comes, 3a stops at the next clean commit, 2c-fix is built and merged, and 3a is brought up to date with it. If 3a is finished first, it may be merged under the contract then in force. No new stories, ACs, operations or migrations, so `slice-scope.yaml` doesn't change and the gate runs with `increment: 2c`.
+- **OI-I4, first (≈ 0.15):** the account check of ADR-009 with contract 0.4.0: the server's filter with `createMyBooking` and `cancelMyBooking`, the class page and My bookings; the check after a lost answer. Later operations bring it with them: `joinWaitlist` and `leaveWaitlist` in 3a (here, if 3a was merged first), `closeMyAccount` and `updateMyProfile` in 4a, `requestEmailChange` in 4b. Tests: change-proposal-3.md §2. **The site isn't opened to customers without it (A4 condition, OI-I4).**
+- **OI-J1 (≈ 0.15):** the booking limit of ADR-007 point 5, with the page's text (SCR-02). Tests: change-proposal-3.md §3. **A4 condition: before real email goes out.**
 - **OI-H2:** only the icons in use are delivered, instead of the 4.0 MB font. Test: the build fails when an icon in use is missing from the subset. Port to the factory pack.
 - **OI-H4:** one layout for every email template: the studio's name in the brand colour, a system-safe serif heading, one button with the link's address visible below it, a readable width, no remote images, the phone number, "If it wasn't you, ignore this email" as its own paragraph. Sentences fixed by an AC stay word for word, the plain-text part too. Before 3a and 3b add three more templates.
 - **OI-H6:** the state "No link in the address" of SCR-07. Tests: reload, Back after the password is set, `/set-password` opened by hand (no request is sent), a cut-off token still "isn't valid"; axe and visual baseline.
@@ -481,6 +482,7 @@ After 2c is merged and before 3a, with its own pull request. No new stories, ACs
 **Dependencies:** slice 2.
 
 ### 3a: join, promotion, leave (≈ 0.95 session) **HR** (threat T-1, NFR-04, RULE-07/09)
+**Order:** after 2c-fix, except while change proposal 3 waits for approval (see 2c-fix).
 **Stories:** US-26, US-28, US-27.
 **ACs:** AC-26.1..26.9, AC-28.1..28.8, AC-27.1..27.3, plus the carried AC-09.2, AC-19.2, AC-19.3 and AC-20.1 (24). AC-28.9 is carried to 3b.
 **Endpoints (3):** `joinWaitlist`, `getMyWaitlistEntry`, `leaveWaitlist`. `listMyBookingItems` and `getMyClassState` gain waitlist items, and the cancel endpoints gain `fillFromWaitlist`.

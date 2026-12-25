@@ -242,7 +242,7 @@ Only Confirmed bookings of started classes can be marked, within the window (app
 | `ix_classes_identity_due` | (identity_retained_until) where identity_removed_at is null | Daily anonymisation `where identity_retained_until < :runAt and identity_removed_at is null` |
 | `ix_bookings_class_id_status` | (class_id, status) | FK; roster `where class_id = ? and status = 'CONFIRMED'`; class cancel bulk update |
 | `uq_bookings_class_customer_confirmed` | (class_id, customer_id) where status = 'CONFIRMED' | RULE-02 enforcement; "my state for this class" lookup |
-| `ix_bookings_customer_id` | (customer_id) | FK (on delete set null); My bookings; data export; closure; anonymisation by customer |
+| `ix_bookings_customer_id` | (customer_id) | FK (on delete set null); My bookings; data export; closure; anonymisation by customer; the booking limit (ADR-007 point 5) |
 | `uq_bookings_promoted_from_entry_id` | (promoted_from_entry_id) where promoted_from_entry_id is not null | FK; one booking per promoted entry |
 | `ix_waitlist_entries_class_status_queue` | (class_id, status, queue_no) | FK; earliest Waiting `where class_id = ? and status = 'WAITING' order by queue_no limit 1`; positions; roster waitlist page; bulk close at cut-off |
 | `uq_waitlist_entries_class_customer_waiting` | (class_id, customer_id) where status = 'WAITING' | RULE-02 enforcement; "my state for this class" |

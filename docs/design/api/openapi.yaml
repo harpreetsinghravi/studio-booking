@@ -27,7 +27,8 @@ info:
     (updateMyProfile, requestEmailChange, closeMyAccount, createMyBooking, cancelMyBooking, joinWaitlist,
     leaveWaitlist) require the X-Account-Id header (missing answers 400) and refuse another account than the
     signed-in one with 409 different-account (ADR-009). Descriptions only: when existingId and waitlistOpen
-    can be absent; when the two cancel operations answer booking-not-confirmed.
+    can be absent; when the two cancel operations answer booking-not-confirmed. Additive: createMyBooking
+    answers 429 rate-limited over 20 own bookings an hour, or 5 of the same class in 24 hours (ADR-007).
 servers:
   - url: /api/v1
 security:
@@ -667,7 +668,10 @@ paths:
         with waitlistOpen (FR-28); 422 class-started or class-cancelled (FR-31). From the cut-off a still
         Waiting entry of the caller becomes Not promoted in the same operation (FR-26). The body has no
         customer field; unknown properties are rejected with 400 (AC-18.8). X-Account-Id doesn't choose whom
-        to book for: another account than the signed-in one answers 409 different-account.
+        to book for: another account than the signed-in one answers 409 different-account. After all these
+        refusals, 429 rate-limited when the caller made 20 bookings in the last 60 minutes, or 5 of this
+        class in the last 24 hours, cancelled ones included and staff bookings not (ADR-007); Retry-After
+        says when the next one is possible, and nothing was booked.
       x-roles: [CUSTOMER]
       x-ownership: always books for the principal
       x-requirements: [FR-26, FR-27, FR-28, FR-29, FR-30, FR-31, FR-46, FR-47, FR-96, NFR-03, NFR-05]
@@ -701,6 +705,8 @@ paths:
           $ref: '#/components/responses/Conflict'
         '422':
           $ref: '#/components/responses/BusinessRule'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
         '503':
           $ref: '#/components/responses/Busy'
   /me/bookings/{bookingId}:
@@ -1662,7 +1668,8 @@ components:
             $ref: '#/components/schemas/ProblemDetail'
     TooManyRequests:
       description: >-
-        429 rate-limited: a per-IP limit (NFR-12), or, for login only, a sign-in that waited 10 seconds for
+        429 rate-limited: a per-IP limit (NFR-12); for createMyBooking only, the caller's own booking limit
+        (ADR-007); or, for login only, a sign-in that waited 10 seconds for
         one of its address's five places (Retry-After 1, ADR-007)
       headers:
         Retry-After:
