@@ -15,6 +15,7 @@ import com.example.studiobooking.support.ApiSession;
 import com.example.studiobooking.support.HttpIntegrationTest;
 import com.example.studiobooking.support.Outbox;
 import com.example.studiobooking.support.TestAccounts;
+import com.example.studiobooking.support.TestClasses;
 import java.time.Duration;
 import java.util.Map;
 import java.util.concurrent.CountDownLatch;
@@ -33,14 +34,22 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 /**
  * NFR-16: logs hold no passwords, tokens, names, email addresses or phone numbers (ids only). Runs the sensitive
- * flows (invite, failed and locked sign-ins, link use, email sending, an unexpected error) with the application and
- * Spring web/security loggers at DEBUG and searches everything that was logged, stack traces included, for the fixture values.
+ * flows (invite, failed and locked sign-ins, link use, email sending, refused bodies, an unexpected error) with the
+ * application, Spring web/security/mail and Hibernate loggers at DEBUG and searches everything that was logged, stack
+ * traces included, for the fixture values.
  */
 @HttpIntegrationTest
 @TestPropertySource(properties = "app.login.ip-limit=100000")
 class LogPiiIT {
 
     private static final String PASSWORD = "kiln-glaze-22xq";
+    private static final String[] TALKATIVE = {
+        "com.example.studiobooking",
+        "org.springframework.security",
+        "org.springframework.web",
+        "org.springframework.mail",
+        "org.hibernate"
+    };
 
     @Autowired
     RestTestClient client;
@@ -53,6 +62,9 @@ class LogPiiIT {
 
     @Autowired
     Outbox outbox;
+
+    @Autowired
+    TestClasses classes;
 
     @Autowired
     JdbcClient jdbc;
@@ -72,14 +84,9 @@ class LogPiiIT {
         clock.reset();
         var root = (Logger) LoggerFactory.getLogger(Logger.ROOT_LOGGER_NAME);
         previous = root.getLevel();
-        // The application's own loggers and the framework parts that see request data, at their most talkative.
-        // Hibernate's entity dump (org.hibernate.orm.core DEBUG, which prints every column) stays at its default.
-        for (var name : new String[] {
-            "com.example.studiobooking",
-            "org.springframework.security",
-            "org.springframework.web",
-            "org.springframework.mail"
-        }) {
+        // The application's own loggers and the framework parts that see request data, at their most talkative. The
+        // loggers application.yaml pins stay pinned: that is what is under test.
+        for (var name : TALKATIVE) {
             ((Logger) LoggerFactory.getLogger(name)).setLevel(Level.DEBUG);
         }
         logs.start();
@@ -91,12 +98,7 @@ class LogPiiIT {
         var root = (Logger) LoggerFactory.getLogger(Logger.ROOT_LOGGER_NAME);
         root.detachAppender(logs);
         root.setLevel(previous);
-        for (var name : new String[] {
-            "com.example.studiobooking",
-            "org.springframework.security",
-            "org.springframework.web",
-            "org.springframework.mail"
-        }) {
+        for (var name : TALKATIVE) {
             ((Logger) LoggerFactory.getLogger(name)).setLevel(null);
         }
         logs.stop();
@@ -284,6 +286,85 @@ class LogPiiIT {
         for (var secret :
                 new String[] {adminEmail, staffEmail, "Mira Chen", "Olu Adeyemi", PASSWORD, "ghost.visitor", token}) {
             assertThat(logged).as("log text must not contain %s", secret).doesNotContain(secret);
+        }
+    }
+
+    /**
+     * Every value sent carries "zyx". No page has a search by name or address, so the query strings are made up: a
+     * log must not hold them whatever an endpoint does with them.
+     */
+    @Test
+    @DisplayName("NFR-16 refused bodies, a booking and query strings leave none of their values in the logs")
+    void should_logNoValueFromRefusedBodiesOrQueryStrings() {
+        var adminEmail = TestAccounts.uniqueEmail("olu.adeyemi");
+        accounts.active(adminEmail, "Olu Adeyemi", Role.ADMIN);
+        var admin = new ApiSession(client);
+        admin.login(adminEmail, TestAccounts.PASSWORD);
+        var customerEmail = TestAccounts.uniqueEmail("eve.novak");
+        accounts.customer(customerEmail, "Eve Novak", true);
+        var customer = new ApiSession(client);
+        customer.login(customerEmail, TestAccounts.PASSWORD);
+        var visitor = new ApiSession(client).fetchCsrf();
+        var longText = "zyx-long" + "p".repeat(300);
+
+        refused(
+                visitor,
+                "/api/v1/auth/sign-up",
+                "{\"name\":\"zyx-name\",\"email\":\"zyx-mail@bad\",\"phone\":\"zyx-phone\",\"adultConfirmed\":true}",
+                "{\"name\":\"zyx-name\",\"email\":zyxtoken}",
+                "{\"name\":{\"zyx-nested\":1},\"email\":\"zyx-mail@example.com\",\"adultConfirmed\":true}",
+                "{\"name\":\"zyx-name\",\"adultConfirmed\":\"zyx-adult\"}",
+                "{\"name\":\"zyx-name\",\"zyx-property\":\"zyx-value\"}");
+        refused(
+                admin,
+                "/api/v1/admin/staff-accounts",
+                "{\"name\":\"zyx-name\",\"email\":\"zyx-mail@bad\",\"role\":\"TEACHER\"}",
+                "{\"name\":\"zyx-name\",\"email\":\"zyx-mail@example.com\",\"role\":\"zyx-role\"}",
+                "{\"name\":\"zyx-name\",\"email\":zyxtoken}",
+                "{\"name\":\"zyx-name\",\"zyx-property\":\"zyx-value\"}");
+        refused(
+                visitor,
+                "/api/v1/auth/login",
+                "{\"email\":\"zyx-mail@example.com\",\"password\":\"" + longText + "\"}",
+                "{\"email\":\"zyx-mail@example.com\",\"password\":zyxtoken}",
+                "{\"email\":{\"zyx-nested\":1},\"password\":\"zyx-typed\"}",
+                "{\"email\":\"zyx-mail@example.com\",\"password\":\"x\",\"zyx-property\":\"zyx-value\"}");
+        refused(
+                visitor,
+                "/api/v1/auth/password-sets",
+                "{\"token\":\"zyx-link\",\"newPassword\":\"" + longText + "\"}",
+                "{\"token\":\"zyx-link\",\"newPassword\":\"zyx-short\"}",
+                "{\"token\":\"zyx-link\",\"newPassword\":zyxtoken}",
+                "{\"token\":{\"zyx-nested\":1},\"newPassword\":\"zyx-password-long\"}",
+                "{\"token\":\"zyx-link\",\"zyx-property\":\"zyx-value\"}");
+        refused(
+                customer,
+                "/api/v1/me/bookings",
+                "{\"classId\":\"zyx-class\"}",
+                "{\"classId\":zyxtoken}",
+                "{\"classId\":\"zyx-class\",\"zyx-property\":\"zyx-value\"}");
+        assertThat(admin.get("/api/v1/admin/staff-accounts?status=zyxfilter").status())
+                .isEqualTo(400);
+        assertThat(admin.get("/api/v1/admin/staff-accounts?q=zyxsearch").status())
+                .isEqualTo(200);
+        assertThat(new ApiSession(client)
+                        .post("/api/v1/auth/sign-up?q=zyxforged", Map.of())
+                        .status())
+                .isEqualTo(403);
+        var teacher = accounts.active(TestAccounts.uniqueEmail("mira.chen"), "Mira Chen", Role.TEACHER);
+        var classId = classes.scheduled(teacher, "Wheel throwing", "2027-03-06T10:00:00", 8);
+        assertThat(customer.post("/api/v1/me/bookings", Map.of("classId", classId))
+                        .status())
+                .isEqualTo(201);
+
+        assertThat(everythingLogged())
+                .doesNotContain("zyx", adminEmail, customerEmail, "Olu Adeyemi", "Eve Novak", "Mira Chen")
+                .doesNotContain(TestAccounts.PASSWORD);
+    }
+
+    private void refused(ApiSession session, String uri, String... bodies) {
+        for (var body : bodies) {
+            assertThat(session.post(uri, body).status()).as("%s %s", uri, body).isEqualTo(400);
         }
     }
 }
