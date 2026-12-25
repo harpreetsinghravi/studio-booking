@@ -126,9 +126,14 @@ record BookingFixture(MockMvc mvc, MutableClock clock, JdbcClient jdbc, Transact
     }
 
     Answer edit(UUID teacher, UUID classId, String startLocal, int duration) {
+        return edit(teacher, classId, "Pinch pots", startLocal, duration, 6);
+    }
+
+    /** An edit of a class nobody has edited yet, by its teacher. */
+    Answer edit(UUID teacher, UUID classId, String title, String startLocal, int duration, int capacity) {
         var body = """
-                {"title":"Pinch pots","description":"A fixture class for tests.","startLocal":"%s",
-                 "durationMinutes":%d,"teacherId":"%s","capacity":6}""".formatted(startLocal, duration, teacher);
+                {"title":"%s","description":"A fixture class for tests.","startLocal":"%s",
+                 "durationMinutes":%d,"teacherId":"%s","capacity":%d}""".formatted(title, startLocal, duration, teacher, capacity);
         return send(put("/api/v1/staff/classes/" + classId)
                 .with(TestPrincipals.signedInAt(teacher, Role.TEACHER, clock.instant()))
                 .with(csrf())

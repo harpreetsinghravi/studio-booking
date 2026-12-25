@@ -16,6 +16,7 @@ import java.time.Instant;
 import java.util.Comparator;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
@@ -26,6 +27,7 @@ import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
@@ -82,11 +84,15 @@ public class CustomerBookings {
      */
     public MyBooking book(UUID classId) {
         var customerId = CurrentActor.id();
-        return retry.execute(() -> bookLocked(classId, customerId));
+        // Empty means a free seat was owed to the waitlist and has now gone to it, in a transaction that had to
+        // commit whatever the caller is told next. The request is then judged on the class as it is.
+        return retry.execute(() -> bookLocked(classId, customerId, true))
+                .orElseGet(() -> retry.execute(() -> bookLocked(classId, customerId, false))
+                        .orElseThrow());
     }
 
     /** The caller's Confirmed booking or Waiting entry for this class; 404 if there is no such class (FR-33). */
-    @Transactional(readOnly = true)
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ) // one snapshot, as in items
     public MyClassState stateFor(UUID classId) {
         var classInfo = catalogue.reference(classId);
         var now = clock.instant();
@@ -114,8 +120,12 @@ public class CustomerBookings {
      * not started, soonest first. PAST: everything else, ended entries included, newest class first. The class starts
      * belong to the {@code classes} module, so the caller's rows are all read, then ordered and cut here: one
      * customer's records of 24 months, in the same statements whatever their number.
+     *
+     * <p>Bookings and entries are two reads of one snapshot: a promotion that commits between them would otherwise
+     * show neither. PostgreSQL raises no serialization failure in a read-only transaction at this level, and no row
+     * lock is taken, so there is nothing to retry.
      */
-    @Transactional(readOnly = true)
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public PageResponse<MyBookingItem> items(MyItemScope scope, int page, int size) {
         var now = clock.instant();
         var customerId = CurrentActor.id();
@@ -221,16 +231,22 @@ public class CustomerBookings {
         return held && item.sortAt().isAfter(now);
     }
 
-    private MyBooking bookLocked(UUID classId, UUID customerId) {
+    private Optional<MyBooking> bookLocked(UUID classId, UUID customerId, boolean serveWaitlistFirst) {
         var seats = locks.lockForSeatChange(classId);
         var now = clock.instant();
         rules.requireOpen(seats, now);
+        var waitlistOpen = rules.waitlistOpen(seats, now);
+        // RULE-07: a direct booking never takes a seat ahead of the queue. Every command that frees a seat fills it,
+        // so a free seat beside waiting people is left over from a time without promotion (a release rolled back).
+        if (serveWaitlistFirst && waitlistOpen && seats.waitingCount() > 0 && new SeatLedger(seats).free() > 0) {
+            allocator.fillFromWaitlist(seats, new SeatLedger(seats), now);
+            return Optional.empty();
+        }
         bookings.findByClassIdAndCustomerIdAndStatus(classId, customerId, BookingStatus.CONFIRMED)
                 .ifPresent(existing -> {
                     throw new AlreadyBookedException(Objects.requireNonNull(existing.getId()));
                 });
         var waiting = entries.findByClassIdAndCustomerIdAndStatus(classId, customerId, WaitlistStatus.WAITING);
-        var waitlistOpen = rules.waitlistOpen(seats, now);
         if (waiting.isPresent() && waitlistOpen) {
             throw new AlreadyWaitingException(
                     Objects.requireNonNull(waiting.get().getId()));
@@ -249,6 +265,6 @@ public class CustomerBookings {
                 bookings.saveAndFlush(Booking.bySelf(classId, customerId, now, studioTime.cancelBy(seats.startAt())));
         var classInfo = catalogue.reference(classId);
         notifications.enqueue(BookingViews.confirmation(contact, classInfo, saved));
-        return BookingViews.mine(saved, classInfo, now);
+        return Optional.of(BookingViews.mine(saved, classInfo, now));
     }
 }

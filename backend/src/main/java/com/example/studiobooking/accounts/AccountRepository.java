@@ -134,6 +134,13 @@ interface AccountRepository extends JpaRepository<Account, UUID>, JpaSpecificati
             nativeQuery = true)
     Optional<UUID> lockActiveCustomer(@Param("id") UUID id);
 
+    /** As {@link #lockActiveCustomer}, for several: PostgreSQL locks the rows in the order it returns them. */
+    @Query(
+            value = "select id from accounts where id in (:ids) and role = 'CUSTOMER' and status = 'ACTIVE'"
+                    + " order by id for no key update",
+            nativeQuery = true)
+    List<UUID> lockActiveCustomers(@Param("ids") Collection<UUID> ids);
+
     /** Contact details of the customers among these accounts, in one statement. Staff rows never match. */
     @Query("""
             select new com.example.studiobooking.accounts.CustomerContact(a.id, a.name, a.email, a.phone)

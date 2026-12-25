@@ -10,6 +10,7 @@ import com.example.studiobooking.common.security.CurrentActor;
 import com.example.studiobooking.common.time.StudioTime;
 import com.example.studiobooking.notifications.Notifications;
 import java.time.Instant;
+import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import org.springframework.data.domain.Limit;
@@ -69,6 +70,7 @@ class SeatAllocator {
             if (next.isEmpty()) {
                 return;
             }
+            lockInIdOrder(next);
             for (var entry : next) {
                 var customerId = entry.getCustomerId();
                 // The account row before the insert (ADR-001 §2): it waits for a closure and refuses a closed one.
@@ -96,6 +98,21 @@ class SeatAllocator {
                 }
                 notifications.enqueue(BookingViews.promotion(contact.get(), classInfo, booking));
             }
+        }
+    }
+
+    /**
+     * Takes the account rows of the people about to be promoted in id order, before the first of them is served in
+     * queue order. Two commands that each promote the same people, queued the other way round in another class, then
+     * wait for each other instead of deadlocking. One account needs no order.
+     */
+    private void lockInIdOrder(List<WaitlistEntry> next) {
+        var customerIds = next.stream()
+                .map(WaitlistEntry::getCustomerId)
+                .filter(Objects::nonNull)
+                .toList();
+        if (customerIds.size() > 1) {
+            activity.lockActiveCustomers(customerIds);
         }
     }
 }
