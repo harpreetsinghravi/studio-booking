@@ -9,7 +9,7 @@ build: pass
 tests: pass
 deployment: none
 blocked_reason: null
-last_gate: .factory/reports/gate-browsers-20261225T001620Z.md
+last_gate: .factory/reports/gate-perf-20261225T173104Z.md
 history:
   - phase: intake
     at: "2026-12-21T17:55:46Z"

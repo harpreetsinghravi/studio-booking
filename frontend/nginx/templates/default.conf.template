@@ -21,7 +21,22 @@ upstream api {
     keepalive 16;
 }
 
+# The access log leaves out query strings (NFR-16): a filter or a search can hold a name or an email address, and the
+# page's own address arrives again as the referrer. (nginx's error log still quotes the request line, for example when
+# the API can't be reached: docs/design/open-issues.md.)
+map $request_uri $log_path {
+    "~^(?<uri_path>[^?]*)" $uri_path;
+}
+map $http_referer $log_referer {
+    "~^(?<referer_page>[^?#]*)" $referer_page;
+}
+log_format no_query '$remote_addr - [$time_local] "$request_method $log_path $server_protocol" $status '
+                    '$body_bytes_sent "$log_referer" "$http_user_agent"';
+
 server {
+    access_log /var/log/nginx/access.log no_query;
+    # Below the error log's level, which would quote the whole request line; the access log records each 429.
+    limit_req_log_level info;
     listen 8080;
     server_name _;
     root /usr/share/nginx/html;

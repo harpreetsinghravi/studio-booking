@@ -38,6 +38,8 @@ services:
       APP_STUDIO_EMAIL: ${APP_STUDIO_EMAIL:?}
       APP_SEARCH_INDEXING: ${APP_SEARCH_INDEXING:-false}
       APP_PROBLEMS_BASE_URI: ${APP_PROBLEMS_BASE_URI:?}
+      APP_LOGIN_IP_LIMIT: ${APP_LOGIN_IP_LIMIT:-30}
+      APP_CONFIRMATION_EMAIL_LIMIT: ${APP_CONFIRMATION_EMAIL_LIMIT:-5}
     depends_on:
       db:
         condition: service_healthy
@@ -58,6 +60,12 @@ services:
       APP_SEARCH_INDEXING: ${APP_SEARCH_INDEXING:-false}
     ports:
       - "127.0.0.1:8080:8080" # reachable locally for health checks; the public entry point is the edge service
+    configs:
+      - source: real-ip
+        target: /etc/nginx/conf.d/real-ip.conf
+    networks:
+      - default
+      - edge
     depends_on:
       api:
         condition: service_healthy
@@ -69,10 +77,12 @@ services:
     profiles: [edge]
     image: caddy:2.11-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
     restart: unless-stopped
+    # IPv4 only: an IPv6 visitor would reach Caddy through Docker's proxy and all of them would share one address, and
+    # so one sign-in limit. The domain gets no AAAA record.
     ports:
-      - "80:80"
-      - "443:443"
-      - "443:443/udp"
+      - "0.0.0.0:80:80"
+      - "0.0.0.0:443:443"
+      - "0.0.0.0:443:443/udp"
     environment:
       SITE_DOMAIN: ${SITE_DOMAIN:?set SITE_DOMAIN to the public host name}
       ACME_EMAIL: ${ACME_EMAIL:?set ACME_EMAIL for certificate notices}
@@ -81,9 +91,32 @@ services:
       - ./edge/Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy-data:/data
       - caddy-config:/config
+    networks:
+      edge:
+        ipv4_address: ${EDGE_PROXY_IP:-172.30.80.10}
     depends_on:
       web:
         condition: service_healthy
+
+# Behind the edge every connection to nginx comes from Caddy. nginx takes the visitor's address from the
+# X-Forwarded-For that Caddy writes (it drops what a client sends), and only from Caddy's one fixed address: from any
+# other peer the header is ignored. Without the edge service nothing has that address. Inline content needs Docker
+# Compose 2.23.1 or later.
+configs:
+  real-ip:
+    content: |
+      set_real_ip_from ${EDGE_PROXY_IP:-172.30.80.10};
+      real_ip_header X-Forwarded-For;
+
+# The network between the edge and nginx. Docker hands out addresses from the upper half only (EDGE_IP_RANGE), so no
+# other container gets Caddy's fixed address. Change the three values together if the subnet is taken on the host.
+networks:
+  default:
+  edge:
+    ipam:
+      config:
+        - subnet: ${EDGE_SUBNET:-172.30.80.0/24}
+          ip_range: ${EDGE_IP_RANGE:-172.30.80.128/25}
 
 volumes:
   db-data:

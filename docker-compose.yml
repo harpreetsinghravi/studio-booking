@@ -55,6 +55,7 @@ services:
       APP_STUDIO_ADDRESS: ${APP_STUDIO_ADDRESS:-41 Fig Street;Brooklyn, NY 11201}
       APP_STUDIO_PHONE: ${APP_STUDIO_PHONE:-(212) 555-0147}
       APP_STUDIO_EMAIL: ${APP_STUDIO_EMAIL:-hello@example.com}
+      APP_PROBLEMS_BASE_URI: ${APP_PROBLEMS_BASE_URI:-https://example.com/problems/}
       APP_SEARCH_INDEXING: ${APP_SEARCH_INDEXING:-false}
       # Sign-in attempts per IP per 15 min (NFR-12). The gate stack raises it: one E2E or k6 run signs in many times.
       APP_LOGIN_IP_LIMIT: ${APP_LOGIN_IP_LIMIT:-30}

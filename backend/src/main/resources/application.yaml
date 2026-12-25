@@ -119,8 +119,21 @@ logging:
     # Hibernate logs a failed statement with its bound values: names and addresses (NFR-16). ApiExceptionHandler
     # logs the SQLState and constraint name instead.
     org.hibernate.orm.jdbc.error: "OFF"
-    # At DEBUG it prints a validation failure with the rejected value, such as a mistyped email address (NFR-16).
+    # The rest write what a request sent at DEBUG (NFR-16), so turning on DEBUG for a whole package
+    # (org.springframework.web, org.hibernate) must not turn these on. A level for the exact logger overrides one, on a
+    # developer machine only.
+    # Refused values, such as a mistyped email address, and Jackson's quoted tokens and property names:
     org.springframework.web.servlet.mvc.method.annotation.ExceptionHandlerExceptionResolver: INFO
+    org.springframework.web.method.HandlerMethod: INFO
+    # Bodies read and written, masked only as long as each record's toString says so:
+    org.springframework.web.servlet.mvc.method.annotation.RequestResponseBodyMethodProcessor: INFO
+    org.springframework.web.servlet.mvc.method.annotation.HttpEntityMethodProcessor: INFO
+    # Query strings:
+    org.springframework.web.servlet.DispatcherServlet: INFO
+    org.springframework.security.web.FilterChainProxy: INFO
+    org.springframework.security.web.csrf.CsrfFilter: INFO
+    # Whole entities at flush, names, addresses and password hashes included:
+    org.hibernate.orm.core: INFO
 
 app:
   problems:

@@ -69,4 +69,31 @@ class ComposeConfigTest {
                     .contains("APP_PUBLIC_BASE_URL");
         }
     }
+
+    @Test
+    @DisplayName("NFR-12 the edge is published on IPv4 only, and no other container can get its fixed address")
+    void should_publishTheEdgeOnIpv4AndKeepItsAddressFree() throws Exception {
+        var prod = read("docker-compose.prod.yml");
+
+        assertThat(prod)
+                .contains("\"0.0.0.0:80:80\"", "\"0.0.0.0:443:443\"", "\"0.0.0.0:443:443/udp\"")
+                .doesNotContain("- \"80:80\"", "- \"443:443", "enable_ipv6");
+        // Docker hands out the upper half; the edge's address is in the lower one.
+        assertThat(prod)
+                .contains("subnet: ${EDGE_SUBNET:-172.30.80.0/24}")
+                .contains("ip_range: ${EDGE_IP_RANGE:-172.30.80.128/25}")
+                .contains("ipv4_address: ${EDGE_PROXY_IP:-172.30.80.10}");
+        assertThat(read("edge/Caddyfile")).doesNotContain("AAAA");
+        assertThat(read("README.md")).contains("no AAAA record");
+    }
+
+    @Test
+    @DisplayName("PD-35 the settings the API reads reach the stacks that run it")
+    void should_passTheLimitsAndTheProblemBaseUriOn() throws Exception {
+        assertThat(read("docker-compose.prod.yml"))
+                .contains("APP_LOGIN_IP_LIMIT: ${APP_LOGIN_IP_LIMIT:-30}")
+                .contains("APP_CONFIRMATION_EMAIL_LIMIT: ${APP_CONFIRMATION_EMAIL_LIMIT:-5}");
+        assertThat(read("docker-compose.yml")).contains("APP_PROBLEMS_BASE_URI: ${APP_PROBLEMS_BASE_URI:-");
+        assertThat(read(".env.example")).contains("APP_PROBLEMS_BASE_URI=");
+    }
 }
