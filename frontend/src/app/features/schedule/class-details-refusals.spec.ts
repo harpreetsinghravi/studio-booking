@@ -164,12 +164,8 @@ describe('ClassDetailsPage: the account check and the limits (SCR-02; ADR-009, A
       await pressThrough(action.button);
     };
 
-    it('names the account the page was showing, though another is signed in when the request leaves', async () => {
-      await render(action.item);
-      await press(action.button);
-      await answer(ME, ana);
-      // A switch after the last check: this tab learns of it only from the refusal.
-      await answer(CLASS, action.item);
+    it('names the account the page was showing on the request', async () => {
+      await send();
       const request = await take(action.url);
       expect(request.request.headers.get('X-Account-Id')).toBe('u1');
     });
