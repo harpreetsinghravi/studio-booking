@@ -3751,40 +3751,48 @@ slices:
         severity: major
         summary: M1 Emails say cancel online but give no way to it
         where: "booking-confirmed, seat-promoted"
-        status: open
-        fixer: null
-        verified_by: null
+        status: closed
+        fixer: a6593140266e3707b
+        verified_by: af178287701d30bb5
         at: "2026-12-26T19:14:11Z"
+        fixed_at: "2026-12-26T19:43:37Z"
+        verified_at: "2026-12-26T19:43:37Z"
       - id: F-9
         round: 1
         reviewer: design
         severity: minor
         summary: "M2 No colour scheme declared, dark mode unproven"
         where: all emails
-        status: open
-        fixer: null
-        verified_by: null
+        status: closed
+        fixer: a6593140266e3707b
+        verified_by: af178287701d30bb5
         at: "2026-12-26T19:14:11Z"
+        fixed_at: "2026-12-26T19:43:37Z"
+        verified_at: "2026-12-26T19:43:37Z"
       - id: F-10
         round: 1
         reviewer: design
         severity: minor
         summary: M3 Time breaks across lines at 390
         where: "booking-confirmed, seat-promoted"
-        status: open
-        fixer: null
-        verified_by: null
+        status: closed
+        fixer: a6593140266e3707b
+        verified_by: af178287701d30bb5
         at: "2026-12-26T19:14:11Z"
+        fixed_at: "2026-12-26T19:43:37Z"
+        verified_at: "2026-12-26T19:43:37Z"
       - id: F-11
         round: 1
         reviewer: design
         severity: minor
         summary: M4 Phone number is not a link
         where: all emails
-        status: open
-        fixer: null
-        verified_by: null
+        status: closed
+        fixer: a6593140266e3707b
+        verified_by: af178287701d30bb5
         at: "2026-12-26T19:14:11Z"
+        fixed_at: "2026-12-26T19:43:37Z"
+        verified_at: "2026-12-26T19:43:37Z"
       - id: F-12
         round: 1
         reviewer: code
@@ -3827,57 +3835,115 @@ slices:
         severity: major
         summary: I1 The icon check misses names built or passed in code
         where: find-icons.mjs
-        status: open
-        fixer: null
-        verified_by: null
+        status: closed
+        fixer: adfa05684faf553a1
+        verified_by: aef492af030081566
         at: "2026-12-26T19:27:15Z"
+        fixed_at: "2026-12-26T19:33:43Z"
+        verified_at: "2026-12-26T19:43:46Z"
       - id: F-16
         round: 1
         reviewer: code
         severity: minor
         summary: I2 A name in icons.json without its glyph passes the check
         where: "icons.mjs:25"
-        status: open
-        fixer: null
-        verified_by: null
+        status: closed
+        fixer: adfa05684faf553a1
+        verified_by: aef492af030081566
         at: "2026-12-26T19:27:15Z"
+        fixed_at: "2026-12-26T19:33:43Z"
+        verified_at: "2026-12-26T19:43:46Z"
       - id: F-17
         round: 1
         reviewer: code
         severity: minor
         summary: I3 Python packages pinned without hashes
         where: "requirements.txt:3"
-        status: open
-        fixer: null
-        verified_by: null
+        status: closed
+        fixer: adfa05684faf553a1
+        verified_by: aef492af030081566
         at: "2026-12-26T19:27:15Z"
+        fixed_at: "2026-12-26T19:33:44Z"
+        verified_at: "2026-12-26T19:43:46Z"
       - id: F-18
         round: 1
         reviewer: code
         severity: minor
         summary: I4 Full stop alone on a line at 320
         where: "set-password-page.html:206"
-        status: open
-        fixer: null
-        verified_by: null
+        status: closed
+        fixer: adfa05684faf553a1
+        verified_by: aef492af030081566
         at: "2026-12-26T19:27:15Z"
+        fixed_at: "2026-12-26T19:33:44Z"
+        verified_at: "2026-12-26T19:43:46Z"
       - id: F-19
         round: 1
         reviewer: design
         severity: minor
         summary: D8 The doubt about the earlier try comes after the invitation to book
         where: different-account states
-        status: open
-        fixer: null
-        verified_by: null
+        status: closed
+        fixer: orchestrator
+        verified_by: af178287701d30bb5
         at: "2026-12-26T19:27:20Z"
+        fixed_at: "2026-12-26T19:27:56Z"
+        verified_at: "2026-12-26T19:43:37Z"
       - id: F-20
         round: 1
         reviewer: design
         severity: minor
         summary: D9 Awkward sentences for cancelling and leaving as another person
         where: different-account states
+        status: closed
+        fixer: orchestrator
+        verified_by: af178287701d30bb5
+        at: "2026-12-26T19:27:20Z"
+        fixed_at: "2026-12-26T19:27:56Z"
+        verified_at: "2026-12-26T19:43:37Z"
+      - id: F-21
+        round: 1
+        reviewer: code
+        severity: minor
+        summary: B1 The load script counts wrong refusals as right
+        where: "perf/smoke.js:231"
+        status: closed
+        fixer: a6593140266e3707b
+        verified_by: a8a9c5dcf61bc38db
+        at: "2026-12-26T19:27:56Z"
+        fixed_at: "2026-12-26T20:06:29Z"
+        verified_at: "2026-12-26T20:06:52Z"
+      - id: F-22
+        round: 1
+        reviewer: code
+        severity: minor
+        summary: B2 No test that the operations declare X-Account-Id
+        where: ContractConformanceIT
+        status: closed
+        fixer: a6593140266e3707b
+        verified_by: a8a9c5dcf61bc38db
+        at: "2026-12-26T19:27:56Z"
+        fixed_at: "2026-12-26T20:06:29Z"
+        verified_at: "2026-12-26T20:06:52Z"
+      - id: F-23
+        round: 1
+        reviewer: code
+        severity: minor
+        summary: "B3 The roster's single snapshot is untested"
+        where: "ClassRosters.java:42"
+        status: closed
+        fixer: a6593140266e3707b
+        verified_by: a8a9c5dcf61bc38db
+        at: "2026-12-26T19:27:56Z"
+        fixed_at: "2026-12-26T20:06:29Z"
+        verified_at: "2026-12-26T20:06:52Z"
+      - id: F-24
+        round: 1
+        reviewer: a11y
+        severity: minor
+        summary: Q1 Cut-off letters when the icon font is blocked (OI-N2)
+        where: _icons.scss
         status: open
         fixer: null
         verified_by: null
-        at: "2026-12-26T19:27:20Z"
+        at: "2026-12-26T20:14:15Z"
