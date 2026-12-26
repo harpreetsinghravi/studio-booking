@@ -206,6 +206,7 @@ export class CancelClassDialog {
       if (this.#over(current) || !current) return;
       this.#asked.set(asked(current));
       this.state.set('ready');
+      this.#keepInView('h2');
     } catch (error) {
       if (this.#closed || this.#switched()) return;
       // The signed-out or refused page takes over (error interceptor).
@@ -255,11 +256,13 @@ export class CancelClassDialog {
     if (JSON.stringify(now) !== JSON.stringify(this.#asked())) {
       this.#asked.set(now);
       // Nothing more is sent for a dialog that has been closed.
-      if (this.#closed) return this.#tell(`${this.data.title} was not cancelled. Who is booked on it has changed.`);
+      if (this.#closed)
+        return this.#notifier.error(`${this.data.title} was not cancelled. Who is booked on it has changed.`);
       this.changed.set(true);
       this.busy.set(false);
       this.guard.arm();
-      return this.#focusKeep();
+      this.#focusKeep();
+      return this.#keepInView('.changed');
     }
 
     this.#inFlight = true;
@@ -340,10 +343,7 @@ export class CancelClassDialog {
   #say(text: string, unsure: boolean): void {
     if (this.#closed) return this.#notifier.error(unsure ? `We’re not sure yet. ${text}` : text);
     this.problem.set({ text, unsure });
-  }
-
-  #tell(message: string): void {
-    this.#notifier.error(message);
+    this.#keepInView('.problem');
   }
 
   #unsure(): boolean {
@@ -373,6 +373,25 @@ export class CancelClassDialog {
     if (this.#closed) return this.data.done(message);
     this.#ref.afterClosed().subscribe(() => this.data.done(message));
     this.#ref.close('done');
+  }
+
+  /**
+   * Where the window can't hold the whole dialog (large text, small screen), what has to be read takes the focus, so
+   * that it and the focus are both on screen (WCAG 2.4.7, 1.4.10). The buttons are next in the tab order.
+   */
+  #keepInView(selector: string): void {
+    afterNextRender(
+      () => {
+        const host = this.#host.nativeElement;
+        const surface = host.closest<HTMLElement>('.mat-mdc-dialog-surface');
+        const target = host.querySelector<HTMLElement>(selector);
+        if (!surface || !target || surface.scrollHeight <= surface.clientHeight) return;
+        target.tabIndex = -1;
+        target.focus({ preventScroll: true });
+        target.scrollIntoView?.({ block: 'start' });
+      },
+      { injector: this.#injector },
+    );
   }
 
   #focusKeep(): void {

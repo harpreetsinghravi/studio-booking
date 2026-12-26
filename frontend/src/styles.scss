@@ -152,13 +152,30 @@ a.mat-mdc-list-item.mat-mdc-list-item:focus-visible,
   }
 
   // Doubled classes outrank Material's 8px margin between neighbouring buttons.
+  // `width` besides the stretch (OI-L9): WebKit laid the hovered button out again at the width of its words, so a
+  // click in the middle of where it had been landed beside it.
   .mat-mdc-dialog-actions.mat-mdc-dialog-actions .mat-mdc-button-base.mat-mdc-button-base {
+    width: 100%;
     min-height: var(--hit);
     margin: 0;
   }
 
   .mat-mdc-dialog-actions .mat-mdc-button.mat-mdc-button-base {
     border: 1px solid var(--mat-sys-outline);
+  }
+}
+
+// In a narrow window with large text the message gets the full width, with "Dismiss" under it, and scrolls rather than
+// being cut off (WCAG 1.4.4, 1.4.10). Doubled classes outrank Material's own styles, which load later.
+@media (max-width: 399.98px) {
+  .mat-mdc-snack-bar-container .mat-mdc-snackbar-surface.mat-mdc-snackbar-surface {
+    max-height: calc(100dvh - 16px);
+    overflow-y: auto;
+  }
+
+  .mat-mdc-snack-bar-container .mat-mdc-simple-snack-bar.mat-mdc-simple-snack-bar {
+    flex-direction: column;
+    align-items: stretch;
   }
 }
 

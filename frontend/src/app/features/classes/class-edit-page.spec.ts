@@ -285,7 +285,7 @@ describe('ClassFormPage (SCR-12, edit)', () => {
     (await request('GET', '/staff/classes/k1')).flush({ ...wheel, ...before });
     (await request('PUT', '/staff/classes/k1')).flush({ ...wheel, ...after, capacity: 10 });
     await settle();
-    expect(notifier.success).toHaveBeenCalledWith(said);
+    expect(said === CHANGES_SAVED ? notifier.success : notifier.info).toHaveBeenCalledWith(said);
   });
 
   it.each([

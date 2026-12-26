@@ -505,7 +505,9 @@ export class ClassFormPage implements UnsavedPage {
           this.#unconfirmed.length = 0;
           const promoted = seatsFromWaitlist(before, outcome.item);
           const said = this.#left ? `Changes to ${loaded.title} saved.` : CHANGES_SAVED;
-          this.#notifier.success(promoted ? capacitySaved(promoted) : said);
+          // The longer message stays up longer.
+          if (promoted) this.#notifier.info(capacitySaved(promoted));
+          else this.#notifier.success(said);
           if (!this.#left) await this.#router.navigate(['/office/classes', id]);
           return undefined;
         }
