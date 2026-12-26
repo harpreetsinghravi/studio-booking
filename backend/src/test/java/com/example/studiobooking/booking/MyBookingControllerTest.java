@@ -10,6 +10,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.example.studiobooking.accounts.Role;
 import com.example.studiobooking.classes.ClassRef;
 import com.example.studiobooking.classes.ClassStatus;
 import com.example.studiobooking.common.error.BusinessRuleException;
@@ -38,6 +39,7 @@ import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import org.springframework.test.web.servlet.request.RequestPostProcessor;
 
 /** Web slice of the customer's booking endpoints: access per role, CSRF, validation and each refusal's shape. */
 @WebMvcTest(MyBookingController.class)
@@ -54,6 +56,16 @@ class MyBookingControllerTest {
 
     @MockitoBean
     CustomerBookings bookings;
+
+    /** A signed-in customer whose changes name their own account, as the page sends them (ADR-009). */
+    private static RequestPostProcessor customer() {
+        var id = UUID.randomUUID();
+        var signedIn = TestPrincipals.as(id, Role.CUSTOMER);
+        return request -> {
+            request.addHeader("X-Account-Id", id.toString());
+            return signedIn.postProcessRequest(request);
+        };
+    }
 
     private static MockHttpServletRequestBuilder book(String body) {
         return post("/api/v1/me/bookings")
@@ -80,7 +92,7 @@ class MyBookingControllerTest {
     void should_book() throws Exception {
         when(bookings.book(CLASS)).thenReturn(booking());
 
-        mvc.perform(book(VALID).with(TestPrincipals.customer()).with(csrf()))
+        mvc.perform(book(VALID).with(customer()).with(csrf()))
                 .andExpect(status().isCreated())
                 .andExpect(header().string("Location", "http://localhost/api/v1/me/bookings/" + BOOKING))
                 .andExpect(jsonPath("$.status").value("CONFIRMED"))
@@ -103,7 +115,7 @@ class MyBookingControllerTest {
             })
     @DisplayName("AC-18.8 a missing or odd class id, or any other property such as a customer, is 400")
     void should_refuseBadInput(String body) throws Exception {
-        mvc.perform(book(body).with(TestPrincipals.customer()).with(csrf())).andExpect(status().isBadRequest());
+        mvc.perform(book(body).with(customer()).with(csrf())).andExpect(status().isBadRequest());
 
         verifyNoInteractions(bookings);
     }
@@ -119,7 +131,7 @@ class MyBookingControllerTest {
             mvc.perform(book(VALID).with(staff).with(csrf())).andExpect(status().isForbidden());
             mvc.perform(get(STATE).with(staff)).andExpect(status().isForbidden());
         }
-        mvc.perform(book(VALID).with(TestPrincipals.customer()))
+        mvc.perform(book(VALID).with(customer()))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.type").value("https://example.com/problems/csrf-token"));
         verifyNoInteractions(bookings);
@@ -130,11 +142,11 @@ class MyBookingControllerTest {
     void should_answerConflicts() throws Exception {
         when(bookings.book(CLASS)).thenThrow(new AlreadyBookedException(BOOKING), new ClassFullException(false));
 
-        mvc.perform(book(VALID).with(TestPrincipals.customer()).with(csrf()))
+        mvc.perform(book(VALID).with(customer()).with(csrf()))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.type").value("https://example.com/problems/already-booked"))
                 .andExpect(jsonPath("$.existingId").value(BOOKING.toString()));
-        mvc.perform(book(VALID).with(TestPrincipals.customer()).with(csrf()))
+        mvc.perform(book(VALID).with(customer()).with(csrf()))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.type").value("https://example.com/problems/class-full"))
                 .andExpect(jsonPath("$.detail").value("This class has just filled up."))
@@ -149,10 +161,10 @@ class MyBookingControllerTest {
                         new BusinessRuleException("class-started", "This class has already started."),
                         new SessionEndedException());
 
-        mvc.perform(book(VALID).with(TestPrincipals.customer()).with(csrf()))
+        mvc.perform(book(VALID).with(customer()).with(csrf()))
                 .andExpect(status().isUnprocessableContent())
                 .andExpect(jsonPath("$.type").value("https://example.com/problems/class-started"));
-        mvc.perform(book(VALID).with(TestPrincipals.customer()).with(csrf()))
+        mvc.perform(book(VALID).with(customer()).with(csrf()))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.type").value("https://example.com/problems/session-ended"));
     }
@@ -162,7 +174,7 @@ class MyBookingControllerTest {
     void should_answerBusy() throws Exception {
         when(bookings.book(CLASS)).thenThrow(new CannotAcquireLockException("lock timeout"));
 
-        mvc.perform(book(VALID).with(TestPrincipals.customer()).with(csrf()))
+        mvc.perform(book(VALID).with(customer()).with(csrf()))
                 .andExpect(status().isServiceUnavailable())
                 .andExpect(header().string("Retry-After", "2"))
                 .andExpect(jsonPath("$.type").value("https://example.com/problems/busy"));
@@ -181,7 +193,7 @@ class MyBookingControllerTest {
                         "refused",
                         new ConstraintViolationException("refused", new SQLException("x", "23505"), constraint)));
 
-        mvc.perform(book(VALID).with(TestPrincipals.customer()).with(csrf()))
+        mvc.perform(book(VALID).with(customer()).with(csrf()))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.type").value("https://example.com/problems/" + type));
     }
@@ -193,13 +205,12 @@ class MyBookingControllerTest {
                 .thenReturn(new MyClassState(CLASS, null, null))
                 .thenThrow(new NotFoundException("This class doesn’t exist. It may have been removed."));
 
-        mvc.perform(get(STATE).with(TestPrincipals.customer()))
+        mvc.perform(get(STATE).with(customer()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.booking").value((Object) null))
                 .andExpect(jsonPath("$.waitlistEntry").value((Object) null));
-        mvc.perform(get(STATE).with(TestPrincipals.customer())).andExpect(status().isNotFound());
-        mvc.perform(get("/api/v1/me/class-states/pots").with(TestPrincipals.customer()))
-                .andExpect(status().isNotFound());
+        mvc.perform(get(STATE).with(customer())).andExpect(status().isNotFound());
+        mvc.perform(get("/api/v1/me/class-states/pots").with(customer())).andExpect(status().isNotFound());
         verifyNoMore();
     }
 
@@ -210,7 +221,7 @@ class MyBookingControllerTest {
                 .thenReturn(new PageResponse<>(List.of(), new PageResponse.PageMetadata(0, 20, 0, 0)));
         var items = "/api/v1/me/booking-items";
 
-        mvc.perform(get(items + "?scope=UPCOMING").with(TestPrincipals.customer()))
+        mvc.perform(get(items + "?scope=UPCOMING").with(customer()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.content").isEmpty())
                 .andExpect(jsonPath("$.page.totalElements").value(0));
@@ -223,7 +234,7 @@ class MyBookingControllerTest {
             "?scope=PAST&size=101",
             "?scope=PAST&page=2147483647&size=100"
         }) {
-            mvc.perform(get(items + query).with(TestPrincipals.customer())).andExpect(status().isBadRequest());
+            mvc.perform(get(items + query).with(customer())).andExpect(status().isBadRequest());
         }
         mvc.perform(get(items + "?scope=PAST")).andExpect(status().isUnauthorized());
         mvc.perform(get(items + "?scope=PAST").with(TestPrincipals.teacher())).andExpect(status().isForbidden());
@@ -239,28 +250,26 @@ class MyBookingControllerTest {
                 .thenReturn(booking())
                 .thenThrow(new TooLateToCancelException("(212) 555-0147"), new NotConfirmedException());
 
-        mvc.perform(get(one).with(TestPrincipals.customer()))
+        mvc.perform(get(one).with(customer()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.id").value(BOOKING.toString()));
-        mvc.perform(get(one).with(TestPrincipals.customer()))
+        mvc.perform(get(one).with(customer()))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.detail").value("This booking doesn’t exist."));
         for (var odd : new String[] {"pots", "1-1-1-1-1"}) {
-            mvc.perform(get("/api/v1/me/bookings/" + odd).with(TestPrincipals.customer()))
-                    .andExpect(status().isNotFound());
+            mvc.perform(get("/api/v1/me/bookings/" + odd).with(customer())).andExpect(status().isNotFound());
             mvc.perform(post("/api/v1/me/bookings/" + odd + "/cancel")
-                            .with(TestPrincipals.customer())
+                            .with(customer())
                             .with(csrf()))
                     .andExpect(status().isNotFound());
         }
-        mvc.perform(post(one + "/cancel").with(TestPrincipals.customer()).with(csrf()))
-                .andExpect(status().isOk());
-        mvc.perform(post(one + "/cancel").with(TestPrincipals.customer()).with(csrf()))
+        mvc.perform(post(one + "/cancel").with(customer()).with(csrf())).andExpect(status().isOk());
+        mvc.perform(post(one + "/cancel").with(customer()).with(csrf()))
                 .andExpect(status().isUnprocessableContent())
                 .andExpect(jsonPath("$.type").value("https://example.com/problems/too-late-to-cancel"))
                 .andExpect(jsonPath("$.detail").value("Too late to cancel online. Please contact the studio."))
                 .andExpect(jsonPath("$.studioPhone").value("(212) 555-0147"));
-        mvc.perform(post(one + "/cancel").with(TestPrincipals.customer()).with(csrf()))
+        mvc.perform(post(one + "/cancel").with(customer()).with(csrf()))
                 .andExpect(status().isUnprocessableContent())
                 .andExpect(jsonPath("$.type").value("https://example.com/problems/booking-not-confirmed"));
     }
@@ -272,7 +281,7 @@ class MyBookingControllerTest {
 
         mvc.perform(post(cancel).with(csrf())).andExpect(status().isUnauthorized());
         mvc.perform(post(cancel).with(TestPrincipals.teacher()).with(csrf())).andExpect(status().isForbidden());
-        mvc.perform(post(cancel).with(TestPrincipals.customer())).andExpect(status().isForbidden());
+        mvc.perform(post(cancel).with(customer())).andExpect(status().isForbidden());
         mvc.perform(get("/api/v1/me/bookings/" + BOOKING).with(TestPrincipals.admin()))
                 .andExpect(status().isForbidden());
 

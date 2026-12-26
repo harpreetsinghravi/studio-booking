@@ -1,6 +1,8 @@
 package com.example.studiobooking.booking;
 
+import com.example.studiobooking.common.web.OwnAccountHeader;
 import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.enums.ParameterIn;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
@@ -29,6 +31,12 @@ class MyWaitlistController {
     }
 
     @PostMapping
+    @Parameter(
+            name = OwnAccountHeader.NAME,
+            in = ParameterIn.HEADER,
+            required = true,
+            description = OwnAccountHeader.DESCRIPTION,
+            schema = @Schema(type = "string", format = "uuid"))
     @ResponseStatus(HttpStatus.CREATED)
     ResponseEntity<MyWaitlistEntry> joinWaitlist(@Valid @RequestBody JoinWaitlistRequest request) {
         var created = waitlist.join(Objects.requireNonNull(request.classId()));
@@ -46,6 +54,12 @@ class MyWaitlistController {
     }
 
     @PostMapping("/{entryId}/leave")
+    @Parameter(
+            name = OwnAccountHeader.NAME,
+            in = ParameterIn.HEADER,
+            required = true,
+            description = OwnAccountHeader.DESCRIPTION,
+            schema = @Schema(type = "string", format = "uuid"))
     MyWaitlistEntry leaveWaitlist(
             @PathVariable @Parameter(schema = @Schema(type = "string", format = "uuid")) String entryId) {
         return waitlist.leave(WaitlistEntryIds.parse(entryId));
