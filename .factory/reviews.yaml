@@ -3249,7 +3249,7 @@ slices:
       - a11y
   - slice: 3b
     author: "a1aca425266df1e75,ad814b0fb9827273b"
-    round: 1
+    round: 2
     started: "2026-12-26T01:57:41Z"
     closed: null
     skipped_kinds: []
@@ -3394,3 +3394,135 @@ slices:
         fixer: null
         verified_by: null
         at: "2026-12-26T02:09:59Z"
+      - id: F-13
+        round: 1
+        reviewer: code
+        severity: major
+        summary: R1 After a lost cancel a changed class is told as nothing cancelled
+        where: "cancel-booking-store.ts:120, roster-store.ts:131"
+        status: closed
+        fixer: aadbb36e3b2219b0b
+        verified_by: a425a98b8df025a68
+        at: "2026-12-26T02:12:00Z"
+        fixed_at: "2026-12-26T02:27:16Z"
+        verified_at: "2026-12-26T02:27:36Z"
+      - id: F-14
+        round: 1
+        reviewer: code
+        severity: major
+        summary: "R2 AC-30.1, 30.2 and 31.1 have no browser test on the real API"
+        where: cancel-and-capacity.spec.ts
+        status: closed
+        fixer: a23df3abbc69eeeb0
+        verified_by: a425a98b8df025a68
+        at: "2026-12-26T02:12:00Z"
+        fixed_at: "2026-12-26T02:21:29Z"
+        verified_at: "2026-12-26T02:22:35Z"
+      - id: F-15
+        round: 1
+        reviewer: code
+        severity: minor
+        summary: R3 Number of people promoted can be wrong
+        where: "class-form-page.ts:654"
+        status: closed
+        fixer: a23df3abbc69eeeb0
+        verified_by: a425a98b8df025a68
+        at: "2026-12-26T02:12:00Z"
+        fixed_at: "2026-12-26T02:21:29Z"
+        verified_at: "2026-12-26T02:22:35Z"
+      - id: F-16
+        round: 1
+        reviewer: code
+        severity: minor
+        summary: R4 Close during the reads still cancels the class
+        where: "cancel-class-dialog.ts:288"
+        status: closed
+        fixer: a23df3abbc69eeeb0
+        verified_by: a425a98b8df025a68
+        at: "2026-12-26T02:12:00Z"
+        fixed_at: "2026-12-26T02:21:29Z"
+        verified_at: "2026-12-26T02:22:35Z"
+      - id: F-17
+        round: 1
+        reviewer: code
+        severity: minor
+        summary: R5 Renamed class shown by its old title
+        where: "cancel-class-dialog.ts:65"
+        status: closed
+        fixer: a23df3abbc69eeeb0
+        verified_by: a425a98b8df025a68
+        at: "2026-12-26T02:12:00Z"
+        fixed_at: "2026-12-26T02:21:29Z"
+        verified_at: "2026-12-26T02:22:35Z"
+      - id: F-18
+        round: 1
+        reviewer: code
+        severity: minor
+        summary: R6 Focus lost when Try again vanishes
+        where: "cancel-class-dialog.ts:113"
+        status: closed
+        fixer: a23df3abbc69eeeb0
+        verified_by: a425a98b8df025a68
+        at: "2026-12-26T02:12:00Z"
+        fixed_at: "2026-12-26T02:21:29Z"
+        verified_at: "2026-12-26T02:22:35Z"
+      - id: F-19
+        round: 1
+        reviewer: code
+        severity: minor
+        summary: R7 No bookings yet while a seat is being read
+        where: "my-bookings-page.html:32"
+        status: closed
+        fixer: a23df3abbc69eeeb0
+        verified_by: a425a98b8df025a68
+        at: "2026-12-26T02:12:00Z"
+        fixed_at: "2026-12-26T02:21:29Z"
+        verified_at: "2026-12-26T02:22:35Z"
+      - id: F-20
+        round: 1
+        reviewer: code
+        severity: minor
+        summary: R8 Deleted class under Class cancelled
+        where: "roster-page.html:73"
+        status: closed
+        fixer: a23df3abbc69eeeb0
+        verified_by: a425a98b8df025a68
+        at: "2026-12-26T02:12:00Z"
+        fixed_at: "2026-12-26T02:21:29Z"
+        verified_at: "2026-12-26T02:22:35Z"
+      - id: F-21
+        round: 1
+        reviewer: code
+        severity: minor
+        summary: R9 Late result takes focus from another dialog
+        where: "class-list-page.ts:320"
+        status: closed
+        fixer: a23df3abbc69eeeb0
+        verified_by: a425a98b8df025a68
+        at: "2026-12-26T02:12:00Z"
+        fixed_at: "2026-12-26T02:21:29Z"
+        verified_at: "2026-12-26T02:22:35Z"
+      - id: F-22
+        round: 1
+        reviewer: code
+        severity: minor
+        summary: R10 Missing tests for still unsure and closed in flight
+        where: "stores, dialog"
+        status: closed
+        fixer: a23df3abbc69eeeb0
+        verified_by: a425a98b8df025a68
+        at: "2026-12-26T02:12:00Z"
+        fixed_at: "2026-12-26T02:21:29Z"
+        verified_at: "2026-12-26T02:22:35Z"
+      - id: F-23
+        round: 2
+        reviewer: code
+        severity: minor
+        summary: R11 Doubt about a lost answer outlives the read that settles it
+        where: "class-booking-store.ts:104"
+        status: closed
+        fixer: aadbb36e3b2219b0b
+        verified_by: a425a98b8df025a68
+        at: "2026-12-26T02:22:35Z"
+        fixed_at: "2026-12-26T02:27:16Z"
+        verified_at: "2026-12-26T02:27:36Z"
