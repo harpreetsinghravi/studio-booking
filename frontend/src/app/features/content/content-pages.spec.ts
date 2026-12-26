@@ -114,6 +114,31 @@ describe('content pages (SCR-10)', () => {
     expect(text).toContain('No screen reader user has tried the site');
   });
 
+  // What screen-reader/tests reads, and no more: change both together.
+  it('lists for NVDA what its tests read, and as unread what they don’t', async () => {
+    const { element } = await render(AccessibilityPage);
+    const part = (id: string) =>
+      element.querySelector(`#${id}`)?.parentElement?.textContent?.replace(/\s+/g, ' ') ?? '';
+    expect(part('checked')).toContain('Last checked on 26 December 2026');
+    for (const read of [
+      'asking for a new link after one expired',
+      'booking a seat',
+      'joining and leaving a waitlist on a class’s page',
+      'in My bookings, a booking, cancelling it, and a seat from the waitlist',
+      'the list of who is booked on a class with cancelling a customer’s booking',
+    ]) {
+      expect(part('checked')).toContain(read);
+    }
+    for (const unread of [
+      'cancelling a booking from a class’s page',
+      'a place on a waitlist in My bookings, and leaving it there',
+      'creating, editing, copying and cancelling a class',
+    ]) {
+      expect(part('limits')).toContain(unread);
+    }
+    expect(part('limits')).not.toContain('Booking and cancelling a seat, joining and leaving a waitlist');
+  });
+
   // R-7.
   it('lists everything that is kept about staff and visits', async () => {
     const { element } = await render(PrivacyPage);
