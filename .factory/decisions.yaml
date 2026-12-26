@@ -325,3 +325,15 @@ decisions:
     answer: null
     agree: null
     resolved_at: null
+  - id: ACC-3b
+    category: acceptance
+    question: "Accept increment 3b (US-29 to US-31)?"
+    agent: product-owner
+    prediction: accept with conditions
+    confidence: 0.86
+    reversibility: easy
+    impact: low
+    predicted_at: "2026-12-26T16:19:29Z"
+    answer: null
+    agree: null
+    resolved_at: null

@@ -3251,7 +3251,7 @@ slices:
     author: "a1aca425266df1e75,ad814b0fb9827273b"
     round: 2
     started: "2026-12-26T01:57:41Z"
-    closed: null
+    closed: "2026-12-26T16:19:29Z"
     skipped_kinds: []
     findings:
       - id: F-1
@@ -3634,19 +3634,27 @@ slices:
         severity: major
         summary: "G2 Focus lost when a list comes back in another order (staff, classes, roster; older than 3b)"
         where: shared/util/keep-row-focus.ts
-        status: fixed
+        status: closed
         fixer: orchestrator
-        verified_by: null
+        verified_by: a425a98b8df025a68
         at: "2026-12-26T06:49:26Z"
         fixed_at: "2026-12-26T06:49:26Z"
+        verified_at: "2026-12-26T16:06:59Z"
       - id: F-34
         round: 2
         reviewer: gates
         severity: minor
         summary: G3 The axe fixture fails when an animation is cancelled
         where: e2e/fixtures/index.ts
-        status: fixed
+        status: closed
         fixer: orchestrator
-        verified_by: null
+        verified_by: a425a98b8df025a68
         at: "2026-12-26T06:49:26Z"
         fixed_at: "2026-12-26T06:49:26Z"
+        verified_at: "2026-12-26T16:06:59Z"
+    reviewed_by:
+      - gates
+      - code
+      - security
+      - design
+      - a11y

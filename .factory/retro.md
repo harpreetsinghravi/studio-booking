@@ -68,3 +68,11 @@
 - Root causes: a page that worked out a deadline itself; "we couldn't" said where only "we don't know" was true, found in four places one after the other; agents sharing a worktree, a stack and a session file.
 - Worked well: the invariant query on every concurrency test; clocks wrong both ways; the browser gate in two halves on two empty stacks (11 minutes instead of 16); the server's own log, which named the culprit.
 - Improvement: QA gets its own worktree and stack; after a fault in one message, every message of that kind is checked in the same round, on every page; a scan of each loading state.
+
+## 3b (2026-12-25 and 26)
+- Gate: GitHub red once (a store 60% tested, SpotBugs, old baselines), Firefox red twice. The second red run was a real fault from 0b: focus lost when a list comes back in another order.
+- Review: 34 findings, 0 blockers, 10 major. Most were one kind: after a lost answer a page said as fact what it could not know; it took three rounds until every place was found.
+- QA on its own stack: nobody promoted after the cut-off, no wrong recipient; one finding (focus after "has started").
+- Root causes: a failing test taken for flaky before the page was measured; an unplanned migration that nobody held against the approval rule; a request to the owner that had grown old.
+- Worked well: worktree and stack of their own for QA and gates; the shared memory of lost answers; the product owner's review, which found the missing approval; pictures that turned out to be the stub's fault, checked before anything was changed.
+- Improvement: measure first (what has the focus, what does the server say); a new migration with a DROP needs its approval before review; a request is checked for age before it is repeated.
