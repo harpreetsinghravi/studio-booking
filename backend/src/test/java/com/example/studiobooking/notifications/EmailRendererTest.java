@@ -9,6 +9,8 @@ import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 /** Hostile input in every interpolated value (threat T-4, ADR-005 §3): HTML is escaped, headers have no CR or LF. */
 class EmailRendererTest {
@@ -323,5 +325,25 @@ class EmailRendererTest {
                 "classTitle", "Pinch pots",
                 "teacherName", "Mira Chen",
                 "startAt", "2027-01-16T15:00:00Z");
+    }
+
+    @ParameterizedTest
+    @CsvSource(
+            delimiter = '|',
+            value = {
+                "WAITLIST_CLOSED | 2027-01-16T15:00:00Z | Sat 16 Jan 2027, 10:00 AM EST",
+                "WAITLIST_CLOSED | 2027-07-17T14:00:00Z | Sat 17 Jul 2027, 10:00 AM EDT",
+                "CLASS_CANCELLED | 2027-01-16T15:00:00Z | Sat 16 Jan 2027, 10:00 AM EST",
+                "CLASS_CANCELLED | 2027-07-17T14:00:00Z | Sat 17 Jul 2027, 10:00 AM EDT"
+            })
+    @DisplayName("FR-95 the class notices show the start in studio time with its zone, winter and summer")
+    void should_showStudioTimeAndZone(EmailTemplate template, String startAt, String shown) {
+        var email = renderer.render(
+                template,
+                Map.of("name", "Ana Ruiz", "classTitle", "Pinch pots", "teacherName", "Mira Chen", "startAt", startAt));
+
+        assertThat(email.subject()).endsWith(": Pinch pots, " + shown);
+        assertThat(email.text()).contains(shown);
+        assertThat(email.html()).contains(shown);
     }
 }

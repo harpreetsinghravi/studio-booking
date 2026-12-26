@@ -104,6 +104,23 @@ class ClassChangesApiIT {
         app.assertSeats(id, 10);
     }
 
+    @ParameterizedTest
+    @CsvSource({"-1, 1", "0, 0", "1, 0"})
+    @DisplayName("AC-28.9 AC-30.1 new seats go to the waitlist up to the cut-off, not from it")
+    void should_promoteOnARaiseOnlyBeforeTheCutoff(int secondsAfter, int promoted) {
+        var id = wheel(1, 1);
+        app.join(ana, id);
+        clock.set(studioTime("2027-01-12T16:30").toInstant().plusSeconds(secondsAfter));
+
+        var answer = app.resize(mira, id, 2);
+
+        assertThat(answer.status()).as(answer.body()).isEqualTo(200);
+        assertThat(answer.json().get("confirmedCount").asInt()).isEqualTo(1 + promoted);
+        assertThat(answer.json().get("waitingCount").asInt()).isEqualTo(1 - promoted);
+        assertThat(templatesTo("ana@example.com")).hasSize(promoted);
+        app.assertSeats(id, 1 + promoted);
+    }
+
     @Test
     @DisplayName("AC-30.2 AC-30.3 below the bookings is refused with the lowest allowed; equal is saved")
     void should_keepCapacityAtLeastTheBookings() {

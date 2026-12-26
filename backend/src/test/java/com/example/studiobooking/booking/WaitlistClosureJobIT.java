@@ -344,6 +344,141 @@ class WaitlistClosureJobIT {
     }
 
     @Test
+    @DisplayName(
+            "FR-63 the job first, then the class is cancelled: entries stay Not promoted, the unsent email is dropped")
+    void should_cancelAClassBehindTheJob() throws Exception {
+        app.now("2027-01-12T16:35");
+
+        var results = inOrder(job::closeDue, () -> app.cancelClass(mira, wheel).status());
+
+        assertThat(results).containsExactly(2, 200);
+        assertThat(status(anasEntry)).isEqualTo("NOT_PROMOTED");
+        assertThat(mailStatusTo("ana@example.com")).containsExactly("WAITLIST_CLOSED SKIPPED");
+        assertThat(lastRun("last_error")).isNull();
+    }
+
+    @Test
+    @DisplayName("FR-63 the class cancellation first: the job behind it ends nothing and sends nothing")
+    void should_endNothingBehindACancellation() throws Exception {
+        app.now("2027-01-12T16:35");
+
+        var results = behindEntry(() -> app.cancelClass(mira, wheel).status(), job::closeDue);
+
+        assertThat(results).containsExactly(200, 0);
+        assertThat(status(anasEntry)).isEqualTo("CANCELLED_BY_STUDIO");
+        assertThat(templatesTo("ana@example.com")).containsExactly("CLASS_CANCELLED");
+        assertThat(lastRun("last_error")).isNull();
+    }
+
+    @Test
+    @DisplayName("AC-28.9 a capacity raise just before the cut-off holds the class: the job ends only the rest")
+    void should_waitForACapacityRaise() throws Exception {
+        app.now("2027-01-12T16:29:59");
+
+        var results = behindEntry(() -> app.resize(mira, wheel, 2).status(), () -> {
+            app.now("2027-01-12T16:35");
+            return job.closeDue();
+        });
+
+        assertThat(results).containsExactly(200, 1);
+        assertThat(status(anasEntry)).isEqualTo("PROMOTED");
+        assertThat(status(bensEntry)).isEqualTo("NOT_PROMOTED");
+        assertThat(templatesTo("ana@example.com")).containsExactly("SEAT_PROMOTED");
+        assertThat(templatesTo("ben@example.com")).containsExactly("WAITLIST_CLOSED");
+        assertThat(lastRun("last_error")).isNull();
+    }
+
+    @Test
+    @DisplayName("AC-28.9 a capacity raise behind the job promotes nobody")
+    void should_notPromoteNewSeatsBehindTheJob() throws Exception {
+        app.now("2027-01-12T16:35");
+
+        var results = inOrder(job::closeDue, () -> app.resize(mira, wheel, 2).status());
+
+        assertThat(results).containsExactly(2, 200);
+        assertThat(promotions()).isZero();
+        assertThat(lastRun("last_error")).isNull();
+    }
+
+    @Test
+    @DisplayName("FR-45 a join just before the cut-off holds the class: the job ends that entry too")
+    void should_endAnEntryJoinedAsItArrived() throws Exception {
+        app.now("2027-01-12T16:29:59");
+        Supplier<Integer> join = () -> app.join(dan, wheel).status();
+        Supplier<Integer> run = () -> {
+            app.now("2027-01-12T16:35");
+            return job.closeDue();
+        };
+
+        var results = new LockWaits(jdbc, tx).behindRowOf("dan@example.com", List.of(join, run));
+
+        assertThat(results).containsExactly(201, 3);
+        assertThat(waitingCount(wheel)).isZero();
+        assertThat(templatesTo("dan@example.com")).containsExactly("WAITLIST_CLOSED");
+        assertThat(lastRun("last_error")).isNull();
+    }
+
+    @Test
+    @DisplayName("FR-42 a join behind the job is refused")
+    void should_refuseAJoinBehindTheJob() throws Exception {
+        app.now("2027-01-12T16:35");
+
+        var results = inOrder(job::closeDue, () -> app.join(dan, wheel).status());
+
+        assertThat(results).containsExactly(2, 422);
+        assertThat(waitingCount(wheel)).isZero();
+        assertThat(lastRun("last_error")).isNull();
+    }
+
+    @Test
+    @DisplayName("FR-43 leaving as the job arrives: the entry is Left and gets no 'no seat' email")
+    void should_waitForALeaveInProgress() throws Exception {
+        app.now("2027-01-12T16:35");
+
+        var results = behindEntry(() -> app.leave(ana, anasEntry).status(), job::closeDue);
+
+        assertThat(results).containsExactly(200, 1);
+        assertThat(status(anasEntry)).isEqualTo("LEFT");
+        assertThat(templatesTo("ana@example.com")).isEmpty();
+        assertThat(lastRun("last_error")).isNull();
+    }
+
+    @Test
+    @DisplayName("FR-43 leaving behind the job: there is no place left to leave")
+    void should_refuseALeaveBehindTheJob() throws Exception {
+        app.now("2027-01-12T16:35");
+
+        var results = inOrder(job::closeDue, () -> app.leave(ana, anasEntry).status());
+
+        assertThat(results).containsExactly(2, 422);
+        assertThat(status(anasEntry)).isEqualTo("NOT_PROMOTED");
+        assertThat(templatesTo("ana@example.com")).containsExactly("WAITLIST_CLOSED");
+        assertThat(lastRun("last_error")).isNull();
+    }
+
+    @Test
+    @DisplayName("FR-59 a class with Not promoted entries moves; they stay ended and a new waitlist starts")
+    void should_moveAClassWithEndedEntries() {
+        app.now("2027-01-12T16:35");
+        job.closeDue();
+        app.cancelFor(mira, carasSeat);
+
+        var moved = app.edit(mira, wheel, "Wheel throwing basics", "2027-01-19T18:30", 120, 1);
+
+        assertThat(moved.status()).as(moved.body()).isEqualTo(200);
+        assertThat(status(anasEntry)).isEqualTo("NOT_PROMOTED");
+        assertThat(status(bensEntry)).isEqualTo("NOT_PROMOTED");
+        app.book(dan, wheel);
+        var again = app.join(ana, wheel);
+        assertThat(again.status()).isEqualTo(201);
+        assertThat(again.json().get("position").asInt()).isEqualTo(1);
+        app.now("2027-01-19T16:30");
+        assertThat(job.closeDue()).isEqualTo(1);
+        assertThat(templatesTo("ana@example.com")).containsExactly("WAITLIST_CLOSED", "WAITLIST_CLOSED");
+        assertThat(templatesTo("ben@example.com")).containsExactly("WAITLIST_CLOSED");
+    }
+
+    @Test
     @DisplayName("FR-45 a class moved between the job's first look and its lock is not closed")
     void should_judgeAMovedClassByItsNewStart() throws Exception {
         var pots = classes.scheduled(mira, "Pinch pots", "2027-01-12T17:00", 1);
@@ -372,6 +507,28 @@ class WaitlistClosureJobIT {
         app.now("2027-01-12T16:35");
 
         assertThat(statements()).isEqualTo(two);
+    }
+
+    /** Both queue for the class lock in this order. */
+    private List<Integer> inOrder(Supplier<Integer> first, Supplier<Integer> second) throws Exception {
+        return new LockWaits(jdbc, tx).behind(() -> app.lockClass(wheel), List.of(first, second));
+    }
+
+    /** The first takes the class lock and then stops at Ana's entry; the second arrives meanwhile. */
+    private List<Integer> behindEntry(Supplier<Integer> first, Supplier<Integer> second) throws Exception {
+        return new LockWaits(jdbc, tx)
+                .behind(
+                        () -> jdbc.sql("select id from waitlist_entries where id = cast(:id as uuid) for update")
+                                .param("id", anasEntry)
+                                .query(UUID.class)
+                                .single(),
+                        List.of(first, second));
+    }
+
+    private List<String> mailStatusTo(String email) {
+        return outbox.rowsTo(email).stream()
+                .map(mail -> mail.get("template") + " " + mail.get("status"))
+                .toList();
     }
 
     private long statements() {

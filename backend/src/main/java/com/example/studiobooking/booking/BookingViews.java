@@ -13,6 +13,11 @@ import org.jspecify.annotations.Nullable;
 /** What a stored booking becomes: the customer's and the staff's shapes, and the emails about it. */
 final class BookingViews {
 
+    /** Payload keys by which a later command finds the emails it has made untrue. The renderer ignores them. */
+    static final String CLASS_ID = "classId";
+
+    static final String BOOKING_ID = "bookingId";
+
     private BookingViews() {}
 
     static MyBooking mine(Booking booking, ClassRef classInfo, Instant now) {
@@ -58,12 +63,22 @@ final class BookingViews {
                 EmailTemplate.BOOKING_CONFIRMED,
                 contact.email(),
                 Map.of(
-                        "name", contact.name(),
-                        "classTitle", classInfo.title(),
-                        "teacherName", classInfo.teacherName(),
-                        "startAt", classInfo.startAt().toString(),
-                        "bookedAt", booking.getBookedAt().toString(),
-                        "cancelBy", booking.getCancelBy().toString()));
+                        "name",
+                        contact.name(),
+                        "classTitle",
+                        classInfo.title(),
+                        "teacherName",
+                        classInfo.teacherName(),
+                        "startAt",
+                        classInfo.startAt().toString(),
+                        "bookedAt",
+                        booking.getBookedAt().toString(),
+                        "cancelBy",
+                        booking.getCancelBy().toString(),
+                        CLASS_ID,
+                        classInfo.id().toString(),
+                        BOOKING_ID,
+                        Objects.requireNonNull(booking.getId()).toString()));
     }
 
     /** To the promoted customer only (FR-48). */
@@ -72,11 +87,20 @@ final class BookingViews {
                 EmailTemplate.SEAT_PROMOTED,
                 contact.email(),
                 Map.of(
-                        "name", contact.name(),
-                        "classTitle", classInfo.title(),
-                        "teacherName", classInfo.teacherName(),
-                        "startAt", classInfo.startAt().toString(),
-                        "cancelBy", booking.getCancelBy().toString()));
+                        "name",
+                        contact.name(),
+                        "classTitle",
+                        classInfo.title(),
+                        "teacherName",
+                        classInfo.teacherName(),
+                        "startAt",
+                        classInfo.startAt().toString(),
+                        "cancelBy",
+                        booking.getCancelBy().toString(),
+                        CLASS_ID,
+                        classInfo.id().toString(),
+                        BOOKING_ID,
+                        Objects.requireNonNull(booking.getId()).toString()));
     }
 
     /** To the customer only, whoever cancelled (FR-49, FR-52). */
@@ -99,9 +123,15 @@ final class BookingViews {
                 template,
                 contact.email(),
                 Map.of(
-                        "name", contact.name(),
-                        "classTitle", classInfo.title(),
-                        "teacherName", classInfo.teacherName(),
-                        "startAt", classInfo.startAt().toString()));
+                        "name",
+                        contact.name(),
+                        "classTitle",
+                        classInfo.title(),
+                        "teacherName",
+                        classInfo.teacherName(),
+                        "startAt",
+                        classInfo.startAt().toString(),
+                        CLASS_ID,
+                        classInfo.id().toString()));
     }
 }
