@@ -51,11 +51,14 @@ export type DeleteClassClosed = 'removed' | 'cancel-instead';
       }
     </mat-dialog-content>
     <mat-dialog-actions align="end">
-      <button matButton type="button" mat-dialog-close cdkFocusInitial>
-        {{ busy() || state() === 'blocked' ? 'Close' : 'Keep class' }}
+      <!-- Where cancelling is offered instead, keeping the class is the safe answer and carries the weight (D3). -->
+      <button [matButton]="offersCancel() ? 'filled' : 'text'" type="button" mat-dialog-close cdkFocusInitial>
+        {{ !offersCancel() && (busy() || state() === 'blocked') ? 'Close' : 'Keep class' }}
       </button>
-      @if (state() === 'blocked' && cancellable()) {
-        <button matButton="filled" type="button" [mat-dialog-close]="'cancel-instead'">Cancel class</button>
+      @if (offersCancel()) {
+        <button matButton="outlined" type="button" class="destructive" [mat-dialog-close]="'cancel-instead'">
+          Cancel class
+        </button>
       }
       @if (state() === 'unread') {
         <button matButton="filled" type="button" (click)="check()">Try again</button>
@@ -90,6 +93,8 @@ export type DeleteClassClosed = 'removed' | 'cancel-instead';
     .destructive:not(.mat-mdc-button-disabled) {
       --mat-button-filled-container-color: var(--mat-sys-error);
       --mat-button-filled-label-text-color: var(--mat-sys-on-error);
+      --mat-button-outlined-label-text-color: var(--mat-sys-error);
+      --mat-button-outlined-outline-color: var(--mat-sys-error);
     }
   `,
 })
@@ -108,6 +113,7 @@ export class DeleteClassDialog {
   protected readonly busy = signal(false);
   /** Scheduled and not started, so it can be cancelled where it can't be deleted. */
   protected readonly cancellable = signal(false);
+  protected readonly offersCancel = computed(() => this.state() === 'blocked' && this.cancellable());
   /** A delete that got no answer: a later refusal doesn't say that nothing was deleted. */
   #unconfirmed = false;
   readonly #refusal = signal<string | null>(null);

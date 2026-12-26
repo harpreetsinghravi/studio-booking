@@ -28,7 +28,7 @@ export interface CancelClassData {
   readonly classId: string;
   readonly title: string;
   /** The class is cancelled, or gone: the page shows it and says `message`. Also after the dialog was closed. */
-  readonly done: (message: string) => void;
+  readonly done: (message: string, deleted: boolean) => void;
   /** What the page shows may be out of date: read it again. */
   readonly stale: () => void;
 }
@@ -69,14 +69,18 @@ export function openCancelClass(dialog: MatDialog, data: CancelClassData) {
         @if (state() === 'checking') {
           <p>Checking who is booked…</p>
         } @else if (state() === 'ready') {
-          @if (changed()) {
-            <p class="changed">This has changed since you were asked. Check it and answer again.</p>
+          @if (changed(); as said) {
+            <p class="changed">{{ said }}</p>
           }
-          <div id="cancel-class-consequence">
-            <p>{{ when() }}</p>
-            <p class="who">{{ who() }}</p>
-            <p>This can’t be undone.</p>
-          </div>
+          @if (!notSure()) {
+            <div id="cancel-class-consequence">
+              <p>{{ when() }}</p>
+              <p class="who">{{ who() }}</p>
+              <p>{{ lost() }}</p>
+            </div>
+          } @else if (!problem()) {
+            <p class="who" id="cancel-class-consequence">{{ ifNotCancelled() }}</p>
+          }
         }
       </div>
       <div role="alert">
@@ -84,6 +88,9 @@ export function openCancelClass(dialog: MatDialog, data: CancelClassData) {
           <div class="problem" [class.unsure]="said.unsure">
             <p class="problem-heading">{{ said.unsure ? 'We’re not sure yet' : 'Not cancelled' }}</p>
             <p>{{ said.text }}</p>
+            @if (notSure() && state() === 'ready') {
+              <p class="who" id="cancel-class-consequence">{{ ifNotCancelled() }}</p>
+            }
           </div>
         }
       </div>
@@ -100,7 +107,7 @@ export function openCancelClass(dialog: MatDialog, data: CancelClassData) {
         mat-dialog-close
         cdkFocusInitial
       >
-        {{ state() === 'ready' && !busy() && !problem()?.unsure ? 'Keep class' : 'Close' }}
+        {{ state() === 'ready' && !busy() && !notSure() ? 'Keep class' : 'Close' }}
       </button>
       @if (state() === 'unread') {
         <button matButton="filled" type="button" (click)="check()">Try again</button>
@@ -173,7 +180,10 @@ export class CancelClassDialog {
   /** `blocked`: nothing left to press but "Close". `unread`: the class could not be read. */
   protected readonly state = signal<'checking' | 'ready' | 'unread' | 'blocked'>('checking');
   protected readonly busy = signal(false);
-  protected readonly changed = signal(false);
+  /** What is said above the question after it was asked again. */
+  protected readonly changed = signal<string | null>(null);
+  /** An earlier try got no answer: the question then only says what trying again does (D2). */
+  protected readonly notSure = signal(false);
   protected readonly problem = signal<{ readonly text: string; readonly unsure: boolean } | null>(null);
   readonly #asked = signal<Asked | null>(null);
   protected readonly when = computed(() => {
@@ -183,6 +193,14 @@ export class CancelClassDialog {
   protected readonly who = computed(() => {
     const asked = this.#asked();
     return asked ? whoIsEmailed(asked.booked, asked.waiting) : '';
+  });
+  protected readonly lost = computed(() => {
+    const asked = this.#asked();
+    return asked ? whatIsLost(asked.booked, asked.waiting) : '';
+  });
+  protected readonly ifNotCancelled = computed(() => {
+    const asked = this.#asked();
+    return asked ? ifNotCancelled(this.data.title, asked.booked, asked.waiting) : '';
   });
 
   constructor() {
@@ -205,6 +223,7 @@ export class CancelClassDialog {
       if (this.#closed || this.#switched()) return;
       if (this.#over(current) || !current) return;
       this.#asked.set(asked(current));
+      this.notSure.set(this.#unsure());
       this.state.set('ready');
       this.#keepInView('h2');
     } catch (error) {
@@ -219,7 +238,7 @@ export class CancelClassDialog {
   protected async cancel(): Promise<void> {
     if (this.busy() || this.guard.opening()) return;
     this.busy.set(true);
-    this.changed.set(false);
+    this.changed.set(null);
     this.problem.set(null);
     const announced = this.#announcer.announce('Cancelling the class…', 'polite');
     try {
@@ -253,12 +272,13 @@ export class CancelClassDialog {
     if (this.#switched()) return;
     if (this.#over(current) || !current) return;
     const now = asked(current);
-    if (JSON.stringify(now) !== JSON.stringify(this.#asked())) {
+    const before = this.#asked();
+    if (JSON.stringify(now) !== JSON.stringify(before)) {
       this.#asked.set(now);
       // Nothing more is sent for a dialog that has been closed.
       if (this.#closed)
         return this.#notifier.error(`${this.data.title} was not cancelled. Who is booked on it has changed.`);
-      this.changed.set(true);
+      this.changed.set(whatChanged(before, now));
       this.busy.set(false);
       this.guard.arm();
       this.#focusKeep();
@@ -291,6 +311,8 @@ export class CancelClassDialog {
         return;
       }
       this.#store.remember(this.#askedBy, id, true);
+      // What "trying again" is said to do is what was last read.
+      if (current) this.#asked.set(asked(current));
       this.data.stale();
       const what =
         error.status === 0 ? 'We lost the connection while cancelling.' : 'Something went wrong while cancelling.';
@@ -306,7 +328,7 @@ export class CancelClassDialog {
 
   /** Whether there is nothing left to cancel; then says so. */
   #over(current: StaffClass | null): boolean {
-    if (!current) this.#finish(`${this.data.title} has been deleted.`);
+    if (!current) this.#finish(`${this.data.title} has been deleted.`, true);
     else if (current.status === 'CANCELLED') {
       this.#finish(
         this.#unsure()
@@ -331,6 +353,7 @@ export class CancelClassDialog {
   /** Not done, as far as this try goes. After a lost answer, now or before, whether it is cancelled isn't known. */
   #notCancelled(what: string): void {
     const unsure = this.#unsure();
+    this.notSure.set(unsure);
     this.busy.set(false);
     this.#say(
       unsure
@@ -362,16 +385,17 @@ export class CancelClassDialog {
     }
     this.state.set('blocked');
     this.busy.set(false);
-    this.changed.set(false);
+    this.changed.set(null);
+    this.notSure.set(sent);
     const about = sent ? `We’re not sure whether ${this.data.title} was cancelled.` : 'Nothing was cancelled.';
     this.problem.set({ text: `You’re now signed in as ${user.name}. ${about}`, unsure: sent });
     return true;
   }
 
   /** The dialog closes first, so that the page's result is what takes focus and is said. */
-  #finish(message: string): void {
-    if (this.#closed) return this.data.done(message);
-    this.#ref.afterClosed().subscribe(() => this.data.done(message));
+  #finish(message: string, deleted = false): void {
+    if (this.#closed) return this.data.done(message, deleted);
+    this.#ref.afterClosed().subscribe(() => this.data.done(message, deleted));
     this.#ref.close('done');
   }
 
@@ -412,6 +436,31 @@ function whoIsEmailed(booked: number, waiting: number): string {
   if (booked) return `${booked} booked ${booked === 1 ? 'person' : 'people'} will be emailed.`;
   if (waiting) return `${waiting} waiting ${waiting === 1 ? 'person' : 'people'} will be emailed.`;
   return 'Nobody is booked or waiting, so nobody will be emailed.';
+}
+
+/** D7: what those people lose, in the number they are; nothing of it where nobody is booked or waiting. */
+function whatIsLost(booked: number, waiting: number): string {
+  const seats = booked === 1 ? 'seat' : 'seats';
+  const places = waiting === 1 ? 'place' : 'places';
+  const lost = [booked ? seats : '', waiting ? `waitlist ${places}` : ''].filter(Boolean).join(' and ');
+  return `${lost ? `They lose their ${lost}. ` : ''}This can’t be undone.`;
+}
+
+/** D2: true whether or not the unanswered request has cancelled the class. */
+function ifNotCancelled(title: string, booked: number, waiting: number): string {
+  const lead = `If ${title} wasn’t cancelled, trying again cancels it`;
+  if (booked && waiting) return `${lead} and emails ${booked} booked and ${waiting} waiting people.`;
+  if (booked) return `${lead} and emails ${booked} booked ${booked === 1 ? 'person' : 'people'}.`;
+  if (waiting) return `${lead} and emails ${waiting} waiting ${waiting === 1 ? 'person' : 'people'}.`;
+  return `${lead}. Nobody is booked or waiting, so nobody is emailed.`;
+}
+
+/** D8: the numbers before, where they are what changed; the class may also have been moved or renamed. */
+function whatChanged(before: Asked | null, now: Asked): string {
+  if (before && (before.booked !== now.booked || before.waiting !== now.waiting)) {
+    return `The numbers changed. Before: ${before.booked} booked, ${before.waiting} waiting.`;
+  }
+  return 'This has changed since you were asked. Check it and answer again.';
 }
 
 /** Zero although people were there: a colleague cancelled it a moment before, and nothing is claimed. */

@@ -63,7 +63,11 @@ describe('DeleteClassDialog', () => {
   it('offers to cancel a class with history that has not started (AC-14.2)', async () => {
     const { element, buttons } = await setup({ hasHistory: true, status: 'SCHEDULED', started: false });
     expect(element.textContent).toContain('so it can’t be deleted. You can cancel it instead.');
-    expect(buttons()).toEqual(['Close', 'Cancel class']);
+    expect(buttons()).toEqual(['Keep class', 'Cancel class']);
+    // D3: the safe answer carries the weight.
+    const [keep, cancel] = element.querySelectorAll('mat-dialog-actions button');
+    expect(keep.getAttribute('class')).toContain('mat-mdc-unelevated-button');
+    expect(cancel.getAttribute('class')).toContain('mat-mdc-outlined-button');
   });
 
   it.each([[{ status: 'SCHEDULED', started: true }], [{ status: 'CANCELLED', started: false }]])(

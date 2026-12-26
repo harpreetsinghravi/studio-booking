@@ -115,7 +115,7 @@ describe('CancelClassDialog (SCR-13; US-31)', () => {
     await later();
     await press();
     expect(ref.close).toHaveBeenCalledWith('done');
-    expect(data.done).toHaveBeenCalledWith('Wheel throwing basics is cancelled. 10 people were emailed.');
+    expect(data.done).toHaveBeenCalledWith('Wheel throwing basics is cancelled. 10 people were emailed.', false);
   });
 
   it('asks again, and sends nothing, when the numbers have changed since the question', async () => {
@@ -124,7 +124,7 @@ describe('CancelClassDialog (SCR-13; US-31)', () => {
     await later();
     await press();
     expect(store.cancel).not.toHaveBeenCalled();
-    expect(text()).toContain('This has changed since you were asked.');
+    expect(text()).toContain('The numbers changed. Before: 8 booked, 2 waiting.');
     expect(text()).toContain('8 booked and 3 waiting people will be emailed.');
     // The same double click must not answer the new question.
     await press();
@@ -132,6 +132,71 @@ describe('CancelClassDialog (SCR-13; US-31)', () => {
     await later();
     await press();
     expect(store.cancel).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not say the numbers changed when it is the time that did (D8)', async () => {
+    const { store, press, later, text } = await setup();
+    store.read.mockResolvedValue(wheel({ startAt: '2027-01-13T23:30:00Z' }));
+    await later();
+    await press();
+    expect(text()).toContain('This has changed since you were asked.');
+    expect(text()).not.toContain('The numbers changed');
+  });
+
+  // D7
+  it.each([
+    [8, 3, 'They lose their seats and waitlist places. This can’t be undone.'],
+    [8, 1, 'They lose their seats and waitlist place. This can’t be undone.'],
+    [8, 0, 'They lose their seats. This can’t be undone.'],
+    [1, 0, 'They lose their seat. This can’t be undone.'],
+    [0, 3, 'They lose their waitlist places. This can’t be undone.'],
+    [0, 1, 'They lose their waitlist place. This can’t be undone.'],
+    [0, 0, 'This can’t be undone.'],
+  ])('says what %i booked and %i waiting lose', async (confirmedCount, waitingCount, said) => {
+    const { element } = await setup(wheel({ confirmedCount, waitingCount }));
+    expect(element.querySelector('#cancel-class-consequence p:last-child')?.textContent).toBe(said);
+  });
+
+  // D2: after a lost answer the class may be cancelled already; only what trying again does is said.
+  it.each([
+    [8, 3, 'cancels it and emails 8 booked and 3 waiting people.'],
+    [8, 0, 'cancels it and emails 8 booked people.'],
+    [1, 0, 'cancels it and emails 1 booked person.'],
+    [0, 3, 'cancels it and emails 3 waiting people.'],
+    [0, 1, 'cancels it and emails 1 waiting person.'],
+    [0, 0, 'cancels it. Nobody is booked or waiting, so nobody is emailed.'],
+  ])('after a lost answer with %i booked and %i waiting', async (confirmedCount, waitingCount, does) => {
+    const { element, store, press, later, text } = await setup(wheel({ confirmedCount, waitingCount }));
+    store.cancel.mockRejectedValueOnce(refused(0, 'x')).mockRejectedValueOnce(refused(503, 'busy'));
+    const said = `If Wheel throwing basics wasn’t cancelled, trying again ${does}`;
+    await later();
+    for (let pressed = 0; pressed < 2; pressed++) {
+      await press();
+      expect(element.querySelectorAll('#cancel-class-consequence')).toHaveLength(1);
+      expect(element.querySelector('#cancel-class-consequence')?.textContent?.trim()).toBe(said);
+      expect(text()).not.toContain('will be emailed');
+      expect(text()).not.toContain('can’t be undone');
+    }
+  });
+
+  it('says only what trying again does when the dialog is opened again, unsure (D2)', async () => {
+    const { element, text, buttons } = await setup(wheel(), true);
+    expect(element.querySelector('[role="status"] #cancel-class-consequence')?.textContent).toContain(
+      'If Wheel throwing basics wasn’t cancelled',
+    );
+    expect(text()).not.toContain('will be emailed');
+    expect(buttons()).toEqual(['Close', 'Cancel class']);
+  });
+
+  it('says what trying again does with the numbers read back after the lost answer', async () => {
+    const { store, press, later, text } = await setup();
+    store.cancel.mockImplementationOnce(() => {
+      store.read.mockResolvedValue(wheel({ waitingCount: 4 }));
+      return Promise.reject(refused(0, 'x'));
+    });
+    await later();
+    await press();
+    expect(text()).toContain('trying again cancels it and emails 8 booked and 4 waiting people.');
   });
 
   it('refuses a class that has started (AC-31.3)', async () => {
@@ -176,6 +241,7 @@ describe('CancelClassDialog (SCR-13; US-31)', () => {
     await press();
     expect(data.done).toHaveBeenCalledWith(
       'Wheel throwing basics is cancelled. Anyone who was booked or waiting is emailed.',
+      false,
     );
   });
 
@@ -184,7 +250,12 @@ describe('CancelClassDialog (SCR-13; US-31)', () => {
     store.cancel.mockResolvedValue({ cancelledBookings: 0, cancelledWaitlistEntries: 0 });
     await later();
     await press();
-    expect(data.done).toHaveBeenCalledWith('Wheel throwing basics is cancelled.');
+    expect(data.done).toHaveBeenCalledWith('Wheel throwing basics is cancelled.', false);
+  });
+
+  it('tells the page that a class that is gone was deleted', async () => {
+    const { data } = await setup(null);
+    expect(data.done).toHaveBeenCalledWith('Wheel throwing basics has been deleted.', true);
   });
 
   it('sends nothing when another person has signed in meanwhile', async () => {
