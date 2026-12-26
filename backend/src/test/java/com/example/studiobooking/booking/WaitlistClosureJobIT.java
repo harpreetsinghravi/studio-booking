@@ -344,6 +344,24 @@ class WaitlistClosureJobIT {
     }
 
     @Test
+    @DisplayName("FR-45 a class moved between the job's first look and its lock is not closed")
+    void should_judgeAMovedClassByItsNewStart() throws Exception {
+        var pots = classes.scheduled(mira, "Pinch pots", "2027-01-12T17:00", 1);
+        app.now("2027-01-12T16:00");
+        Supplier<Integer> run = job::closeDue;
+
+        new LockWaits(jdbc, tx)
+                .behind(
+                        () -> app.lockClass(pots),
+                        List.of(run),
+                        () -> jdbc.sql("update classes set start_at = start_at + interval '7 days' where id = :id")
+                                .param("id", pots)
+                                .update());
+
+        assertThat(closedAt(pots)).isNull();
+    }
+
+    @Test
     @DisplayName("NFR-01 the job reads the same however many wait")
     void should_readTheSameForAnyNumber() {
         app.now("2027-01-12T16:35");
