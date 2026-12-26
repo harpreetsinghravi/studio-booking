@@ -131,6 +131,8 @@ export class RosterStore {
         return set({ kind: 'changed' });
       }
 
+      /** This request did nothing; an earlier one without an answer still may have. */
+      const refused = (problem: 'failed' | 'busy') => failed(lost ? 'unknown' : problem);
       set({ kind: 'sending', unsettled: true });
       try {
         await unwrap(cancelBookingForCustomer({ path: { bookingId } }));
@@ -142,7 +144,7 @@ export class RosterStore {
       } catch (error) {
         if (gone()) return;
         if (!(error instanceof ApiError)) throw error;
-        if (isBusy(error)) return failed('busy');
+        if (isBusy(error)) return refused('busy');
         if (isOutcomeUnknown(error)) {
           const noAnswer = error.status === 0;
           const found = await read();
@@ -167,13 +169,17 @@ export class RosterStore {
         // Not staff any more: the interceptor shows the refused page.
         if (error.status === 403 && !error.isCsrfRefusal) return state.set(null);
         if (error.isCsrfRefusal) await session.refreshCsrfToken();
-        if (!gone()) failed('failed');
+        if (!gone()) refused('failed');
       }
     };
 
     return {
       roster,
       state: state.asReadonly(),
+      /** What was said about a booking no longer holds, e.g. the whole class has been cancelled since. */
+      clear: (): void => {
+        if (state()?.kind !== 'sending') state.set(null);
+      },
       cancel: async (shown: ShownBooking, askedBy: string): Promise<void> => {
         if (state()?.kind === 'sending') return;
         let announced = false;

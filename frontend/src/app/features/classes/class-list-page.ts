@@ -35,13 +35,14 @@ import { SlowNotice } from '../../shared/ui/slow-notice/slow-notice';
 import { StatusChip } from '../../shared/ui/status-chip/status-chip';
 import { formatDuration } from '../../shared/util/class-format';
 import { formatStudioDay, keepTogether, studioParts } from '../../shared/util/studio-date';
+import { openCancelClass } from './cancel-class-dialog';
 import { ClassListPlace } from './class-list-place';
 import { ClassListStore, PAGE_SIZE } from './class-list-store';
 import { ClassStatusChip, classStatus } from './class-status';
 
 /** Far beyond any studio's list; a larger number in the address is not a page. */
 const MAX_PAGE = 100_000;
-import { DeleteClassData, DeleteClassDialog } from './delete-class-dialog';
+import { DeleteClassClosed, DeleteClassData, DeleteClassDialog } from './delete-class-dialog';
 
 interface ClassRow {
   readonly id: string;
@@ -56,6 +57,7 @@ interface ClassRow {
   readonly bookedSpoken: string;
   readonly waiting: string;
   readonly status: ClassStatusChip;
+  /** Scheduled and not started: it can be edited and cancelled. */
   readonly canEdit: boolean;
   /** Nobody is booked or waiting. Whether anyone ever was is asked before deleting (FR-66). */
   readonly canDelete: boolean;
@@ -260,7 +262,7 @@ export class ClassListPage {
 
   /** `opener`: the row's menu button. The menu item that was pressed is gone by the time the dialog closes. */
   protected confirmDelete(row: ClassRow, opener: MatMenuTrigger): void {
-    const dialog = this.#dialog.open<DeleteClassDialog, DeleteClassData>(DeleteClassDialog, {
+    const dialog = this.#dialog.open<DeleteClassDialog, DeleteClassData, DeleteClassClosed>(DeleteClassDialog, {
       data: {
         classId: row.id,
         title: row.title,
@@ -275,8 +277,33 @@ export class ClassListPage {
     });
     // After a delete the button goes with its row, and the result takes focus (see `#removed`).
     dialog.afterClosed().subscribe((result) => {
-      if (result !== 'removed') opener.focus();
+      // AC-14.2: the delete was refused and cancelling was chosen instead.
+      if (result === 'cancel-instead') this.cancelClass(row, opener);
+      else if (result !== 'removed') opener.focus();
     });
+  }
+
+  protected cancelClass(row: ClassRow, opener: MatMenuTrigger): void {
+    const dialog = openCancelClass(this.#dialog, {
+      classId: row.id,
+      title: row.title,
+      done: (message) => this.#cancelled(message),
+      stale: () => this.#reload(),
+    });
+    dialog.afterClosed().subscribe((result) => {
+      if (result !== 'done') opener.focus();
+    });
+  }
+
+  /** The row stays, as Cancelled; the result takes focus and is said first, as after a delete. */
+  #cancelled(message: string): void {
+    if (this.#left) {
+      this.#notifier.success(message);
+      return;
+    }
+    this.outcome.set(message);
+    this.#reload();
+    this.#afterRender(() => this.outcomeLine()?.nativeElement.focus());
   }
 
   /** The answer can come after the person has left: then there is nothing here to change or to focus. */

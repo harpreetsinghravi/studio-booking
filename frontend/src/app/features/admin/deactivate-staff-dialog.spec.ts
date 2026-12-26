@@ -95,8 +95,8 @@ describe('DeactivateStaffDialog', () => {
   });
 
   it.each([
-    [1, 'Mira Chen teaches 1 upcoming class. Reassign it first.'],
-    [3, 'Mira Chen teaches 3 upcoming classes. Reassign them first.'],
+    [1, 'Mira Chen teaches 1 upcoming class. Reassign or cancel it first.'],
+    [3, 'Mira Chen teaches 3 upcoming classes. Reassign or cancel them first.'],
   ])('leaves only the reason and "Close" for %i upcoming classes (AC-04.3)', async (upcomingClassCount, text) => {
     store.deactivate.mockRejectedValue(refused(422, 'teaches-upcoming-classes', { upcomingClassCount }));
     await press();

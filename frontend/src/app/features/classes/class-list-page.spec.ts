@@ -165,11 +165,11 @@ describe('ClassListPage (SCR-11)', () => {
   it('offers edit and copy, and delete only where nobody is booked or waiting', async () => {
     const { load, menu } = await setup();
     await load([item({ confirmedCount: 0, waitingCount: 0 })]);
-    expect(await menu('Wheel throwing basics')).toEqual(['Open roster', 'Edit', 'Copy', 'Delete']);
+    expect(await menu('Wheel throwing basics')).toEqual(['Open roster', 'Edit', 'Copy', 'Cancel class', 'Delete']);
   });
 
   it.each([
-    ['Full one', ['Open roster', 'Edit', 'Copy']],
+    ['Full one', ['Open roster', 'Edit', 'Copy', 'Cancel class']],
     ['Started one', ['Open roster', 'Copy', 'Delete']],
   ])('offers %s only what applies', async (title, expected) => {
     const { load, menu } = await setup();

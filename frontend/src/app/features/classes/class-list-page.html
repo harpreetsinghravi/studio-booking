@@ -172,6 +172,9 @@
       <a mat-menu-item [routerLink]="['/office/classes', row.id, 'edit']">Edit</a>
     }
     <a mat-menu-item routerLink="/office/classes/new" [queryParams]="{ copyOf: row.id }">Copy</a>
+    @if (row.canEdit) {
+      <button mat-menu-item type="button" class="danger" (click)="cancelClass(row, opener)">Cancel class</button>
+    }
     @if (row.canDelete) {
       <button mat-menu-item type="button" class="danger" (click)="confirmDelete(row, opener)">Delete</button>
     }

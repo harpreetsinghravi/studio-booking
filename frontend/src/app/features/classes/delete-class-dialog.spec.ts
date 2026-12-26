@@ -60,6 +60,31 @@ describe('DeleteClassDialog', () => {
     expect(buttons()).toEqual(['Close']);
   });
 
+  it('offers to cancel a class with history that has not started (AC-14.2)', async () => {
+    const { element, buttons } = await setup({ hasHistory: true, status: 'SCHEDULED', started: false });
+    expect(element.textContent).toContain('so it can’t be deleted. You can cancel it instead.');
+    expect(buttons()).toEqual(['Close', 'Cancel class']);
+  });
+
+  it.each([[{ status: 'SCHEDULED', started: true }], [{ status: 'CANCELLED', started: false }]])(
+    'offers no cancelling where there is none to do %#',
+    async (over) => {
+      const { element, buttons } = await setup({ hasHistory: true, ...over });
+      expect(element.textContent).not.toContain('cancel it instead');
+      expect(buttons()).toEqual(['Close']);
+    },
+  );
+
+  it('does not say "not deleted" after a delete that was never answered', async () => {
+    const { element, store, press } = await setup();
+    store.delete.mockRejectedValueOnce(new UnconfirmedChange());
+    await press();
+    store.delete.mockRejectedValueOnce(refused(503, 'busy'));
+    await press();
+    expect(element.textContent).toContain('We’re not sure whether Pinch pots was deleted.');
+    expect(element.textContent).not.toContain('was not deleted');
+  });
+
   it('deletes once, then closes and removes the row', async () => {
     const { element, store, notifier, data, ref, press } = await setup();
     element.querySelector<HTMLButtonElement>('button.destructive')?.click();

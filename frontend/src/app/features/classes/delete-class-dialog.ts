@@ -19,6 +19,9 @@ export interface DeleteClassData {
   readonly stale: () => void;
 }
 
+/** `removed`: the row is gone. `cancel-instead`: refused, and the person chose to cancel the class (AC-14.2). */
+export type DeleteClassClosed = 'removed' | 'cancel-instead';
+
 /**
  * SCR-11 delete confirmation (AC-14.1). "Nobody has booked it" is only said after the class has been read, and the
  * server decides again when it is deleted. The outcome is announced even if the dialog was closed meanwhile.
@@ -51,6 +54,9 @@ export interface DeleteClassData {
       <button matButton type="button" mat-dialog-close cdkFocusInitial>
         {{ busy() || state() === 'blocked' ? 'Close' : 'Keep class' }}
       </button>
+      @if (state() === 'blocked' && cancellable()) {
+        <button matButton="filled" type="button" [mat-dialog-close]="'cancel-instead'">Cancel class</button>
+      }
       @if (state() === 'unread') {
         <button matButton="filled" type="button" (click)="check()">Try again</button>
       }
@@ -90,7 +96,7 @@ export interface DeleteClassData {
 export class DeleteClassDialog {
   protected readonly data = inject<DeleteClassData>(MAT_DIALOG_DATA);
   readonly #store = inject(ClassListStore);
-  readonly #ref = inject<MatDialogRef<DeleteClassDialog>>(MatDialogRef);
+  readonly #ref = inject<MatDialogRef<DeleteClassDialog, DeleteClassClosed>>(MatDialogRef);
   readonly #notifier = inject(Notifier);
   readonly #auth = inject(AuthStore);
   readonly #announcer = inject(LiveAnnouncer);
@@ -100,6 +106,10 @@ export class DeleteClassDialog {
   /** `blocked`: nothing left to press but "Close". `unread`: the class could not be read. */
   protected readonly state = signal<'checking' | 'ready' | 'unread' | 'blocked'>('checking');
   protected readonly busy = signal(false);
+  /** Scheduled and not started, so it can be cancelled where it can't be deleted. */
+  protected readonly cancellable = signal(false);
+  /** A delete that got no answer: a later refusal doesn't say that nothing was deleted. */
+  #unconfirmed = false;
   readonly #refusal = signal<string | null>(null);
   protected readonly problems = computed(() => {
     const message = this.#refusal();
@@ -119,6 +129,7 @@ export class DeleteClassDialog {
       const current = await this.#store.read(this.data.classId);
       if (this.#closed) return;
       if (!current) return this.#gone();
+      this.cancellable.set(current.status === 'SCHEDULED' && !current.started);
       if (current.hasHistory) this.#block(this.#hasHistory());
       else this.state.set('ready');
     } catch (error) {
@@ -165,6 +176,7 @@ export class DeleteClassDialog {
     let message: string;
     let next: 'ready' | 'blocked' = 'ready';
     if (error instanceof UnconfirmedChange) {
+      this.#unconfirmed = true;
       message = `We couldn’t confirm whether ${this.data.title} was deleted. Check the list before you try again.`;
       this.data.stale();
     } else if (error instanceof ApiError) {
@@ -175,7 +187,9 @@ export class DeleteClassDialog {
         next = 'blocked';
         message = this.#hasHistory();
       } else {
-        message = `${this.data.title} was not deleted. Try again.`;
+        message = this.#unconfirmed
+          ? `We’re not sure whether ${this.data.title} was deleted. Check the list before you try again.`
+          : `${this.data.title} was not deleted. Try again.`;
       }
     } else {
       throw error;
@@ -189,7 +203,8 @@ export class DeleteClassDialog {
   }
 
   #hasHistory(): string {
-    return `${this.data.title} has had a booking or a waitlist entry, so it can’t be deleted.`;
+    const instead = this.cancellable() ? ' You can cancel it instead.' : '';
+    return `${this.data.title} has had a booking or a waitlist entry, so it can’t be deleted.${instead}`;
   }
 
   #block(message: string): void {

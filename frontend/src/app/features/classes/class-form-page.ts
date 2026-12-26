@@ -64,9 +64,8 @@ const TOO_LATE_TO_CANCEL = 'This class starts in less than 24 hours, so this boo
 export const CHANGES_SAVED = 'Changes saved.';
 const UPDATE_UNCONFIRMED =
   'We couldn’t confirm whether your changes were saved. Your entries are still here: press Save changes to try again.';
-/** Not the server's text (AC-12.3), which says to cancel the class: that can't be done before increment 3b. */
-export const TIME_LOCKED =
-  'People are booked on this class, so its start time and length can’t be changed. Cancelling a class isn’t possible yet.';
+/** The words of AC-12.3, which the server says too. */
+export const TIME_LOCKED = 'People are booked on this class. Cancel it and create a new one to change the time.';
 const STARTED = 'This class has started and can’t be edited.';
 const CANCELLED = 'This class has been cancelled and can’t be edited.';
 const BUSY = 'This class was busy, so your changes weren’t saved. Your entries are still here: try again in a moment.';
@@ -461,12 +460,14 @@ export class ClassFormPage implements UnsavedPage {
         // means the signed-out or refused page is taking over (error interceptor).
         if (error.isCsrfRefusal) await this.#auth.refreshCsrfToken();
         else if (error.status === 401 || error.status === 403) return undefined;
+        // An earlier request without an answer may have saved it, whatever this one was refused for.
+        const refusal = this.#store.attempts.unanswered.size > 0 ? UNCONFIRMED : NOT_SAVED;
         if (this.#left) {
-          this.#notifier.error(NOT_SAVED);
+          this.#notifier.error(refusal);
           return undefined;
         }
         if (error.status === 400 && error.fieldErrors.length > 0) return this.#fieldErrors(error, fields);
-        return { kind: 'server', message: NOT_SAVED };
+        return { kind: 'server', message: refusal };
       }
     });
     if (!created) this.#focusSummary();
@@ -481,6 +482,13 @@ export class ClassFormPage implements UnsavedPage {
       const loaded = this.loaded() as Loaded;
       const model = fields().value();
       const notSaved = `Your changes to ${loaded.title} were not saved.`;
+      // Raising the capacity can give seats to people waiting. How many is told by the counts before and after, so
+      // they are read now: seats come and go without a new version of the class.
+      let before: StaffClass | null = null;
+      if (Number(model.capacity) > Number(loaded.baseline.capacity)) {
+        before = (await this.#store.read(id).catch(() => null))?.item ?? null;
+        if (this.#auth.user()?.id !== this.#ownerId) return undefined;
+      }
       // Counted as possibly saved until the server says it was not: the answer may never come.
       const attempt = structuredClone(model);
       this.#unconfirmed.push(attempt);
@@ -495,7 +503,9 @@ export class ClassFormPage implements UnsavedPage {
         if (outcome.kind === 'saved') {
           this.#saved = true;
           this.#unconfirmed.length = 0;
-          this.#notifier.success(this.#left ? `Changes to ${loaded.title} saved.` : CHANGES_SAVED);
+          const promoted = seatsFromWaitlist(before, outcome.item);
+          const said = this.#left ? `Changes to ${loaded.title} saved.` : CHANGES_SAVED;
+          this.#notifier.success(promoted ? capacitySaved(promoted) : said);
           if (!this.#left) await this.#router.navigate(['/office/classes', id]);
           return undefined;
         }
@@ -516,8 +526,12 @@ export class ClassFormPage implements UnsavedPage {
         refused();
         if (error.isCsrfRefusal) await this.#auth.refreshCsrfToken();
         else if (error.status === 401 || error.status === 403) return undefined;
+        // An earlier save without an answer may have gone through, whatever this one was refused for.
+        const unsure = this.#unconfirmed.length > 0;
         if (this.#left) {
-          this.#notifier.error(notSaved);
+          this.#notifier.error(
+            unsure ? `We’re not sure whether your changes to ${loaded.title} were saved.` : notSaved,
+          );
           return undefined;
         }
         if (error.status === 404) {
@@ -549,6 +563,7 @@ export class ClassFormPage implements UnsavedPage {
           }
         }
         if (error.status === 400 && error.fieldErrors.length > 0) return this.#fieldErrors(error, fields);
+        if (unsure) return { kind: 'server', message: UPDATE_UNCONFIRMED };
         return { kind: 'server', message: isBusy(error) ? BUSY : NOT_SAVED };
       }
     });
@@ -623,6 +638,22 @@ export class ClassFormPage implements UnsavedPage {
       fieldTree: targets[fieldError.field as keyof typeof targets] ?? fields,
     }));
   }
+}
+
+/** How many moved from the waitlist into seats: only when both counts say the same, else nothing is claimed. */
+function seatsFromWaitlist(before: StaffClass | null, after: StaffClass): number {
+  if (!before) return 0;
+  const left = before.waitingCount - after.waitingCount;
+  return left > 0 && after.confirmedCount - before.confirmedCount === left ? left : 0;
+}
+
+/** AC-30.1 (SCR-12). */
+function capacitySaved(count: number): string {
+  const who =
+    count === 1
+      ? 'person from the waitlist now has a seat and was'
+      : 'people from the waitlist now have seats and were';
+  return `Capacity saved. ${count} ${who} emailed.`;
 }
 
 function closedReason(item: StaffClass): string | null {

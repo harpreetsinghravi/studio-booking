@@ -157,13 +157,24 @@ describe('RosterPage (SCR-13; US-22, US-23)', () => {
     expect(cancelButtons()).toHaveLength(0);
   });
 
+  it('offers cancelling the class before it starts, and shows how many wait (SCR-13)', async () => {
+    await render();
+    await answer(ROSTER, roster([ana], { waitingCount: 2 }));
+    expect(element.querySelector('.cancel-class')?.textContent?.trim()).toBe('Cancel class');
+    expect(text()).toContain('Waiting2');
+  });
+
   it('takes the actions away once the class has started, and says why (AC-23.2)', async () => {
     await render();
     await answer(ROSTER, roster([ana], { started: true }));
     expect(cancelButtons()).toHaveLength(0);
     expect(text()).toContain('Closed because the class has started');
-    const edit = element.querySelector('button[aria-describedby="closed-reason"]');
-    expect(edit?.getAttribute('aria-disabled')).toBe('true');
+    const closed = [...element.querySelectorAll('button[aria-describedby="closed-reason"]')];
+    expect(closed.map((button) => [button.textContent?.trim(), button.getAttribute('aria-disabled')])).toEqual([
+      ['Edit class', 'true'],
+      ['Cancel class', 'true'],
+    ]);
+    expect(text()).toContain('it can’t be edited or cancelled');
   });
 
   it('answers "not found" for an unknown class', async () => {
@@ -342,5 +353,22 @@ describe('RosterPage (SCR-13; US-22, US-23)', () => {
       expect(outcome()).toBeUndefined();
       expect(text()).not.toContain('Nothing was cancelled.');
     });
+  });
+
+  it('never says a customer is still booked after an unanswered cancel, on the next press too', async () => {
+    await render();
+    await answer(ROSTER, roster([ana]));
+    await confirm();
+    await answer('/api/v1/auth/me', mira);
+    await answer(ROSTER, roster([ana]));
+    (await take(CANCEL)).error(new ProgressEvent('error'));
+    await settle();
+    await answer(ROSTER, roster([ana]));
+    await confirm();
+    await answer('/api/v1/auth/me', mira);
+    await answer(ROSTER, roster([ana]));
+    await answer(CANCEL, { type: 'x/busy', title: 'x', status: 503 }, 503);
+    expect(outcome()).toContain('We’re not sure yet');
+    expect(outcome()).not.toContain('The booking system is busy. Ana Ruiz is still booked.');
   });
 });

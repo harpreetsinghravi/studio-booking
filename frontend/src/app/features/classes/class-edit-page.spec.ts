@@ -42,6 +42,8 @@ const teachers = {
   ],
 };
 const STALE = 'Someone else changed this class while you were editing. Your changes aren’t saved yet.';
+const TWO_PROMOTED = 'Capacity saved. 2 people from the waitlist now have seats and were emailed.';
+const ONE_PROMOTED = 'Capacity saved. 1 person from the waitlist now has a seat and was emailed.';
 const OWN = 'Your earlier save did go through. Your later changes aren’t saved yet. Save again to keep them.';
 const UPDATED = 'This class was updated while you were editing. Your changes aren’t saved yet.';
 const problem = (status: number, slug: string, extra: object = {}) =>
@@ -205,8 +207,9 @@ describe('ClassFormPage (SCR-12, edit)', () => {
     expect(['date', 'time', 'duration'].map((id) => control(id).disabled)).toEqual([true, true, true]);
     expect(control('title').disabled).toBe(false);
     expect(root.querySelector('#time-lock')?.textContent).toContain(
-      'People are booked or waiting on this class, and cancelling a class isn’t possible yet',
+      'People are booked or waiting on this class. To change the time, cancel the class and create a new one.',
     );
+    expect(root.querySelector('#time-lock a')?.getAttribute('href')).toBe('/office/classes/k1');
     expect(control('date').getAttribute('aria-describedby')).toContain('time-lock');
     await type('title', 'Wheel throwing');
     await save();
@@ -228,7 +231,7 @@ describe('ClassFormPage (SCR-12, edit)', () => {
       }),
     );
     await settle();
-    expect(summary()[0]).toContain('Cancelling a class isn’t possible yet.');
+    expect(summary()[0]).toContain('Cancel it and create a new one to change the time.');
     expect(control('time').value).toBe('18:30');
     expect(control('time').disabled).toBe(true);
     expect(control('title').value).toBe('Wheel throwing');
@@ -267,11 +270,48 @@ describe('ClassFormPage (SCR-12, edit)', () => {
     expect(root.querySelector('#class-capacity')?.getAttribute('aria-invalid')).toBe('true');
   });
 
+  // AC-30.1: the answer has no number of its own, so it is told by the counts just before and after.
+  it.each([
+    [{ waitingCount: 3, confirmedCount: 8 }, { waitingCount: 1, confirmedCount: 10 }, TWO_PROMOTED],
+    [{ waitingCount: 1, confirmedCount: 8 }, { waitingCount: 0, confirmedCount: 9 }, ONE_PROMOTED],
+    // AC-30.3 and after the cut-off: nobody moves, nothing is claimed.
+    [{ waitingCount: 3, confirmedCount: 8 }, { waitingCount: 3, confirmedCount: 8 }, CHANGES_SAVED],
+    // Somebody left the line meanwhile: the counts disagree, so no number is named.
+    [{ waitingCount: 3, confirmedCount: 8 }, { waitingCount: 0, confirmedCount: 10 }, CHANGES_SAVED],
+  ])('says how many got seats after raising the capacity %#', async (before, after, said) => {
+    const { type, save, request, settle, notifier } = await open();
+    await type('capacity', '10');
+    await save();
+    (await request('GET', '/staff/classes/k1')).flush({ ...wheel, ...before });
+    (await request('PUT', '/staff/classes/k1')).flush({ ...wheel, ...after, capacity: 10 });
+    await settle();
+    expect(notifier.success).toHaveBeenCalledWith(said);
+  });
+
+  it.each([
+    [503, 'busy'],
+    [400, 'bad-request'],
+  ])('never says nothing was saved after an unanswered save, on a %i', async (status, slug) => {
+    const { type, save, request, settle, summary } = await open();
+    await type('title', 'Title A');
+    await save();
+    (await request('PUT', '/staff/classes/k1')).error(new ProgressEvent('error'));
+    (await request('GET', '/staff/classes/k1')).error(new ProgressEvent('error'));
+    await settle();
+    await save();
+    (await request('PUT', '/staff/classes/k1')).flush(...problem(status, slug));
+    await settle();
+    expect(summary()[0]).toContain('We couldn’t confirm whether your changes were saved.');
+    expect(summary().join(' ')).not.toMatch(/Nothing was changed|weren’t saved/);
+  });
+
   it('keeps what was typed after a stale save, takes in the other change, then saves over it', async () => {
     const { control, type, save, request, settle, summary, router } = await open();
     await type('title', 'My title');
     await type('capacity', '10');
     await save();
+    // A raised capacity: the counts are read before it is sent.
+    (await request('GET', '/staff/classes/k1')).flush(wheel);
     (await request('PUT', '/staff/classes/k1')).flush(...problem(412, 'stale-version'));
     (await request('GET', '/staff/classes/k1')).flush(
       { ...wheel, title: 'Their title', priceUsd: '50.00' },
@@ -294,6 +334,7 @@ describe('ClassFormPage (SCR-12, edit)', () => {
     expect(router.url).toBe('/office/classes/k1/edit');
 
     await save();
+    (await request('GET', '/staff/classes/k1')).flush(wheel);
     const again = await request('PUT', '/staff/classes/k1');
     expect(again.request.headers.get('If-Match')).toBe('"4"');
     expect(again.request.body).toMatchObject({ title: 'My title', priceUsd: '50.00', capacity: 10 });
@@ -414,6 +455,8 @@ describe('ClassFormPage (SCR-12, edit)', () => {
       const { type, save, request, settle, summary } = await lostThenSavedAgain({ ...wheel, title: 'Title A' });
       await type('capacity', '9');
       await save();
+      // A raised capacity: the counts are read before it is sent.
+      (await request('GET', '/staff/classes/k1')).flush(wheel);
       (await request('PUT', '/staff/classes/k1')).flush(...problem(412, 'stale-version'));
       // The class holds what the lost save had, which by now is what this page started from.
       (await request('GET', '/staff/classes/k1')).flush({ ...wheel, title: 'Title A' }, { headers: { ETag: '"5"' } });
@@ -429,6 +472,8 @@ describe('ClassFormPage (SCR-12, edit)', () => {
       await settle();
       await type('capacity', '9');
       await save();
+      // A raised capacity: the counts are read before it is sent.
+      (await request('GET', '/staff/classes/k1')).flush(wheel);
       (await request('PUT', '/staff/classes/k1')).flush(...problem(412, 'stale-version'));
       (await request('GET', '/staff/classes/k1')).flush({ ...wheel, title: 'Title A' }, { headers: { ETag: '"4"' } });
       await settle();

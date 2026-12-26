@@ -17,8 +17,14 @@
             <button matButton="outlined" type="button" disabled disabledInteractive aria-describedby="closed-reason">
               Edit class
             </button>
+            <button matButton="outlined" type="button" disabled disabledInteractive aria-describedby="closed-reason">
+              Cancel class
+            </button>
           } @else {
             <a matButton="outlined" [routerLink]="['/office/classes', v.id, 'edit']">Edit class</a>
+            <button matButton="outlined" type="button" class="cancel-class" (click)="cancelClass($event)">
+              Cancel class
+            </button>
           }
         }
       }
@@ -28,7 +34,7 @@
   @if (view(); as v) {
     @if (v.started && !v.cancelled) {
       <p class="reason" id="closed-reason">
-        Closed because the class has started: it can’t be edited, and bookings can’t be cancelled.
+        Closed because the class has started: it can’t be edited or cancelled, and bookings can’t be cancelled.
       </p>
     }
     <app-status-chip
@@ -48,6 +54,12 @@
           <span aria-hidden="true">{{ v.booked }}</span><span class="visually-hidden">{{ v.bookedSpoken }}</span>
         </dd>
       </div>
+      @if (v.waiting > 0) {
+        <div>
+          <dt>Waiting</dt>
+          <dd>{{ v.waiting }}</dd>
+        </div>
+      }
       @if (v.price) {
         <div>
           <dt>Price</dt>
@@ -57,7 +69,11 @@
     </dl>
   }
 
-  @if (said(); as said) {
+  @if (classCancelled(); as message) {
+    <app-outcome heading="Class cancelled" tone="ok">
+      <p>{{ message }}</p>
+    </app-outcome>
+  } @else if (said(); as said) {
     <app-outcome [heading]="said.heading" [tone]="said.tone">
       <div #outcomeText>
         @let s = said.state;

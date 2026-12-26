@@ -140,6 +140,10 @@ h2 {
   font: var(--mat-sys-label-medium);
 }
 
+.cancel-class {
+  --mat-button-outlined-label-text-color: var(--mat-sys-error);
+}
+
 .cancel-button {
   height: auto;
   min-height: var(--hit);

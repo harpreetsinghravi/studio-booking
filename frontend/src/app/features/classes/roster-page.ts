@@ -12,6 +12,7 @@ import {
   effect,
   inject,
   input,
+  linkedSignal,
   untracked,
   viewChild,
 } from '@angular/core';
@@ -26,6 +27,7 @@ import { AuthStore } from '../../core/auth/auth-store';
 import { waitlistClosesAt } from '../../core/booking/waitlist-closing';
 import { toProblem } from '../../core/http/api-error';
 import { AppTitleStrategy } from '../../core/layout/app-title-strategy';
+import { Notifier } from '../../core/notifications/notifier';
 import { ConfirmDialog, ConfirmDialogData } from '../../shared/ui/confirm-dialog/confirm-dialog';
 import { EmailText } from '../../shared/ui/email-text/email-text';
 import { ErrorState } from '../../shared/ui/error-state/error-state';
@@ -43,6 +45,7 @@ import {
   studioParts,
 } from '../../shared/util/studio-date';
 import { telHref } from '../../shared/util/tel-href';
+import { CancelClassClosed, openCancelClass } from './cancel-class-dialog';
 import { ClassListPlace } from './class-list-place';
 import { classStatus } from './class-status';
 import { RosterStore, ShownBooking, StaffCancelState } from './roster-store';
@@ -57,7 +60,7 @@ interface Row {
   readonly cancellable: boolean;
 }
 
-/** SCR-13, the bookings section (US-22, US-23). The waitlist arrives in 3a, attendance and cancelling a class in 3b. */
+/** SCR-13, the bookings section (US-22, US-23) and cancelling the class (US-31). Waitlist and attendance come in 3c. */
 @Component({
   selector: 'app-roster-page',
   imports: [
@@ -85,6 +88,7 @@ export class RosterPage {
   readonly #router = inject(Router);
   readonly #dialog = inject(MatDialog);
   readonly #announcer = inject(LiveAnnouncer);
+  readonly #notifier = inject(Notifier);
   readonly #injector = inject(Injector);
   readonly #document = inject(DOCUMENT);
   readonly #host = inject<ElementRef<HTMLElement>>(ElementRef);
@@ -104,7 +108,13 @@ export class RosterPage {
   private readonly outcome = viewChild(Outcome);
   private readonly outcomeText = viewChild<ElementRef<HTMLElement>>('outcomeText');
   #question: { readonly ref: MatDialogRef<ConfirmDialog, boolean>; readonly askedBy: string } | null = null;
+  #cancelDialog: MatDialogRef<unknown, CancelClassClosed> | null = null;
   #left = false;
+  /** How cancelling the class ended; another class on the page forgets it. */
+  protected readonly classCancelled = linkedSignal<string, string | null>({
+    source: () => this.id(),
+    computation: () => null,
+  });
 
   protected readonly data = computed(() => (this.store.roster.hasValue() ? this.store.roster.value() : null));
   /** 404 for an unknown id; 400 for an address that cannot be an id at all. */
@@ -168,10 +178,53 @@ export class RosterPage {
     });
   }
 
+  /** AC-31.1: the dialog reads the class, asks, and sends (also used by the class list). */
+  protected cancelClass(opener: Event): void {
+    const view = this.view();
+    if (!view || this.#question || this.#cancelDialog || this.busyId()) return;
+    const id = view.id;
+    const button = (opener.currentTarget as HTMLElement | null) ?? null;
+    const ref = openCancelClass(this.#dialog, {
+      classId: id,
+      title: view.title,
+      done: (message) => this.#classCancelled(id, message),
+      stale: () => {
+        if (!this.#left) this.store.roster.reload();
+      },
+    });
+    this.#cancelDialog = ref;
+    ref.afterClosed().subscribe((result) => {
+      this.#cancelDialog = null;
+      if (result !== 'done') button?.focus();
+    });
+  }
+
+  #classCancelled(id: string, message: string): void {
+    if (this.#left || this.id() !== id) {
+      this.#notifier.success(message);
+      return;
+    }
+    this.store.clear();
+    this.classCancelled.set(message);
+    this.store.roster.reload();
+    afterNextRender(
+      () => {
+        const outcome = this.outcome();
+        const active = this.#document.activeElement;
+        // Where the person has gone elsewhere meanwhile, it is announced instead.
+        if (active === this.#document.body || active?.closest('[pageActions], .page-actions, app-page-header')) {
+          outcome?.focus();
+        } else void this.#announcer.announce(message, 'polite');
+      },
+      { injector: this.#injector },
+    );
+  }
+
   protected cancel(row: Row): void {
     const askedBy = this.auth.user()?.id;
     const view = this.view();
     if (!askedBy || !view || this.#question || this.busyId()) return;
+    this.classCancelled.set(null);
     const first = row.name.split(' ')[0];
     const ref = this.#dialog.open<ConfirmDialog, ConfirmDialogData, boolean>(ConfirmDialog, {
       data: {
