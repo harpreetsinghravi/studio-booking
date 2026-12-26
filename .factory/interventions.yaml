@@ -104,3 +104,15 @@ interventions:
     phase: building
     category: approval
     summary: "X-db-destructive approve: One migration only: V202612251020__add_email_outbox_skipped_status.sql; widens two checks on email_outbox, no data changed; $0"
+  - at: "2026-12-26T18:46:34Z"
+    phase: building
+    category: approval
+    summary: "CR-3 approve: Parts A (booking and joining limit, replaces Q-11), B (people of a cancelled class) and C (outdated emails); $0 a month"
+  - at: "2026-12-26T18:47:01Z"
+    phase: building
+    category: approval
+    summary: "A1 approve: SRS 1.4 and user stories for CR-3 (parts A, B, C); stack and cost unchanged, $0 a month"
+  - at: "2026-12-26T18:47:27Z"
+    phase: building
+    category: approval
+    summary: "A2 approve: Change proposal 3, D1 to D6. Owner also as client; visual direction of 2026-12-21 unchanged. Range now about 19-25 sessions; $0 a month. New screens and emails not seen as pictures yet: captures are a merge condition"
