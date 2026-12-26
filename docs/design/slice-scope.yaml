@@ -12,13 +12,13 @@ increments:
         operations: [signUp, resendEmailConfirmation] }
   2b: { stories: [US-18, US-19], acs: [AC-18.1, AC-18.2, AC-18.3, AC-18.4, AC-18.5, AC-18.6, AC-18.7, AC-18.8, AC-18.9, AC-19.1, AC-12.1],
         operations: [createMyBooking, getMyClassState] }
-  2c: { stories: [US-20, US-21, US-22, US-23], acs: [AC-20.3, AC-20.4, AC-20.5, AC-21.1, AC-21.2, AC-21.3, AC-21.4, AC-21.5, AC-22.1, AC-22.2, AC-22.3, AC-22.4, AC-23.1, AC-23.2, AC-23.3],
+  2c: { stories: [US-20, US-21, US-22, US-23], acs: [AC-20.3, AC-20.4, AC-20.5, AC-21.1, AC-21.2, AC-21.3, AC-21.4, AC-21.5, AC-22.1, AC-22.2, AC-22.3, AC-22.4, AC-23.1, AC-23.2, AC-23.3, AC-18.10],
         operations: [listMyBookingItems, getMyBooking, cancelMyBooking, getRoster, cancelBookingForCustomer] }
-  3a: { stories: [US-26, US-28, US-27], acs: [AC-26.1, AC-26.2, AC-26.3, AC-26.4, AC-26.5, AC-26.6, AC-26.7, AC-26.8, AC-26.9, AC-28.1, AC-28.2, AC-28.3, AC-28.4, AC-28.5, AC-28.6, AC-28.7, AC-28.8, AC-27.1, AC-27.2, AC-27.3, AC-09.2, AC-19.2, AC-19.3, AC-20.1],
+  3a: { stories: [US-26, US-28, US-27], acs: [AC-26.1, AC-26.2, AC-26.3, AC-26.4, AC-26.5, AC-26.6, AC-26.7, AC-26.8, AC-26.9, AC-26.10, AC-28.1, AC-28.2, AC-28.3, AC-28.4, AC-28.5, AC-28.6, AC-28.7, AC-28.8, AC-27.1, AC-27.2, AC-27.3, AC-09.2, AC-19.2, AC-19.3, AC-20.1],
         operations: [joinWaitlist, getMyWaitlistEntry, leaveWaitlist] }
-  3b: { stories: [US-29, US-30, US-31], acs: [AC-29.1, AC-29.2, AC-29.3, AC-29.4, AC-30.1, AC-30.2, AC-30.3, AC-30.4, AC-31.1, AC-31.2, AC-31.3, AC-31.4, AC-14.2, AC-28.9],
+  3b: { stories: [US-29, US-30, US-31], acs: [AC-29.1, AC-29.2, AC-29.3, AC-29.4, AC-30.1, AC-30.2, AC-30.3, AC-30.4, AC-31.1, AC-31.2, AC-31.3, AC-31.4, AC-31.5, AC-14.2, AC-28.9],
         operations: [cancelClass] }
-  3c: { stories: [US-32, US-33, US-24], acs: [AC-32.1, AC-32.2, AC-32.3, AC-33.1, AC-33.2, AC-33.3, AC-33.4, AC-33.5, AC-33.6, AC-33.7, AC-33.8, AC-24.1, AC-24.2, AC-24.3, AC-24.4, AC-24.5, AC-24.6, AC-20.2],
+  3c: { stories: [US-32, US-33, US-24], acs: [AC-32.1, AC-32.2, AC-32.3, AC-32.4, AC-33.1, AC-33.2, AC-33.3, AC-33.4, AC-33.5, AC-33.6, AC-33.7, AC-33.8, AC-24.1, AC-24.2, AC-24.3, AC-24.4, AC-24.5, AC-24.6, AC-20.2],
         operations: [getClassWaitlist, markAttendance, searchCustomers, bookForCustomer, addToWaitlistForCustomer] }
   4a: { stories: [US-37, US-36, US-25], acs: [AC-37.1, AC-37.2, AC-37.3, AC-37.4, AC-37.5, AC-36.1, AC-36.2, AC-36.3, AC-25.1, AC-25.2, AC-25.3],
         operations: [closeMyAccount, downloadMyData, getMyProfile, updateMyProfile] }

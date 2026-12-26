@@ -76,7 +76,7 @@ flowchart TB
 | `auth` (pack) | Sign-in, sign-out, current user, CSRF, `AbuseLimiter`, `AccountSessionFilter`, password change | — | — (web only); implements `ConfirmationEmailLimit` | accounts, common | FR-15..18, FR-25, FR-79 (effect), NFR-11, NFR-12 |
 | `staff` (pack `user-admin`, adapted) | Staff accounts: list, invite, role, deactivate; first-admin invitation at start-up | — (uses `StaffAccountStore`) | — (web and start-up only) | accounts, classes, notifications, common | FR-73, FR-74, FR-76..81 |
 | `classes` | Class lifecycle and schedule reading: create, edit, delete, cancel, capacity; public schedule and details; staff class list; teacher picker | `classes` | `ClassCatalogue` (read models), `ClassLocks` (`lockForSeatChange(id)` → `ClassSeatSnapshot`), `TeachingSchedule`; **port** `ClassSeatHooks` (implemented by `booking`) | accounts, common | FR-01..06, FR-54..66, FR-95 |
-| `booking` | Seat allocation, bookings, waitlist, promotion, attendance, rosters, My bookings, cut-off job | `bookings`, `waitlist_entries`, `attendance_marks` | `SeatReleases` (release all for a customer, for closure), `BookingRecords` (export and anonymise for a customer or a class); implements `ClassSeatHooks` | classes, accounts, notifications, common | FR-26..46, FR-61 and FR-63 (seat side), FR-67..70, FR-72 |
+| `booking` | Seat allocation, bookings, waitlist, promotion, attendance, rosters, My bookings, cut-off job | `bookings`, `waitlist_entries`, `attendance_marks` | `SeatReleases` (release all for a customer, for closure), `BookingRecords` (export and anonymise for a customer or a class); implements `ClassSeatHooks` | classes, accounts, notifications, common, studio (the phone in `too-late-to-cancel`) | FR-26..46, FR-61 and FR-63 (seat side), FR-67..70, FR-72 |
 | `notifications` | Email outbox, templates, sender job | `email_outbox` | `Notifications.enqueue(EmailRequest)` (`Propagation.MANDATORY`) | studio, common | FR-47..53, FR-85 (send), FR-94, NFR-08, NFR-28 |
 | `privacy` | Data download, account closure, daily retention run, closure log | `account_closures` | `AccountClosure` | accounts, booking, notifications, common | FR-82..89, FR-96 (backstop), NFR-17 |
 
@@ -90,6 +90,7 @@ flowchart LR
     booking --> classes
     booking --> accounts
     booking --> notifications
+    booking --> studio
     privacy --> accounts
     privacy --> booking
     privacy --> notifications
@@ -130,8 +131,9 @@ Rules:
 ### 4.1 Mechanism (pack standard, spring-expertise security.md; ADR-004, ADR-007)
 - **Session cookie** `SESSION`: HttpOnly, SameSite=Lax, Secure whenever HTTPS (`SESSION_COOKIE_SECURE`). The id is rotated at sign-in. 60 min idle (`server.servlet.session.timeout: 60m`, changed from the template's 30 m). 12 h absolute, enforced by `AccountSessionFilter` (NFR-11).
 - **CSRF:** a double-submit cookie with the pack's repository bean. Only `GET /auth/csrf` issues the `XSRF-TOKEN` cookie. Spring Security's `csrf.spa()` preset is not used: it loads the token on every request, so any response could issue a cookie, and parallel first requests got different tokens. The SPA reads `XSRF-TOKEN` and sends `X-XSRF-TOKEN` on every state-changing request. Sign-in and sign-out clear the cookie and the SPA fetches a new one. Login, sign-up and the link endpoints are CSRF-protected too (login-CSRF).
+- **Whose action it is (ADR-009):** every state-changing `/me` request carries `X-Account-Id`, the account the form, list or dialog was loaded for. One filter, after Spring Security's `AuthorizationFilter`, compares it with the session's account before Spring MVC sees the request: missing or malformed → 400, another one → 409 `different-account`. It is never looked up and never selects an account.
 - **Passwords:** delegating encoder (bcrypt). Policy 15–64 characters with no composition rules (raised from the template's 12), checked against the bundled blocklist. ⚠️ The template list must hold ≥ 10,000 entries (NFR-10, ASSUMPTION-23); slice 0 checks its size and source and replaces it if smaller.
-- **Abuse limits:** in-memory, keyed by hashed email, by mailbox for the "+" variants of an address (confirmation emails), or by IP (ADR-007). A password set through an emailed link ends the address's sign-in block and clears its failures; the per-IP count stays. nginx keeps the per-IP login rate as the outer layer.
+- **Abuse limits:** in-memory, keyed by hashed email, by mailbox for the "+" variants of an address (confirmation emails), or by IP (ADR-007). A password set through an emailed link ends the address's sign-in block and clears its failures; the per-IP count stays. nginx keeps the per-IP login rate as the outer layer. A customer's own bookings are limited too, 20 an hour and 5 of the same class in 24 hours, counted from the `bookings` rows; joining waitlists has the same limits, counted from `waitlist_entries` (NFR-12, CR-3, ADR-007 point 5).
 - **`AccountSessionFilter`** re-reads the account on every authenticated request: gone, not Active, epoch changed or > 12 h → 401 `session-ended`; otherwise it rebuilds the authorities from the current role (FR-79). "End all sessions" means incrementing `session_epoch` (FR-21, FR-25, FR-77; closure deletes the row, FR-84).
 
 ### 4.2 Roles → enforcement points
@@ -152,11 +154,11 @@ An Unconfirmed customer has no password and no session (FR-09, `ck_accounts_pass
 | Customer's account, profile, data, closure | Own only | No id in `/me/*` paths; the service takes the principal's id | AC-25.3, AC-34.4, AC-35.3, AC-36.3, AC-37.5 |
 | Booking (customer view and cancel) | Own only; others' → 404 | `findByIdAndCustomerId(id, principalId)`; never load then compare | AC-20.4, AC-21.4 |
 | Waitlist entry (view and leave) | Own only; others' → 404 | `findByIdAndCustomerId` | AC-27.3 |
-| Booking and joining for oneself | The request has no customer field; unknown JSON properties → 400 (`fail-on-unknown-properties`) | DTO shape | AC-18.8, AC-26.8 |
+| Booking and joining for oneself | The body has no customer field; unknown JSON properties → 400 (`fail-on-unknown-properties`); `X-Account-Id` naming another account → 409 (ADR-009) | DTO shape; header filter | AC-18.8, AC-26.8 |
 | Rosters, waitlists, attendance, staff booking and cancel | Any class or booking, staff only | URL + method role | AC-02.5, AC-22.3, AC-23.3, AC-24.6, AC-32.3, AC-33.6 |
 | Class create, edit, cancel, capacity, delete, copy | Staff only | URL + method role | AC-08.6, AC-11.4, AC-12.5, AC-13.3, AC-14.3, AC-30.4, AC-31.4 |
 | Staff accounts | Admin only; queries fixed to staff roles, so a customer id answers 404 | URL + method role + `role IN ('TEACHER','ADMIN')` in every query | AC-03.6, AC-04.5, AC-05.3 |
-| Customer personal data for staff | Only roster, waitlist and search (≤ 10, ≥ 3 chars, Active only); no list, no export | Absence of endpoints + bounded search | AC-22.4, AC-24.3 |
+| Customer personal data for staff | Only roster, waitlist and search (≤ 10, ≥ 3 chars, Active only); no list, no export. A cancelled class shows those cancelled with it, never those who had cancelled before | Absence of endpoints + bounded search | AC-22.4, AC-24.3 |
 
 The qa-engineer generates one negative test per `x-roles` exclusion and per `x-ownership` rule in `openapi.yaml`. G4 fails if an operation has none (NFR-13).
 
@@ -176,7 +178,7 @@ The qa-engineer generates one negative test per `x-roles` exclusion and per `x-o
 | Leave | class → entry row | — (any time while Waiting) | Entry → LEFT; positions shift by rank |
 | `fillFromWaitlist(class, now)` (inside the above) | already held | `now < cut-off` and `waitlist_closed_at IS NULL` `free` = snapshot − ledger (above), computed once; fetch at most `free` WAITING entries by `queue_no` in one query; for each in order: entry → PROMOTED, account activity UPDATE (before the insert, as for Book), insert booking (source PROMOTION, `cancel_by` per RULE-09), `added + 1`, enqueue SEAT_PROMOTED (FR-44). Test: 2 seats freed with 3 waiting → exactly 2 promoted (`MultiSeatPromotionIT`) |
 | Capacity change (`PUT /staff/classes/{id}`) | class | Not started; `capacity ≥ confirmed_count` (FR-62) | Update; on increase, `ClassSeatHooks.afterCapacityIncreased` → `fillFromWaitlist` (FR-61) |
-| Start or duration edit | class | Not started; `confirmed_count = 0 AND waiting_count = 0` (FR-59, FR-60) | Update; recompute `identity_retained_until` |
+| Start or duration edit | class | Not started; `confirmed_count = 0 AND waiting_count = 0` (FR-59, FR-60) | Update; recompute `identity_retained_until`; a changed start clears `waitlist_closed_at` (ADR-001 §6) |
 | Class cancel (`POST /staff/classes/{id}/cancel`) | class | `now < start` | `ClassSeatHooks.beforeClassCancelled`: bulk bookings → CANCELLED_BY_STUDIO, entries → CANCELLED_BY_STUDIO, enqueue CLASS_CANCELLED each; then class → CANCELLED and `waitlist_closed_at` set (the CHECK requires zero counts) |
 | Waitlist closure job | class (one per transaction) | `now ≥ cut-off` | Entries → NOT_PROMOTED; enqueue WAITLIST_CLOSED; set `waitlist_closed_at` (FR-45, FR-50) |
 | Account closure (customer or inactivity) | affected classes in id order → account `FOR UPDATE` → re-check | per class: `now < start` for "future" | Cancel future bookings and leave entries with `fillFromWaitlist` per class; anonymise; delete account; enqueue ACCOUNT_CLOSED (ADR-006) |
@@ -205,7 +207,8 @@ Jobs are guarded against overlapping themselves, process small batches in short 
 - Tests: the `StudioTimeTest` boundary table holds every example in RULE-04, RULE-08, RULE-09, RULE-12 and RULE-17 plus 14 Mar and 7 Nov 2027 at −1 s, 0 s and +1 s (NFR-06). API tests use a `MutableClock` bean.
 
 ## 8. Email (ADR-005)
-- `Notifications.enqueue` writes `email_outbox` in the business transaction. The sender claims due rows with `SKIP LOCKED`, renders text + HTML from Java text-block templates (escaped), sends via `spring-boot-starter-mail` to `MAIL_HOST`, and retries at 1 m, 5 m, 30 m, 2 h, 6 h and 15 h before marking the row FAILED and logging its id.
+- `Notifications.enqueue` writes `email_outbox` in the business transaction. The sender claims due rows with `SKIP LOCKED`, renders text + HTML from Java text-block templates (escaped), sends via `spring-boot-starter-mail` to `MAIL_HOST`, and retries at 1 m, 5 m, 30 m, 2 h, 6 h and 15 h before marking the row FAILED and logging its id. An email that is no longer true is SKIPPED (ADR-005 §2).
+- "No seat came free" says (from 2c-fix): "No seat came free before the waitlist closed. If one is free now, you can book it on the class page." Heading and subject stay (AC-29.1).
 - Sender name = studio name; subject = event + class or account; footer = studio name and postal address (FR-94). Links use `APP_PUBLIC_BASE_URL`, with tokens in the URL fragment.
 - Mailpit runs in compose (SMTP on the internal network, UI on `127.0.0.1:8025`). E2E reads delivered mail through its API, including the first admin's set-password link (FR-73).
 - Mailpit's store holds copies of every email, so it falls under the 30-day limit of L-32: `MP_MAX_AGE=30d` and `MP_MAX_MESSAGES=500`, and no `MP_DATABASE`, so the store is a temporary file deleted when the container stops (data-model.md "Retention and deletion"; Mailpit runtime options, accessed 2026-12-21).
@@ -270,6 +273,7 @@ Rating = likelihood × impact for this app before mitigation (H/M/L). Every resp
 | D-1 | Login, link and search endpoints | Floods (D) | M | nginx per-IP rate + API limits; search min length + `LIMIT 10` + trigram index | NFR-12; G8 |
 | D-2 | Hot class lock | Many writes to one class starving others (D) | L | `lock_timeout` 3 s, statement timeout 10 s, 3 retries then 503; locks per class (no global lock) | NFR-01; G8 |
 | D-3 | Lists | Unbounded queries (D) | L | `size ≤ 100`; roster ≤ 30 by CHECK; search ≤ 10 | D4.3; G4 |
+| D-4 | `POST /me/bookings`, `POST /me/waitlist-entries` | A script books and cancels in a loop, or two accounts cancel and rejoin a full class in turn: rows and emails without end (D) | M | At most 20 own bookings an hour and 5 of the same class in 24 hours, then 429; the same for waitlist joins (ADR-007 point 5); nginx per-IP rate | NFR-12; API tests with fixed clock, `BookingLimitConcurrencyIT`, `WaitlistJoinLimitIT` (G4); OI-J1 |
 | E-1 | Roles | Customer gains staff rights; teacher gains admin (E) | **H** | Deny-by-default URL rules + `@PreAuthorize`; roles re-read per request; role-kind trigger forbids customer ↔ staff; admin-only role changes; RULE-20 under lock | FR-81, NFR-13; AC-02.5, AC-03.6, AC-04.5, AC-05.3; `trg_accounts_role_kind` test |
 
 **Rated high (4):** S-1 credential stuffing, T-1 seat races, I-1 BOLA, E-1 privilege escalation. Each has automated tests in G4 and is re-checked by the security review (G9).

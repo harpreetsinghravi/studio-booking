@@ -141,7 +141,7 @@ Cross-module foreign keys (documented per modular-design.md §2): `classes.teach
 | confirmed_count | smallint | no | default 0; `ck_classes_confirmed_within_capacity` confirmed_count between 0 and capacity | PUBLIC | **Trigger-maintained**; JPA read-only (ADR-001) |
 | waiting_count | integer | no | default 0; `ck_classes_waiting_nonneg` ≥ 0 | PUBLIC | Trigger-maintained |
 | has_history | boolean | no | default false | INTERNAL | Set by trigger on the first booking or entry; FR-65/66 |
-| waitlist_closed_at | timestamptz | yes | | INTERNAL | Set by the cut-off job or class cancellation; stops promotion and joins (ADR-001 §6) |
+| waitlist_closed_at | timestamptz | yes | | INTERNAL | Set by the cut-off job or class cancellation; stops promotion and joins. Cleared when the start changes: a moved class takes a waitlist again (ADR-001 §6) |
 | identity_retained_until | timestamptz | no | | INTERNAL | start + 24 calendar months (ADR-003); recomputed on a start change |
 | identity_removed_at | timestamptz | yes | | INTERNAL | Set by the daily run (FR-86) |
 | audit columns | | | | INTERNAL | `version` changes only for detail edits; trigger updates don't touch it |
@@ -194,13 +194,13 @@ Only Confirmed bookings of started classes can be marked, within the window (app
 | template | text | no | `ck_email_outbox_template` in (`CONFIRM_EMAIL`,`RESET_PASSWORD`,`SET_PASSWORD`,`BOOKING_CONFIRMED`,`SEAT_PROMOTED`,`BOOKING_CANCELLED`,`WAITLIST_CLOSED`,`CLASS_CANCELLED`,`DELETION_WARNING`,`ACCOUNT_CLOSED`) | INTERNAL | 10 templates (`06-screens.md`) |
 | recipient_email | text | no | ≤ 254 | PII-contact | Kept 30 days (NFR-28) |
 | payload | jsonb | no | `ck_email_outbox_payload_object` jsonb_typeof = 'object' | PII-contact | Snapshot: name, class title/start, cancel-by, link URL; no passwords |
-| status | text | no | `ck_email_outbox_status` in (`PENDING`,`SENT`,`FAILED`) | INTERNAL | |
+| status | text | no | `ck_email_outbox_status` in (`PENDING`,`SENT`,`FAILED`,`SKIPPED`) | INTERNAL | `SKIPPED`: no longer true before it was sent, so never sent; not a failure (ADR-005 §2) |
 | attempts | smallint | no | default 0; between 0 and 7 | INTERNAL | |
 | next_attempt_at | timestamptz | no | | INTERNAL | |
 | claimed_until | timestamptz | yes | | INTERNAL | Crash-safe claim |
-| last_error | varchar(200) | yes | | INTERNAL | Exception class or SMTP code only, never the address |
+| last_error | varchar(200) | yes | | INTERNAL | Exception class or SMTP code, or why it was skipped; never the address |
 | sent_at | timestamptz | yes | | INTERNAL | |
-| finished_at | timestamptz | yes | `ck_email_outbox_finished` (status in ('SENT','FAILED')) = (finished_at is not null) | INTERNAL | Retention clock |
+| finished_at | timestamptz | yes | `ck_email_outbox_finished` (status in ('SENT','FAILED','SKIPPED')) = (finished_at is not null) | INTERNAL | Retention clock |
 | audit columns | | | | INTERNAL | |
 
 ### account_closures (module `privacy`, ADR-006): write-ahead source of the closure log
@@ -240,13 +240,13 @@ Only Confirmed bookings of started classes can be marked, within the window (app
 | `ix_classes_teacher_id_start_at` | (teacher_id, start_at) | FK; FR-78 `count(*) where teacher_id = ? and status = 'SCHEDULED' and start_at > :now` |
 | `ix_classes_waitlist_open` | (start_at) where waitlist_closed_at is null | Cut-off job `where waitlist_closed_at is null and start_at <= :now + 2h` |
 | `ix_classes_identity_due` | (identity_retained_until) where identity_removed_at is null | Daily anonymisation `where identity_retained_until < :runAt and identity_removed_at is null` |
-| `ix_bookings_class_id_status` | (class_id, status) | FK; roster `where class_id = ? and status = 'CONFIRMED'`; class cancel bulk update |
+| `ix_bookings_class_id_status` | (class_id, status) | FK; roster `where class_id = ? and status = 'CONFIRMED'` (a cancelled class: `'CANCELLED_BY_STUDIO'`); class cancel bulk update |
 | `uq_bookings_class_customer_confirmed` | (class_id, customer_id) where status = 'CONFIRMED' | RULE-02 enforcement; "my state for this class" lookup |
-| `ix_bookings_customer_id` | (customer_id) | FK (on delete set null); My bookings; data export; closure; anonymisation by customer |
+| `ix_bookings_customer_id` | (customer_id) | FK (on delete set null); My bookings; data export; closure; anonymisation by customer; the booking limit (ADR-007 point 5) |
 | `uq_bookings_promoted_from_entry_id` | (promoted_from_entry_id) where promoted_from_entry_id is not null | FK; one booking per promoted entry |
 | `ix_waitlist_entries_class_status_queue` | (class_id, status, queue_no) | FK; earliest Waiting `where class_id = ? and status = 'WAITING' order by queue_no limit 1`; positions; roster waitlist page; bulk close at cut-off |
 | `uq_waitlist_entries_class_customer_waiting` | (class_id, customer_id) where status = 'WAITING' | RULE-02 enforcement; "my state for this class" |
-| `ix_waitlist_entries_customer_id` | (customer_id) | FK (on delete set null); My bookings; data export; closure |
+| `ix_waitlist_entries_customer_id` | (customer_id) | FK (on delete set null); My bookings; data export; closure; the limit on joins (ADR-007 point 5) |
 | `uq_waitlist_entries_queue_no` | (queue_no) | Uniqueness of join order |
 | `uq_attendance_marks_booking_id` | (booking_id) | FK; roster join; upsert of a mark |
 | `ix_email_outbox_due` | (next_attempt_at) where status = 'PENDING' | Sender claim `where status = 'PENDING' and next_attempt_at <= :now and (claimed_until is null or claimed_until < :now) order by next_attempt_at limit 20 for update skip locked` |
@@ -283,6 +283,7 @@ Location `backend/src/main/resources/db/migration/`, names `V<yyyyMMddHHmm>__<de
 | 2 | `R__booking_invariants.sql` (v1) | Booking guard and counter triggers |
 | 3 | `V…__create_waitlist_entries.sql` | Plus `waitlist_queue_no_seq` |
 | 3 | `V…__add_bookings_promoted_from_entry.sql` | Additive: nullable column, FK, unique index, `ck_bookings_promotion_pair` (existing rows have `source <> 'PROMOTION'`, so the check holds) |
+| 3 | `V202612251020__add_email_outbox_skipped_status.sql` | `SKIPPED` in both outbox checks; they only widen, no row changes. In force only with its own X-db-destructive approval (2026-12-26) |
 | 3 | `V…__create_attendance_marks.sql` | |
 | 3 | `R__booking_invariants.sql` (v2) | Adds the waitlist triggers and both cross-table "never booked and waiting" triggers |
 | 4 | `V…__create_account_closures.sql` | |
@@ -298,7 +299,7 @@ Location `backend/src/main/resources/db/migration/`, names `V<yyyyMMddHHmm>__<de
 | The same at account closure | as above | — | Anonymised in the closure transaction (FR-84) | RULE-18 |
 | Staff email and password | `accounts` | Until deactivation | Nulled at deactivation; name kept (FR-77) | Q-09 |
 | Link tokens | `account_tokens` | Until used, superseded or expired; row kept 30 days after expiry for "already used / expired" messages | Daily run purge; cascade with the account | ASSUMPTION-21 |
-| Email outbox | `email_outbox` | 30 days after sent or final failure | Daily run (NFR-28) | ASSUMPTION-33 |
+| Email outbox | `email_outbox` | 30 days after sent, finally failed or skipped (`finished_at`) | Daily run (NFR-28) | ASSUMPTION-33 |
 | Closure records | `account_closures` + `closures.jsonl` | 30 days (oldest backup) | Daily run prune (NFR-17) | ADR-006 |
 | Sessions | API memory | 60 min idle / 12 h | Container, epoch filter (NFR-11) | ADR-004 |
 | Abuse counters | API memory (hashed keys) | ≤ 1 h | Eviction (NFR-12) | ADR-007 |

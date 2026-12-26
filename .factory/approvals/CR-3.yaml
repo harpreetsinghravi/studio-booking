@@ -1,0 +1,13 @@
+# Approval record. Created only by the human via /factory-approve. Do not edit.
+current:
+  gate: CR-3
+  decision: approve
+  notes: "Parts A (booking and joining limit, replaces Q-11), B (people of a cancelled class) and C (outdated emails); $0 a month"
+  decided_at: "2026-12-26T18:46:34Z"
+  decided_by: human via /factory-approve
+  git_head: ae4c1bd0bb61a6850b863a994f21edf679b75746
+  artifacts:
+    - path: docs/client/changes/CR-3.md
+      sha256: 78d690b5d8855a12ab70ffb48c14fd7553bc6b7a5f55926b0630a8fd844b43e9
+  missing_artifacts: []
+history: []
