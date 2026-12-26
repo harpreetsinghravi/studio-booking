@@ -697,7 +697,6 @@ describe('ClassDetailsPage booking (SCR-02; US-18, US-19)', () => {
       await answer(`${MINE}/cancel`, cancelled);
       await answer(CLASS, details({ seatsLeft: 2 }));
       expect(said()).toContain('Booking cancelled');
-      expect(said()).toContain('If someone was waiting, the seat is now theirs.');
       expect(text()).toContain('2 seats left of 6');
       expect(document.activeElement?.id).toBe('seats');
       expect(button()?.textContent?.trim()).toBe('Book a seat');

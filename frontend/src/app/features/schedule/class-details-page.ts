@@ -173,9 +173,9 @@ export class ClassDetailsPage {
   });
 
   /** The person's state is being read again after leaving found the place already over: nothing is offered yet. */
-  readonly #reading = signal(false);
+  protected readonly reading = signal(false);
   /** The person has, or may just have been given, a seat that isn't on the card yet. */
-  protected readonly seated = computed(() => this.#reading() || this.leaving.state()?.kind === 'promoted');
+  protected readonly seated = computed(() => this.reading() || this.leaving.state()?.kind === 'promoted');
 
   /** A seat is there to be had by this viewer: the card then says "Book". */
   protected readonly offered = computed(() => {
@@ -388,11 +388,11 @@ export class ClassDetailsPage {
   async #readAfterLeaving(userId: string): Promise<void> {
     const id = this.id();
     this.booking.set({ classId: id, booking: this.booking.booking(), waitlistEntry: null });
-    this.#reading.set(true);
+    this.reading.set(true);
     try {
       await this.booking.readState(id, userId);
     } finally {
-      this.#reading.set(false);
+      this.reading.set(false);
     }
   }
 

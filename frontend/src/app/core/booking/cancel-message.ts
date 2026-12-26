@@ -50,9 +50,6 @@ export function looksBookable(classInfo: MyBooking['classInfo']): boolean {
     @switch (s.kind) {
       @case ('cancelled') {
         <p>Your booking for {{ named() }} is cancelled.</p>
-        @if (!offerRebooking()) {
-          <p>If someone was waiting, the seat is now theirs. If not, it’s free again.</p>
-        }
         @if (s.checked) {
           <p>No answer came back at first, so we checked.</p>
         }

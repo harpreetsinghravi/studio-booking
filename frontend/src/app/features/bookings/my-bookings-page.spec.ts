@@ -393,7 +393,7 @@ describe('MyBookingsPage (SCR-08; US-20, US-21)', () => {
       await render();
       await lists(withPlaces(place()), pageOf([]));
       expect(text()).toContain('Number 2 on the waitlist');
-      expect(text()).toContain('If you have no seat by then, you won’t get one from the waitlist');
+      expect(text()).toContain('After that, anyone can book a free seat on the class page.');
       expect(text()).not.toContain('Waitlist closed, no seat');
       expect(leaveButton()).not.toBeNull();
     });

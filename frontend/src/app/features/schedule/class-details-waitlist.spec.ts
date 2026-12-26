@@ -459,9 +459,11 @@ describe('ClassDetailsPage waitlist (SCR-02; US-19, US-26, US-27, US-28)', () =>
     await answer(ENTRY, entry(2));
     await refuse(LEAVE, 500, 'internal-error');
     await answer(ENTRY, entry(2));
-    expect(alert()).toContain('We couldn’t take you off the waitlist just now.');
-    expect(alert()).toContain('You’re still number 2.');
-    expect(alert()).toContain('Try again in a moment, or call (212) 555-0147.');
+    // The request may still take effect: no claim that it failed (R11).
+    expect(alert()).toContain('We’re not sure yet');
+    expect(alert()).toContain('You still show as number 2 on the waitlist for Pinch pots');
+    expect(alert()).toContain('Try again: we’ll check first.');
+    expect(alert()).not.toContain('couldn’t take you off');
     expect(TestBed.inject(Notifier).error).not.toHaveBeenCalled();
   });
 
@@ -474,7 +476,33 @@ describe('ClassDetailsPage waitlist (SCR-02; US-19, US-26, US-27, US-28)', () =>
     await answer(STATE, state(null, promoted));
     await answer(CLASS, full());
     backend.expectNone(LEAVE);
-    expect(alert()).toContain('A seat came free and you’re booked for Pinch pots');
+    expect(alert()).toContain('A seat came free before you left the waitlist, so you’re booked for Pinch pots');
     expect(button('Cancel booking')).toBeDefined();
   });
+
+  it.each([
+    ['full', full()],
+    ['with a free seat', full({ seatsLeft: 1, availability: 'AVAILABLE', waitlistOpen: false })],
+  ])(
+    'offers nothing beside "You have a seat" while its read runs or after it failed: class %s (R12)',
+    async (_, now) => {
+      await render(ana, state(entry(1)));
+      await press('Leave the waitlist');
+      await choose('Leave waitlist');
+      await answer(ME, ana);
+      await answer(ENTRY, entry(null, { status: 'PROMOTED' }));
+      await answer(CLASS, now);
+      const nothingOffered = () => {
+        expect(alert()).toContain('You have a seat');
+        expect(text()).not.toContain('If a seat comes free');
+        expect(text()).not.toContain('Free to cancel');
+        expect(button('Join the waitlist')).toBeUndefined();
+        expect(button('Book a seat')).toBeUndefined();
+      };
+      nothingOffered();
+      await refuse(STATE, 500, 'internal-error');
+      nothingOffered();
+      expect(text()).toContain('See my bookings');
+    },
+  );
 });

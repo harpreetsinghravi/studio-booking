@@ -251,7 +251,7 @@ test.describe('US-20 and US-28 in My bookings', () => {
         const main = page.getByRole('main');
         await expect(main).toContainText('Number 2 on the waitlist');
         await expect(main).toContainText(
-          'The waitlist closes Sat 23 Jan, 8:00 AM EST. If you have no seat by then, you won’t get one from the waitlist',
+          'The waitlist closes Sat 23 Jan, 8:00 AM EST. After that, anyone can book a free seat on the class page.',
         );
         await expect(page.getByRole('button', { name: 'Leave waitlist: Hand building, Sat 23 Jan' })).toBeVisible();
         await expectAccessible();
@@ -292,11 +292,18 @@ test.describe('the class page by the server’s word (ADR-003)', () => {
         await page.goto(CLASS_PATH);
         await expect(card(page)).toContainText('Number 1 on the waitlist');
         await expect(leave(page)).toBeVisible();
-        stubs.details = fullClass({ seatsLeft: 1, availability: 'AVAILABLE', waitlistOpen: false });
+        // Less than two hours before the class: too late to cancel online as well.
+        stubs.details = fullClass({
+          seatsLeft: 1,
+          availability: 'AVAILABLE',
+          waitlistOpen: false,
+          cancellableOnlineIfBookedNow: false,
+        });
         await page.reload();
         await expect(card(page)).toContainText('The waitlist has closed and you didn’t get a seat from it.');
         await expect(card(page)).toContainText('One is free now, and anyone can book it.');
-        await expect(card(page).getByRole('button', { name: 'Book a seat' })).toBeVisible();
+        await expect(card(page)).toContainText('Can’t be cancelled online');
+        await expect(card(page).getByRole('button', { name: 'Book anyway' })).toBeVisible();
         await expect(leave(page)).toHaveCount(0);
         await expectAccessible();
         await expectNoSidewaysScroll(page, 'closed, a seat free');
@@ -328,7 +335,9 @@ test.describe('US-27 leaving a place that is already over (R7)', () => {
         route.fulfill({ json: { classId: 'c1', booking: stubs.booking, waitlistEntry: null } }),
       );
       await dialog(page).getByRole('button', { name: 'Leave waitlist' }).press('Enter');
-      await expect(card(page).getByRole('alert')).toContainText('A seat came free and you’re booked for Pinch pots');
+      await expect(card(page).getByRole('alert')).toContainText(
+        'A seat came free before you left the waitlist, so you’re booked for Pinch pots',
+      );
       await expect(card(page).getByRole('button', { name: 'Cancel booking' })).toBeVisible();
       await expect(card(page)).not.toContainText('Number 1');
       await expect(join(page)).toHaveCount(0);
@@ -408,7 +417,7 @@ test.describe('US-26 and US-27 in between', () => {
   );
 
   test(
-    'leaving fails in My bookings: still on the list, with the number',
+    'leaving with a lost answer in My bookings: not sure, with the number that still shows',
     { tag: ['@US-27', '@a11y'] },
     async ({ page, expectAccessible }) => {
       await stubMyBookings(page, { places: [waiting('e1', 'Hand building', '2027-01-23T15:00:00Z')] });
@@ -416,9 +425,8 @@ test.describe('US-26 and US-27 in between', () => {
       await page.goto('/my/bookings');
       await page.getByRole('button', { name: /^Leave waitlist/ }).press('Enter');
       await dialog(page).getByRole('button', { name: 'Leave waitlist' }).press('Enter');
-      const outcome = page.getByRole('group', { name: /Still on the waitlist/ });
-      await expect(outcome).toContainText('We couldn’t take you off the waitlist just now.');
-      await expect(outcome).toContainText('You’re still number 2.');
+      const outcome = page.getByRole('group', { name: /We’re not sure yet/ });
+      await expect(outcome).toContainText('You still show as number 2 on the waitlist for Hand building');
       await expectAccessible();
       await expectNoSidewaysScroll(page, 'leave failed');
     },

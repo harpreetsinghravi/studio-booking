@@ -30,9 +30,11 @@ export function leaveHeading(state: LeaveState): { readonly heading: string; rea
     case 'signed-out':
       return { heading: 'You’ve been signed out', tone: 'warn' };
     case 'failed':
-      if (state.problem === 'unread') return { heading: 'We’re not sure yet', tone: 'warn' };
-      // `unknown`: read back, and still waiting.
-      return { heading: 'Still on the waitlist', tone: state.problem === 'unknown' ? 'warn' : 'error' };
+      // `unknown`: read back and still waiting, but the request may yet take effect (R11).
+      if (state.problem === 'unread' || state.problem === 'unknown') {
+        return { heading: 'We’re not sure yet', tone: 'warn' };
+      }
+      return { heading: 'Still on the waitlist', tone: 'error' };
     default:
       return { heading: 'Still on the waitlist', tone: 'error' };
   }
@@ -65,7 +67,7 @@ export function leaveHeading(state: LeaveState): { readonly heading: string; rea
         <p>You had already left the waitlist for {{ named() }}.</p>
       }
       @case ('promoted') {
-        <p>A seat came free and you’re booked for {{ named() }}.</p>
+        <p>A seat came free before you left the waitlist, so you’re booked for {{ named() }}.</p>
         <p>If you don’t want it, cancel the booking.</p>
       }
       @case ('ended') {
@@ -95,6 +97,13 @@ export function leaveHeading(state: LeaveState): { readonly heading: string; rea
               Or call <a class="nowrap" [href]="telHref(number)">{{ number }}</a>.
             </p>
           }
+        } @else if (s.problem === 'unknown') {
+          @if (s.entry.position) {
+            <p>You still show as number {{ s.entry.position }} on the waitlist for {{ named() }}.</p>
+          } @else {
+            <p>You still show as waiting for {{ named() }}.</p>
+          }
+          <p>Try again: we’ll check first.</p>
         } @else {
           <p>We couldn’t take you off the waitlist just now.</p>
           @if (s.entry.position) {

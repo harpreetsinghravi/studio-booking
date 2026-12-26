@@ -467,6 +467,11 @@
           @if (leaveBusy()) {
             <mat-progress-bar mode="indeterminate" aria-label="Leaving the waitlist" />
           }
+        } @else if (seated() && !v.closed) {
+          <!-- A seat may be theirs already: neither the waitlist nor a seat is offered beside that (R12). -->
+          @if (reading()) {
+            <div class="state-skeleton" aria-hidden="true"></div>
+          }
         } @else {
           <!-- A place and a waitlist that is not open: the server's word that it has closed (ADR-003). -->
           @if (waiting && !v.closed) {
