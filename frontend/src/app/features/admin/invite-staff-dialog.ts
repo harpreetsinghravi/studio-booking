@@ -83,6 +83,9 @@ export class InviteStaffDialog {
   );
   private readonly summary = viewChild(ErrorSummary);
 
+  /** Addresses of tries that got no answer. */
+  readonly #unconfirmed = new Set<string>();
+
   constructor() {
     inject(DestroyRef).onDestroy(() => (this.#closed = true));
   }
@@ -111,6 +114,7 @@ export class InviteStaffDialog {
         return undefined;
       } catch (error) {
         if (error instanceof UnconfirmedChange) {
+          this.#unconfirmed.add(value.email.trim());
           const message = `We couldn’t confirm whether the invitation to ${value.email.trim()} was sent. Check the list before you try again.`;
           this.#store.accounts.reload();
           if (!this.#closed) return { kind: 'server', message };
@@ -125,8 +129,12 @@ export class InviteStaffDialog {
           this.#ref.close();
           return undefined;
         }
+        // An earlier try without an answer may have invited them.
+        const failed = this.#unconfirmed.has(value.email.trim())
+          ? `We’re not sure whether the invitation to ${value.email.trim()} was sent. Check the list before you try again.`
+          : 'We couldn’t send the invitation. Nothing was saved. Try again.';
         if (this.#closed) {
-          this.#notifier.error('We couldn’t send the invitation. Nothing was saved. Try again.');
+          this.#notifier.error(failed);
           return undefined;
         }
         if (error.status === 409) {
@@ -139,7 +147,7 @@ export class InviteStaffDialog {
             fieldTree: fields[fieldError.field as 'name' | 'email' | 'role'] ?? fields,
           }));
         }
-        return { kind: 'server', message: 'We couldn’t send the invitation. Nothing was saved. Try again.' };
+        return { kind: 'server', message: failed };
       }
     });
     if (!sent && !this.#closed) afterNextRender(() => this.summary()?.focus(), { injector: this.#injector });

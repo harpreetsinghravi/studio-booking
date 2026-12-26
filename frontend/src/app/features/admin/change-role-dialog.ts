@@ -65,6 +65,8 @@ export class ChangeRoleDialog {
   readonly #submit = injectFormSubmit();
   #closed = false;
   #focused = false;
+  /** A save that got no answer: a later failure doesn't say that nothing changed. */
+  #unconfirmed = false;
 
   protected readonly name = this.data.account.name;
   protected readonly isSelf = this.data.account.id === this.#auth.user()?.id;
@@ -163,6 +165,7 @@ export class ChangeRoleDialog {
   /** The message for a change that was not made, or null when a system page takes over. */
   async #failure(error: unknown, role: StaffRole): Promise<string | null> {
     if (error instanceof UnconfirmedChange) {
+      this.#unconfirmed = true;
       // Your own role may be gone: reading staff data again would be refused and replace this page.
       if (!this.isSelf) {
         this.account.reload();
@@ -189,7 +192,9 @@ export class ChangeRoleDialog {
         ? 'You’re the only admin. Make someone else an admin first.'
         : `${this.name} is the only admin. Make someone else an admin first.`;
     }
-    return `${this.name}’s role was not changed. Try again.`;
+    return this.#unconfirmed
+      ? `We’re not sure whether ${this.name} is now ${article(role)}. Check the role before you try again.`
+      : `${this.name}’s role was not changed. Try again.`;
   }
 
   protected closeDeactivated(): void {
