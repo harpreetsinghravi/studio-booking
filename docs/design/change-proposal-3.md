@@ -211,4 +211,4 @@ In this order:
 
 **A2** covers every approved design file changed here: `api/openapi.yaml`, `architecture.md`, `data-model.md`, `dev-plan.md`, `slice-scope.yaml`, `ux/pages/_shared.md`, and SCR-01, 02, 03, 06, 07, 08, 09, 11, 12, 13, 15 and 17 (in 15 only "2c" became "3c"). Also changed: ADR-001, ADR-005, ADR-007, ADR-009 (new), `open-issues.md` and this proposal. D1 repairs a defect and needs no change request.
 
-**Checked:** the version of 25 December passed the contract linter and both critics. Both critics passed the first update of 26 December with findings (S1 to S5, E1 to E8), which are worked in here. This final text: checked: see below. No test or gate has been run on these edits.
+**Checked:** the version of 25 December passed the contract linter and both critics. Both critics passed the first update of 26 December with findings (S1 to S5, E1 to E8), which are worked in here. This final text: design critic round 2 (26 December): E1 to E8 closed, passed with one finding, this line; spec critic round 2: passed, S1 to S5 closed. No test or gate has been run on these edits.
