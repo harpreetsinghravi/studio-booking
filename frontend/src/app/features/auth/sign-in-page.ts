@@ -28,6 +28,7 @@ import { type ErrorSummaryItem, FieldErrors } from '../../shared/util/field-erro
 import { injectFormSubmit } from '../../shared/util/form-submit';
 import { formatStudioDate } from '../../shared/util/studio-date';
 import { ReturnClassStore } from './return-class-store';
+import { AppIcon } from '../../shared/ui/icon/app-icon';
 
 /** Wording of the problem types the form shows itself (AC-02.2, AC-02.3, SCR-04). */
 export const SIGN_IN_MESSAGES = {
@@ -53,6 +54,7 @@ const SHORT_WAIT_SECONDS = 5;
     MatInputModule,
     MatButtonModule,
     MatIconModule,
+    AppIcon,
     MatProgressBarModule,
     ErrorSummary,
     Field,

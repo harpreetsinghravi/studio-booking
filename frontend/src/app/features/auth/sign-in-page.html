@@ -44,7 +44,7 @@
           aria-label="Show password"
           [attr.aria-pressed]="!hidePassword()"
         >
-          <mat-icon aria-hidden="true" [fontIcon]="hidePassword() ? 'visibility' : 'visibility_off'" />
+          <mat-icon aria-hidden="true" [appIcon]="hidePassword() ? 'visibility' : 'visibility_off'" />
         </button>
         @if (errors.inline(signInForm.password); as message) {
           <mat-error>{{ message }}</mat-error>

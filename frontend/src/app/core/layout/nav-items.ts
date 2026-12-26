@@ -1,9 +1,10 @@
 import type { Role } from '../../api/types.gen';
+import type { IconName } from '../../shared/ui/icon/icon-name';
 
 export interface NavItem {
   readonly label: string;
   readonly path: string;
-  readonly icon: string;
+  readonly icon: IconName;
   /** Match the path exactly (the overview must not stay current on every office page). */
   readonly exact?: boolean;
 }

@@ -149,7 +149,7 @@
             />
             @if (needsDateButton && !timeLocked() && !closed()) {
               <button matIconButton matSuffix type="button" aria-label="Open calendar" (click)="openDatePicker($event)">
-                <mat-icon aria-hidden="true" fontIcon="calendar_today" />
+                <mat-icon aria-hidden="true" [appIcon]="'calendar_today'" />
               </button>
             }
             @if (errors.inline(classForm.start.date); as message) {

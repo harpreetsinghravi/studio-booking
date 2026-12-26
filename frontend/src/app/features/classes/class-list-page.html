@@ -1,6 +1,6 @@
 <app-page-header heading="Classes" context="Upcoming, and those that started in the last 30 days.">
   <a pageActions matButton="filled" routerLink="/office/classes/new">
-    <mat-icon aria-hidden="true" fontIcon="add" />
+    <mat-icon aria-hidden="true" [appIcon]="'add'" />
     Create a class
   </a>
 </app-page-header>
@@ -166,7 +166,7 @@
     [attr.aria-label]="'Actions for ' + row.title"
     [attr.data-class]="row.id"
   >
-    <mat-icon aria-hidden="true" fontIcon="more_vert" />
+    <mat-icon aria-hidden="true" [appIcon]="'more_vert'" />
   </button>
   <mat-menu #menu="matMenu">
     <a mat-menu-item [routerLink]="['/office/classes', row.id]">Open roster</a>

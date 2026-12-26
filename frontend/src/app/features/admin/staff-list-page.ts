@@ -33,6 +33,7 @@ import { DeactivateStaffData, DeactivateStaffDialog } from './deactivate-staff-d
 import { InviteStaffDialog } from './invite-staff-dialog';
 import { PAGE_SIZE, StaffStore } from './staff-store';
 import { ROLE_LABELS, STATUS_DISPLAY } from './staff-display';
+import { AppIcon } from '../../shared/ui/icon/app-icon';
 
 /** SCR-15 staff accounts (admin only). Staff only, never customers (FR-90). */
 @Component({
@@ -42,6 +43,7 @@ import { ROLE_LABELS, STATUS_DISPLAY } from './staff-display';
     MatPaginatorModule,
     MatButtonModule,
     MatIconModule,
+    AppIcon,
     MatProgressBarModule,
     PageHeader,
     StatusChip,

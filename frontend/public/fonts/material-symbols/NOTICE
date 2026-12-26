@@ -1,0 +1,4 @@
+Material Symbols Outlined by Google, under the Apache License 2.0 (see LICENSE).
+Source: the material-symbols npm package (https://github.com/marella/material-symbols).
+Modified: only the icons this application uses are kept, with the weight fixed at 400 and the grade at 0
+(scripts/icons/subset.py).

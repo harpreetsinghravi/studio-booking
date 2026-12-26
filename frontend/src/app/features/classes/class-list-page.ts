@@ -44,6 +44,7 @@ import { ClassStatusChip, classStatus } from './class-status';
 /** Far beyond any studio's list; a larger number in the address is not a page. */
 const MAX_PAGE = 100_000;
 import { DeleteClassClosed, DeleteClassData, DeleteClassDialog } from './delete-class-dialog';
+import { AppIcon } from '../../shared/ui/icon/app-icon';
 
 interface ClassRow {
   readonly id: string;
@@ -72,6 +73,7 @@ interface ClassRow {
     RouterLink,
     MatButtonModule,
     MatIconModule,
+    AppIcon,
     MatMenuModule,
     MatPaginatorModule,
     MatTableModule,

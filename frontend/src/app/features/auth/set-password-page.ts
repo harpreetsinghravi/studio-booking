@@ -32,6 +32,7 @@ import { injectFormSubmit } from '../../shared/util/form-submit';
 import { telHref } from '../../shared/util/tel-href';
 import { textLength } from '../../shared/util/text-length';
 import { LINK_REQUESTED, LinkStatus, SetPasswordStore } from './set-password-store';
+import { AppIcon } from '../../shared/ui/icon/app-icon';
 
 const MIN = 15;
 const MAX = 64;
@@ -43,6 +44,7 @@ const HEADINGS: Readonly<Partial<Record<LinkStatus, string>>> = {
   SUPERSEDED: 'This link has been replaced',
   INVALID: 'This link isn’t valid',
   unavailable: 'We couldn’t check your link',
+  'no-link': 'Open the link in your email again',
   'maybe-saved': 'Your password may already be changed',
 };
 
@@ -61,6 +63,7 @@ const HEADINGS: Readonly<Partial<Record<LinkStatus, string>>> = {
     MatInputModule,
     MatButtonModule,
     MatIconModule,
+    AppIcon,
     MatProgressBarModule,
     ErrorSummary,
     Field,
@@ -175,7 +178,8 @@ export class SetPasswordPage {
       if (this.#token() === undefined) void this.#use(null);
       return;
     }
-    const token = new URLSearchParams(fragment).get('token');
+    // A fragment without a token is a link that was cut off: empty, not missing.
+    const token = new URLSearchParams(fragment).get('token') ?? '';
     void this.#router.navigateByUrl('/set-password', { replaceUrl: true });
     void this.#use(token);
   }
@@ -187,7 +191,8 @@ export class SetPasswordPage {
     this.submitAttempted.set(false);
     this.sending.set(false);
     this.resent.set('');
-    await this.#store.check(token);
+    if (token === null) this.#store.withoutLink();
+    else await this.#store.check(token);
     // What the check found is said by the heading. On the first visit the page load keeps the focus where it is.
     if (!this.#destroyRef.destroyed && (another || token !== null)) this.#focusHeading();
   }
