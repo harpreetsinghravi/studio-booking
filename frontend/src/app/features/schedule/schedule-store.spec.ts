@@ -120,30 +120,30 @@ describe('ScheduleStore', () => {
     expect(back.store.outdated()).toBe(false);
   });
 
-  it('drops a class that has started since, before and after the re-read (N-1a, RULE-15)', async () => {
-    vi.useFakeTimers({ toFake: ['Date'] });
-    try {
-      vi.setSystemTime(new Date('2030-01-01T00:00:00Z'));
-      const kit = await loadFirst(['a', 'b'], 1);
-      TestBed.tick();
-      const memory = TestBed.inject(ScheduleMemory);
-      TestBed.resetTestingModule();
-      vi.setSystemTime(new Date('2030-01-11T16:00:00Z')); // "a" started an hour ago
-      const back = setup({ trigger: 'popstate', memory });
-      expect(ids(back.store)).toEqual(['b']);
-      expect(kit.store).toBeDefined();
-    } finally {
-      vi.useRealTimers();
-    }
-  });
+  // ADR-003: which classes have started is the server's to say, not this device's.
+  it.each(['2020-01-01T00:00:00Z', '2040-01-01T00:00:00Z'])(
+    'keeps every kept class until the server answers, on a device that thinks it is %s (N-1a, RULE-15)',
+    async (now) => {
+      vi.useFakeTimers({ toFake: ['Date'] });
+      try {
+        vi.setSystemTime(new Date(now));
+        const back = await comeBack();
+        expect(ids(back.store)).toEqual(['a', 'b', 'c', 'd']);
+        const refreshed = back.store.refresh();
+        // "a" has started: the server no longer lists it.
+        (await back.next(1)).flush(body(['d'], 1, 2));
+        (await back.next(0)).flush(body(['b', 'c'], 0, 2));
+        await refreshed;
+        expect(ids(back.store)).toEqual(['b', 'c', 'd']);
+      } finally {
+        vi.useRealTimers();
+      }
+    },
+  );
 
-  it('starts afresh when every kept class has started', () => {
+  it('starts afresh when nothing was kept', () => {
     const memory = new ScheduleMemory();
-    memory.snapshot = {
-      classes: [{ ...item('a'), startAt: '2020-01-01T00:00:00Z' } as never],
-      nextPage: 1,
-      totalPages: 1,
-    };
+    memory.snapshot = { classes: [], nextPage: 1, totalPages: 1 };
     const { store } = setup({ trigger: 'popstate', memory });
     expect(store.restored).toBeNull();
     expect(store.loaded()).toBe(false);

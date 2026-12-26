@@ -251,7 +251,7 @@ describe('ClassDetailsPage booking (SCR-02; US-18, US-19)', () => {
     expect(button()).toBeNull();
     expect(text()).not.toContain('This class is full.');
     expect(element.querySelector('aside a[href="/"]')?.textContent).toBe('See other classes');
-    expect(text().toLowerCase()).not.toContain('waitlist');
+    expect(named('Join the waitlist')).toBeUndefined();
   });
 
   it.each([
@@ -697,7 +697,7 @@ describe('ClassDetailsPage booking (SCR-02; US-18, US-19)', () => {
       await answer(`${MINE}/cancel`, cancelled);
       await answer(CLASS, details({ seatsLeft: 2 }));
       expect(said()).toContain('Booking cancelled');
-      expect(said()).toContain('1 seat is free again.');
+      expect(said()).not.toContain('If someone was waiting');
       expect(text()).toContain('2 seats left of 6');
       expect(document.activeElement?.id).toBe('seats');
       expect(button()?.textContent?.trim()).toBe('Book a seat');

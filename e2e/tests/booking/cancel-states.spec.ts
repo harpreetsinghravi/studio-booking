@@ -63,6 +63,18 @@ test.describe('US-20 My bookings', () => {
     },
   );
 
+  test(
+    'while it loads the page says so and is accessible',
+    { tag: ['@US-20', '@a11y'] },
+    async ({ page, expectAccessible }) => {
+      await stubMyBookings(page);
+      await page.route('**/api/v1/me/**', () => new Promise(() => {})); // never answered
+      await page.goto('/my/bookings');
+      await expect(page.getByRole('status').filter({ hasText: 'Loading your bookings…' })).toBeAttached();
+      await expectAccessible();
+    },
+  );
+
   test('shows older bookings page by page', { tag: ['@US-20'] }, async ({ page }) => {
     const past = Array.from({ length: 23 }, (_, i) =>
       mine(`p${i}`, `Old class ${i + 1}`, new Date(Date.parse('2027-01-02T15:00:00Z') - i * 86_400_000).toISOString()),
@@ -297,7 +309,7 @@ test.describe('US-21 cancel a booking', () => {
       await card.getByRole('button', { name: 'Cancel booking' }).press('Enter');
       await expect(dialog(page).getByRole('button', { name: 'Keep my seat' })).toBeFocused();
       await dialog(page).getByRole('button', { name: 'Cancel booking' }).press('Enter');
-      await expect(card.getByRole('status')).toContainText('1 seat is free again.');
+      await expect(card.getByRole('status')).toContainText('Booking cancelled');
       await expect(card).toBeFocused();
       await expect(card).toContainText('1 seat left of 6');
       await expectAccessible();

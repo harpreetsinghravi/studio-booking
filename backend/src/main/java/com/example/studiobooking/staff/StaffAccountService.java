@@ -10,6 +10,7 @@ import com.example.studiobooking.classes.TeachingSchedule;
 import com.example.studiobooking.common.error.BusinessRuleException;
 import com.example.studiobooking.common.error.PreconditionFailedException;
 import com.example.studiobooking.common.security.CurrentActor;
+import com.example.studiobooking.common.security.SecurityLog;
 import com.example.studiobooking.common.web.PageResponse;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
@@ -53,8 +54,11 @@ public class StaffAccountService {
      */
     public StaffAccountView invite(InviteStaffRequest request) {
         return addresses.write(() -> {
-            requireStillAdmin(store.lockActiveAdmin(CurrentActor.id()));
-            return store.invite(request.name(), request.email(), request.role());
+            var actor = CurrentActor.id();
+            requireStillAdmin(store.lockActiveAdmin(actor));
+            var invited = store.invite(request.name(), request.email(), request.role());
+            SecurityLog.changed("staff-invited", actor, invited.id());
+            return invited;
         });
     }
 
@@ -88,7 +92,9 @@ public class StaffAccountService {
                             ? "You’re the only admin. Make someone else an admin first."
                             : "This is the only admin. Make someone else an admin first.");
         }
-        return store.changeRole(id, role);
+        var changed = store.changeRole(id, role);
+        SecurityLog.changed("staff-role-changed", actor, id);
+        return changed;
     }
 
     /**
@@ -119,7 +125,9 @@ public class StaffAccountService {
         if (upcoming > 0) {
             throw new TeachesUpcomingClassesException(target.name(), upcoming);
         }
-        return store.deactivate(id);
+        var deactivated = store.deactivate(id);
+        SecurityLog.changed("staff-deactivated", actor, id);
+        return deactivated;
     }
 
     /** The role check ran before the rows were locked: someone may have demoted the caller in between. */

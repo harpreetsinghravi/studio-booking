@@ -25,6 +25,10 @@ interface BookingRepository extends JpaRepository<Booking, UUID> {
 
     Optional<Booking> findByIdAndCustomerId(UUID id, UUID customerId);
 
+    /** The booking a promoted entry became, served by uq_bookings_promoted_from_entry_id. */
+    @Query("select b.id from Booking b where b.promotedFromEntryId = :entryId")
+    Optional<UUID> idOfPromotion(@Param("entryId") UUID entryId);
+
     /** Everything one customer still has a record of, served by ix_bookings_customer_id. */
     List<Booking> findByCustomerId(UUID customerId);
 

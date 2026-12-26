@@ -124,6 +124,23 @@ interface AccountRepository extends JpaRepository<Account, UUID>, JpaSpecificati
                 and a.status = com.example.studiobooking.accounts.AccountStatus.ACTIVE""")
     int recordBooking(@Param("id") UUID id, @Param("now") Instant now);
 
+    /**
+     * Holds an Active customer's row, so that nothing closes the account beside an insert that names it. Empty for any
+     * other account. Records no activity: joining a waitlist is none (RULE-17).
+     */
+    @Query(
+            value = "select id from accounts where id = :id and role = 'CUSTOMER' and status = 'ACTIVE'"
+                    + " for no key update",
+            nativeQuery = true)
+    Optional<UUID> lockActiveCustomer(@Param("id") UUID id);
+
+    /** As {@link #lockActiveCustomer}, for several: PostgreSQL locks the rows in the order it returns them. */
+    @Query(
+            value = "select id from accounts where id in (:ids) and role = 'CUSTOMER' and status = 'ACTIVE'"
+                    + " order by id for no key update",
+            nativeQuery = true)
+    List<UUID> lockActiveCustomers(@Param("ids") Collection<UUID> ids);
+
     /** Contact details of the customers among these accounts, in one statement. Staff rows never match. */
     @Query("""
             select new com.example.studiobooking.accounts.CustomerContact(a.id, a.name, a.email, a.phone)

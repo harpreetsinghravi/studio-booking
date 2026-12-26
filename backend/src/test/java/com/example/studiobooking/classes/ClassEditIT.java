@@ -143,7 +143,7 @@ class ClassEditIT {
     void should_listBothPeriods() {
         var wheel = scheduled("Wheel throwing basics", "2027-01-12T18:30");
         classes.book(wheel, 8);
-        tx.executeWithoutResult(status -> classes.waitingCountWithoutEntries(wheel, 2));
+        tx.executeWithoutResult(status -> classes.waiting(wheel, 2));
         scheduled("Glazing", "2027-01-09T10:00");
         scheduled("Ended on Tuesday", "2027-01-05T18:30");
         scheduled("Ended on Saturday", "2027-01-02T10:00");
@@ -339,11 +339,11 @@ class ClassEditIT {
     }
 
     @Test
-    @DisplayName("AC-12.2 title, description, teacher, price and capacity change with people booked and waiting")
+    @DisplayName("FR-58 FR-61 title, description, teacher, price and capacity change with people booked and waiting")
     void should_editDetailsOfABookedClass() {
         var id = pots();
-        classes.book(id, 5);
-        tx.executeWithoutResult(status -> classes.waitingCountWithoutEntries(id, 2));
+        classes.book(id, 6);
+        tx.executeWithoutResult(status -> classes.waiting(id, 6));
 
         var answer = put(
                 id,
@@ -361,13 +361,14 @@ class ClassEditIT {
                         10));
 
         assertThat(answer.status()).as(answer.body()).isEqualTo(200);
-        assertThat(answer.json().get("confirmedCount").asInt()).isEqualTo(5);
+        // FR-61: the four new seats go to the waitlist in the same edit.
+        assertThat(answer.json().get("confirmedCount").asInt()).isEqualTo(10);
         assertThat(answer.json().get("waitingCount").asInt()).isEqualTo(2);
         var shown = new ApiSession(client).get("/api/v1/classes/" + id).json();
         assertThat(shown.get("description").asString()).isEqualTo("Now with coil building too.");
         assertThat(shown.get("teacherName").asString()).isEqualTo("Olu Adeyemi");
         assertThat(shown.get("priceUsd").asString()).isEqualTo("55.50");
-        assertThat(shown.get("seatsLeft").asInt()).isEqualTo(5);
+        assertThat(shown.get("seatsLeft").asInt()).isZero();
     }
 
     @Test
@@ -423,7 +424,7 @@ class ClassEditIT {
     void should_refuseANewTime(int confirmed, int waiting, String field, String value) {
         var id = pots();
         classes.book(id, confirmed);
-        tx.executeWithoutResult(status -> classes.waitingCountWithoutEntries(id, waiting));
+        tx.executeWithoutResult(status -> classes.waiting(id, waiting));
         var before = rows();
 
         var answer = put(id, "\"0\"", input(field, "durationMinutes".equals(field) ? Integer.valueOf(value) : value));
@@ -582,7 +583,7 @@ class ClassEditIT {
     void should_refuseCustomersAndVisitors() {
         var id = pots();
         classes.book(id, 3);
-        tx.executeWithoutResult(status -> classes.waitingCountWithoutEntries(id, 1));
+        tx.executeWithoutResult(status -> classes.waiting(id, 1));
         accounts.customer("ana@example.com", "Ana Ruiz", true);
         var ana = signedIn("ana@example.com");
         var visitor = new ApiSession(client).fetchCsrf();

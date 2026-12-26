@@ -2,9 +2,10 @@ import { LiveAnnouncer } from '@angular/cdk/a11y';
 import { DestroyRef, Service, Signal, computed, inject, linkedSignal } from '@angular/core';
 import { Router } from '@angular/router';
 import { cancelMyBooking, getMyBooking } from '../../api/sdk.gen';
-import type { CurrentUser, MyBooking } from '../../api/types.gen';
+import type { MyBooking } from '../../api/types.gen';
 import { ApiError, unwrap } from '../http/api-error';
 import { isBusy, isOutcomeUnknown } from '../http/outcome';
+import type { CancelSession } from './cancel-session';
 
 /** Where the cancelling of one booking stands (US-21). */
 export type CancelOutcome =
@@ -37,13 +38,6 @@ export type CancelOutcome =
 
 /** An outcome and the booking as it was last read. */
 export type CancelState = CancelOutcome & { readonly booking: MyBooking };
-
-/** Who is signed in. The page hands this over (the auth store): stores don't import each other. */
-export interface CancelSession {
-  readonly user: Signal<CurrentUser | null>;
-  refresh(): Promise<boolean>;
-  refreshCsrfToken(): Promise<void>;
-}
 
 const PROGRESS_AFTER_MS = 500;
 

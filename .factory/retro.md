@@ -60,3 +60,11 @@
 - Root causes: pictures only at 1280, 390 and 320; new pages tested one press at a time; no agreed look for questions on customer pages.
 - Worked well: NVDA green at the first try (labels, names and wrapped lines were in the brief); the lessons of 2b in the hand-offs, so nothing of one person was shown to another; the fixer on the real stack.
 - Improvement: pictures also at 860 and 1024 for tables; a double click on every button that opens a question; a browser test that no word is split.
+
+## 3a (2026-12-25 and 26)
+- Gate: three red runs, none of them a fault of the waitlist: outdated baselines on GitHub; a stack kept from earlier runs with 198 teachers (28 failures); a QA run in the same worktree that overwrote the admin session file (73 failures, 63 or more from that). The third also met a real, older fault: a label no element of that kind may carry, on three loading placeholders.
+- Review: 36 findings, 0 blockers, 5 major: automatic booking not plain enough before and while waiting, a closed waitlist unclear, the device's clock deciding the cut-off, the placeholders. 24 of 24 criteria met; 7 minors carried (OI-J1, L2, L6, L8 to L10).
+- Exploratory testing: chains of ten waiting, parallel rounds, both clock changes: no lost seat, wrong order or double email.
+- Root causes: a page that worked out a deadline itself; "we couldn't" said where only "we don't know" was true, found in four places one after the other; agents sharing a worktree, a stack and a session file.
+- Worked well: the invariant query on every concurrency test; clocks wrong both ways; the browser gate in two halves on two empty stacks (11 minutes instead of 16); the server's own log, which named the culprit.
+- Improvement: QA gets its own worktree and stack; after a fault in one message, every message of that kind is checked in the same round, on every page; a scan of each loading state.

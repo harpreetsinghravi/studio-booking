@@ -49,7 +49,7 @@ class ClassLocksIT {
         var mira = accounts.active(TestAccounts.uniqueEmail("mira"), "Mira Chen", Role.TEACHER);
         id = classes.scheduled(mira, "Pinch pots", "2027-01-16T10:00", 6);
         classes.book(id, 4);
-        tx.executeWithoutResult(status -> classes.waitingCountWithoutEntries(id, 2));
+        tx.executeWithoutResult(status -> classes.waiting(id, 2));
     }
 
     private UUID lockWithoutWaiting() {

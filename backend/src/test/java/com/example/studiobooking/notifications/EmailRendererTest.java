@@ -161,6 +161,41 @@ class EmailRendererTest {
         }
     }
 
+    @Test
+    @DisplayName("FR-48 AC-28.1 the promotion email says the seat is theirs and until when to cancel")
+    void should_renderThePromotion() {
+        var email = renderer.render(
+                EmailTemplate.SEAT_PROMOTED,
+                Map.of(
+                        "name", "Ana Ruiz",
+                        "classTitle", "Wheel throwing basics",
+                        "teacherName", "Mira Chen",
+                        "startAt", "2027-01-12T23:30:00Z",
+                        "cancelBy", "2027-01-11T23:30:00Z"));
+
+        assertThat(email.subject()).isEqualTo("You have a seat: Wheel throwing basics, Tue 12 Jan 2027, 6:30 PM EST");
+        assertThat(email.text()).isEqualTo("""
+                Hello Ana Ruiz,
+
+                A seat came free and it’s yours: you’re booked from the waitlist.
+
+                Wheel throwing basics
+                Tue 12 Jan 2027, 6:30 PM EST
+                Teacher: Mira Chen
+
+                Cancel online until Mon 11 Jan 2027, 6:30 PM EST.
+
+                Questions? Call (212) 555-0147 or write to hello@example.com.
+
+                Fig Street Pottery
+                41 Fig Street
+                Brooklyn, NY 11201
+                """);
+        assertThat(email.html())
+                .contains("Cancel online until Mon 11 Jan 2027, 6:30 PM EST.")
+                .doesNotContain("<a ");
+    }
+
     private static Map<String, String> booking(String bookedAt, String title) {
         return Map.of(
                 "name", "Ana Ruiz",

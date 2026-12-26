@@ -28,6 +28,11 @@ public final class LockWaits {
 
     /** Runs {@code hold} in a transaction, then the requests behind it, and commits. Returns their results. */
     public <T> List<T> behind(Runnable hold, List<Supplier<T>> requests) throws Exception {
+        return behind(hold, requests, () -> {});
+    }
+
+    /** As above; {@code then} runs in the holding transaction once every request waits, and commits with it. */
+    public <T> List<T> behind(Runnable hold, List<Supplier<T>> requests, Runnable then) throws Exception {
         var held = new CountDownLatch(1);
         var release = new CountDownLatch(1);
         try (var pool = java.util.concurrent.Executors.newFixedThreadPool(requests.size() + 1)) {
@@ -35,6 +40,7 @@ public final class LockWaits {
                 hold.run();
                 held.countDown();
                 pause(release);
+                then.run();
             }));
             if (!held.await(10, TimeUnit.SECONDS)) {
                 release.countDown();

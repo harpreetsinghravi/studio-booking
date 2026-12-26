@@ -104,6 +104,22 @@ class StudioTimeTest {
         assertThat(studio.recentClassesFrom(at(now))).isEqualTo(at(expected));
     }
 
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.CsvSource({
+        // start 12 Jan 18:30 EST: the 24-hour mark is 11 Jan 18:30, the cut-off 12 Jan 16:30.
+        "2027-01-10T17:00:00Z, 2027-01-11T23:30:00Z",
+        "2027-01-11T23:29:59Z, 2027-01-11T23:30:00Z",
+        "2027-01-11T23:30:00Z, 2027-01-11T23:30:00Z",
+        "2027-01-11T23:30:01Z, 2027-01-12T21:30:00Z",
+        "2027-01-12T21:29:59Z, 2027-01-12T21:30:00Z"
+    })
+    @DisplayName("RULE-09 a promotion after the 24-hour mark gets the cut-off as its cancel-by time")
+    void should_setTheCancelByOfAPromotion(java.time.Instant promotedAt, java.time.Instant expected) {
+        var start = java.time.Instant.parse("2027-01-12T23:30:00Z");
+
+        assertThat(studio.cancelByForPromotion(start, promotedAt)).isEqualTo(expected);
+    }
+
     @Test
     @DisplayName("AC-08.1 the machine's zone and language change nothing")
     void should_ignoreTheMachinesZoneAndLocale() {

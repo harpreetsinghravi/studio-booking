@@ -93,6 +93,8 @@ stack_up() {
 
 stack_down() {
   if [ "$STACK_OURS" = 1 ] && [ "${GATE_KEEP_STACK:-0}" != 1 ]; then
+    # After a failure the containers' logs are the only witness of what the server did.
+    [ "$FAILED" = 0 ] || compose --profile full logs --no-color --timestamps >"$LOGS/stack.log" 2>&1 || true
     compose --profile full --profile perf down -v --remove-orphans >/dev/null 2>&1 || true
     STACK_OURS=0
   fi

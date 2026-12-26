@@ -2,6 +2,7 @@ package com.example.studiobooking.auth;
 
 import com.example.studiobooking.accounts.ConfirmationEmailLimit;
 import com.example.studiobooking.accounts.PasswordSetByLink;
+import com.example.studiobooking.common.security.SecurityLog;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;

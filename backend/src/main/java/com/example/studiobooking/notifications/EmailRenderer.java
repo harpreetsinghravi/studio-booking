@@ -30,6 +30,7 @@ class EmailRenderer {
             case RESET_PASSWORD -> resetPassword(payload);
             case CONFIRM_EMAIL -> confirmEmail(payload);
             case BOOKING_CONFIRMED -> bookingConfirmed(payload);
+            case SEAT_PROMOTED -> seatPromoted(payload);
             case BOOKING_CANCELLED -> bookingCancelled(payload);
         };
         return new RenderedEmail(email.subject(), email.text(), document(email.subject(), email.html()));
@@ -201,6 +202,56 @@ class EmailRenderer {
                     + plain(studio.phone()) + " if you can’t come.";
         }
         return "Cancel online until " + studioTime.display(cancelBy) + ".";
+    }
+
+    /** That the seat is theirs, the class, and until when it can be given up (FR-48, AC-28.1). */
+    private RenderedEmail seatPromoted(Map<String, String> payload) {
+        var name = payload.getOrDefault("name", "");
+        var title = payload.getOrDefault("classTitle", "");
+        var teacher = payload.getOrDefault("teacherName", "");
+        var when = studioTime.display(Instant.parse(payload.getOrDefault("startAt", "")));
+        var cancelBy = studioTime.display(Instant.parse(payload.getOrDefault("cancelBy", "")));
+        var subject = headerValue("You have a seat: " + title + ", " + when);
+        var text = """
+                Hello %s,
+
+                A seat came free and it’s yours: you’re booked from the waitlist.
+
+                %s
+                %s
+                Teacher: %s
+
+                Cancel online until %s.
+
+                Questions? Call %s or write to %s.
+
+                %s
+                """.formatted(
+                        plain(name),
+                        plain(title),
+                        when,
+                        plain(teacher),
+                        cancelBy,
+                        plain(studio.phone()),
+                        plain(studio.email()),
+                        footerText());
+        var html = """
+                <p>Hello %s,</p>
+                <p>A seat came free and it’s yours: you’re booked from the waitlist.</p>
+                <p><strong>%s</strong><br>%s<br>Teacher: %s</p>
+                <p>Cancel online until %s.</p>
+                <p>Questions? Call %s or write to %s.</p>
+                <p>%s</p>
+                """.formatted(
+                        escape(name),
+                        escape(title),
+                        escape(when),
+                        escape(teacher),
+                        escape(cancelBy),
+                        escape(studio.phone()),
+                        escape(studio.email()),
+                        footerHtml());
+        return new RenderedEmail(subject, text, html);
     }
 
     /** The same words whoever cancelled: the class, and how to reach the studio (FR-49, FR-94). */

@@ -76,6 +76,15 @@ public final class StudioTime {
         return start.minus(CANCEL_BY_BEFORE_START);
     }
 
+    /**
+     * The cancel-by time of a booking made by promotion: the usual one, or the promotion cut-off when the promotion
+     * comes after it (RULE-09).
+     */
+    public Instant cancelByForPromotion(Instant start, Instant promotedAt) {
+        var usual = cancelBy(start);
+        return promotedAt.isAfter(usual) ? promotionCutoff(start) : usual;
+    }
+
     /** When the waitlist closes: 2 elapsed hours before the start (RULE-08). */
     public Instant promotionCutoff(Instant start) {
         return start.minus(PROMOTION_CUTOFF_BEFORE_START);

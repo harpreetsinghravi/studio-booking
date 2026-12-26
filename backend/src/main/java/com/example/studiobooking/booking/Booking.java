@@ -43,6 +43,10 @@ class Booking extends BaseEntity {
 
     private @Nullable UUID cancelledBy;
 
+    /** The waitlist entry this seat came from, if it came by promotion. */
+    @Column(updatable = false)
+    private @Nullable UUID promotedFromEntryId;
+
     protected Booking() {
         // for JPA
         this.classId = new UUID(0, 0);
@@ -66,6 +70,13 @@ class Booking extends BaseEntity {
         return new Booking(classId, customerId, BookingSource.SELF, bookedAt, cancelBy);
     }
 
+    /** A seat the longest waiting got (FR-44). */
+    static Booking byPromotion(UUID classId, UUID customerId, Instant bookedAt, Instant cancelBy, UUID entryId) {
+        var booking = new Booking(classId, customerId, BookingSource.PROMOTION, bookedAt, cancelBy);
+        booking.promotedFromEntryId = entryId;
+        return booking;
+    }
+
     /** Ends a Confirmed booking, once: the database refuses any later change (R__booking_invariants.sql). */
     void cancel(BookingStatus as, Instant at, UUID by) {
         if (status != BookingStatus.CONFIRMED || as == BookingStatus.CONFIRMED) {
@@ -74,6 +85,11 @@ class Booking extends BaseEntity {
         status = as;
         cancelledAt = at;
         cancelledBy = by;
+    }
+
+    @Nullable
+    UUID getPromotedFromEntryId() {
+        return promotedFromEntryId;
     }
 
     UUID getClassId() {

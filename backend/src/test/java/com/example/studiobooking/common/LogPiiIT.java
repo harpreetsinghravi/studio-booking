@@ -343,6 +343,28 @@ class LogPiiIT {
                 "{\"classId\":\"zyx-class\"}",
                 "{\"classId\":zyxtoken}",
                 "{\"classId\":\"zyx-class\",\"zyx-property\":\"zyx-value\"}");
+        refused(
+                customer,
+                "/api/v1/me/waitlist-entries",
+                "{\"classId\":\"zyx-class\"}",
+                "{\"classId\":zyxtoken}",
+                "{\"classId\":\"zyx-class\",\"zyx-property\":\"zyx-value\"}");
+        for (var uri : new String[] {"/api/v1/auth/link-checks", "/api/v1/auth/email-confirmations/resend"}) {
+            refused(
+                    visitor,
+                    uri,
+                    "{\"token\":\"" + longText + "\"}",
+                    "{\"token\":zyxtoken}",
+                    "{\"token\":{\"zyx-nested\":1}}",
+                    "{\"token\":\"zyx-link\",\"zyx-property\":\"zyx-value\"}");
+        }
+        refused(
+                visitor,
+                "/api/v1/auth/password-resets",
+                "{\"email\":\"zyx-mail@\"}",
+                "{\"email\":zyxtoken}",
+                "{\"email\":{\"zyx-nested\":1}}",
+                "{\"email\":\"zyx-mail@example.com\",\"zyx-property\":\"zyx-value\"}");
         assertThat(admin.get("/api/v1/admin/staff-accounts?status=zyxfilter").status())
                 .isEqualTo(400);
         assertThat(admin.get("/api/v1/admin/staff-accounts?q=zyxsearch").status())

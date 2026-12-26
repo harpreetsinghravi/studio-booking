@@ -1,5 +1,6 @@
 package com.example.studiobooking.classes;
 
+import com.example.studiobooking.common.web.WholeUuid;
 import java.util.UUID;
 
 /**
@@ -11,10 +12,6 @@ public final class ClassIds {
     private ClassIds() {}
 
     public static UUID parse(String classId) {
-        try {
-            return UUID.fromString(classId);
-        } catch (IllegalArgumentException e) {
-            throw ClassCatalogue.notFound();
-        }
+        return WholeUuid.parse(classId).orElseThrow(ClassCatalogue::notFound);
     }
 }

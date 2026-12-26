@@ -13,6 +13,8 @@ public enum EmailTemplate {
     RESET_PASSWORD,
     /** A seat was booked (FR-46). Payload: name, classTitle, teacherName, startAt, bookedAt, cancelBy. */
     BOOKING_CONFIRMED,
+    /** A waitlist entry became a booking (FR-48). Payload: name, classTitle, teacherName, startAt, cancelBy. */
+    SEAT_PROMOTED,
     /** A booking was cancelled by the customer or by staff (FR-49). Payload: name, classTitle, teacherName, startAt. */
     BOOKING_CANCELLED
 }

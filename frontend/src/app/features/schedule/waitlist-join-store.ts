@@ -1,0 +1,220 @@
+import { LiveAnnouncer } from '@angular/cdk/a11y';
+import { DestroyRef, Service, Signal, computed, inject, linkedSignal } from '@angular/core';
+import { Router } from '@angular/router';
+import { joinWaitlist } from '../../api/sdk.gen';
+import type { ClassDetails, MyClassState } from '../../api/types.gen';
+import { ApiError, unwrap } from '../../core/http/api-error';
+import { isBusy, isOutcomeUnknown } from '../../core/http/outcome';
+import { ClassOnPage, Session, sameOffer } from './class-on-page';
+
+/** Why a waitlist could not be joined. `seats`: there is a seat to book instead. */
+export type JoinRefusal = 'seats' | 'closed' | 'started' | 'cancelled';
+
+/** Where joining the waitlist from the class page stands (US-26). */
+export type JoinPhase =
+  | { readonly kind: 'idle' }
+  /** `unsettled`: the request has gone, now or by an earlier press, and whether it joined isn't known yet. */
+  | { readonly kind: 'sending'; readonly unsettled: boolean }
+  | { readonly kind: 'joined'; readonly position: number | null }
+  /** The answer was lost, and reading back found the place. */
+  | { readonly kind: 'found'; readonly position: number | null }
+  | { readonly kind: 'already'; readonly position: number | null }
+  /** There is a seat of this person's: joining has no point. */
+  | { readonly kind: 'booked' }
+  | { readonly kind: 'refused'; readonly reason: JoinRefusal }
+  | {
+      readonly kind: 'failed';
+      readonly problem: 'failed' | 'busy' | 'unknown' | 'unread';
+      readonly noAnswer: boolean;
+    }
+  | { readonly kind: 'switched'; readonly unsure: boolean }
+  | { readonly kind: 'signed-out' }
+  /** Nothing was sent: the time, title or price is no longer what the page showed. */
+  | { readonly kind: 'changed'; readonly unsure: boolean };
+
+/** What joining needs of the page's booking store: the person's state on this class, and the class. */
+export interface OwnState {
+  set(value: MyClassState): void;
+  /** `undefined` when it can't be read; kept only while `userId` is still signed in. */
+  readState(classId: string, userId: string): Promise<MyClassState | undefined>;
+  refreshClass(classId: string): Promise<ClassDetails | 'deleted' | null>;
+}
+
+const IDLE: JoinPhase = { kind: 'idle' };
+const PROGRESS_AFTER_MS = 500;
+
+/** Joining the waitlist of the class on the page (SCR-02; US-26). Provided by the page. */
+@Service({ autoProvided: false })
+export class WaitlistJoinStore {
+  readonly #router = inject(Router);
+  readonly #announcer = inject(LiveAnnouncer);
+  readonly #destroyRef = inject(DestroyRef);
+
+  /** Call from an injection context. */
+  open(classId: Signal<string>, page: ClassOnPage, session: Session, own: OwnState) {
+    const userId = computed(() => session.user()?.id ?? null);
+    const phase = linkedSignal<{ id: string; user: string | null }, JoinPhase>({
+      source: () => ({ id: classId(), user: userId() }),
+      computation: (now, previous) => {
+        const before = previous?.source;
+        if (!previous || before?.id !== now.id || !before.user || before.user === now.user) return IDLE;
+        // Nothing was tried here: what the page says about another account is for booking to say.
+        if (previous.value.kind === 'idle') return IDLE;
+        const unsure = isUnsure(previous.value);
+        if (now.user) return { kind: 'switched', unsure };
+        return unsure ? { kind: 'signed-out' } : IDLE;
+      },
+    });
+
+    const send = async (): Promise<void> => {
+      const last = phase();
+      const user = session.user();
+      if (last.kind === 'sending' || !user) return;
+      const id = classId();
+      const shown = page.value();
+      const lost = isUnsure(last);
+      const left = () => this.#destroyRef.destroyed || classId() !== id;
+      // Asked after every wait: nothing of one person is sent, kept or shown once another is signed in.
+      const gone = () => left() || session.user()?.id !== user.id;
+      const failed = (problem: 'failed' | 'busy' | 'unknown' | 'unread', noAnswer = false) =>
+        phase.set({ kind: 'failed', problem, noAnswer });
+      const refused = (reason: JoinRefusal) => phase.set({ kind: 'refused', reason });
+      /** The place or the seat the state shows, if it shows one. */
+      const settledBy = (mine: MyClassState, kind: 'found' | 'already'): boolean => {
+        if (mine.booking) phase.set({ kind: 'booked' });
+        else if (mine.waitlistEntry) phase.set({ kind, position: mine.waitlistEntry.position ?? null });
+        else return false;
+        return true;
+      };
+
+      phase.set({ kind: 'sending', unsettled: lost });
+
+      const answered = await session.refresh();
+      if (left()) return;
+      const now = session.user();
+      if (answered && !now) {
+        await this.#router.navigate(['/signed-out'], { queryParams: { return: this.#router.url } });
+        return;
+      }
+      if (now?.id !== user.id) return phase.set({ kind: 'switched', unsure: lost });
+      if (!answered) return failed(lost ? 'unread' : 'failed');
+
+      if (lost) {
+        const mine = await own.readState(id, user.id);
+        if (gone()) return;
+        if (!mine) return failed('unread');
+        if (settledBy(mine, 'found')) return;
+      }
+
+      const current = await own.refreshClass(id);
+      if (gone()) return;
+      // The page is about to say "Class not found".
+      if (current === 'deleted') return phase.set(IDLE);
+      if (!current) return failed(lost ? 'unknown' : 'failed');
+      if (current.status === 'CANCELLED') return refused('cancelled');
+      if (current.started) return refused('started');
+      // What is joined is what the person has seen.
+      if (shown && !sameOffer(shown, current)) return phase.set({ kind: 'changed', unsure: lost });
+      if (!current.waitlistOpen) return refused(current.availability === 'AVAILABLE' ? 'seats' : 'closed');
+
+      phase.set({ kind: 'sending', unsettled: true });
+      try {
+        const { data } = await unwrap(joinWaitlist({ body: { classId: id } }));
+        if (gone()) return;
+        own.set({ classId: id, booking: null, waitlistEntry: data });
+        phase.set({ kind: 'joined', position: data.position ?? null });
+      } catch (error) {
+        if (gone()) return;
+        if (!(error instanceof ApiError)) throw error;
+        if (isBusy(error)) return failed('busy');
+        if (isOutcomeUnknown(error)) {
+          const noAnswer = error.status === 0;
+          const mine = await own.readState(id, user.id);
+          if (gone()) return;
+          if (!mine) return failed('unread', noAnswer);
+          if (!settledBy(mine, 'found')) failed('unknown', noAnswer);
+          return;
+        }
+        // The session ended: the signed-out page takes over (error interceptor).
+        if (error.status === 401) return phase.set(IDLE);
+        const slug = error.problem?.type.split('/').pop();
+        if (slug === 'already-waiting' || slug === 'already-booked') {
+          const mine = await own.readState(id, user.id);
+          if (gone()) return;
+          if (!mine || !settledBy(mine, 'already')) {
+            phase.set(slug === 'already-booked' ? { kind: 'booked' } : { kind: 'already', position: null });
+          }
+          await own.refreshClass(id);
+          return;
+        }
+        const reason = slug ? REFUSALS[slug] : undefined;
+        if (reason) {
+          refused(reason);
+          // The refusal is the newest word on the class: nothing on the page contradicts it, also if the read fails.
+          page.update((value) => value && { ...value, ...REFUSED_FACTS[reason] });
+          await own.refreshClass(id);
+          return;
+        }
+        if (error.status === 404) {
+          page.reload();
+          return phase.set(IDLE);
+        }
+        if (error.status === 403 && !error.isCsrfRefusal) {
+          // Not a customer any more: someone else has signed in between the check above and this request.
+          await session.refresh();
+          const signedIn = session.user();
+          if (left() || !signedIn) return;
+          const changed = signedIn.id !== user.id || signedIn.role !== user.role;
+          return changed ? phase.set({ kind: 'switched', unsure: false }) : failed('failed');
+        }
+        if (error.isCsrfRefusal) await session.refreshCsrfToken();
+        if (!gone()) failed('failed');
+      }
+    };
+
+    return {
+      phase: phase.asReadonly(),
+      join: async (): Promise<void> => {
+        if (phase().kind === 'sending') return;
+        // Only when it takes a moment, and taken back at the end.
+        let announced = false;
+        const progress = setTimeout(() => {
+          if (this.#destroyRef.destroyed || phase().kind !== 'sending') return;
+          announced = true;
+          void this.#announcer.announce('Joining the waitlist…', 'polite');
+        }, PROGRESS_AFTER_MS);
+        try {
+          await send();
+        } finally {
+          clearTimeout(progress);
+          if (announced) void this.#announcer.announce('', 'polite');
+        }
+      },
+      /** What an attempt said no longer holds, e.g. the place has been given up since. */
+      reset: (): void => {
+        if (phase().kind !== 'sending') phase.set(IDLE);
+      },
+    };
+  }
+}
+
+const REFUSALS: Partial<Record<string, JoinRefusal>> = {
+  'seats-available': 'seats',
+  'waitlist-closed': 'closed',
+  'class-started': 'started',
+  'class-cancelled': 'cancelled',
+};
+
+const REFUSED_FACTS: Record<JoinRefusal, Partial<ClassDetails>> = {
+  seats: { seatsLeft: 1, availability: 'AVAILABLE', waitlistOpen: false },
+  closed: { waitlistOpen: false },
+  started: { started: true, waitlistOpen: false },
+  cancelled: { status: 'CANCELLED', availability: 'CANCELLED', waitlistOpen: false },
+};
+
+/** Whether this phase leaves it unknown that the person is on the waitlist. */
+function isUnsure(phase: JoinPhase): boolean {
+  if (phase.kind === 'sending') return phase.unsettled;
+  if (phase.kind === 'changed') return phase.unsure;
+  return phase.kind === 'failed' && (phase.problem === 'unknown' || phase.problem === 'unread');
+}

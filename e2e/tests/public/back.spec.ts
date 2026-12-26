@@ -133,9 +133,8 @@ test(
     const release = hold();
     await page.goBack();
 
-    // Before any answer: what was kept, less the classes that have started.
-    await expect(page.locator('li.row')).toHaveCount(38);
-    await expect(row(page, 1)).toHaveCount(0);
+    // Before any answer: what was kept. Which classes have started is the server's to say (ADR-003).
+    await expect(page.locator('li.row')).toHaveCount(40);
     await expect(row(page, 31)).toContainText('3 seats left');
     await expect(link).toBeFocused();
     await expect.poll(async () => Math.abs((await top()) - before)).toBeLessThanOrEqual(2);

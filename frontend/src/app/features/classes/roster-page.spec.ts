@@ -113,6 +113,26 @@ describe('RosterPage (SCR-13; US-22, US-23)', () => {
   };
   const outcome = () => element.querySelector('app-outcome')?.textContent?.replace(/\s+/g, ' ').trim();
 
+  // ADR-003: one text for before and after the closing, whatever this device's clock says.
+  it.each(['2020-01-01T00:00:00Z', '2031-01-01T00:00:00Z'])(
+    'asks by what cancelling does with people waiting, on a device that thinks it is %s (RULE-07, RULE-08)',
+    async (now) => {
+      vi.useFakeTimers({ toFake: ['Date'] });
+      try {
+        vi.setSystemTime(new Date(now));
+        await render();
+        await answer(ROSTER, roster([ana], { waitingCount: 2, startAt: '2027-01-15T23:30:00Z' }));
+        cancelButtons()[0].click();
+        await settle();
+        expect(dialog()?.querySelector('p')?.textContent).toBe(
+          'Ana will be emailed and the seat goes to the next person on the waitlist. If the waitlist has closed (Fri 15 Jan, 4:30 PM EST), the seat becomes free to book instead.',
+        );
+      } finally {
+        vi.useRealTimers();
+      }
+    },
+  );
+
   it('lists the booked customers with contact links and the count (AC-22.1)', async () => {
     await render();
     await answer(ROSTER, roster([ana, ben]));

@@ -13,7 +13,8 @@ export function askToCancel(dialog: MatDialog, title: string, startAt: string): 
   return dialog.open<ConfirmDialog, ConfirmDialogData, boolean>(ConfirmDialog, {
     data: {
       title: `Cancel your booking for ${title} on ${shortStudioDay(startAt)}?`,
-      message: 'Your seat becomes free for others to book. You can book again only while seats are left.',
+      message:
+        'Your seat goes to the first person on the waitlist. If nobody is waiting, others can book it. You may not get it back.',
       confirmLabel: 'Cancel booking',
       cancelLabel: 'Keep my seat',
       destructive: true,

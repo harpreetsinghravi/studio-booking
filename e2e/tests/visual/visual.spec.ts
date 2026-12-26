@@ -1,6 +1,15 @@
 import type { Page } from '@playwright/test';
-import { CLASS_PATH, NOW, classDetails, myBooking, problem, stubClassPage } from '../../support/booking-stubs';
-import { cancelledByCustomer, mine, stubMyBookings } from '../../support/my-bookings-stubs';
+import {
+  CLASS_PATH,
+  NOW,
+  classDetails,
+  fullClass,
+  myBooking,
+  place,
+  problem,
+  stubClassPage,
+} from '../../support/booking-stubs';
+import { cancelledByCustomer, mine, stubMyBookings, waiting } from '../../support/my-bookings-stubs';
 import { ROSTER_PATH, stubRoster } from '../../support/roster-stubs';
 import { ADMIN_STATE, expect, test } from '../../fixtures';
 
@@ -60,7 +69,7 @@ test.describe('visual', { tag: ['@visual'] }, () => {
       seatsLeft,
       status,
       availability: status === 'CANCELLED' ? 'CANCELLED' : seatsLeft === 0 ? 'FULL' : 'AVAILABLE',
-      waitlistOpen: false,
+      waitlistOpen: status === 'SCHEDULED' && seatsLeft === 0,
       priceUsd,
       promotionCutoff: new Date(Date.parse(startAt) - 2 * 3_600_000).toISOString(),
     });
@@ -187,6 +196,48 @@ test.describe('visual', { tag: ['@visual'] }, () => {
       await page.goto(ROSTER_PATH);
       await expect(page.getByRole('row', { name: /Ana Ruiz/ })).toBeVisible();
       await picture(page, 'class-roster');
+    });
+  });
+
+  // US-26 to US-28: the waitlist, from fixed answers.
+  test.describe('waitlist', () => {
+    test.beforeEach(({ page }) => page.clock.setFixedTime(NOW));
+    const picture = async (page: Page, name: string) => {
+      await expect(page.getByRole('contentinfo')).toContainText('Fig Street Pottery');
+      await page.mouse.move(-1, -1);
+      await expect(page).toHaveScreenshot(`${name}.png`, { fullPage: true });
+    };
+
+    test('a full class with its waitlist open', async ({ page }) => {
+      await stubClassPage(page, { details: fullClass() });
+      await page.goto(CLASS_PATH);
+      await expect(page.getByRole('button', { name: 'Join the waitlist' })).toBeVisible();
+      await picture(page, 'class-full-waitlist');
+    });
+
+    test('just joined', async ({ page }) => {
+      await stubClassPage(page, { details: fullClass() });
+      await page.goto(CLASS_PATH);
+      await page.getByRole('button', { name: 'Join the waitlist' }).click();
+      await expect(page.getByRole('complementary')).toContainText('You’re number 1 on the waitlist');
+      await picture(page, 'class-waitlist-joined');
+    });
+
+    test('on the waitlist', async ({ page }) => {
+      await stubClassPage(page, { details: fullClass(), entry: place(2) });
+      await page.goto(CLASS_PATH);
+      await expect(page.getByRole('button', { name: 'Leave the waitlist' })).toBeVisible();
+      await picture(page, 'class-waitlist-waiting');
+    });
+
+    test('My bookings with a place and a seat from the waitlist', async ({ page }) => {
+      await stubMyBookings(page, {
+        upcoming: [mine('b1', 'Pinch pots', '2027-01-16T15:00:00Z', { source: 'PROMOTION' })],
+        places: [waiting('e1', 'Hand building', '2027-01-23T15:00:00Z')],
+      });
+      await page.goto('/my/bookings');
+      await expect(page.getByRole('main')).toContainText('Number 2 on the waitlist');
+      await picture(page, 'my-bookings-waitlist');
     });
   });
 

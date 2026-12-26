@@ -137,7 +137,7 @@ class AuthorizationNegativeIT {
     private UUID rosterClass(UUID teacherId) {
         var id = classes.scheduled(teacherId, SECRET_TITLE, "2099-01-16T10:00", 8);
         classes.book(id, 5);
-        tx.executeWithoutResult(status -> classes.waitingCountWithoutEntries(id, 2));
+        tx.executeWithoutResult(status -> classes.waiting(id, 2));
         return id;
     }
 
@@ -145,6 +145,7 @@ class AuthorizationNegativeIT {
         var classId = rosterClass(staffId);
         var path = op.path().replace("{staffId}", staffId.toString()).replace("{classId}", classId.toString());
         path = path.replace("{bookingId}", bookingOn(classId).toString());
+        path = path.replace("{entryId}", entryOn(classId).toString());
         assertThat(path).as("give this path parameter a value").doesNotContain("{");
         if ("listMyBookingItems".equals(op.id())) {
             path += "?scope=UPCOMING";
@@ -155,7 +156,7 @@ class AuthorizationNegativeIT {
         // A request that would succeed for staff, so only the role can refuse it.
         Object body = "GET".equals(op.method()) || "DELETE".equals(op.method())
                 ? null
-                : "createMyBooking".equals(op.id())
+                : "createMyBooking".equals(op.id()) || "joinWaitlist".equals(op.id())
                         ? Map.of("classId", classId.toString())
                         : op.path().contains("classes")
                                 ? classInput(staffId)
@@ -170,6 +171,7 @@ class AuthorizationNegativeIT {
         assertThat(answer.body()).doesNotContain(SECRET_TITLE).doesNotContain("Jo Park");
         assertThat(titleOf(classId)).isEqualTo(SECRET_TITLE);
         assertThat(confirmedOn(classId)).isEqualTo(5);
+        assertThat(waitingOn(classId)).isEqualTo(2);
     }
 
     private UUID bookingOn(UUID classId) {
@@ -179,9 +181,24 @@ class AuthorizationNegativeIT {
                 .single());
     }
 
+    private UUID entryOn(UUID classId) {
+        return tx.execute(status -> jdbc.sql("select id from waitlist_entries where class_id = :id limit 1")
+                .param("id", classId)
+                .query(UUID.class)
+                .single());
+    }
+
     private long confirmedOn(UUID classId) {
         return tx.execute(
                 status -> jdbc.sql("select count(*) from bookings where class_id = :id and status = 'CONFIRMED'")
+                        .param("id", classId)
+                        .query(Long.class)
+                        .single());
+    }
+
+    private long waitingOn(UUID classId) {
+        return tx.execute(
+                status -> jdbc.sql("select count(*) from waitlist_entries where class_id = :id and status = 'WAITING'")
                         .param("id", classId)
                         .query(Long.class)
                         .single());
@@ -228,6 +245,9 @@ class AuthorizationNegativeIT {
                 Map.entry("deleteClass", this::anotherTeachersClassCanBeDeleted),
                 Map.entry("resendEmailConfirmation", this::resendReachesOnlyTheTokensAccount),
                 Map.entry("createMyBooking", this::aBookingIsAlwaysTheCallersOwn),
+                Map.entry("joinWaitlist", this::aJoinIsAlwaysTheCallersOwn),
+                Map.entry("getMyWaitlistEntry", this::anotherCustomersEntryIsNotFound),
+                Map.entry("leaveWaitlist", this::anotherCustomersEntryCantBeLeft),
                 Map.entry("getMyClassState", this::theClassStateIsTheCallersOwn),
                 Map.entry("listMyBookingItems", this::myBookingsAreOnlyMine),
                 Map.entry("getMyBooking", this::anothersBookingIsNotFound),
@@ -408,6 +428,60 @@ class AuthorizationNegativeIT {
         assertThat(answer.status()).isEqualTo(200);
         assertThat(answer.json().get("booking").isNull()).isTrue();
         assertThat(answer.body()).doesNotContain(booking.toString()).doesNotContain(ben.toString());
+    }
+
+    /** Full, so that it can be waited for. */
+    private UUID someoneElsesFullClass() {
+        var owner = accounts.active(TestAccounts.uniqueEmail("jo"), "Jo Park", Role.TEACHER);
+        var id = classes.scheduled(owner, SECRET_TITLE, "2099-01-16T10:00", 1);
+        classes.book(id, 1);
+        return id;
+    }
+
+    private void aJoinIsAlwaysTheCallersOwn() {
+        var classId = someoneElsesFullClass();
+        var ben = accounts.customer(TestAccounts.uniqueEmail("ben"), "Ben Okafor", true);
+        var ana = signedIn("CUSTOMER");
+
+        var naming = ana.post(
+                "/api/v1/me/waitlist-entries", Map.of("classId", classId.toString(), "customerId", ben.toString()));
+        var own = ana.post("/api/v1/me/waitlist-entries?customerId=" + ben, Map.of("classId", classId.toString()));
+
+        assertThat(naming.status()).isEqualTo(400);
+        assertThat(own.status()).as(own.body()).isEqualTo(201);
+        var me = ana.get("/api/v1/auth/me").json().get("id").asString();
+        assertThat(tx.<List<String>>execute(
+                        status -> jdbc.sql("select customer_id::text from waitlist_entries where class_id = :id")
+                                .param("id", classId)
+                                .query(String.class)
+                                .list()))
+                .containsExactly(me);
+    }
+
+    private void anotherCustomersEntryIsNotFound() {
+        var classId = someoneElsesFullClass();
+        var ben = accounts.customer(TestAccounts.uniqueEmail("ben"), "Ben Okafor", true);
+        var entry = tx.execute(status -> classes.entry(classId, ben));
+
+        var answer = signedIn("CUSTOMER").get("/api/v1/me/waitlist-entries/" + entry);
+
+        assertThat(answer.status()).isEqualTo(404);
+        assertThat(answer.body()).doesNotContain(SECRET_TITLE).doesNotContain(ben.toString());
+    }
+
+    private void anotherCustomersEntryCantBeLeft() {
+        var classId = someoneElsesFullClass();
+        var ben = accounts.customer(TestAccounts.uniqueEmail("ben"), "Ben Okafor", true);
+        var entry = tx.execute(status -> classes.entry(classId, ben));
+
+        var answer = signedIn("CUSTOMER").exchange("POST", "/api/v1/me/waitlist-entries/" + entry + "/leave", null);
+
+        assertThat(answer.status()).isEqualTo(404);
+        assertThat(tx.<String>execute(status -> jdbc.sql("select status from waitlist_entries where id = :id")
+                        .param("id", entry)
+                        .query(String.class)
+                        .single()))
+                .isEqualTo("WAITING");
     }
 
     private UUID someoneElsesClass() {

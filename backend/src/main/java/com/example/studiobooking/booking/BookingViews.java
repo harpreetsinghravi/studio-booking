@@ -7,6 +7,7 @@ import com.example.studiobooking.notifications.EmailTemplate;
 import java.time.Instant;
 import java.util.Map;
 import java.util.Objects;
+import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 
 /** What a stored booking becomes: the customer's and the staff's shapes, and the emails about it. */
@@ -26,6 +27,18 @@ final class BookingViews {
                 booking.getStatus() == BookingStatus.CONFIRMED && !now.isAfter(booking.getCancelBy()),
                 booking.getCancelledAt(),
                 null);
+    }
+
+    static MyWaitlistEntry waiting(PlacedEntry placed, ClassRef classInfo, @Nullable UUID promotedBookingId) {
+        var entry = placed.entry();
+        return new MyWaitlistEntry(
+                Objects.requireNonNull(entry.getId()),
+                classInfo,
+                entry.getStatus(),
+                placed.position(),
+                entry.getJoinedAt(),
+                entry.getEndedAt(),
+                promotedBookingId);
     }
 
     static StaffBooking staff(Booking booking, @Nullable CustomerContact customer) {
@@ -50,6 +63,19 @@ final class BookingViews {
                         "teacherName", classInfo.teacherName(),
                         "startAt", classInfo.startAt().toString(),
                         "bookedAt", booking.getBookedAt().toString(),
+                        "cancelBy", booking.getCancelBy().toString()));
+    }
+
+    /** To the promoted customer only (FR-48). */
+    static EmailRequest promotion(CustomerContact contact, ClassRef classInfo, Booking booking) {
+        return new EmailRequest(
+                EmailTemplate.SEAT_PROMOTED,
+                contact.email(),
+                Map.of(
+                        "name", contact.name(),
+                        "classTitle", classInfo.title(),
+                        "teacherName", classInfo.teacherName(),
+                        "startAt", classInfo.startAt().toString(),
                         "cancelBy", booking.getCancelBy().toString()));
     }
 

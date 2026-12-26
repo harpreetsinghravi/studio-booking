@@ -16,6 +16,7 @@ export class TermsPage {
   protected readonly summary = [
     'Booking online is free. You pay the class price at the studio.',
     'You can cancel online until 24 hours before a class. After that, call the studio.',
+    'If you’re on a waitlist and a seat comes free, it’s booked for you.',
     'No fee for a late cancellation or for missing a class.',
   ];
   protected readonly sections: readonly ContentSection[] = [

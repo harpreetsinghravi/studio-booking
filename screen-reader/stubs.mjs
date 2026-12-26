@@ -18,7 +18,7 @@ const item = (id, title, seatsLeft, priceUsd, startAt) => {
     seatsLeft,
     status: 'SCHEDULED',
     availability: seatsLeft === 0 ? 'FULL' : 'AVAILABLE',
-    waitlistOpen: false,
+    waitlistOpen: seatsLeft === 0,
     priceUsd,
     promotionCutoff: new Date(start - 2 * HOUR).toISOString(),
   };

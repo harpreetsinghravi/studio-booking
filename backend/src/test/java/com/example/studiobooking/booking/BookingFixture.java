@@ -93,6 +93,29 @@ record BookingFixture(MockMvc mvc, MutableClock clock, JdbcClient jdbc, Transact
                 .with(csrf()));
     }
 
+    Answer join(UUID customer, Object classId) {
+        return joinWith(customer, "{\"classId\":\"" + classId + "\"}");
+    }
+
+    Answer joinWith(UUID customer, String body) {
+        return send(post("/api/v1/me/waitlist-entries")
+                .with(TestPrincipals.signedInAt(customer, Role.CUSTOMER, clock.instant()))
+                .with(csrf())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body));
+    }
+
+    Answer entry(UUID customer, Object entryId) {
+        return send(get("/api/v1/me/waitlist-entries/" + entryId)
+                .with(TestPrincipals.signedInAt(customer, Role.CUSTOMER, clock.instant())));
+    }
+
+    Answer leave(UUID customer, Object entryId) {
+        return send(post("/api/v1/me/waitlist-entries/" + entryId + "/leave")
+                .with(TestPrincipals.signedInAt(customer, Role.CUSTOMER, clock.instant()))
+                .with(csrf()));
+    }
+
     Answer roster(UUID teacher, UUID classId) {
         return send(get("/api/v1/staff/classes/" + classId + "/roster")
                 .with(TestPrincipals.signedInAt(teacher, Role.TEACHER, clock.instant())));
@@ -103,9 +126,14 @@ record BookingFixture(MockMvc mvc, MutableClock clock, JdbcClient jdbc, Transact
     }
 
     Answer edit(UUID teacher, UUID classId, String startLocal, int duration) {
+        return edit(teacher, classId, "Pinch pots", startLocal, duration, 6);
+    }
+
+    /** An edit of a class nobody has edited yet, by its teacher. */
+    Answer edit(UUID teacher, UUID classId, String title, String startLocal, int duration, int capacity) {
         var body = """
-                {"title":"Pinch pots","description":"A fixture class for tests.","startLocal":"%s",
-                 "durationMinutes":%d,"teacherId":"%s","capacity":6}""".formatted(startLocal, duration, teacher);
+                {"title":"%s","description":"A fixture class for tests.","startLocal":"%s",
+                 "durationMinutes":%d,"teacherId":"%s","capacity":%d}""".formatted(title, startLocal, duration, teacher, capacity);
         return send(put("/api/v1/staff/classes/" + classId)
                 .with(TestPrincipals.signedInAt(teacher, Role.TEACHER, clock.instant()))
                 .with(csrf())

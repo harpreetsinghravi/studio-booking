@@ -12,8 +12,8 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Test fixture: writes classes and their bookings with plain SQL, so a class's confirmed count is what the database
- * triggers make of real rows. Times are studio wall-clock times.
+ * Test fixture: writes classes, their bookings and their waitlist entries with plain SQL, so a class's counts are
+ * what the database triggers make of real rows. Times are studio wall-clock times.
  */
 @Component
 @Transactional // the pool runs with auto-commit off: statements outside a transaction are never committed
@@ -95,15 +95,24 @@ public class TestClasses {
         return id;
     }
 
-    /**
-     * Sets the waiting count alone: there is no waitlist table, so no rows can stand behind it. Slice 3a replaces this
-     * with real entries.
-     */
-    public void waitingCountWithoutEntries(UUID id, int waiting) {
-        jdbc.sql("update classes set waiting_count = :waiting where id = :id")
-                .param("waiting", waiting)
+    /** Puts this many new customers on the class's waitlist, in order, and returns their entry ids. */
+    public List<UUID> waiting(UUID classId, int entries) {
+        return IntStream.range(0, entries)
+                .mapToObj(i -> entry(classId, customerWhoNeverSignsIn()))
+                .toList();
+    }
+
+    /** One Waiting entry of this customer, at the back of the queue. */
+    public UUID entry(UUID classId, UUID customerId) {
+        var id = UUID.randomUUID();
+        jdbc.sql("""
+                        insert into waitlist_entries (id, class_id, customer_id, status, source, joined_at)
+                        values (:id, :class, :customer, 'WAITING', 'SELF', now())""")
                 .param("id", id)
+                .param("class", classId)
+                .param("customer", customerId)
                 .update();
+        return id;
     }
 
     public void cancel(UUID id) {
@@ -132,6 +141,7 @@ public class TestClasses {
 
     public void clear() {
         jdbc.sql("delete from bookings").update();
+        jdbc.sql("delete from waitlist_entries").update();
         jdbc.sql("delete from classes").update();
     }
 }

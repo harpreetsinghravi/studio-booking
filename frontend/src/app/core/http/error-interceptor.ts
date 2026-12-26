@@ -14,14 +14,14 @@ const SELF_HANDLED = ['/api/v1/auth/login', '/api/v1/auth/logout', '/api/v1/auth
  * second, global message is shown. 401 and 403 are still handled here.
  */
 const OWN_FAILURE =
-  /^\/api\/v1\/(auth\/(password-resets|password-sets|link-checks|sign-up|email-confirmations\/resend)|admin\/staff-accounts(\/[^/]+\/(role|deactivate))?|staff\/classes(\/[^/]+)?|staff\/bookings\/[^/]+\/cancel|me\/bookings(\/[^/]+\/cancel)?)$/;
+  /^\/api\/v1\/(auth\/(password-resets|password-sets|link-checks|sign-up|email-confirmations\/resend)|admin\/staff-accounts(\/[^/]+\/(role|deactivate))?|staff\/classes(\/[^/]+)?|staff\/bookings\/[^/]+\/cancel|me\/bookings(\/[^/]+\/cancel)?|me\/waitlist-entries(\/[^/]+\/leave)?)$/;
 
 /**
  * Refusals the page words itself: someone who is signed in by now signs up or asks for a new sign-up link, or another
  * account has signed in under a class page that was about to book or had read the last person's booking.
  */
 const OWN_REFUSAL =
-  /^\/api\/v1\/(auth\/(sign-up|email-confirmations\/resend)|me\/(bookings(\/[^/]+(\/cancel)?)?|class-states\/[^/]+))$/;
+  /^\/api\/v1\/(auth\/(sign-up|email-confirmations\/resend)|me\/(bookings(\/[^/]+(\/cancel)?)?|waitlist-entries(\/[^/]+(\/leave)?)?|class-states\/[^/]+))$/;
 
 /**
  * Cross-cutting HTTP error handling:

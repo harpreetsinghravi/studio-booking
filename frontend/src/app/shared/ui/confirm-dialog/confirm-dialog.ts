@@ -29,7 +29,9 @@ export interface ConfirmDialogData {
 @Component({
   selector: 'app-confirm-dialog',
   imports: [MatDialogModule, MatButtonModule],
-  host: { '(focusin)': 'openAtTheQuestion()', '[class.opening]': 'opening()' },
+  // `opening` is also a static class: a binding arrives with the first change detection, which a quick second click
+  // can beat.
+  host: { class: 'opening', '(focusin)': 'openAtTheQuestion()', '[class.opening]': 'opening()' },
   template: `
     <h2 mat-dialog-title>{{ data.title }}</h2>
     <mat-dialog-content

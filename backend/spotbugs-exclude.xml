@@ -45,6 +45,12 @@
         <Field name="cancelledBy"/>
         <Bug pattern="URF_UNREAD_FIELD"/>
     </Match>
+    <!-- Who ended the entry: written when it is left or promoted, kept for the audit trail (threat R-1). -->
+    <Match>
+        <Class name="com.example.studiobooking.booking.WaitlistEntry"/>
+        <Field name="endedBy"/>
+        <Bug pattern="URF_UNREAD_FIELD"/>
+    </Match>
     <!-- Email bodies use LF on every platform on purpose; %n would make them depend on the server's OS. -->
     <Match>
         <Class name="com.example.studiobooking.notifications.EmailRenderer"/>
@@ -55,6 +61,7 @@
             <Method name="document"/>
             <Method name="bookingConfirmed"/>
             <Method name="bookingCancelled"/>
+            <Method name="seatPromoted"/>
         </Or>
         <Bug pattern="VA_FORMAT_STRING_USES_NEWLINE"/>
     </Match>

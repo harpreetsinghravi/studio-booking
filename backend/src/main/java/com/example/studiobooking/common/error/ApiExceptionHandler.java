@@ -1,9 +1,12 @@
 package com.example.studiobooking.common.error;
 
+import com.example.studiobooking.common.security.CurrentActor;
+import com.example.studiobooking.common.security.SecurityLog;
 import com.example.studiobooking.common.web.CorrelationIdFilter;
 import java.sql.SQLException;
 import java.util.List;
 import java.util.Objects;
+import java.util.UUID;
 import org.hibernate.exception.ConstraintViolationException;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
@@ -82,6 +85,7 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
 
     @ExceptionHandler(CsrfException.class)
     ResponseEntity<ProblemDetail> handleCsrf() {
+        SecurityLog.refusedRequest("csrf", accountId());
         return respond(
                 HttpStatus.FORBIDDEN,
                 "csrf-token",
@@ -90,6 +94,7 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
 
     @ExceptionHandler(AccessDeniedException.class)
     ResponseEntity<ProblemDetail> handleAccessDenied() {
+        SecurityLog.denied("access", accountId());
         return respond(HttpStatus.FORBIDDEN, "forbidden", "You don’t have permission to do this.");
     }
 
@@ -131,6 +136,9 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
         // The last line of defence behind the booking rules (data-model.md): the same answers the rules give.
         if ("uq_bookings_class_customer_confirmed".equals(constraint)) {
             return respond(HttpStatus.CONFLICT, "already-booked", "You’re already booked for this class.");
+        }
+        if ("uq_waitlist_entries_class_customer_waiting".equals(constraint)) {
+            return respond(HttpStatus.CONFLICT, "already-waiting", "You’re already on the waitlist for this class.");
         }
         if ("ck_classes_confirmed_within_capacity".equals(constraint)) {
             return respond(HttpStatus.CONFLICT, "class-full", "This class has just filled up.");
@@ -189,6 +197,12 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
             }
         }
         return super.handleExceptionInternal(ex, body, headers, statusCode, request);
+    }
+
+    /** The signed-in account, for the security log. Ids only (NFR-16). */
+    private static @Nullable UUID accountId() {
+        var actor = CurrentActor.id();
+        return CurrentActor.SYSTEM.equals(actor) ? null : actor;
     }
 
     private ResponseEntity<Object> validationProblem(List<FieldErrorItem> errors) {

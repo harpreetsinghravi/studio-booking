@@ -107,16 +107,27 @@
               @if (row.item.availability === 'CANCELLED') {
                 <p class="meta">Not taking place</p>
               }
-              <!-- The waitlist line follows here with joining (3a). -->
+              @if (row.waitlistUntil) {
+                <p class="meta">Waitlist open until {{ row.waitlistUntil }}</p>
+              } @else if (row.waitlistClosed) {
+                <p class="meta">Waitlist closed</p>
+              }
               @if (row.price; as price) {
                 <p class="meta">{{ price }}, paid at the studio</p>
               }
             </div>
             @if (row.item.availability !== 'CANCELLED') {
               <div class="action">
-                <!-- Booking happens on the class's page. Joining a full class's waitlist arrives in 3a. -->
+                <!-- Booking and joining the waitlist happen on the class's page. -->
                 <a matButton="outlined" [routerLink]="['/classes', row.item.id]" (click)="open(row.item.id)"
-                  >{{ row.item.availability === 'AVAILABLE' && !auth.isStaff() ? 'Book a seat' : 'See class'
+                  >{{
+                    auth.isStaff()
+                      ? 'See class'
+                      : row.item.availability === 'AVAILABLE'
+                        ? 'Book a seat'
+                        : row.waitlistUntil
+                          ? 'Join the waitlist'
+                          : 'See class'
                   }}<span class="visually-hidden">: {{ row.context }}</span></a
                 >
               </div>

@@ -32,6 +32,7 @@ public class StaffBookings {
     private final TeachingStaff staff;
     private final Notifications notifications;
     private final TransactionRetry retry;
+    private final SeatAllocator allocator;
     private final Clock clock;
 
     StaffBookings(
@@ -42,6 +43,7 @@ public class StaffBookings {
             TeachingStaff staff,
             Notifications notifications,
             TransactionRetry retry,
+            SeatAllocator allocator,
             Clock clock) {
         this.bookings = bookings;
         this.locks = locks;
@@ -50,10 +52,14 @@ public class StaffBookings {
         this.staff = staff;
         this.notifications = notifications;
         this.retry = retry;
+        this.allocator = allocator;
         this.clock = clock;
     }
 
-    /** Cancels for a customer until the class starts (FR-39, RULE-05). A repeat changes nothing and sends nothing. */
+    /**
+     * Cancels for a customer until the class starts (FR-39, RULE-05); the seat goes to the waitlist (FR-44). A repeat
+     * changes nothing and sends nothing.
+     */
     public StaffBooking cancel(UUID bookingId) {
         var actor = CurrentActor.id();
         return retry.execute(() -> cancelLocked(bookingId, actor));
@@ -79,6 +85,9 @@ public class StaffBookings {
         }
         booking.cancel(BookingStatus.CANCELLED_BY_STAFF, now, actor);
         var saved = bookings.saveAndFlush(booking);
+        var ledger = new SeatLedger(seats);
+        ledger.release();
+        allocator.fillFromWaitlist(seats, ledger, now);
         if (contact != null) {
             notifications.enqueue(BookingViews.cancellation(contact, catalogue.reference(classId)));
         }

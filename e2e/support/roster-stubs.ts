@@ -22,6 +22,8 @@ export interface RosterStubs {
   user: typeof MIRA | null;
   bookings: ReturnType<typeof booked>[];
   started: boolean;
+  /** How many are on the waitlist. */
+  waiting: number;
   title: string;
   sent: string[];
   cancel: (route: Route, bookingId: string) => Promise<unknown>;
@@ -32,6 +34,7 @@ export async function stubRoster(page: Page, over: Partial<RosterStubs> = {}): P
     user: MIRA,
     bookings: [booked('b1', 'Ana Ruiz', '555-0142'), booked('b2', 'Ben Okafor')],
     started: false,
+    waiting: 0,
     title: 'Pinch pots',
     sent: [],
     cancel: (route, bookingId) => {
@@ -67,7 +70,7 @@ export async function stubRoster(page: Page, over: Partial<RosterStubs> = {}): P
               teacherName: 'Mira Chen',
               capacity: 6,
               confirmedCount: stubs.bookings.length,
-              waitingCount: 0,
+              waitingCount: stubs.waiting,
               status: 'SCHEDULED',
               started: stubs.started,
               priceUsd: '35.00',

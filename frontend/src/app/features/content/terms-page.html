@@ -1,14 +1,10 @@
 <app-content-page
   heading="Terms of booking"
   path="/terms"
-  draft="24 December 2026"
+  draft="25 December 2026"
   [summary]="summary"
   [sections]="sections"
 >
-  <p contentLead class="lead">
-    <strong>The waitlist isn’t available yet.</strong>
-  </p>
-
   <section>
     <h2 id="studio" tabindex="-1">Who we are</h2>
     @if (studio.details(); as details) {
@@ -37,7 +33,7 @@
     <p>
       You can cancel online until 24 hours before the class starts. For example, for Pinch pots on Sat 16 Jan 2027 at
       10:00 AM EST you can cancel online until Fri 15 Jan 2027 at 10:00 AM EST. After that, cancel by phoning the
-      studio.
+      studio. A seat from the waitlist can have longer: see below.
     </p>
     <p>There is no fee for a late cancellation, or if you don’t come.</p>
   </section>
@@ -45,8 +41,11 @@
   <section>
     <h2 id="waitlist" tabindex="-1">The waitlist</h2>
     <p>
-      A full class will have a waitlist. When a seat comes free, the first person waiting gets it and is emailed. The
-      waitlist closes 2 hours before the class starts.
+      A full class has a waitlist. When a seat comes free, the first person waiting is booked into it and emailed. The
+      waitlist closes 2 hours before the class starts. You can leave it at any time before you are given a seat.
+    </p>
+    <p>
+      If you are given a seat less than 24 hours before the class, you can cancel it online until the waitlist closes.
     </p>
   </section>
 

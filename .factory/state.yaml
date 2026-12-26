@@ -4,12 +4,12 @@ name: Studio Booking
 pack: angular-spring-postgres
 track: full
 phase: building
-slice: 2
+slice: 3
 build: pass
 tests: pass
 deployment: none
 blocked_reason: null
-last_gate: .factory/reports/gate-perf-20261225T173104Z.md
+last_gate: .factory/reports/gate-browsers-20261226T011250Z.md
 history:
   - phase: intake
     at: "2026-12-21T17:55:46Z"
@@ -43,7 +43,10 @@ history:
   - phase: building
     slice: 2
     at: "2026-12-23T20:08:13Z"
-increment: 2c
+  - phase: building
+    slice: 3
+    at: "2026-12-25T18:24:45Z"
+increment: 3a
 modules_removed: []
 post_steps:
   - "cd frontend && npm ci --no-audit --no-fund && npx prettier --write \"src/**/*.{ts,html,scss}\""

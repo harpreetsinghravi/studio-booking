@@ -50,6 +50,21 @@ export const myBooking = {
   cancellableOnline: true,
 };
 
+export const place = (position: number | null = 1, over: Record<string, unknown> = {}) => ({
+  id: 'e1',
+  classInfo: myBooking.classInfo,
+  status: 'WAITING',
+  position,
+  joinedAt: '2027-01-04T15:00:00Z',
+  endedAt: null,
+  promotedBookingId: null,
+  ...over,
+});
+
+/** A class with no seat left and its waitlist open. */
+export const fullClass = (over: Record<string, unknown> = {}) =>
+  classDetails({ seatsLeft: 0, availability: 'FULL', waitlistOpen: true, ...over });
+
 export const cancelledBooking = { ...myBooking, status: 'CANCELLED_BY_CUSTOMER', cancellableOnline: false };
 
 export const STUDIO = {
@@ -68,6 +83,16 @@ export interface ClassPageStubs {
   user: typeof ANA | null;
   details: ReturnType<typeof classDetails>;
   booking: typeof myBooking | null;
+  /** The customer's waiting place on this class's waitlist. */
+  entry: ReturnType<typeof place> | null;
+  /** Each POST /me/waitlist-entries, in order. */
+  joins: unknown[];
+  /** How the next join is answered; the default puts the customer first in line. */
+  join: (route: Route) => Promise<unknown>;
+  /** Each POST …/leave, by entry id. */
+  leaves: string[];
+  /** How the next leaving is answered; the default leaves. */
+  leave: (route: Route) => Promise<unknown>;
   /** Each POST /me/bookings, in order. */
   sent: unknown[];
   /** How the next POST is answered; the default books the seat. */
@@ -84,6 +109,17 @@ export async function stubClassPage(page: Page, over: Partial<ClassPageStubs> = 
     user: ANA,
     details: classDetails(),
     booking: null,
+    entry: null,
+    joins: [],
+    join: (route) => {
+      stubs.entry = place(1);
+      return route.fulfill({ status: 201, json: stubs.entry });
+    },
+    leaves: [],
+    leave: (route) => {
+      stubs.entry = null;
+      return route.fulfill({ json: place(null, { status: 'LEFT' }) });
+    },
     sent: [],
     book: (route) => {
       stubs.booking = myBooking;
@@ -111,7 +147,15 @@ export async function stubClassPage(page: Page, over: Partial<ClassPageStubs> = 
       case 'GET /classes/c1':
         return route.fulfill({ json: stubs.details });
       case 'GET /me/class-states/c1':
-        return route.fulfill({ json: { classId: 'c1', booking: stubs.booking, waitlistEntry: null } });
+        return route.fulfill({ json: { classId: 'c1', booking: stubs.booking, waitlistEntry: stubs.entry } });
+      case 'POST /me/waitlist-entries':
+        stubs.joins.push(request.postDataJSON());
+        return stubs.join(route);
+      case 'GET /me/waitlist-entries/e1':
+        return route.fulfill({ json: stubs.entry ?? place(null, { status: 'LEFT' }) });
+      case 'POST /me/waitlist-entries/e1/leave':
+        stubs.leaves.push('e1');
+        return stubs.leave(route);
       case 'POST /me/bookings':
         stubs.sent.push(request.postDataJSON());
         return stubs.book(route);

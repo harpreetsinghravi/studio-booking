@@ -9,7 +9,8 @@
   @switch (list.status()) {
     @case ('loading') {
       <app-slow-notice />
-      <div class="skeleton" aria-busy="true" aria-label="Loading your bookings">
+      <p class="visually-hidden" role="status">Loading your bookings…</p>
+      <div class="skeleton" aria-hidden="true">
         @for (row of [1, 2, 3]; track row) {
           <span></span>
         }
@@ -54,10 +55,27 @@
                   <p class="meta">with {{ row.teacher }}</p>
                   @let status = row.id === uncheckedId() ? notChecked : row.status;
                   <app-status-chip [label]="status.label" [tone]="status.tone" [icon]="status.icon" />
-                  @if (row.booking.cancellableOnline) {
+                  @if (row.entry) {
+                    @if (row.closes) {
+                      <!-- True before and after the closing: this page doesn't know which it is (ADR-003). -->
+                      <p class="terms">
+                        If a seat comes free before the waitlist closes, we book it for you and email you.
+                      </p>
+                      <p class="terms">Can’t come any more? Leave the waitlist.</p>
+                      <p class="terms">
+                        The waitlist closes {{ row.closes }}. After that, anyone can book a free seat on the class page.
+                      </p>
+                    }
+                  } @else if (row.booking?.cancellableOnline) {
+                    @if (row.booking?.source === 'PROMOTION') {
+                      <p class="terms">You have a seat from the waitlist.</p>
+                    }
                     <p class="terms">Cancel online until {{ row.cancelBy }}</p>
-                  } @else if (saidAt() !== row.id || said()?.state?.kind !== 'too-late') {
+                  } @else if (saidAt() !== row.id || said()?.cancel?.kind !== 'too-late') {
                     <!-- A refusal just above has said it, with the number: not twice. -->
+                    @if (row.booking?.source === 'PROMOTION') {
+                      <p class="terms">You have a seat from the waitlist.</p>
+                    }
                     <p class="terms">
                       @if (studio.details(); as details) {
                         Too late to cancel online. To cancel, call the studio on
@@ -68,7 +86,26 @@
                     </p>
                   }
                 </div>
-                @if (row.booking.cancellableOnline) {
+                @if (row.entry && row.closes) {
+                  <div class="action">
+                    <button
+                      matButton="outlined"
+                      type="button"
+                      class="cancel-button leave-button"
+                      [disabled]="busyId() !== null"
+                      disabledInteractive
+                      [attr.aria-label]="
+                        busyId() === row.id ? null : 'Leave waitlist: ' + row.title + ', ' + row.shortDay
+                      "
+                      (click)="leave(row)"
+                    >
+                      {{ busyId() === row.id ? 'Leaving…' : 'Leave waitlist' }}
+                    </button>
+                    @if (busyId() === row.id) {
+                      <mat-progress-bar mode="indeterminate" aria-label="Leaving the waitlist" />
+                    }
+                  </div>
+                } @else if (row.booking?.cancellableOnline) {
                   <div class="action">
                     <button
                       matButton="outlined"
@@ -94,7 +131,7 @@
           <ng-container *ngTemplateOutlet="more; context: { $implicit: 'UPCOMING', label: 'Show more' }" />
         }
 
-        @if (past().length > 0) {
+        @if (past().length > 0 || list.hasMore('PAST')) {
           <h2 id="past" class="section">Past and cancelled</h2>
           <ol class="list past" aria-labelledby="past">
             @for (row of past(); track row.id) {
@@ -129,12 +166,23 @@
 
 <ng-template #outcomeBox let-said>
   <app-outcome [heading]="said.heading" [tone]="said.tone">
-    <app-cancel-message
-      [state]="said.state"
-      [phone]="studio.details()?.phone"
-      [name]="auth.user()?.name ?? ''"
-      [offerRebooking]="true"
-    />
+    <div #message>
+      @if (said.cancel) {
+        <app-cancel-message
+          [state]="said.cancel"
+          [phone]="studio.details()?.phone"
+          [name]="auth.user()?.name ?? ''"
+          [offerRebooking]="true"
+        />
+      } @else {
+        <app-leave-message
+          [state]="said.leave"
+          [phone]="studio.details()?.phone"
+          [name]="auth.user()?.name ?? ''"
+          [offerReturn]="true"
+        />
+      }
+    </div>
   </app-outcome>
 </ng-template>
 

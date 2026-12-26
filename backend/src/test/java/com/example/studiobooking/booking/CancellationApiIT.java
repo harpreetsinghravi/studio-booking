@@ -204,8 +204,8 @@ class CancellationApiIT {
         app.cancel(ana, later.getLast());
 
         assertThat(statements(() -> app.items(ana, "scope=UPCOMING"))).isEqualTo(one);
-        // The signed-in account, the caller's bookings, their classes and the teachers' names.
-        assertThat(one).isLessThanOrEqualTo(4);
+        // The signed-in account, the caller's bookings, their waitlist entries, the classes and the teachers' names.
+        assertThat(one).isLessThanOrEqualTo(5);
         var page = app.items(ana, "scope=UPCOMING&size=2").json();
         assertThat(page.get("page").get("totalElements").asInt()).isEqualTo(8);
         assertThat(page.get("page").get("totalPages").asInt()).isEqualTo(4);

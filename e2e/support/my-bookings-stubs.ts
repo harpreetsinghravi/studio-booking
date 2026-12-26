@@ -31,10 +31,32 @@ export const cancelledByCustomer = (booking: Mine): Mine => ({
   cancellableOnline: false,
 });
 
+/** A waitlist place, as My bookings lists it. */
+export function waiting(id: string, title: string, startAt: string, over: Record<string, unknown> = {}) {
+  const { classInfo } = mine(id, title, startAt);
+  return {
+    id,
+    classInfo,
+    status: 'WAITING',
+    position: 2 as number | null,
+    joinedAt: '2027-01-04T15:00:00Z',
+    endedAt: null,
+    promotedBookingId: null,
+    ...over,
+  };
+}
+
+export type Waiting = ReturnType<typeof waiting>;
+
 export interface MyBookingsStubs {
   user: typeof ANA | null;
   upcoming: Mine[];
   past: Mine[];
+  /** Waitlist places: waiting ones, and those that have ended. */
+  places: Waiting[];
+  pastPlaces: Waiting[];
+  /** Ids of the places left. */
+  left: string[];
   /** Ids of the cancellations sent. */
   sent: string[];
   /** How the next cancellation of `booking` is answered; the default cancels it. */
@@ -49,6 +71,9 @@ export async function stubMyBookings(page: Page, over: Partial<MyBookingsStubs> 
     user: ANA,
     upcoming: [],
     past: [],
+    places: [],
+    pastPlaces: [],
+    left: [],
     sent: [],
     drop: (booking) => {
       const cancelled = cancelledByCustomer(booking);
@@ -67,6 +92,14 @@ export async function stubMyBookings(page: Page, over: Partial<MyBookingsStubs> 
     booking,
     waitlistEntry: null,
   });
+  const placeItem = (entry: Waiting) => ({
+    kind: 'WAITLIST_ENTRY',
+    id: entry.id,
+    classInfo: entry.classInfo,
+    sortAt: entry.classInfo.startAt,
+    booking: null,
+    waitlistEntry: entry,
+  });
   await page.route('**/api/v1/**', (route) => {
     const request = route.request();
     const url = new URL(request.url());
@@ -79,6 +112,17 @@ export async function stubMyBookings(page: Page, over: Partial<MyBookingsStubs> 
       stubs.sent.push(booking.id);
       return stubs.cancel(route, booking);
     }
+    const queued = /^\/me\/waitlist-entries\/([^/]+)(\/leave)?$/.exec(path);
+    if (queued) {
+      const entry = [...stubs.places, ...stubs.pastPlaces].find((each) => each.id === queued[1]);
+      if (!entry) return problem(route, 404, 'not-found');
+      if (!queued[2]) return route.fulfill({ json: entry });
+      stubs.left.push(entry.id);
+      const gone = { ...entry, status: 'LEFT', position: null };
+      stubs.places = stubs.places.filter((each) => each.id !== entry.id);
+      stubs.pastPlaces = [gone, ...stubs.pastPlaces];
+      return route.fulfill({ json: gone });
+    }
     switch (`${request.method()} ${path}`) {
       case 'GET /auth/csrf':
         return route.fulfill({ status: 204, body: '' });
@@ -90,12 +134,16 @@ export async function stubMyBookings(page: Page, over: Partial<MyBookingsStubs> 
       case 'GET /classes':
         return route.fulfill({ json: { content: [], page: { number: 0, size: 20, totalElements: 0, totalPages: 0 } } });
       case 'GET /me/booking-items': {
-        const all = url.searchParams.get('scope') === 'PAST' ? stubs.past : stubs.upcoming;
+        const past = url.searchParams.get('scope') === 'PAST';
+        const all = [
+          ...(past ? stubs.past : stubs.upcoming).map(item),
+          ...(past ? stubs.pastPlaces : stubs.places).map(placeItem),
+        ].sort((a, b) => (past ? -1 : 1) * (Date.parse(a.sortAt) - Date.parse(b.sortAt)));
         const number = Number(url.searchParams.get('page'));
         const size = Number(url.searchParams.get('size'));
         return route.fulfill({
           json: {
-            content: all.slice(number * size, (number + 1) * size).map(item),
+            content: all.slice(number * size, (number + 1) * size),
             page: { number, size, totalElements: all.length, totalPages: Math.ceil(all.length / size) },
           },
         });

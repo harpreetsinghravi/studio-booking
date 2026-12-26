@@ -150,7 +150,7 @@ describe('ClassFormPage (SCR-12, edit)', () => {
   it('shows a loading state until the class has arrived', async () => {
     const { root, answerClass, answerTeachers } = await setup();
     expect(root.querySelector('form')).toBeNull();
-    expect(root.querySelector('[aria-busy="true"]')).not.toBeNull();
+    expect(root.querySelector('.skeleton[aria-hidden="true"]')).not.toBeNull();
     await answerClass();
     await answerTeachers();
     expect(root.querySelector('form')).not.toBeNull();

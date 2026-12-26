@@ -31,6 +31,13 @@ describe('ConfirmDialog', () => {
     expect(host()?.classList).toContain('opening');
   });
 
+  it('takes no pointer from the moment it is there, before any change detection', () => {
+    const second = TestBed.inject(MatDialog).open(ConfirmDialog, { data });
+    const hosts = document.querySelectorAll('app-confirm-dialog');
+    expect(hosts[hosts.length - 1].classList).toContain('opening');
+    second.close();
+  });
+
   it('closes on a click beside it after that', async () => {
     await vi.waitFor(() => expect(host()?.classList).not.toContain('opening'));
     backdrop()?.click();

@@ -221,9 +221,29 @@ export function customer(data) {
       responseCallback: http.expectedStatuses(201, 409),
     });
     check(res, { 'booking 201 or 409': (r) => r.status === 201 || r.status === 409 });
+    if (res.status === 409 && res.json('waitlistOpen') === true) joinAndLeave(me, classId);
     myBookings(me, res);
   }
   sleep(1 + Math.random() * 2);
+}
+
+// A full class: join its waitlist and leave it again. The class may have a free seat by now (409), and another run of
+// this customer may hold the entry already (409) or have ended it (422).
+function joinAndLeave(me, classId) {
+  const headers = { 'Content-Type': 'application/json', 'X-XSRF-TOKEN': me.xsrf };
+  const joined = http.post(`${BASE_URL}/api/v1/me/waitlist-entries`, JSON.stringify({ classId }), {
+    headers,
+    tags: { type: 'write', name: 'POST /me/waitlist-entries' },
+    responseCallback: http.expectedStatuses(201, 409),
+  });
+  check(joined, { 'join 201 or 409': (r) => r.status === 201 || r.status === 409 });
+  if (joined.status !== 201) return;
+  const left = http.post(`${BASE_URL}/api/v1/me/waitlist-entries/${joined.json('id')}/leave`, null, {
+    headers,
+    tags: { type: 'write', name: 'POST /me/waitlist-entries/{id}/leave' },
+    responseCallback: http.expectedStatuses(200, 422),
+  });
+  check(left, { 'leave 200 or 422': (r) => r.status === 200 || r.status === 422 });
 }
 
 // My bookings (SCR-08), then cancelling what was just booked, so that a freed seat queues for the same class lock. A
