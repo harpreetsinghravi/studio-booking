@@ -87,6 +87,43 @@ test.describe('set password: no link in the address', () => {
     },
   );
 
+  for (const [state, url] of [
+    ['no link', '/set-password'],
+    ['not valid', `/set-password#token=${TOKEN.slice(0, 20)}`],
+  ]) {
+    test(
+      `${state}: the full stop stays with the phone number at 320px, 200% text`,
+      { tag: ['@US-06'] },
+      async ({ page }) => {
+        await page.setViewportSize({ width: 320, height: 640 });
+        await page.goto(url);
+        const phone = page.getByRole('main').getByRole('link', { name: '(212) 555-0147' });
+        await expect(phone).toBeVisible();
+        await page.evaluate(() => (document.documentElement.style.fontSize = '200%'));
+        await page.evaluate(() => document.fonts.ready);
+
+        // Where the character after the link is drawn, against the number's own box.
+        const offset = await phone.evaluate((link) => {
+          const paragraph = link.closest('p') as HTMLElement;
+          const walker = document.createTreeWalker(paragraph, NodeFilter.SHOW_TEXT);
+          walker.currentNode = link;
+          let node = walker.nextNode() as Text | null;
+          while (node && (link.contains(node) || !node.data.includes('.'))) node = walker.nextNode() as Text | null;
+          if (!node) return null;
+          const stop = document.createRange();
+          stop.setStart(node, node.data.indexOf('.'));
+          stop.setEnd(node, node.data.indexOf('.') + 1);
+          const [dot, number] = [stop.getBoundingClientRect(), link.getBoundingClientRect()];
+          const middle = dot.top + dot.height / 2;
+          return { sameLine: middle > number.top && middle < number.bottom, after: dot.left - number.right };
+        });
+        expect(offset?.sameLine).toBe(true);
+        expect(Math.abs(offset?.after ?? 99)).toBeLessThan(2);
+        await expectNoSidewaysScroll(page, state);
+      },
+    );
+  }
+
   test('a cut-off link still isn’t valid', { tag: ['@US-06'] }, async ({ page }) => {
     await page.goto(`/set-password#token=${TOKEN.slice(0, 20)}`);
     await expect(page.getByRole('heading', { level: 1, name: 'This link isn’t valid' })).toBeVisible();

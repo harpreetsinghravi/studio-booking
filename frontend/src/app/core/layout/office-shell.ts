@@ -13,6 +13,7 @@ import { focusHeadingOnNavigation } from './focus-heading-on-navigation';
 import { OFFICE_NAV } from './nav-items';
 import { injectSignOut } from './sign-out';
 import { skipToMain } from './skip-to-main';
+import { AppIcon } from '../../shared/ui/icon/app-icon';
 
 /** Handset (navigation.md §2): below 860px the side navigation becomes a drawer. */
 const HANDSET = '(max-width: 859.98px)';
@@ -29,6 +30,7 @@ const ROLE_LABEL = { ADMIN: 'Admin', TEACHER: 'Teacher', CUSTOMER: 'Customer' } 
     MatSidenavModule,
     MatListModule,
     MatIconModule,
+    AppIcon,
     MatButtonModule,
   ],
   templateUrl: './office-shell.html',

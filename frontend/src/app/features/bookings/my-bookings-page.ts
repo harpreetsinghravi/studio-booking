@@ -42,6 +42,7 @@ import {
 } from '../../shared/util/studio-date';
 import { telHref } from '../../shared/util/tel-href';
 import { MyBookingsStore } from './my-bookings-store';
+import type { IconName } from '../../shared/ui/icon/icon-name';
 
 interface Row {
   readonly id: string;
@@ -68,7 +69,7 @@ interface Row {
   readonly closes: string | null;
   /** The place still waits for the server's closing run, but the server says that the waitlist has closed. */
   readonly closed: boolean;
-  readonly status: { readonly label: string; readonly tone: StatusTone; readonly icon: string };
+  readonly status: { readonly label: string; readonly tone: StatusTone; readonly icon: IconName };
 }
 
 /** Outcomes after which the row is no longer in the upcoming list, so they are said above the lists. */

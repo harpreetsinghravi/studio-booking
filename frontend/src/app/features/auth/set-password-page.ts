@@ -32,6 +32,7 @@ import { injectFormSubmit } from '../../shared/util/form-submit';
 import { telHref } from '../../shared/util/tel-href';
 import { textLength } from '../../shared/util/text-length';
 import { LINK_REQUESTED, LinkStatus, SetPasswordStore } from './set-password-store';
+import { AppIcon } from '../../shared/ui/icon/app-icon';
 
 const MIN = 15;
 const MAX = 64;
@@ -62,6 +63,7 @@ const HEADINGS: Readonly<Partial<Record<LinkStatus, string>>> = {
     MatInputModule,
     MatButtonModule,
     MatIconModule,
+    AppIcon,
     MatProgressBarModule,
     ErrorSummary,
     Field,
