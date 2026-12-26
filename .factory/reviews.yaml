@@ -3526,3 +3526,43 @@ slices:
         at: "2026-12-26T02:22:35Z"
         fixed_at: "2026-12-26T02:27:16Z"
         verified_at: "2026-12-26T02:27:36Z"
+      - id: F-24
+        round: 2
+        reviewer: code
+        severity: minor
+        summary: B1 An outdated class email can arrive after Class cancelled
+        where: "EmailSender.java:113"
+        status: open
+        fixer: null
+        verified_by: null
+        at: "2026-12-26T02:37:21Z"
+      - id: F-25
+        round: 2
+        reviewer: code
+        severity: minor
+        summary: "B2 A moved class takes a waitlist again: not in ADR-001 or the data model (OI-M2)"
+        where: "StudioClass.java:124"
+        status: open
+        fixer: null
+        verified_by: null
+        at: "2026-12-26T02:37:21Z"
+      - id: F-26
+        round: 2
+        reviewer: code
+        severity: minor
+        summary: B3 No seat came free is untrue for a seat freed exactly at the cut-off (OI-M3)
+        where: "EmailRenderer.java:269"
+        status: open
+        fixer: null
+        verified_by: null
+        at: "2026-12-26T02:37:21Z"
+      - id: F-27
+        round: 2
+        reviewer: code
+        severity: minor
+        summary: "B4 Test gaps: capacity at the cut-off, forced orders with the job, moved class, times in emails"
+        where: backend tests
+        status: open
+        fixer: null
+        verified_by: null
+        at: "2026-12-26T02:37:21Z"
