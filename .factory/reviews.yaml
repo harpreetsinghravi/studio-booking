@@ -3247,3 +3247,150 @@ slices:
       - security
       - design
       - a11y
+  - slice: 3b
+    author: "a1aca425266df1e75,ad814b0fb9827273b"
+    round: 1
+    started: "2026-12-26T01:57:41Z"
+    closed: null
+    skipped_kinds: []
+    findings:
+      - id: F-1
+        round: 1
+        reviewer: design
+        severity: major
+        summary: D1 Still on the waitlist said above did not get a seat
+        where: class-moved-up-closed
+        status: closed
+        fixer: a23df3abbc69eeeb0
+        verified_by: a0dd5bbcb87bf5945
+        at: "2026-12-26T01:57:41Z"
+        fixed_at: "2026-12-26T02:09:08Z"
+        verified_at: "2026-12-26T02:09:59Z"
+      - id: F-2
+        round: 1
+        reviewer: design
+        severity: major
+        summary: "D2 Not sure whether cancelled, yet says will be emailed"
+        where: cancel-not-sure
+        status: closed
+        fixer: a23df3abbc69eeeb0
+        verified_by: a0dd5bbcb87bf5945
+        at: "2026-12-26T01:57:41Z"
+        fixed_at: "2026-12-26T02:09:09Z"
+        verified_at: "2026-12-26T02:09:59Z"
+      - id: F-3
+        round: 1
+        reviewer: design
+        severity: major
+        summary: "D3 Refused delete: the dangerous answer is the prominent one"
+        where: delete-offers-cancel
+        status: closed
+        fixer: a23df3abbc69eeeb0
+        verified_by: a0dd5bbcb87bf5945
+        at: "2026-12-26T01:57:41Z"
+        fixed_at: "2026-12-26T02:09:09Z"
+        verified_at: "2026-12-26T02:09:59Z"
+      - id: F-4
+        round: 1
+        reviewer: design
+        severity: major
+        summary: D4 Cancelled class shown as full with waiting (stub or real)
+        where: list-cancelled
+        status: closed
+        fixer: a23df3abbc69eeeb0
+        verified_by: a0dd5bbcb87bf5945
+        at: "2026-12-26T01:57:41Z"
+        fixed_at: "2026-12-26T02:09:09Z"
+        verified_at: "2026-12-26T02:09:59Z"
+      - id: F-5
+        round: 1
+        reviewer: design
+        severity: major
+        summary: "D5 Roster button cut at 1024, class column out of sight at 860"
+        where: "roster-table, list"
+        status: closed
+        fixer: a23df3abbc69eeeb0
+        verified_by: a0dd5bbcb87bf5945
+        at: "2026-12-26T01:57:41Z"
+        fixed_at: "2026-12-26T02:09:09Z"
+        verified_at: "2026-12-26T02:09:59Z"
+      - id: F-6
+        round: 1
+        reviewer: design
+        severity: major
+        summary: D6 Row menu opens in the window corner (capture or real)
+        where: list-menu
+        status: closed
+        fixer: a23df3abbc69eeeb0
+        verified_by: a0dd5bbcb87bf5945
+        at: "2026-12-26T01:57:41Z"
+        fixed_at: "2026-12-26T02:09:09Z"
+        verified_at: "2026-12-26T02:09:59Z"
+      - id: F-7
+        round: 1
+        reviewer: design
+        severity: minor
+        summary: D7 Loss of seats only implied before cancelling
+        where: cancel-question
+        status: closed
+        fixer: a23df3abbc69eeeb0
+        verified_by: a0dd5bbcb87bf5945
+        at: "2026-12-26T01:57:41Z"
+        fixed_at: "2026-12-26T02:09:09Z"
+        verified_at: "2026-12-26T02:09:59Z"
+      - id: F-8
+        round: 1
+        reviewer: design
+        severity: minor
+        summary: D8 Asked again without saying what changed
+        where: cancel-asked-again
+        status: closed
+        fixer: a23df3abbc69eeeb0
+        verified_by: a0dd5bbcb87bf5945
+        at: "2026-12-26T01:57:41Z"
+        fixed_at: "2026-12-26T02:09:09Z"
+        verified_at: "2026-12-26T02:09:59Z"
+      - id: F-9
+        round: 1
+        reviewer: design
+        severity: minor
+        summary: D9 Capacity refusal wording and lowest value
+        where: form-capacity-refused
+        status: closed
+        fixer: a23df3abbc69eeeb0
+        verified_by: a0dd5bbcb87bf5945
+        at: "2026-12-26T01:57:41Z"
+        fixed_at: "2026-12-26T02:09:09Z"
+        verified_at: "2026-12-26T02:09:59Z"
+      - id: F-10
+        round: 1
+        reviewer: design
+        severity: minor
+        summary: D10 Accessibility statement dated tomorrow in studio time
+        where: accessibility
+        status: closed
+        fixer: a23df3abbc69eeeb0
+        verified_by: a0dd5bbcb87bf5945
+        at: "2026-12-26T01:57:42Z"
+        fixed_at: "2026-12-26T02:09:09Z"
+        verified_at: "2026-12-26T02:09:59Z"
+      - id: F-11
+        round: 1
+        reviewer: design
+        severity: minor
+        summary: "N1 Refused delete: Cancel class only opens the question (label kept, AC-14.2; OI-M1)"
+        where: delete-offers-cancel
+        status: open
+        fixer: null
+        verified_by: null
+        at: "2026-12-26T02:09:59Z"
+      - id: F-12
+        round: 1
+        reviewer: design
+        severity: minor
+        summary: N2 SCR-11 and SCR-13 still say table from 860 (OI-M1)
+        where: docs/design/ux/pages
+        status: open
+        fixer: null
+        verified_by: null
+        at: "2026-12-26T02:09:59Z"
