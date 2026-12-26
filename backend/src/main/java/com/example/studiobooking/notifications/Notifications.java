@@ -58,24 +58,23 @@ public class Notifications {
 
     /**
      * Marks SKIPPED, in the caller's transaction, the emails still waiting that the caller's change makes untrue:
-     * those of these templates whose payload holds {@code id} under {@code payloadKey}. They stay in the outbox with
+     * those of these templates whose payload holds every entry of {@code match}. They stay in the outbox with
      * the reason and are never sent. One the sender is delivering at this moment may still arrive.
      */
     @Transactional(propagation = Propagation.MANDATORY)
-    public void skipPending(Set<EmailTemplate> templates, String payloadKey, UUID id, String reason) {
+    public void skipPending(Set<EmailTemplate> templates, Map<String, String> match, String reason) {
         var now = OffsetDateTime.ofInstant(clock.instant(), ZoneOffset.UTC);
         jdbc.sql("""
                         update email_outbox
                         set status = 'SKIPPED', finished_at = :now, claimed_until = null, last_error = :reason,
                             updated_at = :now, updated_by = :actor
-                        where status = 'PENDING' and template in (:templates) and payload ->> :key = :id
+                        where status = 'PENDING' and template in (:templates) and payload @> cast(:match as jsonb)
                         returning id, template""")
                 .param("now", now)
                 .param("reason", reason)
                 .param("actor", CurrentActor.id())
                 .param("templates", templates.stream().map(EmailTemplate::name).toList())
-                .param("key", payloadKey)
-                .param("id", id.toString())
+                .param("match", json.writeValueAsString(match))
                 .query((row, index) -> Map.entry(row.getString("id"), row.getString("template")))
                 .list()
                 .forEach(skipped -> log.info(

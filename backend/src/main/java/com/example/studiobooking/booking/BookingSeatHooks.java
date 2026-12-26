@@ -7,6 +7,7 @@ import com.example.studiobooking.classes.ClassSeatSnapshot;
 import com.example.studiobooking.notifications.EmailTemplate;
 import com.example.studiobooking.notifications.Notifications;
 import java.time.Instant;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
@@ -54,11 +55,10 @@ class BookingSeatHooks implements ClassSeatHooks {
         waiting.forEach(entry -> entry.end(WaitlistStatus.CANCELLED_BY_STUDIO, now, actor));
         bookings.saveAllAndFlush(held);
         entries.saveAllAndFlush(waiting);
-        // Also for a class nobody holds any more: a "No seat came free" may still be on its way.
+        // Not "No seat came free": its reader hears nothing of the cancellation, so it is all they get (FR-50).
         notifications.skipPending(
-                Set.of(EmailTemplate.BOOKING_CONFIRMED, EmailTemplate.SEAT_PROMOTED, EmailTemplate.WAITLIST_CLOSED),
-                BookingViews.CLASS_ID,
-                classId,
+                Set.of(EmailTemplate.BOOKING_CONFIRMED, EmailTemplate.SEAT_PROMOTED),
+                Map.of(BookingViews.CLASS_ID, classId.toString()),
                 "ClassCancelled");
 
         var customerIds = Stream.concat(

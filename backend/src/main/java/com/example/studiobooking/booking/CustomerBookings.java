@@ -201,8 +201,7 @@ public class CustomerBookings {
         }
         notifications.skipPending(
                 Set.of(EmailTemplate.BOOKING_CONFIRMED, EmailTemplate.SEAT_PROMOTED),
-                BookingViews.BOOKING_ID,
-                bookingId,
+                Map.of(BookingViews.BOOKING_ID, bookingId.toString()),
                 "BookingCancelled");
         notifications.enqueue(BookingViews.cancellation(contact, classInfo));
         return BookingViews.mine(saved, classInfo, now);
@@ -270,6 +269,7 @@ public class CustomerBookings {
         var saved =
                 bookings.saveAndFlush(Booking.bySelf(classId, customerId, now, studioTime.cancelBy(seats.startAt())));
         var classInfo = catalogue.reference(classId);
+        BookingViews.skipOvertakenByBooking(notifications, classId, customerId);
         notifications.enqueue(BookingViews.confirmation(contact, classInfo, saved));
         return Optional.of(BookingViews.mine(saved, classInfo, now));
     }

@@ -344,8 +344,7 @@ class WaitlistClosureJobIT {
     }
 
     @Test
-    @DisplayName(
-            "FR-63 the job first, then the class is cancelled: entries stay Not promoted, the unsent email is dropped")
+    @DisplayName("FR-63 the job first, then the class is cancelled: entries stay Not promoted, their email still goes")
     void should_cancelAClassBehindTheJob() throws Exception {
         app.now("2027-01-12T16:35");
 
@@ -353,7 +352,7 @@ class WaitlistClosureJobIT {
 
         assertThat(results).containsExactly(2, 200);
         assertThat(status(anasEntry)).isEqualTo("NOT_PROMOTED");
-        assertThat(mailStatusTo("ana@example.com")).containsExactly("WAITLIST_CLOSED SKIPPED");
+        assertThat(mailStatusTo("ana@example.com")).containsExactly("WAITLIST_CLOSED PENDING");
         assertThat(lastRun("last_error")).isNull();
     }
 

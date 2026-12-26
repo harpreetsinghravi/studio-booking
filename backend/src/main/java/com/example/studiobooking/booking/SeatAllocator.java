@@ -96,6 +96,7 @@ class SeatAllocator {
                 if (classInfo == null) {
                     classInfo = catalogue.reference(seats.classId());
                 }
+                BookingViews.skipOvertakenByBooking(notifications, seats.classId(), customerId);
                 notifications.enqueue(BookingViews.promotion(contact.get(), classInfo, booking));
             }
         }

@@ -166,15 +166,67 @@ class OutdatedEmailIT {
     }
 
     @Test
-    @DisplayName("FR-50 'No seat came free' is not sent once the class is cancelled")
-    void should_dropNoSeatOfACancelledClass() {
+    @DisplayName("FR-50 'No seat came free' still goes out when the class is then cancelled: it is all they hear")
+    void should_stillSendNoSeatOfACancelledClass() {
         app.now("2027-01-12T16:35");
         job.closeDue();
         app.cancelClass(mira, pots);
         send();
 
-        assertThat(delivered).doesNotContain("ana@example.com No seat came free");
-        assertThat(row("ana@example.com", "WAITLIST_CLOSED")).isEqualTo("SKIPPED 0 ClassCancelled finished");
+        assertThat(delivered)
+                .contains("ana@example.com No seat came free")
+                .doesNotContain("ana@example.com Class cancelled");
+    }
+
+    @Test
+    @DisplayName("FR-50 who books after the closure is not then told that no seat came free; others still are")
+    void should_dropNoSeatOfWhoBookedSince() {
+        app.join(ben, pots);
+        app.now("2027-01-12T16:35");
+        job.closeDue();
+        app.cancelFor(mira, carasSeat);
+        assertThat(app.book(ana, pots).status()).isEqualTo(201);
+
+        send();
+
+        assertThat(row("ana@example.com", "WAITLIST_CLOSED")).isEqualTo("SKIPPED 0 BookedSince finished");
+        assertThat(row("ben@example.com", "WAITLIST_CLOSED")).startsWith("SENT ");
+        assertThat(delivered).contains("ana@example.com Booking confirmed");
+    }
+
+    @Test
+    @DisplayName("FR-49 who books again is not then told of the earlier cancellation; others still are")
+    void should_dropTheCancellationOfWhoBookedAgain() {
+        var glazing = classes.scheduled(mira, "Glazing", "2027-01-20T10:00", 2);
+        var bens = app.book(ben, glazing).json().get("id").asString();
+        var anas = app.book(ana, glazing).json().get("id").asString();
+        app.cancel(ana, anas);
+        app.cancel(ben, bens);
+        // Ana's cancellation in the other class is not overtaken either.
+        app.cancel(cara, carasSeat);
+        assertThat(app.book(ana, glazing).status()).isEqualTo(201);
+
+        send();
+
+        assertThat(delivered)
+                .doesNotContain("ana@example.com Booking cancelled")
+                .contains("ben@example.com Booking cancelled", "cara@example.com Booking cancelled");
+    }
+
+    @Test
+    @DisplayName("FR-49 a seat got back from the waitlist overtakes the unsent 'Booking cancelled' too")
+    void should_dropTheCancellationOfWhoWasPromotedSince() {
+        var glazing = classes.scheduled(mira, "Glazing", "2027-01-20T10:00", 1);
+        var anas = app.book(ana, glazing).json().get("id").asString();
+        app.cancel(ana, anas);
+        var bens = app.book(ben, glazing).json().get("id").asString();
+        app.join(ana, glazing);
+        app.cancel(ben, bens);
+
+        send();
+
+        assertThat(row("ana@example.com", "BOOKING_CANCELLED")).isEqualTo("SKIPPED 0 BookedSince finished");
+        assertThat(delivered).contains("ana@example.com You have a seat", "ben@example.com Booking cancelled");
     }
 
     @ParameterizedTest
