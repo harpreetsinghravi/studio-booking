@@ -7,7 +7,7 @@
 ## Context
 - All tabs of a browser share one session cookie. If Ben signs in in one tab, a page in another tab that still shows Ana sends its next request as Ben.
 - The class page asks who is signed in before it books, but the class is read after that. A switch in between, or during the automatic resend after a refused CSRF token, books for Ben what Ana decided (review 2b, R1). On a slow network that is a matter of seconds.
-- **Exposed:** operations that name no record of the person: booking today, then joining a waitlist, saving the profile and changing the email address (Ben's account would get Ana's data).
+- **Exposed:** operations that name no record of the person: booking and joining a waitlist today, later saving the profile and changing the email address (Ben's account would get Ana's data).
 - **Not exposed:** cancelling and leaving send the id of Ana's own booking or entry, which Ben's session answers with 404 (AC-21.4, AC-27.3). Closing the account needs that account's password. There the header only makes the answer clear.
 - No check in the page can close the gap: only the server sees the request and the session together.
 

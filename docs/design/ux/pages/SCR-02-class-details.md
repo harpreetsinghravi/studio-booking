@@ -18,7 +18,7 @@ YOUR TEACHER Mira Chen ...                    | PRICE $45, paid at studio  |
 Handset: the booking card follows the article; the jump link under the title says what is there and leads to it (see Responsive).
 
 ## Components
-`app-page-header` (h1 = class title), booking card (`aside aria-labelledby`), seat indicator (G4), `app-status-chip`, notes (info/warn/error styles), `app-confirm-dialog` not used (in-place confirm step), `app-empty-state` (not found), `app-error-state`.
+`app-page-header` (h1 = class title), booking card (`aside aria-labelledby`), seat indicator (G4), `app-status-chip`, notes (info/warn/error styles), `app-confirm-dialog` for cancelling and leaving (booking late asks in place), `app-empty-state` (not found), `app-error-state`.
 
 ## Card variants by viewer state (exactly one primary action)
 | State | Card content | Primary action |
@@ -29,10 +29,12 @@ Handset: the booking card follows the article; the jump link under the title say
 | Customer, own booking not read yet | "Checking your booking…" (for screen readers; a skeleton for the eye) | none |
 | Customer, own booking can't be read | Error note "We couldn't check whether you've already booked this class." | none filled; outline **Try again** |
 | Customer, already booked | Chip "• Booked", "Cancel online until {…}" or "Too late..." (G3) | None filled; outline **Cancel booking** (danger) opens SCR-08's question. While it is unknown whether a cancellation went through, the chip says "Not checked". Primary = none; page then has no filled button, which is allowed because the booking exists |
-| Customer, full, before cut-off | Note "Full..." (G3) | **Join the waitlist** |
-| Customer, on waitlist | "• Waitlist position 2" + "We'll email you if a seat comes free. The waitlist closes {…}." | outline **Leave the waitlist** (confirm in place: "Leave the waitlist for Pinch pots?") |
-| Customer, full, after cut-off | Note "The waitlist for this class has closed..." | none |
-| Any viewer, full, until joining exists (increment 3a) | "This class is full." | none; link "See other classes" |
+| Customer, full, waitlist open (the server's `waitlistOpen`, never the device's clock) | Note: "**If a seat comes free, we book it for you.** We don't ask first; we email you. Seats go in the order people joined." "You'll see your number as soon as you join." "Changed your mind? Leave the waitlist any time before then. Once you have a seat, cancel online until {cancel-by}. If you get it after that, until {cut-off}." (after the cancel-by time only "... cancel online until {cut-off}.") "The waitlist closes {…}." | **Join the waitlist** |
+| Visitor, full, waitlist open | The same note | **Sign in to join the waitlist**; "New here? Create an account" |
+| Customer, on the waitlist | Chip "You're number 2 on the waitlist" (AC-27.1; 3a leaves out "You're", put right in 2c-fix) + "If a seat comes free, we book it for you and email you." "Can't come any more? Leave the waitlist." "The waitlist closes {…}." | outline **Leave the waitlist** (asks in SCR-08's dialog) |
+| Customer, on the waitlist, waitlist closed | "The waitlist has closed and you didn't get a seat from it." Then "If a seat comes free, you can still book it here.", or, with a free seat, "One is free now, and anyone can book it." | none, or **Book a seat** |
+| Customer or visitor, full, waitlist closed | Note "The waitlist for this class has closed. If a seat comes free, you can still book it here." | none; link "See other classes" |
+| Customer, seat from the waitlist | As "already booked", with "You have a seat from the waitlist." | as "already booked" |
 | Class Cancelled (FR-04) | Chip "× Cancelled", "This class has been cancelled."; on a handset shown under the title | none; link "See other classes" |
 | Class started | "This class has already started."; on a handset shown under the title | none; link "See other classes" |
 | Teacher or admin | Facts + link "Open roster" (to SCR-13) | none (cannot book) |
@@ -73,14 +75,14 @@ While an earlier try is unsettled, "Not booked" in this table becomes the matchi
 
 After a failure the button says "Try again".
 **Cancelling** ends with SCR-08's headings and texts, in the card: "Booking cancelled" as `role="status"`, refusals and failures as `role="alert"`. Cancelling, joining and leaving on this page treat another account the same way, with "Nothing was cancelled." or "Nothing was changed." in place of the sentence about booking.
-Join waitlist: success "You're number 1 on the waitlist" (AC-26.1). Refusals: free seat exists "A seat is free now. Book it instead." + [Book a seat] (AC-26.3); already on it "You're already on the waitlist for this class" (AC-26.6); closed "The waitlist for this class has closed." (AC-26.5); joined too often (429, ADR-007 point 5) "You've joined waitlists very often in a short time, so you're not on this one. Try again in {n} minutes, or call (212) 555-0147.", with the wait as in "Too many bookings".
-Leave: "You left the waitlist for Pinch pots." Positions of others update on their next view.
+**Joining:** success "You're number 1 on the waitlist" (AC-26.1), with class and time, what happens with a free seat and when the waitlist closes. If the answer was lost at first: "That took longer than usual, but you're on the list." Good news instead: a seat is free, "A seat has just come free": "You weren't added to the waitlist. Book the seat now if you want it." + [Book a seat] (AC-26.3); already on it "You're already on the waitlist for this class." with the number (AC-26.6). Refused, heading "Not on the waitlist": closed "The waitlist for this class has closed." (AC-26.5), started or cancelled as for booking; busy "The booking system is busy, so you weren't added. Try again in a moment."; failed "Something went wrong, so you weren't added." Lost: "We're not sure yet", "We can't see you on the waitlist yet." "Try again: we'll check first, so you aren't added twice." The class changed: as for booking, with "You haven't joined the waitlist." Joined too often (429, ADR-007 point 5) "You've joined waitlists very often in a short time, so you're not on this one. Try again in {n} minutes, or call (212) 555-0147.", with the wait as in "Too many bookings".
+**Leaving:** SCR-08's question, headings and texts, in the card, without the link back to this page. Positions of others update on their next view.
 
 ## States
 - **Loading:** skeleton for title, 3 paragraphs and the card (fixed height).
 - **Empty / not found (AC-10.3):** page "Class not found. That class may have been removed, or the link is wrong." [See the schedule]. HTTP 404 semantics, title "Class not found | Fig Street Pottery". Also used for ids of other people's records where relevant (FR-35).
 - **Page failed to load:** heading "We couldn't load this class", "Check your connection and try again. Or call the studio on (212) 555-0147." [Try again]. It says nothing about a booking.
-- **Error (booking failed):** see "Actions and results". **Error (cancelling failed):** SCR-08. **Error (joining or leaving failed):** card-level error: "We couldn't complete that. Your booking has not been changed. Try again, or call (212) 555-0147." [Try again]; only when that is known.
+- **Error (booking failed):** see "Actions and results". **Error (cancelling failed):** SCR-08. **Error (joining or leaving failed):** see "Joining" and "Leaving"; the page says that nothing was changed only when that is known.
 - **Populated:** above.
 
 ## Responsive

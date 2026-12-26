@@ -158,7 +158,7 @@ An Unconfirmed customer has no password and no session (FR-09, `ck_accounts_pass
 | Rosters, waitlists, attendance, staff booking and cancel | Any class or booking, staff only | URL + method role | AC-02.5, AC-22.3, AC-23.3, AC-24.6, AC-32.3, AC-33.6 |
 | Class create, edit, cancel, capacity, delete, copy | Staff only | URL + method role | AC-08.6, AC-11.4, AC-12.5, AC-13.3, AC-14.3, AC-30.4, AC-31.4 |
 | Staff accounts | Admin only; queries fixed to staff roles, so a customer id answers 404 | URL + method role + `role IN ('TEACHER','ADMIN')` in every query | AC-03.6, AC-04.5, AC-05.3 |
-| Customer personal data for staff | Only roster, waitlist and search (≤ 10, ≥ 3 chars, Active only); no list, no export | Absence of endpoints + bounded search | AC-22.4, AC-24.3 |
+| Customer personal data for staff | Only roster, waitlist and search (≤ 10, ≥ 3 chars, Active only); no list, no export. A cancelled class shows those cancelled with it, never those who had cancelled before | Absence of endpoints + bounded search | AC-22.4, AC-24.3 |
 
 The qa-engineer generates one negative test per `x-roles` exclusion and per `x-ownership` rule in `openapi.yaml`. G4 fails if an operation has none (NFR-13).
 
@@ -178,7 +178,7 @@ The qa-engineer generates one negative test per `x-roles` exclusion and per `x-o
 | Leave | class → entry row | — (any time while Waiting) | Entry → LEFT; positions shift by rank |
 | `fillFromWaitlist(class, now)` (inside the above) | already held | `now < cut-off` and `waitlist_closed_at IS NULL` `free` = snapshot − ledger (above), computed once; fetch at most `free` WAITING entries by `queue_no` in one query; for each in order: entry → PROMOTED, account activity UPDATE (before the insert, as for Book), insert booking (source PROMOTION, `cancel_by` per RULE-09), `added + 1`, enqueue SEAT_PROMOTED (FR-44). Test: 2 seats freed with 3 waiting → exactly 2 promoted (`MultiSeatPromotionIT`) |
 | Capacity change (`PUT /staff/classes/{id}`) | class | Not started; `capacity ≥ confirmed_count` (FR-62) | Update; on increase, `ClassSeatHooks.afterCapacityIncreased` → `fillFromWaitlist` (FR-61) |
-| Start or duration edit | class | Not started; `confirmed_count = 0 AND waiting_count = 0` (FR-59, FR-60) | Update; recompute `identity_retained_until` |
+| Start or duration edit | class | Not started; `confirmed_count = 0 AND waiting_count = 0` (FR-59, FR-60) | Update; recompute `identity_retained_until`; a changed start clears `waitlist_closed_at` (ADR-001 §6) |
 | Class cancel (`POST /staff/classes/{id}/cancel`) | class | `now < start` | `ClassSeatHooks.beforeClassCancelled`: bulk bookings → CANCELLED_BY_STUDIO, entries → CANCELLED_BY_STUDIO, enqueue CLASS_CANCELLED each; then class → CANCELLED and `waitlist_closed_at` set (the CHECK requires zero counts) |
 | Waitlist closure job | class (one per transaction) | `now ≥ cut-off` | Entries → NOT_PROMOTED; enqueue WAITLIST_CLOSED; set `waitlist_closed_at` (FR-45, FR-50) |
 | Account closure (customer or inactivity) | affected classes in id order → account `FOR UPDATE` → re-check | per class: `now < start` for "future" | Cancel future bookings and leave entries with `fillFromWaitlist` per class; anonymise; delete account; enqueue ACCOUNT_CLOSED (ADR-006) |
@@ -207,7 +207,8 @@ Jobs are guarded against overlapping themselves, process small batches in short 
 - Tests: the `StudioTimeTest` boundary table holds every example in RULE-04, RULE-08, RULE-09, RULE-12 and RULE-17 plus 14 Mar and 7 Nov 2027 at −1 s, 0 s and +1 s (NFR-06). API tests use a `MutableClock` bean.
 
 ## 8. Email (ADR-005)
-- `Notifications.enqueue` writes `email_outbox` in the business transaction. The sender claims due rows with `SKIP LOCKED`, renders text + HTML from Java text-block templates (escaped), sends via `spring-boot-starter-mail` to `MAIL_HOST`, and retries at 1 m, 5 m, 30 m, 2 h, 6 h and 15 h before marking the row FAILED and logging its id.
+- `Notifications.enqueue` writes `email_outbox` in the business transaction. The sender claims due rows with `SKIP LOCKED`, renders text + HTML from Java text-block templates (escaped), sends via `spring-boot-starter-mail` to `MAIL_HOST`, and retries at 1 m, 5 m, 30 m, 2 h, 6 h and 15 h before marking the row FAILED and logging its id. An email that is no longer true is SKIPPED (ADR-005 §2).
+- "No seat came free" says (from 2c-fix): "No seat came free before the waitlist closed. If one is free now, you can book it on the class page." Heading and subject stay (AC-29.1).
 - Sender name = studio name; subject = event + class or account; footer = studio name and postal address (FR-94). Links use `APP_PUBLIC_BASE_URL`, with tokens in the URL fragment.
 - Mailpit runs in compose (SMTP on the internal network, UI on `127.0.0.1:8025`). E2E reads delivered mail through its API, including the first admin's set-password link (FR-73).
 - Mailpit's store holds copies of every email, so it falls under the 30-day limit of L-32: `MP_MAX_AGE=30d` and `MP_MAX_MESSAGES=500`, and no `MP_DATABASE`, so the store is a temporary file deleted when the container stops (data-model.md "Retention and deletion"; Mailpit runtime options, accessed 2026-12-21).

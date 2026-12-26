@@ -29,7 +29,10 @@ info:
     signed-in one with 409 different-account (ADR-009). Descriptions only: when existingId and waitlistOpen
     can be absent; when the two cancel operations answer booking-not-confirmed. Additive: createMyBooking
     answers 429 rate-limited over 20 own bookings an hour, or 5 of the same class in 24 hours, and
-    joinWaitlist the same for own waitlist joins, counted separately (CR-3, ADR-007).
+    joinWaitlist the same for own waitlist joins, counted separately (CR-3, ADR-007). ClassRef and
+    StaffClassListItem gain promotionCutoff, MyWaitlistEntry gains waitlistOpen, RosterBooking gains status,
+    and getRoster of a Cancelled class returns the bookings that were cancelled with it (before, an empty
+    list). All of this is built in 2c-fix. In 3c: getClassWaitlist of a Cancelled class does the same.
 servers:
   - url: /api/v1
 security:
@@ -1092,7 +1095,9 @@ paths:
       summary: Confirmed customers of a class with contact details and attendance marks
       description: >-
         At most capacity (30) rows, so not paged. Anonymised bookings appear with customer null ("Former
-        customer") so counts stay right (AC-37.2). Includes the attendance window (RULE-12).
+        customer") so counts stay right (AC-37.2). Includes the attendance window (RULE-12). For a Cancelled
+        class the rows are the bookings that were cancelled with the class (CANCELLED_BY_STUDIO), so that staff
+        can call people. Bookings that ended earlier are never returned.
       x-roles: [TEACHER, ADMIN]
       x-ownership: any class; customer data shown only here, on the waitlist and in the search (FR-90)
       x-requirements: [FR-67, FR-69, FR-90]
@@ -1116,6 +1121,9 @@ paths:
       tags: [staff]
       operationId: getClassWaitlist
       summary: Waiting entries of a class in position order, with contact details
+      description: >-
+        For a Cancelled class: the entries that were cancelled with it (CANCELLED_BY_STUDIO), in the order in
+        which they were waiting; position is then the rank among them.
       x-roles: [TEACHER, ADMIN]
       x-ownership: any class (FR-90)
       x-requirements: [FR-68, FR-90]
@@ -1124,7 +1132,7 @@ paths:
         - $ref: '#/components/parameters/Size'
       responses:
         '200':
-          description: A page of Waiting entries
+          description: A page of Waiting entries, or of those cancelled with the class
           content:
             application/json:
               schema:
@@ -2009,7 +2017,7 @@ components:
           $ref: '#/components/schemas/PageMetadata'
     ClassRef:
       type: object
-      required: [id, title, startAt, endAt, teacherName, status]
+      required: [id, title, startAt, endAt, teacherName, status, promotionCutoff]
       properties:
         id:
           type: string
@@ -2026,6 +2034,10 @@ components:
           type: string
         status:
           $ref: '#/components/schemas/ClassStatus'
+        promotionCutoff:
+          type: string
+          format: date-time
+          description: start minus 2 hours (RULE-08); the waitlist closes then
     MyProfile:
       type: object
       required: [id, name, email, status, createdAt, version]
@@ -2117,7 +2129,7 @@ components:
             - type: 'null'
     MyWaitlistEntry:
       type: object
-      required: [id, classInfo, status, joinedAt]
+      required: [id, classInfo, status, waitlistOpen, joinedAt]
       properties:
         id:
           type: string
@@ -2126,6 +2138,11 @@ components:
           $ref: '#/components/schemas/ClassRef'
         status:
           $ref: '#/components/schemas/WaitlistStatus'
+        waitlistOpen:
+          type: boolean
+          description: >-
+            True while the entry is Waiting and the class's waitlist has not closed (server time of the
+            response), so that the page never decides it by the device's clock (ADR-003)
         position:
           description: 1-based position while Waiting; null otherwise
           oneOf:
@@ -2316,7 +2333,7 @@ components:
             - type: 'null'
     StaffClassListItem:
       type: object
-      required: [id, title, startAt, startLocal, durationMinutes, teacherName, capacity, confirmedCount, waitingCount, status, started]
+      required: [id, title, startAt, startLocal, durationMinutes, teacherName, capacity, confirmedCount, waitingCount, status, started, promotionCutoff]
       properties:
         id:
           type: string
@@ -2342,6 +2359,10 @@ components:
           $ref: '#/components/schemas/ClassStatus'
         started:
           type: boolean
+        promotionCutoff:
+          type: string
+          format: date-time
+          description: start minus 2 hours (RULE-08); the waitlist closes then
         priceUsd:
           description: For information, paid at the studio; null when the class has no price
           oneOf:
@@ -2463,11 +2484,13 @@ components:
           type: boolean
     RosterBooking:
       type: object
-      required: [bookingId, customer, bookedAt, source, attendance]
+      required: [bookingId, status, customer, bookedAt, source, attendance]
       properties:
         bookingId:
           type: string
           format: uuid
+        status:
+          $ref: '#/components/schemas/BookingStatus'
         customer:
           description: Null when the record has been anonymised ("Former customer")
           oneOf:

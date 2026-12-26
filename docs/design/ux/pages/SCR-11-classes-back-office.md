@@ -23,15 +23,15 @@ The teacher list holds active staff (`GET /staff/teachers`). Classes of someone 
 |---|---|---|---|
 | Create a class (primary) | teacher, admin | | SCR-12 |
 | Copy | teacher, admin | | SCR-12 prefilled with empty start (AC-13.1) |
-| Delete | teacher, admin | `app-confirm-dialog` "Delete Pinch pots? Nobody has booked it, so nothing else is affected." (AC-14.1). If it has ever had a booking: menu item absent; roster page offers Cancel class instead (AC-14.2) | row removed, status "Pinch pots deleted." with no undo |
-| Cancel class | teacher, admin | see SCR-13 | |
+| Delete | teacher, admin | `app-confirm-dialog` "Delete Pinch pots? Nobody has booked it, so nothing else is affected." (AC-14.1). If it has had a booking, the dialog says so and offers [Keep class] (filled) and [Cancel class] (red outline) (AC-14.2). That button keeps its name, as everywhere: it opens the question of SCR-13 | row removed, status "Pinch pots deleted." with no undo |
+| Cancel class | teacher, admin | see SCR-13 | The row says Cancelled at once; above the list "Pinch pots is cancelled. 10 people were emailed." |
 ## States
 - **Loading:** table skeleton rows (10).
 - **Empty (AC-11.3):** "No classes yet" + "Create your first class so people can book it." [Create a class]. With a teacher chosen and no match: "Mira Chen has no upcoming classes." or "Mira Chen has no classes in the last 30 days." [Show all teachers].
 - **Error:** `app-error-state` "We couldn't load the classes. Try again." [Try again].
 - **Populated:** table.
 ## Responsive
-Handset < 860: cards; the teacher select stays visible above the cards. Table horizontally safe (overflow-x container) between 860 and 1100.
+Below 68.75em (1100 px at normal text size, sooner with larger text): cards; the teacher select stays visible above them. From there on the table. With large text it scrolls sideways in its own container, and the class column stays in view.
 ## Accessibility
 `caption` (sr-only), `scope="col"`; row action buttons carry class context; tab and teacher changes announce result count via `role="status"` ("6 classes"); row click target is the title link (not the whole row) to keep text selectable and avoid nested interactive; no customer data on this page (FR-90).
 ## Open issues

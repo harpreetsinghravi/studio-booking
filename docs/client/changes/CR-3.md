@@ -12,7 +12,7 @@
 | Today | After the change |
 |---|---|
 | No limit on how often a customer books | At most 20 bookings in any 60 minutes, and at most 5 of the same class in any 24 hours |
-| As agreed, not built yet: no limit on joining waitlists | The same two numbers, counted separately from bookings |
+| No limit on joining waitlists (joining is built since increment 3a) | The same two numbers, counted separately from bookings |
 | Nothing is said about it | Over the limit nothing is booked or joined. The page says when to try again and gives the studio's phone number |
 
 **What counts:** the customer's own bookings and waitlist places, also those they cancelled or left. **What doesn't:** refused tries, bookings by staff, and seats that come from the waitlist. Cancelling and leaving a waitlist are never limited.
@@ -32,19 +32,19 @@ No other criterion changes.
 |---|---|
 | Requirements (FR/US/AC added, changed, removed) | Changed: NFR-12 (the limit), FR-26 and FR-40 (a reference to it, for the customer's own requests only). ASSUMPTION-09 (rebooking and rejoining within the limit). A note at Q-11. Added: AC-18.10, AC-26.10. Removed: none. Criteria: 196 before, 198 after |
 | Design (architecture, data model, API contract, screens) | ADR-007 point 5; threat D-4; one more answer ("too many") when booking and when joining a waitlist, which doesn't break older clients; one message each on the class page. No database change |
-| Plan (slices affected; done slices to reopen) | Bookings in 2c-fix, waitlists with joining in 3a. Both before real emails go out |
+| Plan (slices affected; done slices to reopen) | Bookings and waitlists both in 2c-fix, which comes after 3b and before 3c. Before real emails go out |
 | Compliance (obligations register, legal pages) | No new data is stored: the existing bookings are counted. The privacy notice gets one sentence about this use when the limit is built. It stays a draft that a lawyer must review before real customers use the site |
 | Hosting/running cost | None: still $0 a month |
 | Risk | Low. A customer who really books more than 20 classes within an hour has to wait or call. ⚠️ The numbers are judgement, not measured. Someone with many accounts can still cause more emails; each account needs its own confirmed address |
 
 ## Estimate
-About 0.15 factory session, joining included (judgement, not calibrated ⚠️). It is part of the 0.75 for the whole of change proposal 3, which takes the project from about 21.1 to about 21.9 expected sessions. With the high estimate it is 22.5, above the 22 accepted at A2.
+About 0.15 factory session, joining included (judgement, not calibrated ⚠️). It is part of the 0.95 for the whole of change proposal 3, which takes the project from about 21.1 to about 22.05 expected sessions, just over the 22 accepted at A2. With the high estimate it is 22.8.
 
 - **Price impact:** none ($0).
 - **Schedule impact:** no milestone moves.
 
 ## If you refuse
-Tell us "without D4" and run nothing yet. We take the limit out of the documents first (list in change-proposal-3.md §3) and mark this change request as withdrawn. Then you run only A2, for D1 to D3. The gap must then be closed another way before real emails go out.
+Tell us "without D4" and run nothing yet. We take the limit out of the documents first (list in change-proposal-3.md §3) and mark this change request as withdrawn. Then you run only A2, for the rest of the proposal. The gap must then be closed another way before real emails go out.
 
 ## Decision
 **Not yet recorded.** To accept it, the owner runs `/factory-approve studio-booking CR-3`. To refuse it, no command is needed: see "If you refuse". The edits are ready on the branch `design/change-proposal-3`. They take effect, and code is written, only after CR-3, A1 and A2 are recorded.

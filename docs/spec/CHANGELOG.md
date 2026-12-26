@@ -5,12 +5,12 @@ Reasons and options: `docs/design/change-proposal-3.md` §3. Change request: `do
 
 | Id | Change | Built in |
 |---|---|---|
-| NFR-12 | A customer's own bookings: at most 20 in 60 minutes and 5 of the same class in 24 hours. Their own waitlist joins: the same, counted separately. Cancelling, leaving, staff bookings and promotions are not limited | 2c-fix (bookings), 3a (joining) |
-| FR-26, FR-40 | They name the limit of NFR-12, for the customer's own requests only | 2c-fix, 3a |
+| NFR-12 | A customer's own bookings: at most 20 in 60 minutes and 5 of the same class in 24 hours. Their own waitlist joins: the same, counted separately. Cancelling, leaving, staff bookings and promotions are not limited | 2c-fix |
+| FR-26, FR-40 | They name the limit of NFR-12, for the customer's own requests only | 2c-fix |
 | Q-11 | Note: any number of different classes, but not more than 20 in one hour | 2c-fix |
-| ASSUMPTION-09 | Rejoining a waitlist and rebooking stay within the limits of NFR-12 | 2c-fix, 3a |
+| ASSUMPTION-09 | Rejoining a waitlist and rebooking stay within the limits of NFR-12 | 2c-fix |
 | AC-18.10 | New: the 21st own booking in 60 minutes, or the 6th of one class in 24 hours, is refused; accepted again at exactly 60 minutes or 24 hours | 2c-fix |
-| AC-26.10 | New: the same for joining waitlists | 3a |
+| AC-26.10 | New: the same for joining waitlists | 2c-fix (3a was merged before) |
 
 ## CR-2, 2026-12-23 (awaiting approval; CR-1 before it)
 Reasons and options: `docs/design/change-proposal-2.md`. Change request: `docs/client/changes/CR-2.md`.
