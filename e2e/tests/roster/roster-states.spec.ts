@@ -57,6 +57,24 @@ test.describe('US-22 who is booked', () => {
   });
 
   test(
+    'at 320px with large text the menu button’s focus ring is whole, above it too',
+    { tag: ['@US-22', '@a11y'] },
+    async ({ page }) => {
+      await page.setViewportSize({ width: 320, height: 640 });
+      await stubRoster(page, { status: 'CANCELLED' });
+      await page.goto(ROSTER_PATH);
+      await page.evaluate(() => (document.documentElement.style.fontSize = '200%'));
+      const menu = page.getByRole('button', { name: 'Menu' });
+      await menu.focus();
+      const reach = await menu.evaluate((button) => {
+        const style = getComputedStyle(button);
+        return parseFloat(style.outlineWidth) + parseFloat(style.outlineOffset);
+      });
+      expect((await menu.boundingBox())!.y).toBeGreaterThanOrEqual(reach);
+    },
+  );
+
+  test(
     'an id that names no class is "not found", with the way back',
     { tag: ['@US-22', '@a11y'] },
     async ({ page, expectAccessible }) => {

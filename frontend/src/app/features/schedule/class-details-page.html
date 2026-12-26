@@ -264,14 +264,41 @@
                 </div>
               }
             }
-            @case ('switched') {
-              <div class="note warn">
-                <h3>A different account is signed in</h3>
-                <p class="wrap">You’re now signed in as {{ auth.user()?.name }}.</p>
+            @case ('limited') {
+              <div class="note" [class.error]="!join.unsure" [class.warn]="join.unsure">
+                <h3>{{ join.unsure ? 'We’re not sure yet' : 'Not on the waitlist' }}</h3>
+                <p>
+                  You’ve joined waitlists very often in a short time{{
+                    join.unsure ? '.' : ', so you’re not on this one.'
+                  }}
+                  Try again in {{ waitInWords(join.retryAfter) }}, or
+                  @if (studio.details(); as details) {
+                    call <a class="nowrap" [href]="telHref(details.phone)">{{ details.phone }}</a>.
+                  } @else {
+                    call the studio.
+                  }
+                </p>
                 @if (join.unsure) {
-                  <p>We couldn’t confirm whether the other account joined the waitlist.</p>
+                  <p>We can’t see you on the waitlist, and can’t say whether your earlier try added you.</p>
                 }
               </div>
+            }
+            @case ('switched') {
+              @if (known()) {
+                <div class="note warn">
+                  <h3>A different account is signed in</h3>
+                  @if (join.refused && !join.unsure) {
+                    <p>Nothing was changed.</p>
+                  }
+                  <p class="wrap">
+                    You’re now signed in as {{ auth.user()?.name }}.
+                    {{ nextPress() }}
+                  </p>
+                  @if (join.unsure) {
+                    <p>We couldn’t confirm whether the other account joined the waitlist.</p>
+                  }
+                </div>
+              }
             }
             @case ('signed-out') {
               <div class="note warn">
@@ -313,14 +340,15 @@
               }
               @case ('switched') {
                 <!-- Said once, so only when it is known what this account may do here. -->
-                @if (viewer() !== 'customer' || booking.state.hasValue() || booking.state.error()) {
+                @if (known()) {
                   <div class="note warn">
                     <h3>A different account is signed in</h3>
+                    @if (phase.refused && !phase.unsure) {
+                      <p>You haven’t been booked.</p>
+                    }
                     <p class="wrap">
                       You’re now signed in as {{ auth.user()?.name }}.
-                      @if (offered()) {
-                        If you book now, the seat will be for {{ auth.user()?.name }}.
-                      }
+                      {{ nextPress() }}
                     </p>
                     @if (phase.unsure) {
                       <p>
@@ -356,6 +384,25 @@
                     {{ phase.unsure ? 'We can’t see a booking for you yet.' : 'You haven’t been booked.' }}
                     If this still suits you, book below.
                   </p>
+                </div>
+              }
+              @case ('limited') {
+                <div class="note" [class.error]="!phase.unsure" [class.warn]="phase.unsure">
+                  <h3>{{ phase.unsure ? 'We’re not sure yet' : 'Not booked' }}</h3>
+                  <p>
+                    You’ve booked very often in a short time{{
+                      phase.unsure ? '.' : ', so your seat wasn’t booked.'
+                    }}
+                    Try again in {{ waitInWords(phase.retryAfter) }}, or
+                    @if (studio.details(); as details) {
+                      call <a class="nowrap" [href]="telHref(details.phone)">{{ details.phone }}</a>.
+                    } @else {
+                      call the studio.
+                    }
+                  </p>
+                  @if (phase.unsure) {
+                    <p>We can’t see a booking of yours, and can’t say whether your earlier try made one.</p>
+                  }
                 </div>
               }
               @case ('failed') {
@@ -451,7 +498,9 @@
             } @else {
               <app-status-chip
                 class="state"
-                [label]="waiting.position ? 'Number ' + waiting.position + ' on the waitlist' : 'On the waitlist'"
+                [label]="
+                  waiting.position ? 'You’re number ' + waiting.position + ' on the waitlist' : 'On the waitlist'
+                "
                 icon="schedule"
                 tone="warning"
               />
@@ -509,7 +558,7 @@
                 <p class="visually-hidden" role="status">Checking your booking…</p>
               } @else {
                 <!-- After a failure the problem stands right above "Try again". -->
-                @if (join.kind !== 'failed') {
+                @if (join.kind !== 'failed' && join.kind !== 'limited') {
                   <div class="note warn rules">
                     @if (viewer() === 'staff') {
                       <p>Full. The waitlist closes {{ v.cutoff }}.</p>
@@ -545,7 +594,7 @@
                   </p>
                 } @else if (joinable()) {
                   <button
-                    matButton="filled"
+                    [matButton]="join.kind === 'limited' ? 'outlined' : 'filled'"
                     type="button"
                     class="action-button join-button"
                     [disabled]="join.kind === 'sending' || phase.kind === 'sending'"
@@ -584,7 +633,7 @@
               <p class="visually-hidden" role="status">Checking your booking…</p>
             } @else {
               <!-- After a failure the problem stands right above "Try again". -->
-              @if (phase.kind !== 'failed') {
+              @if (phase.kind !== 'failed' && phase.kind !== 'limited') {
                 @if (v.item.cancellableOnlineIfBookedNow) {
                   <div class="note ok">
                     <p><strong>Free to cancel</strong></p>
@@ -650,7 +699,7 @@
                 </div>
               } @else {
                 <button
-                  matButton="filled"
+                  [matButton]="phase.kind === 'limited' ? 'outlined' : 'filled'"
                   type="button"
                   class="action-button book-button"
                   [disabled]="phase.kind === 'sending'"
@@ -755,6 +804,7 @@
       [phone]="studio.details()?.phone"
       [name]="auth.user()?.name ?? ''"
       [canLeave]="leaveOffered()"
+      [next]="nextPress()"
     />
   </div>
 </ng-template>
@@ -767,6 +817,11 @@
     [class.error]="said.tone === 'error'"
   >
     <h3>{{ said.heading }}</h3>
-    <app-cancel-message [state]="said.state" [phone]="studio.details()?.phone" [name]="auth.user()?.name ?? ''" />
+    <app-cancel-message
+      [state]="said.state"
+      [phone]="studio.details()?.phone"
+      [name]="auth.user()?.name ?? ''"
+      [next]="nextPress()"
+    />
   </div>
 </ng-template>

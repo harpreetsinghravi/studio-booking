@@ -29,6 +29,7 @@ public final class ApiSession {
     private final RestTestClient client;
     private final Map<String, String> cookies = new HashMap<>();
     private String forwardedFor;
+    private String accountId;
 
     public ApiSession(RestTestClient client) {
         this.client = client;
@@ -54,6 +55,7 @@ public final class ApiSession {
         if (answer.status() == 200) {
             // Sign-in clears the CSRF cookie; the SPA asks for a new one right after (contract: getCsrfToken).
             fetchCsrf();
+            accountId = answer.json().get("id").asString();
         }
         return answer;
     }
@@ -106,6 +108,10 @@ public final class ApiSession {
         }
         if (forwardedFor != null) {
             request = request.header("X-Forwarded-For", forwardedFor);
+        }
+        // As the page does: a change to one's own data names the account it was loaded for (ADR-009).
+        if (accountId != null && !"GET".equals(method) && uri.startsWith("/api/v1/me/")) {
+            request = request.header("X-Account-Id", accountId);
         }
         for (var header : headers.entrySet()) {
             request = request.header(header.getKey(), header.getValue());

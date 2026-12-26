@@ -91,7 +91,13 @@ class SeatAllocatorTest {
         lenient()
                 .when(catalogue.reference(CLASS))
                 .thenReturn(new ClassRef(
-                        CLASS, "Pinch pots", START, START.plusSeconds(7200), "Mira Chen", ClassStatus.SCHEDULED));
+                        CLASS,
+                        "Pinch pots",
+                        START,
+                        START.plusSeconds(7200),
+                        "Mira Chen",
+                        ClassStatus.SCHEDULED,
+                        Instant.parse("2027-01-16T13:00:00Z")));
         var ledger = new SeatLedger(seats(2, 3, ClassStatus.SCHEDULED, null));
         ledger.release();
 

@@ -4,6 +4,7 @@ import { Router } from '@angular/router';
 import { getRosterResource } from '../../api/@angular/common.gen';
 import { cancelBookingForCustomer, getRoster } from '../../api/sdk.gen';
 import type { CurrentUser, Roster, RosterBooking } from '../../api/types.gen';
+import { ActionsUnderWay } from '../../core/auth/actions-under-way';
 import { ApiError, unwrap } from '../../core/http/api-error';
 import { LostAnswers } from '../../core/http/lost-answers';
 import { isBusy, isOutcomeUnknown } from '../../core/http/outcome';
@@ -53,6 +54,7 @@ export class RosterStore {
   readonly #announcer = inject(LiveAnnouncer);
   readonly #destroyRef = inject(DestroyRef);
   readonly #lostAnswers = inject(LostAnswers);
+  readonly #actions = inject(ActionsUnderWay);
 
   /** Call from an injection context. */
   open(classId: Signal<string>, session: StaffSession) {
@@ -132,9 +134,15 @@ export class RosterStore {
       const before = await read();
       if (gone()) return;
       if (!before) return failed(lost ? 'unread' : 'failed');
+      // A cancelled class lists whom it took with it (FR-67): such a booking is over, and nothing is sent for it.
+      const over = (data: Roster) => !listed(data) || data.classInfo.status === 'CANCELLED';
       if (!listed(before)) {
         remember(false);
         return set(lost ? { kind: 'cancelled', checked: true } : { kind: 'already' });
+      }
+      if (over(before)) {
+        remember(false);
+        return set({ kind: 'already' });
       }
       if (before.classInfo.started) return set({ kind: 'started', unsure: lost });
       if (before.classInfo.title !== shown.title || before.classInfo.startAt !== shown.startAt) {
@@ -165,9 +173,9 @@ export class RosterStore {
           const found = await read();
           if (gone()) return;
           if (!found) return failed('unread', noAnswer);
-          if (listed(found)) return failed('unknown', noAnswer);
+          if (!over(found)) return failed('unknown', noAnswer);
           remember(false);
-          return set({ kind: 'cancelled', checked: true });
+          return set(listed(found) ? { kind: 'already' } : { kind: 'cancelled', checked: true });
         }
         // The session ended: the signed-out page takes over (error interceptor).
         if (error.status === 401) return state.set(null);
@@ -207,7 +215,7 @@ export class RosterStore {
           void this.#announcer.announce('Cancelling the booking…', 'polite');
         }, PROGRESS_AFTER_MS);
         try {
-          await send(shown, askedBy);
+          await this.#actions.during(() => send(shown, askedBy));
         } finally {
           clearTimeout(progress);
           if (announced) void this.#announcer.announce('', 'polite');

@@ -202,6 +202,10 @@ export type ClassRef = {
     endAt: string;
     teacherName: string;
     status: ClassStatus;
+    /**
+     * start minus 2 hours (RULE-08); the waitlist closes then
+     */
+    promotionCutoff: string;
 };
 
 export type MyProfile = {
@@ -253,6 +257,10 @@ export type MyWaitlistEntry = {
     id: string;
     classInfo: ClassRef;
     status: WaitlistStatus;
+    /**
+     * True while the entry is Waiting and the class's waitlist has not closed (server time of the response), so that the page never decides it by the device's clock (ADR-003)
+     */
+    waitlistOpen: boolean;
     /**
      * 1-based position while Waiting; null otherwise
      */
@@ -351,6 +359,10 @@ export type StaffClassListItem = {
     waitingCount: number;
     status: ClassStatus;
     started: boolean;
+    /**
+     * start minus 2 hours (RULE-08); the waitlist closes then
+     */
+    promotionCutoff: string;
     /**
      * For information, paid at the studio; null when the class has no price
      */
@@ -529,7 +541,7 @@ export type FieldError = {
 
 export type ProblemDetail = {
     /**
-     * Stable URI (app.problems.base-uri + slug). Generic: bad-request, validation, unauthenticated, session-ended, forbidden, csrf-token, not-found, stale-version, if-match-required, rate-limited, busy, conflict, internal-error. Auth: invalid-credentials, sign-in-locked, email-in-use, link-expired, link-used, link-superseded, link-invalid, wrong-password. Booking: class-full, already-booked, already-waiting, seats-available, waitlist-closed, class-started, class-cancelled, too-late-to-cancel, entry-not-waiting, booking-not-confirmed, customer-not-active. Classes: time-locked, capacity-below-booked, class-has-history, attendance-window-not-open, attendance-window-closed. Staff: self-deactivation, last-admin, teaches-upcoming-classes, role-change-not-allowed.
+     * Stable URI (app.problems.base-uri + slug). Generic: bad-request, validation, unauthenticated, session-ended, forbidden, csrf-token, not-found, stale-version, if-match-required, rate-limited, busy, conflict, different-account, internal-error. Auth: invalid-credentials, sign-in-locked, email-in-use, link-expired, link-used, link-superseded, link-invalid, wrong-password. Booking: class-full, already-booked, already-waiting, seats-available, waitlist-closed, class-started, class-cancelled, too-late-to-cancel, entry-not-waiting, booking-not-confirmed, customer-not-active. Classes: time-locked, capacity-below-booked, class-has-history, attendance-window-not-open, attendance-window-closed. Staff: self-deactivation, last-admin, teaches-upcoming-classes, role-change-not-allowed.
      */
     type: string;
     title: string;
@@ -554,11 +566,11 @@ export type ProblemDetail = {
      */
     studioPhone?: string;
     /**
-     * already-booked or already-waiting (the caller's existing booking or entry)
+     * already-booked or already-waiting (the caller's existing booking or entry). Absent when the database's own check refused, the backstop behind the class lock (ADR-001)
      */
     existingId?: string;
     /**
-     * class-full (whether joining the waitlist is offered, FR-28)
+     * class-full (whether joining the waitlist is offered, FR-28). Absent when the database's own check refused, the backstop behind the class lock (ADR-001)
      */
     waitlistOpen?: boolean;
     /**
@@ -595,6 +607,11 @@ export type Size = number;
  */
 export type IfMatch = string;
 
+/**
+ * CurrentUser.id of the person the form, list or dialog was loaded for. Only compared with the session's own account; it never selects an account and is never looked up (ADR-009). Any other id, existing or not, answers the same 409 different-account; missing or malformed answers 400 bad-request. Checked after 401 and 403 and before everything else (body, path ids, If-Match).
+ */
+export type AccountId = string;
+
 export type GetCsrfTokenData = {
     body?: never;
     path?: never;
@@ -604,7 +621,7 @@ export type GetCsrfTokenData = {
 
 export type GetCsrfTokenErrors = {
     /**
-     * 429 rate-limited: a per-IP limit (NFR-12), or, for login only, a sign-in that waited 10 seconds for one of its address's five places (Retry-After 1, ADR-007)
+     * 429 rate-limited: a per-IP limit (NFR-12); for createMyBooking and joinWaitlist only, the caller's own limit (NFR-12, ADR-007); or, for login only, a sign-in that waited 10 seconds for one of its address's five places (Retry-After 1, ADR-007)
      */
     429: ProblemDetail;
 };
@@ -645,7 +662,7 @@ export type LoginErrors = {
      */
     423: ProblemDetail;
     /**
-     * 429 rate-limited: a per-IP limit (NFR-12), or, for login only, a sign-in that waited 10 seconds for one of its address's five places (Retry-After 1, ADR-007)
+     * 429 rate-limited: a per-IP limit (NFR-12); for createMyBooking and joinWaitlist only, the caller's own limit (NFR-12, ADR-007); or, for login only, a sign-in that waited 10 seconds for one of its address's five places (Retry-After 1, ADR-007)
      */
     429: ProblemDetail;
     /**
@@ -732,11 +749,11 @@ export type SignUpErrors = {
      */
     403: ProblemDetail;
     /**
-     * 409 state conflict (email-in-use, class-full, already-booked, already-waiting, seats-available)
+     * 409 state conflict (email-in-use, class-full, already-booked, already-waiting, seats-available), or different-account on a state-changing /me operation: X-Account-Id isn't the signed-in account; nothing was changed (ADR-009)
      */
     409: ProblemDetail;
     /**
-     * 429 rate-limited: a per-IP limit (NFR-12), or, for login only, a sign-in that waited 10 seconds for one of its address's five places (Retry-After 1, ADR-007)
+     * 429 rate-limited: a per-IP limit (NFR-12); for createMyBooking and joinWaitlist only, the caller's own limit (NFR-12, ADR-007); or, for login only, a sign-in that waited 10 seconds for one of its address's five places (Retry-After 1, ADR-007)
      */
     429: ProblemDetail;
     /**
@@ -773,7 +790,7 @@ export type CheckLinkErrors = {
      */
     403: ProblemDetail;
     /**
-     * 429 rate-limited: a per-IP limit (NFR-12), or, for login only, a sign-in that waited 10 seconds for one of its address's five places (Retry-After 1, ADR-007)
+     * 429 rate-limited: a per-IP limit (NFR-12); for createMyBooking and joinWaitlist only, the caller's own limit (NFR-12, ADR-007); or, for login only, a sign-in that waited 10 seconds for one of its address's five places (Retry-After 1, ADR-007)
      */
     429: ProblemDetail;
 };
@@ -806,7 +823,7 @@ export type ConfirmEmailErrors = {
      */
     403: ProblemDetail;
     /**
-     * 409 state conflict (email-in-use, class-full, already-booked, already-waiting, seats-available)
+     * 409 state conflict (email-in-use, class-full, already-booked, already-waiting, seats-available), or different-account on a state-changing /me operation: X-Account-Id isn't the signed-in account; nothing was changed (ADR-009)
      */
     409: ProblemDetail;
     /**
@@ -814,7 +831,7 @@ export type ConfirmEmailErrors = {
      */
     422: ProblemDetail;
     /**
-     * 429 rate-limited: a per-IP limit (NFR-12), or, for login only, a sign-in that waited 10 seconds for one of its address's five places (Retry-After 1, ADR-007)
+     * 429 rate-limited: a per-IP limit (NFR-12); for createMyBooking and joinWaitlist only, the caller's own limit (NFR-12, ADR-007); or, for login only, a sign-in that waited 10 seconds for one of its address's five places (Retry-After 1, ADR-007)
      */
     429: ProblemDetail;
     /**
@@ -851,7 +868,7 @@ export type ResendEmailConfirmationErrors = {
      */
     403: ProblemDetail;
     /**
-     * 429 rate-limited: a per-IP limit (NFR-12), or, for login only, a sign-in that waited 10 seconds for one of its address's five places (Retry-After 1, ADR-007)
+     * 429 rate-limited: a per-IP limit (NFR-12); for createMyBooking and joinWaitlist only, the caller's own limit (NFR-12, ADR-007); or, for login only, a sign-in that waited 10 seconds for one of its address's five places (Retry-After 1, ADR-007)
      */
     429: ProblemDetail;
     /**
@@ -886,7 +903,7 @@ export type RequestPasswordResetErrors = {
      */
     403: ProblemDetail;
     /**
-     * 429 rate-limited: a per-IP limit (NFR-12), or, for login only, a sign-in that waited 10 seconds for one of its address's five places (Retry-After 1, ADR-007)
+     * 429 rate-limited: a per-IP limit (NFR-12); for createMyBooking and joinWaitlist only, the caller's own limit (NFR-12, ADR-007); or, for login only, a sign-in that waited 10 seconds for one of its address's five places (Retry-After 1, ADR-007)
      */
     429: ProblemDetail;
 };
@@ -921,7 +938,7 @@ export type SetPasswordWithLinkErrors = {
      */
     422: ProblemDetail;
     /**
-     * 429 rate-limited: a per-IP limit (NFR-12), or, for login only, a sign-in that waited 10 seconds for one of its address's five places (Retry-After 1, ADR-007)
+     * 429 rate-limited: a per-IP limit (NFR-12); for createMyBooking and joinWaitlist only, the caller's own limit (NFR-12, ADR-007); or, for login only, a sign-in that waited 10 seconds for one of its address's five places (Retry-After 1, ADR-007)
      */
     429: ProblemDetail;
     /**
@@ -991,7 +1008,7 @@ export type GetStudioData = {
 
 export type GetStudioErrors = {
     /**
-     * 429 rate-limited: a per-IP limit (NFR-12), or, for login only, a sign-in that waited 10 seconds for one of its address's five places (Retry-After 1, ADR-007)
+     * 429 rate-limited: a per-IP limit (NFR-12); for createMyBooking and joinWaitlist only, the caller's own limit (NFR-12, ADR-007); or, for login only, a sign-in that waited 10 seconds for one of its address's five places (Retry-After 1, ADR-007)
      */
     429: ProblemDetail;
 };
@@ -1098,6 +1115,10 @@ export type UpdateMyProfileData = {
     body: UpdateMyProfileRequest;
     headers: {
         /**
+         * CurrentUser.id of the person the form, list or dialog was loaded for. Only compared with the session's own account; it never selects an account and is never looked up (ADR-009). Any other id, existing or not, answers the same 409 different-account; missing or malformed answers 400 bad-request. Checked after 401 and 403 and before everything else (body, path ids, If-Match).
+         */
+        'X-Account-Id': string;
+        /**
          * ETag of the version being edited (optimistic locking); missing answers 428, stale 412
          */
         'If-Match': string;
@@ -1120,6 +1141,10 @@ export type UpdateMyProfileErrors = {
      * 403 forbidden (role not allowed, FR-81; no data is returned) or csrf-token (missing or invalid CSRF token)
      */
     403: ProblemDetail;
+    /**
+     * 409 state conflict (email-in-use, class-full, already-booked, already-waiting, seats-available), or different-account on a state-changing /me operation: X-Account-Id isn't the signed-in account; nothing was changed (ADR-009)
+     */
+    409: ProblemDetail;
     /**
      * 412 stale-version (If-Match does not match the current version)
      */
@@ -1147,6 +1172,12 @@ export type UpdateMyProfileResponse = UpdateMyProfileResponses[keyof UpdateMyPro
 
 export type RequestEmailChangeData = {
     body: EmailChangeRequest;
+    headers: {
+        /**
+         * CurrentUser.id of the person the form, list or dialog was loaded for. Only compared with the session's own account; it never selects an account and is never looked up (ADR-009). Any other id, existing or not, answers the same 409 different-account; missing or malformed answers 400 bad-request. Checked after 401 and 403 and before everything else (body, path ids, If-Match).
+         */
+        'X-Account-Id': string;
+    };
     path?: never;
     query?: never;
     url: '/me/email-change';
@@ -1166,11 +1197,11 @@ export type RequestEmailChangeErrors = {
      */
     403: ProblemDetail;
     /**
-     * 409 state conflict (email-in-use, class-full, already-booked, already-waiting, seats-available)
+     * 409 state conflict (email-in-use, class-full, already-booked, already-waiting, seats-available), or different-account on a state-changing /me operation: X-Account-Id isn't the signed-in account; nothing was changed (ADR-009)
      */
     409: ProblemDetail;
     /**
-     * 429 rate-limited: a per-IP limit (NFR-12), or, for login only, a sign-in that waited 10 seconds for one of its address's five places (Retry-After 1, ADR-007)
+     * 429 rate-limited: a per-IP limit (NFR-12); for createMyBooking and joinWaitlist only, the caller's own limit (NFR-12, ADR-007); or, for login only, a sign-in that waited 10 seconds for one of its address's five places (Retry-After 1, ADR-007)
      */
     429: ProblemDetail;
     /**
@@ -1219,6 +1250,12 @@ export type DownloadMyDataResponse = DownloadMyDataResponses[keyof DownloadMyDat
 
 export type CloseMyAccountData = {
     body: CloseAccountRequest;
+    headers: {
+        /**
+         * CurrentUser.id of the person the form, list or dialog was loaded for. Only compared with the session's own account; it never selects an account and is never looked up (ADR-009). Any other id, existing or not, answers the same 409 different-account; missing or malformed answers 400 bad-request. Checked after 401 and 403 and before everything else (body, path ids, If-Match).
+         */
+        'X-Account-Id': string;
+    };
     path?: never;
     query?: never;
     url: '/me/closure';
@@ -1237,6 +1274,10 @@ export type CloseMyAccountErrors = {
      * 403 forbidden (role not allowed, FR-81; no data is returned) or csrf-token (missing or invalid CSRF token)
      */
     403: ProblemDetail;
+    /**
+     * 409 state conflict (email-in-use, class-full, already-booked, already-waiting, seats-available), or different-account on a state-changing /me operation: X-Account-Id isn't the signed-in account; nothing was changed (ADR-009)
+     */
+    409: ProblemDetail;
     /**
      * 422 business rule refused the change (slug in type; see Problem)
      */
@@ -1335,6 +1376,12 @@ export type GetMyClassStateResponse = GetMyClassStateResponses[keyof GetMyClassS
 
 export type CreateMyBookingData = {
     body: CreateBookingRequest;
+    headers: {
+        /**
+         * CurrentUser.id of the person the form, list or dialog was loaded for. Only compared with the session's own account; it never selects an account and is never looked up (ADR-009). Any other id, existing or not, answers the same 409 different-account; missing or malformed answers 400 bad-request. Checked after 401 and 403 and before everything else (body, path ids, If-Match).
+         */
+        'X-Account-Id': string;
+    };
     path?: never;
     query?: never;
     url: '/me/bookings';
@@ -1358,13 +1405,17 @@ export type CreateMyBookingErrors = {
      */
     404: ProblemDetail;
     /**
-     * 409 state conflict (email-in-use, class-full, already-booked, already-waiting, seats-available)
+     * 409 state conflict (email-in-use, class-full, already-booked, already-waiting, seats-available), or different-account on a state-changing /me operation: X-Account-Id isn't the signed-in account; nothing was changed (ADR-009)
      */
     409: ProblemDetail;
     /**
      * 422 business rule refused the change (slug in type; see Problem)
      */
     422: ProblemDetail;
+    /**
+     * 429 rate-limited: a per-IP limit (NFR-12); for createMyBooking and joinWaitlist only, the caller's own limit (NFR-12, ADR-007); or, for login only, a sign-in that waited 10 seconds for one of its address's five places (Retry-After 1, ADR-007)
+     */
+    429: ProblemDetail;
     /**
      * 503 busy; other requests held a record this one needs for too long (ADR-001). Nothing was saved; retry shortly
      */
@@ -1419,6 +1470,12 @@ export type GetMyBookingResponse = GetMyBookingResponses[keyof GetMyBookingRespo
 
 export type CancelMyBookingData = {
     body?: never;
+    headers: {
+        /**
+         * CurrentUser.id of the person the form, list or dialog was loaded for. Only compared with the session's own account; it never selects an account and is never looked up (ADR-009). Any other id, existing or not, answers the same 409 different-account; missing or malformed answers 400 bad-request. Checked after 401 and 403 and before everything else (body, path ids, If-Match).
+         */
+        'X-Account-Id': string;
+    };
     path: {
         bookingId: string;
     };
@@ -1427,6 +1484,10 @@ export type CancelMyBookingData = {
 };
 
 export type CancelMyBookingErrors = {
+    /**
+     * 400 validation (field errors in errors[]) or bad-request (malformed body, unknown property)
+     */
+    400: ProblemDetail;
     /**
      * 401 unauthenticated, session-ended or invalid-credentials
      */
@@ -1439,6 +1500,10 @@ export type CancelMyBookingErrors = {
      * 404 not-found; also used for records that exist but are not the caller's (FR-35)
      */
     404: ProblemDetail;
+    /**
+     * 409 state conflict (email-in-use, class-full, already-booked, already-waiting, seats-available), or different-account on a state-changing /me operation: X-Account-Id isn't the signed-in account; nothing was changed (ADR-009)
+     */
+    409: ProblemDetail;
     /**
      * 422 business rule refused the change (slug in type; see Problem)
      */
@@ -1462,6 +1527,12 @@ export type CancelMyBookingResponse = CancelMyBookingResponses[keyof CancelMyBoo
 
 export type JoinWaitlistData = {
     body: JoinWaitlistRequest;
+    headers: {
+        /**
+         * CurrentUser.id of the person the form, list or dialog was loaded for. Only compared with the session's own account; it never selects an account and is never looked up (ADR-009). Any other id, existing or not, answers the same 409 different-account; missing or malformed answers 400 bad-request. Checked after 401 and 403 and before everything else (body, path ids, If-Match).
+         */
+        'X-Account-Id': string;
+    };
     path?: never;
     query?: never;
     url: '/me/waitlist-entries';
@@ -1485,13 +1556,17 @@ export type JoinWaitlistErrors = {
      */
     404: ProblemDetail;
     /**
-     * 409 state conflict (email-in-use, class-full, already-booked, already-waiting, seats-available)
+     * 409 state conflict (email-in-use, class-full, already-booked, already-waiting, seats-available), or different-account on a state-changing /me operation: X-Account-Id isn't the signed-in account; nothing was changed (ADR-009)
      */
     409: ProblemDetail;
     /**
      * 422 business rule refused the change (slug in type; see Problem)
      */
     422: ProblemDetail;
+    /**
+     * 429 rate-limited: a per-IP limit (NFR-12); for createMyBooking and joinWaitlist only, the caller's own limit (NFR-12, ADR-007); or, for login only, a sign-in that waited 10 seconds for one of its address's five places (Retry-After 1, ADR-007)
+     */
+    429: ProblemDetail;
     /**
      * 503 busy; other requests held a record this one needs for too long (ADR-001). Nothing was saved; retry shortly
      */
@@ -1546,6 +1621,12 @@ export type GetMyWaitlistEntryResponse = GetMyWaitlistEntryResponses[keyof GetMy
 
 export type LeaveWaitlistData = {
     body?: never;
+    headers: {
+        /**
+         * CurrentUser.id of the person the form, list or dialog was loaded for. Only compared with the session's own account; it never selects an account and is never looked up (ADR-009). Any other id, existing or not, answers the same 409 different-account; missing or malformed answers 400 bad-request. Checked after 401 and 403 and before everything else (body, path ids, If-Match).
+         */
+        'X-Account-Id': string;
+    };
     path: {
         entryId: string;
     };
@@ -1554,6 +1635,10 @@ export type LeaveWaitlistData = {
 };
 
 export type LeaveWaitlistErrors = {
+    /**
+     * 400 validation (field errors in errors[]) or bad-request (malformed body, unknown property)
+     */
+    400: ProblemDetail;
     /**
      * 401 unauthenticated, session-ended or invalid-credentials
      */
@@ -1566,6 +1651,10 @@ export type LeaveWaitlistErrors = {
      * 404 not-found; also used for records that exist but are not the caller's (FR-35)
      */
     404: ProblemDetail;
+    /**
+     * 409 state conflict (email-in-use, class-full, already-booked, already-waiting, seats-available), or different-account on a state-changing /me operation: X-Account-Id isn't the signed-in account; nothing was changed (ADR-009)
+     */
+    409: ProblemDetail;
     /**
      * 422 business rule refused the change (slug in type; see Problem)
      */
@@ -1920,7 +2009,7 @@ export type GetClassWaitlistError = GetClassWaitlistErrors[keyof GetClassWaitlis
 
 export type GetClassWaitlistResponses = {
     /**
-     * A page of Waiting entries
+     * A page of Waiting entries, or of those cancelled with the class
      */
     200: PageRosterWaitlistEntry;
 };
@@ -1954,7 +2043,7 @@ export type BookForCustomerErrors = {
      */
     404: ProblemDetail;
     /**
-     * 409 state conflict (email-in-use, class-full, already-booked, already-waiting, seats-available)
+     * 409 state conflict (email-in-use, class-full, already-booked, already-waiting, seats-available), or different-account on a state-changing /me operation: X-Account-Id isn't the signed-in account; nothing was changed (ADR-009)
      */
     409: ProblemDetail;
     /**
@@ -2005,7 +2094,7 @@ export type AddToWaitlistForCustomerErrors = {
      */
     404: ProblemDetail;
     /**
-     * 409 state conflict (email-in-use, class-full, already-booked, already-waiting, seats-available)
+     * 409 state conflict (email-in-use, class-full, already-booked, already-waiting, seats-available), or different-account on a state-changing /me operation: X-Account-Id isn't the signed-in account; nothing was changed (ADR-009)
      */
     409: ProblemDetail;
     /**
@@ -2245,7 +2334,7 @@ export type InviteStaffErrors = {
      */
     403: ProblemDetail;
     /**
-     * 409 state conflict (email-in-use, class-full, already-booked, already-waiting, seats-available)
+     * 409 state conflict (email-in-use, class-full, already-booked, already-waiting, seats-available), or different-account on a state-changing /me operation: X-Account-Id isn't the signed-in account; nothing was changed (ADR-009)
      */
     409: ProblemDetail;
     /**

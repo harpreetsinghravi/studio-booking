@@ -51,3 +51,34 @@ describe('toProblem', () => {
     expect(toProblem(new HttpErrorResponse({ status: 502, error: '<html>' }))).toBeNull();
   });
 });
+
+describe('the two refusals the booking pages tell apart', () => {
+  const error = (status: number, slug: string | null) =>
+    new ApiError(status, slug === null ? null : { type: `https://x/problems/${slug}`, title: 'x', status });
+
+  it('knows a different account by status and slug (ADR-009)', () => {
+    expect(error(409, 'different-account').isDifferentAccount).toBe(true);
+    expect(error(409, 'class-full').isDifferentAccount).toBe(false);
+    expect(error(409, null).isDifferentAccount).toBe(false);
+  });
+
+  it('takes the proxy’s 429, which has no problem document, for no limit of the person’s', () => {
+    expect(error(429, 'rate-limited').isRateLimited).toBe(true);
+    expect(error(429, null).isRateLimited).toBe(false);
+    expect(error(503, 'rate-limited').isRateLimited).toBe(false);
+  });
+});
+
+// R3: RFC 9457 lets `type` be left out, as a proxy's own JSON answer may; it then means "about:blank".
+describe('a problem without a type', () => {
+  it.each([409, 429, 403, 503])('is read without an error: %i', async (status) => {
+    const body = { title: 'x', status };
+    const response = new HttpErrorResponse({ status, error: body });
+    const error: ApiError = await unwrap(Promise.resolve({ data: undefined, error: body, response })).then(
+      () => Promise.reject(new Error('answered')),
+      (refusal: ApiError) => refusal,
+    );
+    expect([error.isDifferentAccount, error.isRateLimited, error.isCsrfRefusal]).toEqual([false, false, false]);
+    expect(error.problem?.type).toBe('about:blank');
+  });
+});

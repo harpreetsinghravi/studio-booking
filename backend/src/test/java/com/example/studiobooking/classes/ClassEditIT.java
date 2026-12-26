@@ -167,7 +167,8 @@ class ClassEditIT {
                         "waitingCount",
                         "priceUsd",
                         "status",
-                        "started");
+                        "started",
+                        "promotionCutoff");
         assertThat(row.get("confirmedCount").asInt()).isEqualTo(8);
         assertThat(row.get("capacity").asInt()).isEqualTo(8);
         assertThat(row.get("waitingCount").asInt()).isEqualTo(2);

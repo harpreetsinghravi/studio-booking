@@ -22,6 +22,7 @@ export const listItem = (over: Record<string, unknown> = {}) => ({
   startLocal: '2027-01-12T18:30',
   durationMinutes: 120,
   teacherName: 'Mira Chen',
+  promotionCutoff: '2027-01-12T21:30:00Z',
   capacity: 8,
   confirmedCount: 8,
   waitingCount: 2,

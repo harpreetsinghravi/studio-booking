@@ -1,9 +1,11 @@
 package com.example.studiobooking.booking;
 
 import com.example.studiobooking.classes.ClassIds;
+import com.example.studiobooking.common.web.OwnAccountHeader;
 import com.example.studiobooking.common.web.PageBounds;
 import com.example.studiobooking.common.web.PageResponse;
 import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.enums.ParameterIn;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
@@ -35,6 +37,12 @@ class MyBookingController {
     }
 
     @PostMapping("/bookings")
+    @Parameter(
+            name = OwnAccountHeader.NAME,
+            in = ParameterIn.HEADER,
+            required = true,
+            description = OwnAccountHeader.DESCRIPTION,
+            schema = @Schema(type = "string", format = "uuid"))
     @ResponseStatus(HttpStatus.CREATED)
     ResponseEntity<MyBooking> createMyBooking(@Valid @RequestBody CreateBookingRequest request) {
         var created = bookings.book(Objects.requireNonNull(request.classId()));
@@ -64,6 +72,12 @@ class MyBookingController {
     }
 
     @PostMapping("/bookings/{bookingId}/cancel")
+    @Parameter(
+            name = OwnAccountHeader.NAME,
+            in = ParameterIn.HEADER,
+            required = true,
+            description = OwnAccountHeader.DESCRIPTION,
+            schema = @Schema(type = "string", format = "uuid"))
     MyBooking cancelMyBooking(
             @PathVariable @Parameter(schema = @Schema(type = "string", format = "uuid")) String bookingId) {
         return bookings.cancel(BookingIds.parse(bookingId));

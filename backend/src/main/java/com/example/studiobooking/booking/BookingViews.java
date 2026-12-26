@@ -38,12 +38,14 @@ final class BookingViews {
                 null);
     }
 
-    static MyWaitlistEntry waiting(PlacedEntry placed, ClassRef classInfo, @Nullable UUID promotedBookingId) {
+    static MyWaitlistEntry waiting(
+            PlacedEntry placed, ClassRef classInfo, @Nullable UUID promotedBookingId, Instant now) {
         var entry = placed.entry();
         return new MyWaitlistEntry(
                 Objects.requireNonNull(entry.getId()),
                 classInfo,
                 entry.getStatus(),
+                entry.getStatus() == WaitlistStatus.WAITING && now.isBefore(classInfo.promotionCutoff()),
                 placed.position(),
                 entry.getJoinedAt(),
                 entry.getEndedAt(),

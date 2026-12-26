@@ -49,6 +49,7 @@ const booking: MyBooking = {
     startAt: '2027-01-16T15:00:00Z',
     endAt: '2027-01-16T17:00:00Z',
     teacherName: 'Mira Chen',
+    promotionCutoff: '2027-01-16T13:00:00Z',
     status: 'SCHEDULED',
   },
   status: 'CONFIRMED',
@@ -275,6 +276,7 @@ describe('ClassDetailsPage booking (SCR-02; US-18, US-19)', () => {
     await precheck();
     await refuse(BOOK, 409, 'already-booked');
     await answer(STATE, state(booking));
+    await answer(ME, ana);
     expect(text()).toContain('You’re already booked for this class.');
     expect(text()).toContain('Booked');
     expect(button()).toBeNull();
@@ -378,6 +380,7 @@ describe('ClassDetailsPage booking (SCR-02; US-18, US-19)', () => {
     await precheck({ seatsLeft: 2 });
     await refuse(BOOK, 409, 'already-booked');
     await answer(STATE, state(booking));
+    await answer(ME, ana);
     await answer(CLASS, details({ seatsLeft: 1 }));
     expect(text()).toContain('You’re already booked for this class.');
     expect(text()).toContain('1 seat left');
@@ -440,10 +443,12 @@ describe('ClassDetailsPage booking (SCR-02; US-18, US-19)', () => {
       await precheck();
       await lose(BOOK);
       await answer(STATE, state(null));
+      await answer(ME, ana);
       expect(heading()).toBe('We’re not sure yet');
       await press('Try again');
       await answer(ME, ana);
       await answer(STATE, state(null));
+      await answer(ME, ana);
       await answer(CLASS, details(over));
     }
 
@@ -452,6 +457,7 @@ describe('ClassDetailsPage booking (SCR-02; US-18, US-19)', () => {
       await press('Yes, book this seat');
       await answer(ME, ana);
       await answer(STATE, state(booking));
+      await answer(ME, ana);
       await answer(CLASS, details());
       expect(sent()).toHaveLength(0);
       expect(text()).toContain('Your seat is booked');
@@ -477,6 +483,7 @@ describe('ClassDetailsPage booking (SCR-02; US-18, US-19)', () => {
     await precheck();
     await lose(BOOK);
     await answer(STATE, state(booking));
+    await answer(ME, ana);
     await answer(CLASS, details());
     expect(text()).toContain('Your seat is booked');
     expect(sent()).toHaveLength(0);
@@ -488,11 +495,13 @@ describe('ClassDetailsPage booking (SCR-02; US-18, US-19)', () => {
     await precheck();
     await lose(BOOK);
     await answer(STATE, state(null));
+    await answer(ME, ana);
     expect(heading()).toBe('We’re not sure yet');
     expect(alert()).toContain('We lost the connection while booking. We can’t see a booking for you yet.');
     await press('Try again');
     await answer(ME, ana);
     await answer(STATE, state(booking)); // it did arrive after all
+    await answer(ME, ana);
     await answer(CLASS, details());
     expect(sent()).toHaveLength(0);
     expect(text()).toContain('Your seat is booked');
@@ -512,6 +521,7 @@ describe('ClassDetailsPage booking (SCR-02; US-18, US-19)', () => {
     await press('Try again');
     await answer(ME, ana);
     await answer(STATE, state(null));
+    await answer(ME, ana);
     await answer(CLASS, details());
     await answer(BOOK, booking, 201);
     await answer(CLASS, details());
@@ -524,6 +534,7 @@ describe('ClassDetailsPage booking (SCR-02; US-18, US-19)', () => {
     await answer(ME, ben);
     await answer(STATE, state(null));
     expect(sent()).toHaveLength(0);
+    expect(alert()).toContain('You haven’t been booked.');
     expect(alert()).toContain('You’re now signed in as Ben Cole. If you book now, the seat will be for Ben Cole.');
     expect(text()).not.toContain('the earlier try');
     expect(button()?.textContent?.trim()).toBe('Book a seat');
@@ -535,6 +546,7 @@ describe('ClassDetailsPage booking (SCR-02; US-18, US-19)', () => {
     await precheck();
     await lose(BOOK);
     await answer(STATE, state(null));
+    await answer(ME, ana);
     await press('Try again');
     await answer(ME, ben);
     await answer(STATE, state(null));
@@ -604,6 +616,7 @@ describe('ClassDetailsPage booking (SCR-02; US-18, US-19)', () => {
     await answer(STATE, state(null));
     readBack.flush(state(booking));
     await settle();
+    await answer(ME, ben); // asked again after the read-back (ADR-009)
     nothingOfAna();
   });
 
@@ -735,6 +748,31 @@ describe('ClassDetailsPage booking (SCR-02; US-18, US-19)', () => {
       expect(document.activeElement).toBe(named('Cancel booking'));
     });
 
+    it('after a 409 for a different account reads the person’s state anew, the same person too', async () => {
+      await render(ana, booking);
+      await ask();
+      await choose('Cancel booking');
+      await answer(ME, ana);
+      await answer(MINE, booking);
+      await refuse(`${MINE}/cancel`, 409, 'different-account');
+      await answer(ME, ana);
+      await answer(STATE, state(booking));
+      await answer(CLASS, details());
+      expect(alert()).toContain('was not cancelled');
+    });
+
+    it('doesn’t tell the next person "you haven’t been booked" about a booking that was made', async () => {
+      await render(ana);
+      await press();
+      await precheck();
+      await answer(BOOK, booking, 201);
+      await answer(CLASS, details());
+      await signInAsBen();
+      await answer(STATE, state(null));
+      expect(alert()).toContain('You’re now signed in as Ben Cole.');
+      expect(alert()).not.toContain('You haven’t been booked.');
+    });
+
     it('sends nothing for "Keep my seat"', async () => {
       await render(ana, booking);
       await ask();
@@ -742,6 +780,42 @@ describe('ClassDetailsPage booking (SCR-02; US-18, US-19)', () => {
       backend.expectNone(ME);
       backend.expectNone(`${MINE}/cancel`);
     });
+  });
+
+  // D1: cancelling met another account; the card then offers that account a press of its own, and says so.
+  it.each([
+    ['a seat to book', state(null), 'If you book now, the seat will be for Ben Cole.'],
+    ['a booking of their own', state(booking), 'If you cancel now, it’s Ben Cole’s booking that is cancelled.'],
+  ])('after a cancellation met another account with %s', async (_, bens, sentence) => {
+    await render(ana, booking);
+    await press('Cancel booking');
+    element.ownerDocument.querySelectorAll<HTMLButtonElement>('mat-dialog-container button').forEach((button) => {
+      if (button.textContent?.trim() === 'Cancel booking') button.click();
+    });
+    await settle();
+    await answer(ME, ben);
+    await answer(STATE, bens);
+    expect(alert()).toContain('Nothing was cancelled.');
+    expect(alert()).toContain(sentence);
+  });
+
+  // R1: the same after cancelling: what is read again is kept only if it is still this person's.
+  it('shows another account’s state under no one else’s name after a refused cancellation', async () => {
+    await render(ana, booking);
+    await press('Cancel booking');
+    element.ownerDocument.querySelectorAll<HTMLButtonElement>('mat-dialog-container button').forEach((button) => {
+      if (button.textContent?.trim() === 'Cancel booking') button.click();
+    });
+    await settle();
+    await answer(ME, ana);
+    await answer('/api/v1/me/bookings/b1', booking);
+    await refuse('/api/v1/me/bookings/b1/cancel', 409, 'different-account');
+    await refuse(ME, 500, 'internal-error');
+    await answer(CLASS, details());
+    await answer(STATE, state(null));
+    await answer(ME, ben);
+    await answer(STATE, state(null));
+    expect(alert()).toContain('You’re now signed in as Ben Cole.');
   });
 
   // R11: the page's own read ends the doubt when it shows the seat or the place, and only then.
@@ -753,6 +827,7 @@ describe('ClassDetailsPage booking (SCR-02; US-18, US-19)', () => {
     TestBed.configureTestingModule({ providers: [{ provide: LostAnswers, useValue: lost }] });
     lost.set('u1', 'book c1', true);
     await render(ana, mine);
+    if (mine) await answer(ME, ana); // whose read it was, asked before the doubt ends (R1)
     expect(lost.has('u1', 'book c1')).toBe(doubt);
   });
 
@@ -763,9 +838,11 @@ describe('ClassDetailsPage booking (SCR-02; US-18, US-19)', () => {
     await precheck();
     await lose(BOOK);
     await answer(STATE, state(null));
+    await answer(ME, ana);
     await press('Try again');
     await answer(ME, ana);
     await answer(STATE, state(null));
+    await answer(ME, ana);
     await answer(CLASS, details());
     await refuse(BOOK, 409, slug);
     await answer(CLASS, details({ seatsLeft: 0, availability: 'FULL' }));

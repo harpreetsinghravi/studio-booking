@@ -45,7 +45,9 @@ test.describe('US-31 cancel a class', () => {
       await confirm(page).press('Enter');
       await expect(outcome(page)).toContainText('Pinch pots is cancelled. 4 people were emailed.');
       await expect(outcome(page)).toBeFocused();
-      await expect(page.getByRole('main')).toContainText('Nobody is booked on it.');
+      await expect(page.getByRole('heading', { name: 'Booked when the class was cancelled (2)' })).toBeVisible();
+      await expect(page.getByRole('main')).toContainText('Ana Ruiz');
+      await expect(page.getByRole('term').filter({ hasText: /Seats|Waiting/ })).toHaveCount(0);
       await expect(cancelClass(page)).toHaveCount(0);
       await expect(page.getByRole('link', { name: 'Edit class' })).toHaveCount(0);
       expect(stubs.classCancels).toBe(1);

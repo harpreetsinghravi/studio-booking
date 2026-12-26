@@ -60,6 +60,7 @@ record BookingFixture(MockMvc mvc, MutableClock clock, JdbcClient jdbc, Transact
 
     Answer book(UUID customer, String body) {
         return send(post("/api/v1/me/bookings")
+                .header("X-Account-Id", customer)
                 .with(TestPrincipals.signedInAt(customer, Role.CUSTOMER, clock.instant()))
                 .with(csrf())
                 .contentType(MediaType.APPLICATION_JSON)
@@ -83,6 +84,7 @@ record BookingFixture(MockMvc mvc, MutableClock clock, JdbcClient jdbc, Transact
 
     Answer cancel(UUID customer, Object bookingId) {
         return send(post("/api/v1/me/bookings/" + bookingId + "/cancel")
+                .header("X-Account-Id", customer)
                 .with(TestPrincipals.signedInAt(customer, Role.CUSTOMER, clock.instant()))
                 .with(csrf()));
     }
@@ -99,6 +101,7 @@ record BookingFixture(MockMvc mvc, MutableClock clock, JdbcClient jdbc, Transact
 
     Answer joinWith(UUID customer, String body) {
         return send(post("/api/v1/me/waitlist-entries")
+                .header("X-Account-Id", customer)
                 .with(TestPrincipals.signedInAt(customer, Role.CUSTOMER, clock.instant()))
                 .with(csrf())
                 .contentType(MediaType.APPLICATION_JSON)
@@ -112,6 +115,7 @@ record BookingFixture(MockMvc mvc, MutableClock clock, JdbcClient jdbc, Transact
 
     Answer leave(UUID customer, Object entryId) {
         return send(post("/api/v1/me/waitlist-entries/" + entryId + "/leave")
+                .header("X-Account-Id", customer)
                 .with(TestPrincipals.signedInAt(customer, Role.CUSTOMER, clock.instant()))
                 .with(csrf()));
     }

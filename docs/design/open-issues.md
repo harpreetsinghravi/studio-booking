@@ -190,3 +190,9 @@ The page specs are frozen at A2; the build shows the wording below until they ar
 | OI-M3 | Backend review 3b, B3 | The "No seat came free" email is not quite true when a seat was freed at the very moment the waitlist closed: the seat is free and anyone can book it (AC-28.9) | **Before real customers.** Approved (D6): 2c-fix |
 | OI-M4 | Backend 3b | SCR-13 expects the rows of a cancelled class as "Cancelled by the studio"; the approved API answers an empty roster, and the page says "This class has been cancelled. Nobody is booked on it." Staff can't look up afterwards who was affected | **Before real customers.** Approved (D5): booked people in 2c-fix, waiting people in 3c |
 | OI-M5 | Backend review 3b, B7 | The email outbox has a new end state `SKIPPED` (an email that stopped being true before it was sent; migration `V202612251020`, widens a CHECK only). data-model.md and ADR-005 don't name it | Settled: in data-model.md and ADR-005 |
+
+## Recorded in 2c-fix
+
+| ID | Source | Issue | Proposed change |
+|---|---|---|---|
+| OI-N1 | Design reviews of 2c-fix, 2026-12-26 | Wording that goes beyond the approved specs. **Built:** after "A different account is signed in" the page says whom the next press is for, also when joining ("If you join now, the place will be for Ben Cole."), cancelling ("If you cancel now, it's Ben Cole's booking that is cancelled.") and leaving; the chip "Waitlist closed, no seat" on a waiting place whose waitlist has closed; the button "See my bookings" in "Booking confirmed" and "You have a seat". **Proposed, not built:** SCR-17 "Sign in to see whether your last action went through."; under the chip of a cancelled roster "This class isn't taking place. Call anyone who may have missed the email." | The owner decides at the next design approval; SCR-02, 08, 13 and 17 then follow |

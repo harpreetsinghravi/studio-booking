@@ -17,10 +17,12 @@ import com.example.studiobooking.common.error.SessionEndedException;
 import com.example.studiobooking.common.persistence.TransactionRetry;
 import com.example.studiobooking.common.security.AppUserPrincipal;
 import com.example.studiobooking.common.time.StudioTime;
+import com.example.studiobooking.studio.StudioInfo;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
+import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.Supplier;
@@ -86,6 +88,7 @@ class WaitlistTest {
                 activity,
                 new SeatRules(new StudioTime(ZoneId.of("America/New_York"))),
                 retry,
+                new StudioInfo("Studio", List.of(), "(212) 555-0147", "hello@example.com", "America/New_York"),
                 Clock.fixed(now, ZoneOffset.UTC));
     }
 

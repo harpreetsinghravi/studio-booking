@@ -56,7 +56,8 @@ class ClassViews {
                 row.waitingCount(),
                 money(row.priceUsd()),
                 row.status(),
-                !row.startAt().isAfter(now));
+                !row.startAt().isAfter(now),
+                studioTime.promotionCutoff(row.startAt()));
     }
 
     StaffClassListItem listItem(StudioClass found, String teacherName, Instant now) {
@@ -83,7 +84,8 @@ class ClassViews {
                 found.getStartAt(),
                 end(found.getStartAt(), found.getDurationMinutes()),
                 teacherName,
-                found.getStatus());
+                found.getStatus(),
+                studioTime.promotionCutoff(found.getStartAt()));
     }
 
     ClassDetails details(StudioClass found, String teacherName, Instant now) {

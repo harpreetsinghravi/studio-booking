@@ -5,6 +5,7 @@ import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { client } from '../../api/client.gen';
 import type { CurrentUser, MyWaitlistEntry } from '../../api/types.gen';
+import { ActionsUnderWay } from '../auth/actions-under-way';
 import { LeaveWaitlistStore } from './leave-waitlist-store';
 
 const ENTRY = '/api/v1/me/waitlist-entries/e1';
@@ -21,9 +22,11 @@ const entry = (over: Partial<MyWaitlistEntry> = {}): MyWaitlistEntry => ({
     startAt: '2027-01-16T15:00:00Z',
     endAt: '2027-01-16T17:00:00Z',
     teacherName: 'Mira Chen',
+    promotionCutoff: '2027-01-16T13:00:00Z',
     status: 'SCHEDULED',
   },
   status: 'WAITING',
+  waitlistOpen: true,
   position: 2,
   joinedAt: '2027-01-04T15:00:00Z',
   ...over,
@@ -99,6 +102,20 @@ describe('LeaveWaitlistStore (US-27)', () => {
     await refuse(ENTRY, 404, 'not-found');
     await done;
     expect(leaving.state()?.kind).toBe('gone');
+  });
+
+  // R2: Ben signs in between the question who is signed in and the read; his session finds no such place.
+  it.each([
+    ['another account asked for', () => (user.set(ben), true), 'switched'],
+    ['nobody can say who asked for', () => false, 'failed'],
+  ])('doesn’t say "not found" of a place that %s', async (_, then, kind) => {
+    const done = leaving.leave(entry(), 'u1');
+    const read = await take(ENTRY);
+    session.refresh.mockImplementation(async () => then());
+    read.flush({ type: 'x/not-found', title: 'x', status: 404 }, { status: 404, statusText: 'x' });
+    await done;
+    expect(leaving.state()?.kind).toBe(kind);
+    backend.expectNone(LEAVE);
   });
 
   it('reads what happened when the server says the place is no longer waiting', async () => {
@@ -235,5 +252,73 @@ describe('LeaveWaitlistStore (US-27)', () => {
     request.flush({ type: 'x/forbidden', title: 'x', status: 403 }, { status: 403, statusText: 'x' });
     await done;
     expect(leaving.state()).toMatchObject({ kind: 'switched', unsure: true });
+  });
+
+  // ADR-009: the header names whom the question was asked of.
+  describe('the account check', () => {
+    const sendAndRefuse = async (discard: () => void = () => undefined) => {
+      leaving = TestBed.runInInjectionContext(() =>
+        TestBed.inject(LeaveWaitlistStore).open(session, signal('page'), discard),
+      );
+      const done = press();
+      await answer(ENTRY, entry());
+      const request = await take(LEAVE);
+      expect(request.request.headers.get('X-Account-Id')).toBe('u1');
+      return { done, request };
+    };
+    const different = { type: 'x/different-account', title: 'x', status: 409 };
+    const refused = { status: 409, statusText: 'x' };
+
+    it('says that nothing was changed when another person is signed in', async () => {
+      const { done, request } = await sendAndRefuse();
+      session.refresh.mockImplementation(async () => {
+        user.set(ben);
+        return true;
+      });
+      request.flush(different, refused);
+      await done;
+      expect(leaving.state()).toMatchObject({ kind: 'switched', unsure: false, refused: true });
+    });
+
+    it('has the page read anew when the same person is signed in again', async () => {
+      const discard = vi.fn();
+      const { done, request } = await sendAndRefuse(discard);
+      request.flush(different, refused);
+      await done;
+      expect(leaving.state()).toMatchObject({ kind: 'failed', problem: 'failed' });
+      expect(discard).toHaveBeenCalledOnce();
+    });
+
+    it('drops what a read-back found when somebody else turns out to be signed in', async () => {
+      const done = press();
+      await answer(ENTRY, entry());
+      await lose(LEAVE);
+      session.refresh.mockImplementation(async () => {
+        user.set(ben);
+        return true;
+      });
+      await answer(ENTRY, gone);
+      await done;
+      expect(leaving.state()).toMatchObject({ kind: 'switched', unsure: true });
+    });
+  });
+
+  it('counts as under way from the press to its end (SCR-17)', async () => {
+    const actions = TestBed.inject(ActionsUnderWay);
+    const done = press();
+    await answer(ENTRY, entry());
+    expect(actions.any).toBe(true);
+    await answer(LEAVE, gone);
+    await done;
+    expect(actions.any).toBe(false);
+  });
+
+  it('does not say "nothing was changed" to the next person after a place that was left', async () => {
+    const done = press();
+    await answer(ENTRY, entry());
+    await answer(LEAVE, gone);
+    await done;
+    user.set(ben);
+    expect(leaving.state()).toMatchObject({ kind: 'switched', refused: false });
   });
 });

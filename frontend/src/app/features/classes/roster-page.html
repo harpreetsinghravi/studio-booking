@@ -48,17 +48,20 @@
         <dt>Teacher</dt>
         <dd>{{ v.teacher }}</dd>
       </div>
-      <div>
-        <dt>Seats</dt>
-        <dd>
-          <span aria-hidden="true">{{ v.booked }}</span><span class="visually-hidden">{{ v.bookedSpoken }}</span>
-        </dd>
-      </div>
-      @if (v.waiting > 0) {
+      <!-- Both counts are 0 on a cancelled class, and would contradict the list below (SCR-13). -->
+      @if (!v.cancelled) {
         <div>
-          <dt>Waiting</dt>
-          <dd>{{ v.waiting }}</dd>
+          <dt>Seats</dt>
+          <dd>
+            <span aria-hidden="true">{{ v.booked }}</span><span class="visually-hidden">{{ v.bookedSpoken }}</span>
+          </dd>
         </div>
+        @if (v.waiting > 0) {
+          <div>
+            <dt>Waiting</dt>
+            <dd>{{ v.waiting }}</dd>
+          </div>
+        }
       }
       @if (v.price) {
         <div>
@@ -158,11 +161,13 @@
       }
     </div>
   } @else if (view(); as v) {
-    <h2 id="booked-heading">Booked ({{ rows().length }})</h2>
+    <h2 id="booked-heading">
+      {{ v.cancelled ? 'Booked when the class was cancelled' : 'Booked' }} ({{ rows().length }})
+    </h2>
     @if (rows().length === 0) {
       <p class="empty">
         @if (v.cancelled) {
-          This class has been cancelled. Nobody is booked on it.
+          This class has been cancelled. Nobody was booked on it.
         } @else if (v.started) {
           Nobody was booked on this class
         } @else {
@@ -200,10 +205,17 @@
         }
       </ul>
     } @else {
-      <div class="scroll" role="region" aria-label="Booked customers" tabindex="0">
+      <div
+        class="scroll"
+        role="region"
+        [attr.aria-label]="v.cancelled ? 'Booked when the class was cancelled' : 'Booked customers'"
+        tabindex="0"
+      >
         <table class="table">
           <caption class="visually-hidden">
-            Customers booked on this class
+            {{
+              v.cancelled ? 'Customers booked when the class was cancelled' : 'Customers booked on this class'
+            }}
           </caption>
           <thead>
             <tr>

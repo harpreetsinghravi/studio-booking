@@ -103,7 +103,13 @@ class StaffBookingsTest {
         lenient()
                 .when(catalogue.reference(CLASS))
                 .thenReturn(new ClassRef(
-                        CLASS, "Pinch pots", START, START.plusSeconds(7200), "Mira Chen", ClassStatus.SCHEDULED));
+                        CLASS,
+                        "Pinch pots",
+                        START,
+                        START.plusSeconds(7200),
+                        "Mira Chen",
+                        ClassStatus.SCHEDULED,
+                        Instant.parse("2027-01-16T13:00:00Z")));
     }
 
     @AfterEach

@@ -1,6 +1,7 @@
 package com.example.studiobooking.config;
 
 import com.example.studiobooking.auth.AccountSessionFilter;
+import com.example.studiobooking.auth.NamedAccountFilter;
 import com.example.studiobooking.auth.SessionAccounts;
 import com.example.studiobooking.common.error.ProblemSecurityHandlers;
 import com.example.studiobooking.common.security.LongPasswordEncoder;
@@ -19,6 +20,7 @@ import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.access.intercept.AuthorizationFilter;
 import org.springframework.security.web.context.DelegatingSecurityContextRepository;
 import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
 import org.springframework.security.web.context.RequestAttributeSecurityContextRepository;
@@ -94,6 +96,9 @@ class SecurityConfig {
                 // the error it answers itself when the lookup fails carries the security headers; before CSRF and
                 // authorization, which must see the current account.
                 .addFilterAfter(new AccountSessionFilter(sessionAccounts, clock, errors), HeaderWriterFilter.class)
+                // A change to one's own data names its account (ADR-009): after authorization, so 401 and 403 come
+                // first, and before anything of the request is read.
+                .addFilterAfter(new NamedAccountFilter(errors), AuthorizationFilter.class)
                 // Double-submit cookie for the SPA, with our repository bean so sign-in and sign-out clear the same
                 // cookie. Not the spa() preset: its handler loads the token on every request, so any response could
                 // issue one. The plain handler loads it only to check a change or to answer GET /auth/csrf. The token

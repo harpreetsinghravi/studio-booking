@@ -7,6 +7,7 @@ import com.example.studiobooking.classes.ClassRef;
 import com.example.studiobooking.common.error.SessionEndedException;
 import com.example.studiobooking.common.persistence.TransactionRetry;
 import com.example.studiobooking.common.security.CurrentActor;
+import com.example.studiobooking.common.security.SecurityLog;
 import com.example.studiobooking.common.time.StudioTime;
 import com.example.studiobooking.common.web.PageResponse;
 import com.example.studiobooking.notifications.EmailTemplate;
@@ -104,7 +105,7 @@ public class CustomerBookings {
         var waiting = booking != null
                 ? null
                 : entries.placedWaiting(classId, CurrentActor.id())
-                        .map(placed -> BookingViews.waiting(placed, classInfo, null))
+                        .map(placed -> BookingViews.waiting(placed, classInfo, null, now))
                         .orElse(null);
         return new MyClassState(classId, booking, waiting);
     }
@@ -157,7 +158,8 @@ public class CustomerBookings {
                                         placed,
                                         Objects.requireNonNull(
                                                 classInfo.get(placed.entry().getClassId())),
-                                        promotions.get(placed.entry().getId()))))
+                                        promotions.get(placed.entry().getId()),
+                                        now)))
                 .filter(item -> upcoming(item, now) == (scope == MyItemScope.UPCOMING))
                 .sorted(scope == MyItemScope.UPCOMING ? soonestFirst : newestFirst)
                 .toList();
@@ -216,8 +218,9 @@ public class CustomerBookings {
         return new MyBookingItem(MyItemKind.BOOKING, view.id(), classInfo, classInfo.startAt(), view, null);
     }
 
-    private static MyBookingItem item(PlacedEntry placed, ClassRef classInfo, @Nullable UUID promotedBookingId) {
-        var view = BookingViews.waiting(placed, classInfo, promotedBookingId);
+    private static MyBookingItem item(
+            PlacedEntry placed, ClassRef classInfo, @Nullable UUID promotedBookingId, Instant now) {
+        var view = BookingViews.waiting(placed, classInfo, promotedBookingId, now);
         return new MyBookingItem(MyItemKind.WAITLIST_ENTRY, view.id(), classInfo, classInfo.startAt(), null, view);
     }
 
@@ -261,6 +264,14 @@ public class CustomerBookings {
         }
         // Before the insert (ADR-001 §2): it waits for a closure of this account and refuses a closed one.
         var contact = activity.recordBooking(customerId, now).orElseThrow(SessionEndedException::new);
+        // Last of the refusals, and after the account row is locked, so that two requests at the limit are counted
+        // one after the other (NFR-12). The refusal rolls the activity record back.
+        OwnRequestLimit.secondsToWait(
+                        bookings.ownBookingsAfter(customerId, OwnRequestLimit.countedSince(now)), classId, now)
+                .ifPresent(seconds -> {
+                    SecurityLog.overLimit("booking-limit");
+                    throw TooManyOwnRequestsException.booking(seconds, studio.phone());
+                });
         // From the cut-off an entry nobody has closed yet holds nothing: booking ends it, without email (FR-26).
         waiting.ifPresent(entry -> {
             entry.end(WaitlistStatus.NOT_PROMOTED, now, customerId);

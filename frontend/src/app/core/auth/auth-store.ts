@@ -1,8 +1,9 @@
-import { Service, computed, signal } from '@angular/core';
+import { Service, computed, inject, signal } from '@angular/core';
 import { getCsrfToken, getCurrentUser, login, logout } from '../../api/sdk.gen';
 import type { CurrentUser, LoginRequest, Role } from '../../api/types.gen';
 import { ApiError, unwrap } from '../http/api-error';
 import { isOutcomeUnknown } from '../http/outcome';
+import { ActionsUnderWay } from './actions-under-way';
 
 /** No usable answer to the sign-out, nor to the question whether the session is over: nobody knows. */
 export class SignOutUnconfirmed extends Error {}
@@ -18,6 +19,10 @@ export class AuthStore {
 
   /** Set when the start-up session check could not be answered: that is not the same as being signed out. */
   readonly outage = this.#outage.asReadonly();
+  readonly #actions = inject(ActionsUnderWay);
+  readonly #endedDuringAction = signal(false);
+  /** The session that last ended did so while a booking, a cancellation, a joining or a leaving was under way. */
+  readonly endedDuringAction = this.#endedDuringAction.asReadonly();
   readonly user = this.#user.asReadonly();
   readonly isAuthenticated = computed(() => this.#user() !== null);
   /** Teacher or admin: the back-office area. UX only; the API enforces access (FR-81). */
@@ -63,11 +68,14 @@ export class AuthStore {
     const before = this.#changes;
     try {
       const { data } = await unwrap(getCurrentUser());
-      if (before === this.#changes) this.#user.set(data);
+      if (before === this.#changes) {
+        this.#endedDuringAction.set(false);
+        this.#user.set(data);
+      }
       return true;
     } catch (error) {
       const signedOut = error instanceof ApiError && error.status === 401;
-      if (signedOut && before === this.#changes) this.#user.set(null);
+      if (signedOut && before === this.#changes) this.#end();
       return signedOut;
     }
   }
@@ -117,11 +125,23 @@ export class AuthStore {
 
   /** Local reset after the server reports the session has ended. */
   clear(): void {
+    this.#noteEnd();
     this.#set(null);
+  }
+
+  #end(): void {
+    this.#noteEnd();
+    this.#user.set(null);
+  }
+
+  /** Asked only of a session that was open: a second sign of the same end changes nothing. */
+  #noteEnd(): void {
+    if (this.#user()) this.#endedDuringAction.set(this.#actions.any);
   }
 
   #set(user: CurrentUser | null): void {
     this.#changes++;
+    if (user) this.#endedDuringAction.set(false);
     this.#user.set(user);
   }
 }

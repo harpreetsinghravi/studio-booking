@@ -243,7 +243,7 @@ export const getMyClassStateRequest = <ThrowOnError extends boolean = false>(opt
 /**
  * Book one seat in a class for oneself
  *
- * Decided under the class lock with the transaction's own time (ADR-001, time rule 1). Refusals: 409 already-booked or already-waiting with existingId (FR-29; a double submit within 2 s lands here and the SPA shows the booked state, NFR-05); 409 class-full with waitlistOpen (FR-28); 422 class-started or class-cancelled (FR-31). From the cut-off a still Waiting entry of the caller becomes Not promoted in the same operation (FR-26). The request has no customer field; unknown properties are rejected with 400 (AC-18.8).
+ * Decided under the class lock with the transaction's own time (ADR-001, time rule 1). Refusals: 409 already-booked or already-waiting with existingId (FR-29; a double submit within 2 s lands here and the SPA shows the booked state, NFR-05); 409 class-full with waitlistOpen (FR-28); 422 class-started or class-cancelled (FR-31). From the cut-off a still Waiting entry of the caller becomes Not promoted in the same operation (FR-26). The body has no customer field; unknown properties are rejected with 400 (AC-18.8). X-Account-Id doesn't choose whom to book for: another account than the signed-in one answers 409 different-account. After all these refusals, 429 rate-limited when the caller made 20 bookings in the last 60 minutes, or 5 of this class in the last 24 hours, cancelled ones included and staff bookings not (ADR-007); Retry-After says when the next one is possible, and nothing was booked.
  */
 export const createMyBookingRequest = <ThrowOnError extends boolean = false>(options: Options<CreateMyBookingData, ThrowOnError>): HttpRequest<CreateMyBookingResponse> => (options?.client ?? client).requestOptions<CreateMyBookingResponse, ThrowOnError>({
     responseStyle: 'data',
@@ -265,7 +265,7 @@ export const getMyBookingRequest = <ThrowOnError extends boolean = false>(option
 /**
  * Cancel own booking up to its cancel-by time (inclusive)
  *
- * Allowed while the transaction's time is at or before cancelBy (FR-37, RULE-04, RULE-09); later answers 422 too-late-to-cancel with studioPhone (FR-38). Frees the seat and promotes the earliest Waiting entry before the cut-off in the same operation (FR-44). Repeating it on a booking already Cancelled by customer answers 200 with the unchanged booking (NFR-05).
+ * Allowed while the transaction's time is at or before cancelBy (FR-37, RULE-04, RULE-09); later answers 422 too-late-to-cancel with studioPhone (FR-38). Frees the seat and promotes the earliest Waiting entry before the cut-off in the same operation (FR-44). Repeating it on a booking already Cancelled by customer answers 200 with the unchanged booking (NFR-05); one already cancelled by staff, or with its class, answers 422 booking-not-confirmed.
  */
 export const cancelMyBookingRequest = <ThrowOnError extends boolean = false>(options: Options<CancelMyBookingData, ThrowOnError>): HttpRequest<CancelMyBookingResponse> => (options?.client ?? client).requestOptions<CancelMyBookingResponse, ThrowOnError>({
     responseStyle: 'data',
@@ -277,7 +277,7 @@ export const cancelMyBookingRequest = <ThrowOnError extends boolean = false>(opt
 /**
  * Join the waitlist of a full class for oneself
  *
- * Refusals: 409 already-booked or already-waiting with existingId (FR-29, NFR-05); 409 seats-available (FR-41); 422 waitlist-closed at or after the cut-off (FR-42), class-started or class-cancelled. Position is returned (FR-40).
+ * Refusals: 409 already-booked or already-waiting with existingId (FR-29, NFR-05); 409 seats-available (FR-41); 422 waitlist-closed at or after the cut-off (FR-42), class-started or class-cancelled. After all these refusals, 429 rate-limited when the caller joined 20 waitlists in the last 60 minutes, or this one 5 times in the last 24 hours, left and ended places included and entries by staff not (NFR-12, ADR-007); Retry-After says when the next one is possible, and nothing was joined. Position is returned (FR-40).
  */
 export const joinWaitlistRequest = <ThrowOnError extends boolean = false>(options: Options<JoinWaitlistData, ThrowOnError>): HttpRequest<JoinWaitlistResponse> => (options?.client ?? client).requestOptions<JoinWaitlistResponse, ThrowOnError>({
     responseStyle: 'data',
@@ -381,7 +381,7 @@ export const cancelClassRequest = <ThrowOnError extends boolean = false>(options
 /**
  * Confirmed customers of a class with contact details and attendance marks
  *
- * At most capacity (30) rows, so not paged. Anonymised bookings appear with customer null ("Former customer") so counts stay right (AC-37.2). Includes the attendance window (RULE-12).
+ * At most capacity (30) rows, so not paged. Anonymised bookings appear with customer null ("Former customer") so counts stay right (AC-37.2). Includes the attendance window (RULE-12). For a Cancelled class the rows are the bookings that were cancelled with the class (CANCELLED_BY_STUDIO), so that staff can call people. Bookings that ended earlier are never returned.
  */
 export const getRosterRequest = <ThrowOnError extends boolean = false>(options: Options<GetRosterData, ThrowOnError>): HttpRequest<GetRosterResponse> => (options?.client ?? client).requestOptions<GetRosterResponse, ThrowOnError>({
     responseStyle: 'data',
@@ -392,6 +392,8 @@ export const getRosterRequest = <ThrowOnError extends boolean = false>(options: 
 
 /**
  * Waiting entries of a class in position order, with contact details
+ *
+ * For a Cancelled class: the entries that were cancelled with it (CANCELLED_BY_STUDIO), in the order in which they were waiting; position is then the rank among them.
  */
 export const getClassWaitlistRequest = <ThrowOnError extends boolean = false>(options: Options<GetClassWaitlistData, ThrowOnError>): HttpRequest<GetClassWaitlistResponse> => (options?.client ?? client).requestOptions<GetClassWaitlistResponse, ThrowOnError>({
     responseStyle: 'data',
@@ -425,7 +427,7 @@ export const addToWaitlistForCustomerRequest = <ThrowOnError extends boolean = f
 /**
  * Cancel a customer's Confirmed booking until the class starts (Cancelled by staff)
  *
- * Allowed while the transaction's time is before the class start (FR-39, RULE-05); later answers 422 class-started. Frees the seat with promotion before the cut-off (FR-44). The customer gets a cancellation email; staff get none (FR-52). Repeating on a booking already Cancelled by staff answers 200 unchanged.
+ * Allowed while the transaction's time is before the class start (FR-39, RULE-05); later answers 422 class-started. Frees the seat with promotion before the cut-off (FR-44). The customer gets a cancellation email; staff get none (FR-52). Repeating on a booking already Cancelled by staff answers 200 unchanged; one already cancelled by the customer, or with its class, answers 422 booking-not-confirmed.
  */
 export const cancelBookingForCustomerRequest = <ThrowOnError extends boolean = false>(options: Options<CancelBookingForCustomerData, ThrowOnError>): HttpRequest<CancelBookingForCustomerResponse> => (options?.client ?? client).requestOptions<CancelBookingForCustomerResponse, ThrowOnError>({
     responseStyle: 'data',
@@ -721,7 +723,7 @@ export const getMyClassStateResource = <ThrowOnError extends boolean = false>(op
 /**
  * Book one seat in a class for oneself
  *
- * Decided under the class lock with the transaction's own time (ADR-001, time rule 1). Refusals: 409 already-booked or already-waiting with existingId (FR-29; a double submit within 2 s lands here and the SPA shows the booked state, NFR-05); 409 class-full with waitlistOpen (FR-28); 422 class-started or class-cancelled (FR-31). From the cut-off a still Waiting entry of the caller becomes Not promoted in the same operation (FR-26). The request has no customer field; unknown properties are rejected with 400 (AC-18.8).
+ * Decided under the class lock with the transaction's own time (ADR-001, time rule 1). Refusals: 409 already-booked or already-waiting with existingId (FR-29; a double submit within 2 s lands here and the SPA shows the booked state, NFR-05); 409 class-full with waitlistOpen (FR-28); 422 class-started or class-cancelled (FR-31). From the cut-off a still Waiting entry of the caller becomes Not promoted in the same operation (FR-26). The body has no customer field; unknown properties are rejected with 400 (AC-18.8). X-Account-Id doesn't choose whom to book for: another account than the signed-in one answers 409 different-account. After all these refusals, 429 rate-limited when the caller made 20 bookings in the last 60 minutes, or 5 of this class in the last 24 hours, cancelled ones included and staff bookings not (ADR-007); Retry-After says when the next one is possible, and nothing was booked.
  */
 export const createMyBookingResource = <ThrowOnError extends boolean = false>(options: () => Options<CreateMyBookingData, ThrowOnError> | undefined) => httpResource<CreateMyBookingResponse>(() => {
     const opts = options ? options() : undefined;
@@ -739,7 +741,7 @@ export const getMyBookingResource = <ThrowOnError extends boolean = false>(optio
 /**
  * Cancel own booking up to its cancel-by time (inclusive)
  *
- * Allowed while the transaction's time is at or before cancelBy (FR-37, RULE-04, RULE-09); later answers 422 too-late-to-cancel with studioPhone (FR-38). Frees the seat and promotes the earliest Waiting entry before the cut-off in the same operation (FR-44). Repeating it on a booking already Cancelled by customer answers 200 with the unchanged booking (NFR-05).
+ * Allowed while the transaction's time is at or before cancelBy (FR-37, RULE-04, RULE-09); later answers 422 too-late-to-cancel with studioPhone (FR-38). Frees the seat and promotes the earliest Waiting entry before the cut-off in the same operation (FR-44). Repeating it on a booking already Cancelled by customer answers 200 with the unchanged booking (NFR-05); one already cancelled by staff, or with its class, answers 422 booking-not-confirmed.
  */
 export const cancelMyBookingResource = <ThrowOnError extends boolean = false>(options: () => Options<CancelMyBookingData, ThrowOnError> | undefined) => httpResource<CancelMyBookingResponse>(() => {
     const opts = options ? options() : undefined;
@@ -749,7 +751,7 @@ export const cancelMyBookingResource = <ThrowOnError extends boolean = false>(op
 /**
  * Join the waitlist of a full class for oneself
  *
- * Refusals: 409 already-booked or already-waiting with existingId (FR-29, NFR-05); 409 seats-available (FR-41); 422 waitlist-closed at or after the cut-off (FR-42), class-started or class-cancelled. Position is returned (FR-40).
+ * Refusals: 409 already-booked or already-waiting with existingId (FR-29, NFR-05); 409 seats-available (FR-41); 422 waitlist-closed at or after the cut-off (FR-42), class-started or class-cancelled. After all these refusals, 429 rate-limited when the caller joined 20 waitlists in the last 60 minutes, or this one 5 times in the last 24 hours, left and ended places included and entries by staff not (NFR-12, ADR-007); Retry-After says when the next one is possible, and nothing was joined. Position is returned (FR-40).
  */
 export const joinWaitlistResource = <ThrowOnError extends boolean = false>(options: () => Options<JoinWaitlistData, ThrowOnError> | undefined) => httpResource<JoinWaitlistResponse>(() => {
     const opts = options ? options() : undefined;
@@ -835,7 +837,7 @@ export const cancelClassResource = <ThrowOnError extends boolean = false>(option
 /**
  * Confirmed customers of a class with contact details and attendance marks
  *
- * At most capacity (30) rows, so not paged. Anonymised bookings appear with customer null ("Former customer") so counts stay right (AC-37.2). Includes the attendance window (RULE-12).
+ * At most capacity (30) rows, so not paged. Anonymised bookings appear with customer null ("Former customer") so counts stay right (AC-37.2). Includes the attendance window (RULE-12). For a Cancelled class the rows are the bookings that were cancelled with the class (CANCELLED_BY_STUDIO), so that staff can call people. Bookings that ended earlier are never returned.
  */
 export const getRosterResource = <ThrowOnError extends boolean = false>(options: () => Options<GetRosterData, ThrowOnError> | undefined) => httpResource<GetRosterResponse>(() => {
     const opts = options ? options() : undefined;
@@ -844,6 +846,8 @@ export const getRosterResource = <ThrowOnError extends boolean = false>(options:
 
 /**
  * Waiting entries of a class in position order, with contact details
+ *
+ * For a Cancelled class: the entries that were cancelled with it (CANCELLED_BY_STUDIO), in the order in which they were waiting; position is then the rank among them.
  */
 export const getClassWaitlistResource = <ThrowOnError extends boolean = false>(options: () => Options<GetClassWaitlistData, ThrowOnError> | undefined) => httpResource<GetClassWaitlistResponse>(() => {
     const opts = options ? options() : undefined;
@@ -871,7 +875,7 @@ export const addToWaitlistForCustomerResource = <ThrowOnError extends boolean = 
 /**
  * Cancel a customer's Confirmed booking until the class starts (Cancelled by staff)
  *
- * Allowed while the transaction's time is before the class start (FR-39, RULE-05); later answers 422 class-started. Frees the seat with promotion before the cut-off (FR-44). The customer gets a cancellation email; staff get none (FR-52). Repeating on a booking already Cancelled by staff answers 200 unchanged.
+ * Allowed while the transaction's time is before the class start (FR-39, RULE-05); later answers 422 class-started. Frees the seat with promotion before the cut-off (FR-44). The customer gets a cancellation email; staff get none (FR-52). Repeating on a booking already Cancelled by staff answers 200 unchanged; one already cancelled by the customer, or with its class, answers 422 booking-not-confirmed.
  */
 export const cancelBookingForCustomerResource = <ThrowOnError extends boolean = false>(options: () => Options<CancelBookingForCustomerData, ThrowOnError> | undefined) => httpResource<CancelBookingForCustomerResponse>(() => {
     const opts = options ? options() : undefined;

@@ -48,6 +48,7 @@ const classInfo = {
   startAt: '2027-01-16T15:00:00Z',
   endAt: '2027-01-16T17:00:00Z',
   teacherName: 'Mira Chen',
+  promotionCutoff: '2027-01-16T13:00:00Z',
   status: 'SCHEDULED' as const,
 };
 const entry = (position: number | null = 1, over: Partial<MyWaitlistEntry> = {}): MyWaitlistEntry => ({
@@ -55,6 +56,7 @@ const entry = (position: number | null = 1, over: Partial<MyWaitlistEntry> = {})
   classInfo,
   status: 'WAITING',
   position,
+  waitlistOpen: true,
   joinedAt: '2027-01-04T15:00:00Z',
   ...over,
 });
@@ -215,7 +217,7 @@ describe('ClassDetailsPage waitlist (SCR-02; US-19, US-26, US-27, US-28)', () =>
   it('shows a waiting customer their number once, the rule, the way out, and no way to book (AC-27.1)', async () => {
     await render(ana, state(entry(2)));
     expect(text().match(/[Nn]umber 2/g)).toHaveLength(1);
-    expect(text()).toContain('Number 2 on the waitlist');
+    expect(text()).toContain('You’re number 2 on the waitlist');
     expect(text().split('Leave the waitlist Leave')[0]).toContain(
       'If a seat comes free, we book it for you and email you.',
     );
@@ -245,7 +247,7 @@ describe('ClassDetailsPage waitlist (SCR-02; US-19, US-26, US-27, US-28)', () =>
 
     it('keeps an open place open, with the way to leave it', async () => {
       await render(ana, state(entry(1)));
-      expect(text()).toContain('Number 1 on the waitlist');
+      expect(text()).toContain('You’re number 1 on the waitlist');
       expect(button('Leave the waitlist')).toBeDefined();
       expect(text()).not.toContain('has closed');
       expect(element.querySelector('.jump')?.textContent).toBe('You’re on the waitlist');
@@ -293,7 +295,10 @@ describe('ClassDetailsPage waitlist (SCR-02; US-19, US-26, US-27, US-28)', () =>
     await choose('Leave waitlist');
     await answer(ME, ana);
     if (found) await answer(ENTRY, found);
-    else await refuse(ENTRY, 404, 'not-found');
+    else {
+      await refuse(ENTRY, 404, 'not-found');
+      await answer(ME, ana); // asked again before "not there" is believed (R2)
+    }
     backend.expectNone(LEAVE);
   };
   const over: [string, MyWaitlistEntry | null][] = [
@@ -307,6 +312,7 @@ describe('ClassDetailsPage waitlist (SCR-02; US-19, US-26, US-27, US-28)', () =>
     await render(ana, state(entry(1)));
     await leaveEnded(found);
     await answer(STATE, state(null, booked));
+    await answer(ME, ana);
     await answer(CLASS, full());
     expect(button('Cancel booking')).toBeDefined();
     expect(button('Join the waitlist')).toBeUndefined();
@@ -317,7 +323,7 @@ describe('ClassDetailsPage waitlist (SCR-02; US-19, US-26, US-27, US-28)', () =>
     await leaveEnded(found);
     await refuse(STATE, 500, 'internal-error');
     await answer(CLASS, full());
-    expect(text()).not.toContain('Number 1 on the waitlist');
+    expect(text()).not.toContain('You’re number 1 on the waitlist');
     expect(button('Leave the waitlist')).toBeUndefined();
     // After "You have a seat" the waitlist isn't offered on a guess.
     if (found?.status === 'PROMOTED') expect(button('Join the waitlist')).toBeUndefined();
@@ -365,6 +371,7 @@ describe('ClassDetailsPage waitlist (SCR-02; US-19, US-26, US-27, US-28)', () =>
     await precheck();
     await refuse(JOIN, 409, 'already-waiting');
     await answer(STATE, state(entry(3)));
+    await answer(ME, ana);
     await answer(CLASS, full());
     expect(said()).toContain('You’re already on the waitlist for this class.');
     expect(said()).toContain('You’re number 3 on the waitlist.');
@@ -386,6 +393,7 @@ describe('ClassDetailsPage waitlist (SCR-02; US-19, US-26, US-27, US-28)', () =>
     await precheck();
     await lose(JOIN);
     await answer(STATE, state(entry(1)));
+    await answer(ME, ana);
     expect(said()).toContain('You’re number 1 on the waitlist');
     expect(said()).toContain('That took longer than usual, but you’re on the list.');
   });
@@ -400,6 +408,7 @@ describe('ClassDetailsPage waitlist (SCR-02; US-19, US-26, US-27, US-28)', () =>
     await press('Try again');
     await answer(ME, ana);
     await answer(STATE, state(entry(1)));
+    await answer(ME, ana);
     backend.expectNone(JOIN);
     expect(said()).toContain('You’re number 1 on the waitlist');
   });
@@ -410,7 +419,22 @@ describe('ClassDetailsPage waitlist (SCR-02; US-19, US-26, US-27, US-28)', () =>
     lost.set('u1', 'join c1', true);
     lost.set('u1', 'book c1', true);
     await render(ana, state(entry(1)));
+    expect(lost.has('u1', 'join c1')).toBe(true); // not before it is known whose read it was (R1)
+    await answer(ME, ana);
     expect([lost.has('u1', 'join c1'), lost.has('u1', 'book c1')]).toEqual([false, true]);
+  });
+
+  it.each([
+    ['another account is signed in', 200],
+    ['nobody can say who is', 500],
+  ])('keeps the doubt when its own read shows a place and %s (R1)', async (_, status) => {
+    const lost = new LostAnswers();
+    TestBed.configureTestingModule({ providers: [{ provide: LostAnswers, useValue: lost }] });
+    lost.set('u1', 'join c1', true);
+    await render(ana, state(entry(1)));
+    await answer(ME, status === 200 ? ben : {}, status);
+    expect(lost.has('u1', 'join c1')).toBe(true);
+    if (status === 200) await answer(STATE, state(null));
   });
 
   it('shows a changed class before joining it', async () => {
@@ -429,6 +453,7 @@ describe('ClassDetailsPage waitlist (SCR-02; US-19, US-26, US-27, US-28)', () =>
     await answer(STATE, state(null));
     backend.expectNone(JOIN);
     expect(alert()).toContain('You’re now signed in as Ben Cole.');
+    expect(alert()).toContain('Nothing was changed.');
     expect(alert().match(/different account/g)).toHaveLength(1);
   });
 
@@ -469,6 +494,7 @@ describe('ClassDetailsPage waitlist (SCR-02; US-19, US-26, US-27, US-28)', () =>
     await answer(ENTRY, entry(2));
     await refuse(LEAVE, 500, 'internal-error');
     await answer(ENTRY, entry(2));
+    await answer(ME, ana);
     // The request may still take effect: no claim that it failed (R11).
     expect(alert()).toContain('We’re not sure yet');
     expect(alert()).toContain('You still show as number 2 on the waitlist for Pinch pots');
@@ -484,6 +510,7 @@ describe('ClassDetailsPage waitlist (SCR-02; US-19, US-26, US-27, US-28)', () =>
     await answer(ME, ana);
     await answer(ENTRY, entry(null, { status: 'PROMOTED' }));
     await answer(STATE, state(null, promoted));
+    await answer(ME, ana);
     await answer(CLASS, full());
     backend.expectNone(LEAVE);
     expect(alert()).toContain('A seat came free before you left the waitlist, so you’re booked for Pinch pots');
@@ -498,6 +525,7 @@ describe('ClassDetailsPage waitlist (SCR-02; US-19, US-26, US-27, US-28)', () =>
     await answer(ENTRY, entry(null, { status: 'PROMOTED' }));
     await answer(CLASS, full());
     await answer(STATE, state(null));
+    await answer(ME, ana);
     expect(alert()).toContain('No longer on the waitlist');
     expect(text()).not.toContain('You have a seat');
     expect(button('Join the waitlist')).toBeDefined();
@@ -581,9 +609,11 @@ describe('ClassDetailsPage waitlist (SCR-02; US-19, US-26, US-27, US-28)', () =>
     await answer(CLASS, full());
     await lose(JOIN);
     await answer(STATE, state(null));
+    await answer(ME, ana);
     await press('Try again');
     await answer(ME, ana);
     await answer(STATE, state(null));
+    await answer(ME, ana);
     await answer(CLASS, full());
     await refuse(JOIN, 503, 'busy');
     expect(alert()).toContain('We’re not sure yet');
@@ -598,9 +628,11 @@ describe('ClassDetailsPage waitlist (SCR-02; US-19, US-26, US-27, US-28)', () =>
     await answer(CLASS, full());
     await lose(JOIN);
     await answer(STATE, state(null));
+    await answer(ME, ana);
     await press('Try again');
     await answer(ME, ana);
     await answer(STATE, state(null));
+    await answer(ME, ana);
     await answer(CLASS, full({ waitlistOpen: false }));
     expect(alert()).toContain('We’re not sure yet');
     expect(alert()).toContain('can’t say whether your earlier try added you.');
