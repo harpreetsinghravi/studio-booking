@@ -98,6 +98,11 @@ td.breakable {
   min-width: 10rem;
 }
 
+// Room for a surname whole: at 1100px the title beside it gives way first (D5).
+.mat-column-teacher {
+  min-width: 8rem;
+}
+
 // Each piece is a paragraph, so that a screen reader doesn't run them together (SR-01).
 td p,
 .card p {

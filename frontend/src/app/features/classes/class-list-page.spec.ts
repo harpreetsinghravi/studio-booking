@@ -326,6 +326,30 @@ describe('ClassListPage (SCR-11)', () => {
     return { ...context, confirm, send };
   }
 
+  // D4: the list has not been read again yet, and the row already says Cancelled, with its old counts.
+  it('shows a cancelled class as Cancelled at once, whatever the counts say', async () => {
+    const { root, load, menu, settle, http, list } = await setup();
+    await load([item()]);
+    expect(root.querySelector('tr[mat-row] app-status-chip')?.textContent).toContain('Full');
+    await menu('Wheel throwing basics');
+    [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')]
+      .find((node) => node.textContent?.trim() === 'Cancel class')
+      ?.click();
+    await settle();
+    let read: TestRequest | undefined;
+    await vi.waitFor(() => {
+      read ??= http.match((r) => r.url.endsWith('/staff/classes/k1'))[0];
+      expect(read).toBeDefined();
+    });
+    (read as TestRequest).flush({ ...item(), status: 'CANCELLED' });
+    await vi.waitFor(() => {
+      TestBed.tick();
+      expect(root.querySelector('tr[mat-row] app-status-chip')?.textContent).toContain('Cancelled');
+    });
+    expect(root.querySelector('tr[mat-row]')?.textContent).toContain('2 waiting');
+    expect(await list('UPCOMING')).toBeDefined();
+  });
+
   it('takes the row away and reads the list again once deleted (AC-14.1)', async () => {
     const { root, send, settle, list, notifier } = await openDelete();
     (await send()).flush(null, { status: 204, statusText: 'No Content' });

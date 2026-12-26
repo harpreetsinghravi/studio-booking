@@ -82,7 +82,8 @@
                 : 'Upcoming classes, soonest first'
             }}
           </caption>
-          <ng-container matColumnDef="title">
+          <!-- Stays in view if large text makes the table scroll sideways. -->
+          <ng-container matColumnDef="title" sticky>
             <th mat-header-cell *matHeaderCellDef scope="col">Class</th>
             <td mat-cell *matCellDef="let row" class="breakable">
               <a class="title" [routerLink]="['/office/classes', row.id]">{{ row.title }}</a>

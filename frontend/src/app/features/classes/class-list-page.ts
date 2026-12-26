@@ -121,7 +121,9 @@ export class ClassListPage {
   private readonly list = viewChild<unknown, ElementRef<HTMLElement>>('list', { read: ElementRef });
   protected readonly isCompact = toSignal(
     inject(BreakpointObserver)
-      .observe('(max-width: 859.98px)')
+      // Below 1100px the table beside the navigation has no room for the class, its numbers and its menu (D5). In
+      // em, so that a larger text size of the browser gets the cards too.
+      .observe('(max-width: 68.74em)')
       .pipe(map((state) => state.matches)),
     { initialValue: false },
   );
@@ -287,7 +289,7 @@ export class ClassListPage {
     const dialog = openCancelClass(this.#dialog, {
       classId: row.id,
       title: row.title,
-      done: (message) => this.#cancelled(message),
+      done: (message, deleted) => this.#cancelled(row.id, message, deleted),
       stale: () => this.#reload(),
     });
     dialog.afterClosed().subscribe((result) => {
@@ -295,13 +297,25 @@ export class ClassListPage {
     });
   }
 
-  /** The row stays, as Cancelled; the result takes focus and is said first, as after a delete. */
-  #cancelled(message: string): void {
+  /**
+   * The row stays, as Cancelled; the result takes focus and is said first, as after a delete. The row says so at once
+   * (D4): not only when the list has been read again.
+   */
+  #cancelled(id: string, message: string, deleted: boolean): void {
     if (this.#left) {
       this.#notifier.success(message);
       return;
     }
     this.outcome.set(message);
+    if (this.classes.hasValue()) {
+      this.classes.value.update((value) => {
+        if (!value) return value;
+        const content = deleted
+          ? value.content.filter((item) => item.id !== id)
+          : value.content.map((item) => (item.id === id ? { ...item, status: 'CANCELLED' as const } : item));
+        return { ...value, content };
+      });
+    }
     this.#reload();
     this.#afterRender(() => this.outcomeLine()?.nativeElement.focus());
   }

@@ -101,7 +101,7 @@ export class RosterPage {
   protected readonly isCompact = toSignal(
     inject(BreakpointObserver)
       // In em, so that a larger text size of the browser gets the cards too: names stay whole (Q1).
-      .observe('(max-width: 63.99em)')
+      .observe('(max-width: 68.74em)')
       .pipe(map((state) => state.matches)),
     { initialValue: false },
   );
@@ -187,7 +187,7 @@ export class RosterPage {
     const ref = openCancelClass(this.#dialog, {
       classId: id,
       title: view.title,
-      done: (message) => this.#classCancelled(id, message),
+      done: (message, deleted) => this.#classCancelled(id, message, deleted),
       stale: () => {
         if (!this.#left) this.store.roster.reload();
       },
@@ -199,13 +199,19 @@ export class RosterPage {
     });
   }
 
-  #classCancelled(id: string, message: string): void {
+  #classCancelled(id: string, message: string, deleted: boolean): void {
     if (this.#left || this.id() !== id) {
       this.#notifier.success(message);
       return;
     }
     this.store.clear();
     this.classCancelled.set(message);
+    // Cancelled at once (D4): no "Scheduled" and no actions beside the result while the roster is read again.
+    if (!deleted && this.store.roster.hasValue()) {
+      this.store.roster.value.update(
+        (roster) => roster && { ...roster, classInfo: { ...roster.classInfo, status: 'CANCELLED' as const } },
+      );
+    }
     this.store.roster.reload();
     afterNextRender(
       () => {

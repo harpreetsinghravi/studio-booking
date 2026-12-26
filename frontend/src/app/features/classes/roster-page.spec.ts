@@ -1,7 +1,10 @@
+import { BreakpointObserver } from '@angular/cdk/layout';
 import { HttpClient, provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, TestRequest, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
+import { MatDialog } from '@angular/material/dialog';
 import { Router, provideRouter } from '@angular/router';
+import { of } from 'rxjs';
 import { client } from '../../api/client.gen';
 import type { CurrentUser, Roster, RosterBooking } from '../../api/types.gen';
 import { AuthStore } from '../../core/auth/auth-store';
@@ -80,6 +83,8 @@ describe('RosterPage (SCR-13; US-22, US-23)', () => {
         provideHttpClient(),
         provideHttpClientTesting(),
         provideRouter([]),
+        // A desk's width; the cards of narrower windows are tested in a browser.
+        { provide: BreakpointObserver, useValue: { observe: () => of({ matches: false }) } },
         {
           provide: StudioStore,
           useValue: { name: () => 'Fig Street Pottery', details: () => ({ phone: '(212) 555-0147' }) },
@@ -162,6 +167,23 @@ describe('RosterPage (SCR-13; US-22, US-23)', () => {
     await answer(ROSTER, roster([ana], { waitingCount: 2 }));
     expect(element.querySelector('.cancel-class')?.textContent?.trim()).toBe('Cancel class');
     expect(text()).toContain('Waiting2');
+  });
+
+  // D4: the roster has not been read again yet, and nothing on it still says "Scheduled".
+  it('shows the class as Cancelled at once, whatever the counts say', async () => {
+    await render();
+    await answer(ROSTER, roster([ana], { waitingCount: 2 }));
+    element.querySelector<HTMLButtonElement>('.cancel-class')?.click();
+    await settle();
+    // Already cancelled by a colleague: the dialog says so and closes.
+    await answer('/api/v1/staff/classes/k1', { ...roster([ana]).classInfo, status: 'CANCELLED' });
+    await vi.waitFor(() => {
+      TestBed.tick();
+      expect(element.querySelector('app-status-chip')?.textContent?.trim()).toContain('Cancelled');
+    });
+    expect(element.querySelector('.cancel-class')).toBeNull();
+    expect(backend.match(ROSTER).length).toBeGreaterThan(0);
+    TestBed.inject(MatDialog).closeAll();
   });
 
   it('takes the actions away once the class has started, and says why (AC-23.2)', async () => {
