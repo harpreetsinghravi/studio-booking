@@ -2,6 +2,7 @@
 //   PROFILE=smoke  2 VUs, 30 s: proves the script and stack work (nightly)
 //   PROFILE=load   0 → 50 VUs, hold 2 min: the release gate thresholds (default)
 // Thresholds per docs/architecture/quality-gates.md G8. Results: /scripts/results/k6-summary.json.
+import exec from 'k6/execution';
 import http from 'k6/http';
 import { check, fail, sleep } from 'k6';
 
@@ -46,7 +47,8 @@ const STAFF_CLASSES = `${BASE_URL}/api/v1/staff/classes`;
 const SORTS = ['name,asc', 'name,desc', 'createdAt,desc'];
 // The stack's Mailpit, from inside the compose network: where the customers' sign-up links are read.
 const MAILPIT_URL = __ENV.MAILPIT_URL || 'http://mailpit:8025';
-const CUSTOMERS = 10;
+// Taken in turn, so that each stays below a customer's own limits (NFR-12: 20 bookings an hour, 5 of one class a day).
+const CUSTOMERS = 60;
 
 // One sign-in for the whole run: per-VU sign-ins from one IP would (correctly) hit the login rate limit.
 export function setup() {
@@ -81,10 +83,10 @@ function signUpCustomers() {
   }
   return people.map((person) => {
     send(person, '/auth/password-sets', { token: linkToken(person.email), newPassword: password }, 204);
-    send(person, '/auth/login', { email: person.email, password }, 200);
+    const signedIn = send(person, '/auth/login', { email: person.email, password }, 200);
     http.get(`${BASE_URL}/api/v1/auth/csrf`, { jar: person.jar, tags: { name: 'setup' } });
     const cookies = person.jar.cookiesForURL(BASE_URL);
-    return { session: cookies['SESSION'][0], xsrf: cookies['XSRF-TOKEN'][0] };
+    return { id: signedIn.json('id'), session: cookies['SESSION'][0], xsrf: cookies['XSRF-TOKEN'][0] };
   });
 }
 
@@ -101,6 +103,13 @@ function send(person, path, body, expected) {
     tags: { name: 'setup' },
   });
   if (res.status !== expected) fail(`${path} answered ${res.status} ${res.body}`);
+  return res;
+}
+
+// What the page sends with a change to the customer's own data: the CSRF token and the account it was loaded for
+// (ADR-009).
+function ownHeaders(me, extra) {
+  return { 'X-XSRF-TOKEN': me.xsrf, 'X-Account-Id': me.id, ...extra };
 }
 
 function linkToken(email) {
@@ -197,9 +206,10 @@ export function visitor() {
 }
 
 // A customer looks at a class and books it (SCR-02). Three in ten go for the same class, the soonest one, so that
-// bookings queue for one class lock (ADR-001). "Full" and "already booked" are right answers, not failures.
+// bookings queue for one class lock (ADR-001). "Full", "already booked" and a customer's own limit (NFR-12) are right
+// answers, not failures.
 export function customer(data) {
-  const me = data.customers[__VU % data.customers.length];
+  const me = data.customers[exec.scenario.iterationInTest % data.customers.length];
   const jar = http.cookieJar();
   jar.set(BASE_URL, 'SESSION', me.session);
   jar.set(BASE_URL, 'XSRF-TOKEN', me.xsrf);
@@ -216,11 +226,11 @@ export function customer(data) {
     });
     check(state, { 'class state 200': (r) => r.status === 200 });
     const res = http.post(`${BASE_URL}/api/v1/me/bookings`, JSON.stringify({ classId }), {
-      headers: { 'Content-Type': 'application/json', 'X-XSRF-TOKEN': me.xsrf },
+      headers: ownHeaders(me, { 'Content-Type': 'application/json' }),
       tags: { type: 'write', name: 'POST /me/bookings' },
-      responseCallback: http.expectedStatuses(201, 409),
+      responseCallback: http.expectedStatuses(201, 409, 429),
     });
-    check(res, { 'booking 201 or 409': (r) => r.status === 201 || r.status === 409 });
+    check(res, { 'booking 201, 409 or 429': (r) => [201, 409, 429].includes(r.status) });
     if (res.status === 409 && res.json('waitlistOpen') === true) joinAndLeave(me, classId);
     myBookings(me, res);
   }
@@ -230,13 +240,13 @@ export function customer(data) {
 // A full class: join its waitlist and leave it again. The class may have a free seat by now (409), and another run of
 // this customer may hold the entry already (409) or have ended it (422).
 function joinAndLeave(me, classId) {
-  const headers = { 'Content-Type': 'application/json', 'X-XSRF-TOKEN': me.xsrf };
+  const headers = ownHeaders(me, { 'Content-Type': 'application/json' });
   const joined = http.post(`${BASE_URL}/api/v1/me/waitlist-entries`, JSON.stringify({ classId }), {
     headers,
     tags: { type: 'write', name: 'POST /me/waitlist-entries' },
-    responseCallback: http.expectedStatuses(201, 409),
+    responseCallback: http.expectedStatuses(201, 409, 429),
   });
-  check(joined, { 'join 201 or 409': (r) => r.status === 201 || r.status === 409 });
+  check(joined, { 'join 201, 409 or 429': (r) => [201, 409, 429].includes(r.status) });
   if (joined.status !== 201) return;
   const left = http.post(`${BASE_URL}/api/v1/me/waitlist-entries/${joined.json('id')}/leave`, null, {
     headers,
@@ -255,7 +265,7 @@ function myBookings(me, booked) {
   check(mine, { 'my bookings 200': (r) => r.status === 200 });
   if (booked.status !== 201) return;
   const res = http.post(`${BASE_URL}/api/v1/me/bookings/${booked.json('id')}/cancel`, null, {
-    headers: { 'X-XSRF-TOKEN': me.xsrf },
+    headers: ownHeaders(me),
     tags: { type: 'write', name: 'POST /me/bookings/{id}/cancel' },
     responseCallback: http.expectedStatuses(200, 422),
   });
