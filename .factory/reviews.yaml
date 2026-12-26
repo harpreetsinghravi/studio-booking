@@ -3658,3 +3658,158 @@ slices:
       - security
       - design
       - a11y
+  - slice: 2c-fix
+    author: "a1e7921fd19f39de2,a4d011f3a1fdd36e7,a82b3ea14589ac784"
+    round: 1
+    started: "2026-12-26T19:12:05Z"
+    closed: null
+    skipped_kinds: []
+    findings:
+      - id: F-1
+        round: 1
+        reviewer: design
+        severity: major
+        summary: "D1 Joining, different account: not said whom the next press is for"
+        where: class-joining-different-account
+        status: fixed
+        fixer: aec224a6e2c862bde
+        verified_by: null
+        at: "2026-12-26T19:13:17Z"
+        fixed_at: "2026-12-26T19:26:31Z"
+      - id: F-2
+        round: 1
+        reviewer: design
+        severity: major
+        summary: "D2 Roster pictures at 320 cut off, states unseen"
+        where: "roster-cancelled-320, -empty-320"
+        status: fixed
+        fixer: aec224a6e2c862bde
+        verified_by: null
+        at: "2026-12-26T19:13:17Z"
+        fixed_at: "2026-12-26T19:26:31Z"
+      - id: F-3
+        round: 1
+        reviewer: design
+        severity: minor
+        summary: D3 Try again is prominent though refused for hours
+        where: "class-*-limit"
+        status: fixed
+        fixer: aec224a6e2c862bde
+        verified_by: null
+        at: "2026-12-26T19:13:17Z"
+        fixed_at: "2026-12-26T19:26:31Z"
+      - id: F-4
+        round: 1
+        reviewer: design
+        severity: minor
+        summary: "D4 Sign in to see whether it went through: it refers to nothing (approved wording)"
+        where: signed-out-during-action
+        status: open
+        fixer: null
+        verified_by: null
+        at: "2026-12-26T19:13:17Z"
+      - id: F-5
+        round: 1
+        reviewer: design
+        severity: minor
+        summary: D5 Purpose of the cancelled roster unstated (approved wording)
+        where: roster-cancelled
+        status: open
+        fixer: null
+        verified_by: null
+        at: "2026-12-26T19:13:18Z"
+      - id: F-6
+        round: 1
+        reviewer: design
+        severity: minor
+        summary: D6 Clock icon squashed at 320
+        where: class-waiting-320
+        status: fixed
+        fixer: aec224a6e2c862bde
+        verified_by: null
+        at: "2026-12-26T19:13:18Z"
+        fixed_at: "2026-12-26T19:26:31Z"
+      - id: F-7
+        round: 1
+        reviewer: design
+        severity: minor
+        summary: D7 Menu button ring cut off at 320
+        where: roster-cancelled-320
+        status: fixed
+        fixer: aec224a6e2c862bde
+        verified_by: null
+        at: "2026-12-26T19:13:18Z"
+        fixed_at: "2026-12-26T19:26:31Z"
+      - id: F-8
+        round: 1
+        reviewer: design
+        severity: major
+        summary: M1 Emails say cancel online but give no way to it
+        where: "booking-confirmed, seat-promoted"
+        status: open
+        fixer: null
+        verified_by: null
+        at: "2026-12-26T19:14:11Z"
+      - id: F-9
+        round: 1
+        reviewer: design
+        severity: minor
+        summary: "M2 No colour scheme declared, dark mode unproven"
+        where: all emails
+        status: open
+        fixer: null
+        verified_by: null
+        at: "2026-12-26T19:14:11Z"
+      - id: F-10
+        round: 1
+        reviewer: design
+        severity: minor
+        summary: M3 Time breaks across lines at 390
+        where: "booking-confirmed, seat-promoted"
+        status: open
+        fixer: null
+        verified_by: null
+        at: "2026-12-26T19:14:11Z"
+      - id: F-11
+        round: 1
+        reviewer: design
+        severity: minor
+        summary: M4 Phone number is not a link
+        where: all emails
+        status: open
+        fixer: null
+        verified_by: null
+        at: "2026-12-26T19:14:11Z"
+      - id: F-12
+        round: 1
+        reviewer: code
+        severity: minor
+        summary: "R1 After a 409 with an unreadable session the other person's state is shown and doubt cleared"
+        where: "class-booking-store.ts:100, waitlist-join-store.ts:167"
+        status: fixed
+        fixer: aec224a6e2c862bde
+        verified_by: null
+        at: "2026-12-26T19:14:54Z"
+        fixed_at: "2026-12-26T19:26:31Z"
+      - id: F-13
+        round: 1
+        reviewer: code
+        severity: minor
+        summary: "R2 A 404 caused by another person's session reads as booking not found"
+        where: "cancel-booking-store.ts:129, leave-waitlist-store.ts:125"
+        status: fixed
+        fixer: aec224a6e2c862bde
+        verified_by: null
+        at: "2026-12-26T19:14:54Z"
+        fixed_at: "2026-12-26T19:26:31Z"
+      - id: F-14
+        round: 1
+        reviewer: code
+        severity: minor
+        summary: R3 A problem document without type makes the error getter throw
+        where: "api-error.ts:27"
+        status: fixed
+        fixer: aec224a6e2c862bde
+        verified_by: null
+        at: "2026-12-26T19:14:54Z"
+        fixed_at: "2026-12-26T19:26:31Z"
