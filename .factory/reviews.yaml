@@ -3532,10 +3532,12 @@ slices:
         severity: minor
         summary: B1 An outdated class email can arrive after Class cancelled
         where: "EmailSender.java:113"
-        status: open
-        fixer: null
-        verified_by: null
+        status: closed
+        fixer: a809f18e5ba39ea7e
+        verified_by: a7a5fee699ee44320
         at: "2026-12-26T02:37:21Z"
+        fixed_at: "2026-12-26T03:04:56Z"
+        verified_at: "2026-12-26T03:04:56Z"
       - id: F-25
         round: 2
         reviewer: code
@@ -3562,7 +3564,50 @@ slices:
         severity: minor
         summary: "B4 Test gaps: capacity at the cut-off, forced orders with the job, moved class, times in emails"
         where: backend tests
+        status: closed
+        fixer: a809f18e5ba39ea7e
+        verified_by: a7a5fee699ee44320
+        at: "2026-12-26T02:37:21Z"
+        fixed_at: "2026-12-26T03:04:56Z"
+        verified_at: "2026-12-26T03:04:56Z"
+      - id: F-28
+        round: 2
+        reviewer: code
+        severity: minor
+        summary: "B5 Class cancelled while No seat came free is pending: the customer hears nothing"
+        where: "BookingSeatHooks.java:59"
         status: open
         fixer: null
         verified_by: null
-        at: "2026-12-26T02:37:21Z"
+        at: "2026-12-26T03:04:56Z"
+      - id: F-29
+        round: 2
+        reviewer: code
+        severity: minor
+        summary: B6 No seat came free can arrive after Booking confirmed
+        where: "CustomerBookings.java:273"
+        status: open
+        fixer: null
+        verified_by: null
+        at: "2026-12-26T03:04:56Z"
+      - id: F-30
+        round: 2
+        reviewer: code
+        severity: minor
+        summary: B7 SKIPPED missing in data-model.md and ADR-005 (OI-M5)
+        where: docs/design
+        status: open
+        fixer: null
+        verified_by: null
+        at: "2026-12-26T03:04:56Z"
+      - id: F-31
+        round: 2
+        reviewer: gates
+        severity: major
+        summary: "G1 cancel-class-store 60 percent covered; its lost-answer memory never expired"
+        where: cancel-class-store.ts
+        status: fixed
+        fixer: orchestrator
+        verified_by: null
+        at: "2026-12-26T03:04:56Z"
+        fixed_at: "2026-12-26T03:04:56Z"
