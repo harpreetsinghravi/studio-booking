@@ -163,6 +163,8 @@ export class ClassListPage {
   #announced = '';
   /** The page a press of the pager asked for, until it has arrived or failed. */
   #pagedTo: number | null = null;
+  /** A cancellation has the list read again, maybe after its question was closed: that can take its row away. */
+  #rereading = false;
 
   constructor() {
     inject(DestroyRef).onDestroy(() => (this.#left = true));
@@ -198,6 +200,11 @@ export class ClassListPage {
         const said = `Page ${arrived.number + 1} of ${arrived.totalPages}: classes ${first} to ${last} of ${arrived.totalElements}`;
         untracked(() => this.#afterRender(() => this.#readOn(said)));
       }
+    });
+    effect(() => {
+      if (this.classes.isLoading() || !this.#rereading) return;
+      this.#rereading = false;
+      untracked(() => this.#afterRender(() => this.#keepFocus()));
     });
     // The result count for screen-reader users (WCAG 4.1.3), only when it changes.
     effect(() => {
@@ -290,10 +297,15 @@ export class ClassListPage {
       classId: row.id,
       title: row.title,
       done: (message, deleted) => this.#cancelled(row.id, message, deleted),
-      stale: () => this.#reload(),
+      stale: () => {
+        this.#reload();
+        this.#rereading = true;
+      },
     });
     dialog.afterClosed().subscribe((result) => {
-      if (result !== 'done') opener.focus();
+      if (result === 'done') return;
+      opener.focus();
+      this.#keepFocus();
     });
   }
 
@@ -352,6 +364,12 @@ export class ClassListPage {
     const stayed = !active || active === active.ownerDocument.body || active.getAttribute('data-class') === id;
     if (stayed) this.outcomeLine()?.nativeElement.focus();
     else this.#notifier.announce(result);
+  }
+
+  /** The row a question was asked from can go, e.g. once its class has started: the heading then has the focus (Q1). */
+  #keepFocus(): void {
+    const { activeElement, body } = this.#host.nativeElement.ownerDocument;
+    if (!this.#left && activeElement === body) this.#focusHeading();
   }
 
   #focusHeading(): void {

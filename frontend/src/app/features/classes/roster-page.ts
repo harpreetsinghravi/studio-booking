@@ -109,6 +109,8 @@ export class RosterPage {
   private readonly outcomeText = viewChild<ElementRef<HTMLElement>>('outcomeText');
   #question: { readonly ref: MatDialogRef<ConfirmDialog, boolean>; readonly askedBy: string } | null = null;
   #cancelDialog: MatDialogRef<unknown, CancelClassClosed> | null = null;
+  /** A cancellation has the class read again, maybe after its question was closed: that can take its button away. */
+  #rereading = false;
   #left = false;
   /** How cancelling the class ended; another class on the page forgets it. */
   protected readonly classCancelled = linkedSignal<string, { message: string; deleted: boolean } | null>({
@@ -168,6 +170,11 @@ export class RosterPage {
       if (view) untracked(() => this.#title.setOfficeTitle(`Roster: ${view.title}`));
       else if (this.notFound()) untracked(() => this.#title.setOfficeTitle('Page not found'));
     });
+    effect(() => {
+      if (this.store.roster.isLoading() || !this.#rereading) return;
+      this.#rereading = false;
+      untracked(() => afterNextRender(() => this.#keepFocus(), { injector: this.#injector }));
+    });
     // Somebody else has signed in, found by a read of this page's own: a customer sees no roster.
     effect(() => {
       const user = this.auth.user();
@@ -189,13 +196,17 @@ export class RosterPage {
       title: view.title,
       done: (message, deleted) => this.#classCancelled(id, message, deleted),
       stale: () => {
-        if (!this.#left) this.store.roster.reload();
+        if (this.#left) return;
+        this.store.roster.reload();
+        this.#rereading = true;
       },
     });
     this.#cancelDialog = ref;
     ref.afterClosed().subscribe((result) => {
       this.#cancelDialog = null;
-      if (result !== 'done') button?.focus();
+      if (result === 'done') return;
+      button?.focus();
+      this.#keepFocus();
     });
   }
 
@@ -271,6 +282,12 @@ export class RosterPage {
     }
     const text = this.outcomeText()?.nativeElement.textContent ?? '';
     void this.#announcer.announce(`${words(state).heading}. ${text.replace(/\s+/g, ' ').trim()}`, 'polite');
+  }
+
+  /** The button that opened a question can go, e.g. once the class has started: the heading then has the focus (Q1). */
+  #keepFocus(): void {
+    if (this.#left || this.#document.activeElement !== this.#document.body) return;
+    this.#host.nativeElement.querySelector<HTMLElement>('h1')?.focus();
   }
 
   protected retry(): void {

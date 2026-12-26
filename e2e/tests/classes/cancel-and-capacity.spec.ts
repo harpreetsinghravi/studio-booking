@@ -155,9 +155,66 @@ test.describe('US-31 cancel a class', () => {
         await dialog(page).getByRole('button', { name: 'Close' }).press('Enter');
         await expect(page.getByRole('main')).toContainText('it can’t be edited or cancelled');
         await expect(cancelClass(page)).toHaveAttribute('aria-disabled', 'true');
+        // The button that asked has gone: the focus is on the page's heading, not lost (Q1).
+        await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
         await expectAccessible();
       },
     );
+
+    for (const [when, answered] of [
+      ['the refusal has come', true],
+      ['the cancellation is still being sent', false],
+    ] as const) {
+      test(
+        `the focus is kept when closed after ${when}, before the class is read again`,
+        { tag: ['@US-31'] },
+        async ({ page }) => {
+          const stubs = await stubRoster(page);
+          let release: () => void = () => {};
+          const held = new Promise<void>((resolve) => (release = resolve));
+          stubs.cancelClass = async (route: Route) => {
+            stubs.started = true;
+            if (!answered) await held;
+            return problem(route, 422, 'class-started');
+          };
+          await page.goto(ROSTER_PATH);
+          await cancelClass(page).press('Enter');
+          await settled(page);
+          await page.route('**/api/v1/staff/classes/*/roster', async (route) => {
+            await held;
+            return route.fallback();
+          });
+          const sent = page.waitForRequest('**/api/v1/staff/classes/*/cancel');
+          await confirm(page).press('Enter');
+          await sent;
+          if (answered) await expect(dialog(page)).toContainText('has started, so it can’t be cancelled.');
+          await dialog(page).getByRole('button', { name: 'Close' }).press('Enter');
+          await expect(cancelClass(page)).toBeFocused();
+          release();
+          await expect(cancelClass(page)).toHaveAttribute('aria-disabled', 'true');
+          await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
+        },
+      );
+    }
+
+    test('from the list, whose row has gone', { tag: ['@US-31', '@AC-31.3'] }, async ({ page }) => {
+      const stubs = await stubRoster(page);
+      const rows = () => (stubs.started ? [] : [listItem({ id: 'k1', title: 'Pinch pots' })]);
+      await page.route(/\/api\/v1\/staff\/classes(\?|$)/, (route) => route.fulfill({ json: listPage(rows()) }));
+      stubs.cancelClass = (route: Route) => {
+        stubs.started = true;
+        return problem(route, 422, 'class-started');
+      };
+      await page.goto('/office/classes');
+      await page.getByRole('button', { name: 'Actions for Pinch pots' }).click();
+      await page.getByRole('menuitem', { name: 'Cancel class' }).press('Enter');
+      await settled(page);
+      await confirm(page).press('Enter');
+      await expect(dialog(page)).toContainText('has started, so it can’t be cancelled.');
+      await dialog(page).getByRole('button', { name: 'Close' }).press('Enter');
+      await expect(page.getByRole('button', { name: 'Actions for Pinch pots' })).toHaveCount(0);
+      await expect(page.getByRole('heading', { level: 1, name: 'Classes' })).toBeFocused();
+    });
   });
 
   test(

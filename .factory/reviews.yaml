@@ -3576,20 +3576,24 @@ slices:
         severity: minor
         summary: "B5 Class cancelled while No seat came free is pending: the customer hears nothing"
         where: "BookingSeatHooks.java:59"
-        status: open
-        fixer: null
-        verified_by: null
+        status: closed
+        fixer: a809f18e5ba39ea7e
+        verified_by: a7a5fee699ee44320
         at: "2026-12-26T03:04:56Z"
+        fixed_at: "2026-12-26T03:13:29Z"
+        verified_at: "2026-12-26T03:13:46Z"
       - id: F-29
         round: 2
         reviewer: code
         severity: minor
         summary: B6 No seat came free can arrive after Booking confirmed
         where: "CustomerBookings.java:273"
-        status: open
-        fixer: null
-        verified_by: null
+        status: closed
+        fixer: a809f18e5ba39ea7e
+        verified_by: a7a5fee699ee44320
         at: "2026-12-26T03:04:56Z"
+        fixed_at: "2026-12-26T03:13:29Z"
+        verified_at: "2026-12-26T03:13:46Z"
       - id: F-30
         round: 2
         reviewer: code
@@ -3606,8 +3610,20 @@ slices:
         severity: major
         summary: "G1 cancel-class-store 60 percent covered; its lost-answer memory never expired"
         where: cancel-class-store.ts
+        status: closed
+        fixer: orchestrator
+        verified_by: a7a5fee699ee44320
+        at: "2026-12-26T03:04:56Z"
+        fixed_at: "2026-12-26T03:04:56Z"
+        verified_at: "2026-12-26T03:13:46Z"
+      - id: F-32
+        round: 2
+        reviewer: a11y
+        severity: minor
+        summary: Q1 Focus lost after the has-started dialog
+        where: "roster-page.ts, class-list-page.ts"
         status: fixed
         fixer: orchestrator
         verified_by: null
-        at: "2026-12-26T03:04:56Z"
-        fixed_at: "2026-12-26T03:04:56Z"
+        at: "2026-12-26T03:33:57Z"
+        fixed_at: "2026-12-26T03:33:57Z"
