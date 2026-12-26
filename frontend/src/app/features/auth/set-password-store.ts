@@ -5,8 +5,8 @@ import { ApiError, unwrap } from '../../core/http/api-error';
 import { isBusy, isOutcomeUnknown, readBack } from '../../core/http/outcome';
 import { tryAgainIn } from '../../shared/util/wait-minutes';
 
-/** What the set-password page is showing. `done` follows a successful save. */
-export type LinkStatus = 'idle' | 'checking' | LinkState | 'done' | 'maybe-saved' | 'unavailable';
+/** What the set-password page is showing. `done` follows a successful save; `no-link` is an address without one. */
+export type LinkStatus = 'idle' | 'checking' | LinkState | 'done' | 'maybe-saved' | 'unavailable' | 'no-link';
 
 const NOT_SAVED = 'We couldn’t save your password. Nothing was changed. Try again.';
 const UNCONFIRMED =
@@ -66,6 +66,17 @@ export class SetPasswordStore {
   readonly email = this.#email.asReadonly();
   readonly isStaffLink = computed(() => this.#purpose() === 'SET_PASSWORD');
   readonly isSignUpLink = computed(() => this.#purpose() === 'CONFIRM_EMAIL');
+
+  /**
+   * The address holds no link: reloaded, reached with Back or typed, after the token left it. Nothing is known about
+   * the emailed link, so nothing is asked and nothing is said against it (OI-H6).
+   */
+  withoutLink(): void {
+    this.#latest++;
+    this.#purpose.set(null);
+    this.#email.set(null);
+    this.#status.set('no-link');
+  }
 
   /**
    * Posts the token to `/auth/link-checks`, which changes nothing; a missing or malformed (e.g. truncated) token is
