@@ -24,7 +24,6 @@ import { Router, RouterLink } from '@angular/router';
 import { map } from 'rxjs';
 import type { RosterBooking } from '../../api/types.gen';
 import { AuthStore } from '../../core/auth/auth-store';
-import { waitlistClosesAt } from '../../core/booking/waitlist-closing';
 import { toProblem } from '../../core/http/api-error';
 import { AppTitleStrategy } from '../../core/layout/app-title-strategy';
 import { Notifier } from '../../core/notifications/notifier';
@@ -136,6 +135,7 @@ export class RosterPage {
       title: item.title,
       startAt: item.startAt,
       waiting: item.waitingCount,
+      cutoff: item.promotionCutoff,
       when: keepTogether(`${formatStudioDay(item.startAt)}, ${formatTimeRange(item.startAt, endAt)}`),
       teacher: item.teacherName,
       booked: `${item.confirmedCount} / ${item.capacity} booked`,
@@ -249,7 +249,7 @@ export class RosterPage {
     const ref = this.#dialog.open<ConfirmDialog, ConfirmDialogData, boolean>(ConfirmDialog, {
       data: {
         title: `Cancel ${row.name}’s booking for ${view.title}?`,
-        message: afterCancelling(first, view.waiting, view.startAt),
+        message: afterCancelling(first, view.waiting, view.cutoff),
         confirmLabel: 'Cancel booking',
         cancelLabel: 'Keep booking',
         destructive: true,
@@ -299,10 +299,10 @@ export class RosterPage {
 }
 
 /** What cancelling does, by the state of the class's waitlist (SCR-13; RULE-07, RULE-08). */
-function afterCancelling(name: string, waiting: number, startAt: string): string {
+function afterCancelling(name: string, waiting: number, cutoff: string): string {
   if (waiting === 0) return `${name} will be emailed and the seat becomes free to book.`;
   // Both cases, with the moment that parts them: this device's clock doesn't decide which it is (ADR-003).
-  const closes = formatShortStudioDate(waitlistClosesAt(startAt));
+  const closes = formatShortStudioDate(cutoff);
   return `${name} will be emailed and the seat goes to the next person on the waitlist. If the waitlist has closed (${closes}), the seat becomes free to book instead.`;
 }
 

@@ -137,10 +137,10 @@ export class MyBookingsStore {
         const user = userId();
         try {
           const { data } = await unwrap(getMyClassState({ path: { classId } }));
-          if (user && userId() === user) {
-            if (data.booking) this.#lostAnswers.set(user, bookChange(classId), false);
-            if (data.waitlistEntry) this.#lostAnswers.set(user, joinChange(classId), false);
-          }
+          // What was read is trusted only if the same person is still signed in after it (ADR-009).
+          if (!user || !(await stillTheirs(user))) return undefined;
+          if (data.booking) this.#lostAnswers.set(user, bookChange(classId), false);
+          if (data.waitlistEntry) this.#lostAnswers.set(user, joinChange(classId), false);
           return data;
         } catch {
           return undefined;

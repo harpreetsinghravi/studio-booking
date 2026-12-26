@@ -22,6 +22,19 @@ export class ApiError extends Error {
     return this.status === 403 && isCsrfProblem(this.problem);
   }
 
+  /** 409: `X-Account-Id` is not the signed-in account, so nothing was changed (ADR-009). */
+  get isDifferentAccount(): boolean {
+    return this.status === 409 && (this.problem?.type.endsWith('/different-account') ?? false);
+  }
+
+  /**
+   * The API's own 429, whose `Retry-After` says how long. The proxy's 429 carries no problem document, and says
+   * nothing about the person's own limit (NFR-12).
+   */
+  get isRateLimited(): boolean {
+    return this.status === 429 && (this.problem?.type.endsWith('/rate-limited') ?? false);
+  }
+
   get correlationId(): string | undefined {
     return this.problem?.correlationId;
   }

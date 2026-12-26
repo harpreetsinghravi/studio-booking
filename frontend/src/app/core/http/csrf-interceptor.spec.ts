@@ -152,4 +152,16 @@ describe('csrfInterceptor', () => {
     backend.expectOne(LOGIN).flush({ ...problem(slug), status }, { status, statusText: 'x' });
     await expect(done).rejects.toBeInstanceOf(HttpErrorResponse);
   });
+
+  // ADR-009: a switch of account during the resend must still name the person the page was showing.
+  it('sends the refused change again with the account it named', async () => {
+    setCookie('old');
+    const done = firstValueFrom(http.post('/api/v1/me/bookings', {}, { headers: { 'X-Account-Id': 'u1' } }));
+    refuse(backend.expectOne('/api/v1/me/bookings'));
+    issue('new');
+    const again = backend.expectOne('/api/v1/me/bookings');
+    expect(again.request.headers.get('X-Account-Id')).toBe('u1');
+    again.flush(null);
+    await done;
+  });
 });

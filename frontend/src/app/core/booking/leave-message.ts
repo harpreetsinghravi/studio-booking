@@ -136,6 +136,8 @@ export function leaveHeading(state: LeaveState): { readonly heading: string; rea
         <p>You’re now signed in as {{ name() }}.</p>
         @if (s.unsure) {
           <p>We couldn’t confirm whether the other account left the waitlist.</p>
+        } @else if (s.refused) {
+          <p>Nothing was changed.</p>
         }
       }
       @case ('signed-out') {

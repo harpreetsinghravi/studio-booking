@@ -147,6 +147,8 @@ export function looksBookable(classInfo: MyBooking['classInfo']): boolean {
               Or call <a class="nowrap" [href]="telHref(number)">{{ number }}</a>.
             </p>
           }
+        } @else if (s.refused) {
+          <p>Nothing was cancelled.</p>
         }
       }
       @case ('signed-out') {

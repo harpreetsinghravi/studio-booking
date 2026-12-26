@@ -1,5 +1,14 @@
 import type { Page } from '@playwright/test';
-import { ADMIN_STATE, TEST_PASSWORD, createClass, farDate, post, signedInApi, uniqueTitle } from '../../support/api';
+import {
+  ADMIN_STATE,
+  TEST_PASSWORD,
+  adminApi,
+  createClass,
+  farDate,
+  post,
+  signedInApi,
+  uniqueTitle,
+} from '../../support/api';
 import { activeCustomer, type Customer } from '../../support/customers';
 import { newestMailTo } from '../../support/mailpit';
 import { expect, test } from '../../fixtures';
@@ -114,7 +123,7 @@ test.describe('US-30 and US-31 on a full class', () => {
       await dialog.getByRole('button', { name: 'Cancel class' }).click();
       const outcome = page.getByRole('group', { name: /Class cancelled/ });
       await expect(outcome).toContainText(`${item.title} is cancelled. 3 people were emailed.`);
-      await expect(page.getByRole('main')).toContainText('Nobody is booked on it.');
+      await expect(page.getByRole('heading', { name: 'Booked when the class was cancelled (2)' })).toBeVisible();
       for (const [index, who] of item.booked.entries()) {
         const booking = await read(baseURL!, who, `/me/bookings/${item.bookings[index]}`);
         expect(booking.status).toBe('CANCELLED_BY_STUDIO');
@@ -125,6 +134,46 @@ test.describe('US-30 and US-31 on a full class', () => {
         await newestMailTo(who.email, (mail) => mail.subject.startsWith('Class cancelled'));
       }
       await expectAccessible();
+    },
+  );
+
+  test(
+    'the roster of the cancelled class shows who was booked then, not who had cancelled, and only to staff',
+    { tag: ['@US-31', '@AC-31.5', '@a11y'] },
+    async ({ page, baseURL, expectAccessible }) => {
+      const item = await createClass(baseURL!, { title: uniqueTitle('Pinch pots'), date: farDate() });
+      const ana = await activeCustomer(baseURL!, 'Ana Ruiz');
+      const ben = await activeCustomer(baseURL!, 'Ben Okafor');
+      const cara = await activeCustomer(baseURL!, 'Cara Diaz');
+      for (const who of [ana, ben]) await send(baseURL!, who, '/me/bookings', { classId: item.id });
+      const caras = await send(baseURL!, cara, '/me/bookings', { classId: item.id });
+      const asCara = await signedInApi(baseURL!, cara.email, TEST_PASSWORD);
+      const admin = await adminApi(baseURL!);
+      try {
+        await post(asCara, `/me/bookings/${caras}/cancel`, {}, 200);
+        await post(admin, `/staff/classes/${item.id}/cancel`, {}, 200);
+      } finally {
+        await asCara.dispose();
+        await admin.dispose();
+      }
+      await page.goto(`/office/classes/${item.id}`);
+      await expect(page.getByRole('heading', { name: 'Booked when the class was cancelled (2)' })).toBeVisible();
+      const main = page.getByRole('main');
+      for (const who of [ana, ben]) {
+        await expect(main).toContainText(who.name);
+        await expect(main.getByRole('link', { name: who.email })).toBeVisible();
+      }
+      await expect(main).not.toContainText(cara.name);
+      await expect(page.getByRole('term').filter({ hasText: /Seats|Waiting/ })).toHaveCount(0);
+      await expectAccessible();
+      const asAna = await signedInApi(baseURL!, ana.email, TEST_PASSWORD);
+      try {
+        const refused = await asAna.get(`/api/v1/staff/classes/${item.id}/roster`);
+        expect(refused.status()).toBe(403);
+        expect(await refused.text()).not.toContain(ben.name);
+      } finally {
+        await asAna.dispose();
+      }
     },
   );
 });

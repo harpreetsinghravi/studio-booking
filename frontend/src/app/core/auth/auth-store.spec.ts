@@ -2,6 +2,7 @@ import { HttpClient, HttpRequest, provideHttpClient } from '@angular/common/http
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { client } from '../../api/client.gen';
+import { ActionsUnderWay } from './actions-under-way';
 import { AuthStore, SignOutUnconfirmed } from './auth-store';
 
 const admin = { id: 'u1', email: 'owner@example.com', name: 'Olu Adeyemi', role: 'ADMIN', status: 'ACTIVE' };
@@ -206,5 +207,27 @@ describe('AuthStore', () => {
     await respond('/api/v1/auth/me', { ...admin, role: 'TEACHER' });
     await refresh;
     expect(store.hasRole('TEACHER')).toBe(true);
+  });
+
+  it('remembers that the session ended during an action, until somebody signs in (SCR-17)', async () => {
+    const actions = TestBed.inject(ActionsUnderWay);
+    const signIn = async () => {
+      const read = store.refresh();
+      await respond('/api/v1/auth/me', admin);
+      await read;
+    };
+    await signIn();
+    let release: () => void = () => undefined;
+    const action = actions.during(() => new Promise<void>((resolve) => (release = resolve)));
+    store.clear();
+    store.clear(); // a second sign of the same end changes nothing
+    expect(store.endedDuringAction()).toBe(true);
+    release();
+    await action;
+    expect(store.endedDuringAction()).toBe(true);
+    await signIn();
+    expect(store.endedDuringAction()).toBe(false);
+    store.clear();
+    expect(store.endedDuringAction()).toBe(false);
   });
 });

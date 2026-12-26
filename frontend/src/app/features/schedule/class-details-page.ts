@@ -46,6 +46,7 @@ import {
   studioParts,
 } from '../../shared/util/studio-date';
 import { telHref } from '../../shared/util/tel-href';
+import { waitInWords } from '../../shared/util/wait-minutes';
 import { ClassBookingStore } from './class-booking-store';
 import { ClassDetailsStore } from './class-details-store';
 import { WaitlistJoinStore } from './waitlist-join-store';
@@ -86,13 +87,14 @@ export class ClassDetailsPage {
   readonly #injector = inject(Injector);
   readonly #announcer = inject(LiveAnnouncer);
   protected readonly telHref = telHref;
+  protected readonly waitInWords = waitInWords;
   protected readonly formatDate = (value: string) => keepTogether(formatStudioDate(value));
 
   protected readonly resource = inject(ClassDetailsStore).read(this.id);
   protected readonly booking = inject(ClassBookingStore).open(this.id, this.resource, this.auth);
-  protected readonly cancelling = inject(CancelBookingStore).open(this.auth, this.id);
+  protected readonly cancelling = inject(CancelBookingStore).open(this.auth, this.id, () => this.#reread());
   protected readonly joining = inject(WaitlistJoinStore).open(this.id, this.resource, this.auth, this.booking);
-  protected readonly leaving = inject(LeaveWaitlistStore).open(this.auth, this.id);
+  protected readonly leaving = inject(LeaveWaitlistStore).open(this.auth, this.id, () => this.#reread());
   readonly #dialog = inject(MatDialog);
   /** The open question, and who it is asked of. */
   #question: { readonly ref: MatDialogRef<ConfirmDialog, boolean>; readonly askedBy: string } | null = null;
@@ -224,7 +226,7 @@ export class ClassDetailsPage {
   protected readonly joinLabel = computed(() => {
     const { kind } = this.joining.phase();
     if (kind === 'sending') return 'Joining…';
-    return kind === 'failed' ? 'Try again' : 'Join the waitlist';
+    return kind === 'failed' || kind === 'limited' ? 'Try again' : 'Join the waitlist';
   });
 
   /** DI-07: the handset's jump to the card says what is there. */
@@ -247,7 +249,7 @@ export class ClassDetailsPage {
   protected readonly actionLabel = computed(() => {
     const phase = this.booking.phase();
     if (phase.kind === 'sending') return 'Booking…';
-    if (phase.kind === 'failed') return 'Try again';
+    if (phase.kind === 'failed' || phase.kind === 'limited') return 'Try again';
     return this.view()?.item.cancellableOnlineIfBookedNow ? 'Book a seat' : 'Book anyway';
   });
 
@@ -313,6 +315,12 @@ export class ClassDetailsPage {
     });
   }
 
+  /** The person's own state and the class, anew. */
+  #reread(): void {
+    this.booking.reload();
+    void this.booking.refreshClass(this.id());
+  }
+
   protected focusWillGo = false;
   #left = false;
 
@@ -339,7 +347,7 @@ export class ClassDetailsPage {
         }
       }
       // The button stays after a failure, and keeps the focus it has.
-      else if (kind !== 'idle') this.#focusOutcome(kind === 'failed' ? '.book-button' : null);
+      else if (kind !== 'idle') this.#focusOutcome(kind === 'failed' || kind === 'limited' ? '.book-button' : null);
     });
   }
 
@@ -351,7 +359,8 @@ export class ClassDetailsPage {
     await this.joining.join();
     if (this.#left) return;
     const { kind } = this.joining.phase();
-    if (kind !== 'idle') this.#afterRender(() => this.#focusOutcome(kind === 'failed' ? '.join-button' : null));
+    const stays = kind === 'failed' || kind === 'limited';
+    if (kind !== 'idle') this.#afterRender(() => this.#focusOutcome(stays ? '.join-button' : null));
   }
 
   #busy(): boolean {

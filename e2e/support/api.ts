@@ -10,11 +10,19 @@ export function uniqueEmail(prefix: string): string {
   return `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}@example.com`;
 }
 
-/** POST with the CSRF header for a context that holds the XSRF cookie. */
+/**
+ * POST with the CSRF header for a context that holds the XSRF cookie. A change under `/me` also names the account it is
+ * for, the context's own, as the pages do (ADR-009).
+ */
 export async function post(api: APIRequestContext, path: string, data: object, expected?: number) {
   await api.get('/api/v1/auth/csrf');
   const xsrf = (await api.storageState()).cookies.find((c) => c.name === 'XSRF-TOKEN')?.value ?? '';
-  const response = await api.post(`/api/v1${path}`, { headers: { 'X-XSRF-TOKEN': xsrf }, data });
+  const headers: Record<string, string> = { 'X-XSRF-TOKEN': xsrf };
+  if (path.startsWith('/me/')) {
+    const me = await api.get('/api/v1/auth/me');
+    if (me.ok()) headers['X-Account-Id'] = ((await me.json()) as { id: string }).id;
+  }
+  const response = await api.post(`/api/v1${path}`, { headers, data });
   if (expected !== undefined) expect(response.status(), await response.text()).toBe(expected);
   return response;
 }

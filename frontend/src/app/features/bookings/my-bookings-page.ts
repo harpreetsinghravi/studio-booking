@@ -26,7 +26,6 @@ import { askToCancel, shortStudioDay } from '../../core/booking/cancel-question'
 import { LeaveMessage, leaveHeading } from '../../core/booking/leave-message';
 import { askToLeave } from '../../core/booking/leave-question';
 import { LeaveState, LeaveWaitlistStore } from '../../core/booking/leave-waitlist-store';
-import { waitlistClosesAt } from '../../core/booking/waitlist-closing';
 import { StudioStore } from '../../core/studio/studio-store';
 import type { ConfirmDialog } from '../../shared/ui/confirm-dialog/confirm-dialog';
 import { EmptyState } from '../../shared/ui/empty-state/empty-state';
@@ -63,10 +62,12 @@ interface Row {
   readonly cancelBy: string;
   readonly entry: MyWaitlistEntry | null;
   /**
-   * When the waitlist closes, for a place that still waits and can be left; null once it has ended or its class is past.
-   * Whether that moment has come is not judged here: the device's clock says nothing (ADR-003).
+   * When the waitlist closes, for a place that still waits and can be left; null once it has closed or ended, or its
+   * class is past. Whether it has closed is the server's to say (`waitlistOpen`; ADR-003).
    */
   readonly closes: string | null;
+  /** The place still waits for the server's closing run, but the server says that the waitlist has closed. */
+  readonly closed: boolean;
   readonly status: { readonly label: string; readonly tone: StatusTone; readonly icon: string };
 }
 
@@ -117,8 +118,16 @@ export class MyBookingsPage {
   protected readonly telHref = telHref;
 
   protected readonly list = inject(MyBookingsStore).open(this.auth);
-  protected readonly cancelling = inject(CancelBookingStore).open(this.auth, signal('my-bookings'));
-  protected readonly leaving = inject(LeaveWaitlistStore).open(this.auth, signal('my-bookings'));
+  protected readonly cancelling = inject(CancelBookingStore).open(
+    this.auth,
+    signal('my-bookings'),
+    () => void this.list.reload(),
+  );
+  protected readonly leaving = inject(LeaveWaitlistStore).open(
+    this.auth,
+    signal('my-bookings'),
+    () => void this.list.reload(),
+  );
   private readonly outcome = viewChild(Outcome);
   private readonly message = viewChild('message', { read: ElementRef });
   /** The open question, and who it is asked of. */
@@ -333,7 +342,8 @@ function toRow(item: MyBookingItem, past: boolean): Row[] {
   if (!id || entry?.status === 'PROMOTED') return [];
   const { classInfo } = item;
   const start = studioParts(classInfo.startAt);
-  const open = entry?.status === 'WAITING' && classInfo.status !== 'CANCELLED' && !past;
+  const waiting = entry?.status === 'WAITING' && classInfo.status !== 'CANCELLED' && !past;
+  const open = waiting && entry.waitlistOpen;
   const offBy = booking
     ? booking.status === 'CANCELLED_BY_CUSTOMER' || booking.status === 'CANCELLED_BY_STAFF'
     : entry?.status === 'LEFT';
@@ -353,7 +363,8 @@ function toRow(item: MyBookingItem, past: boolean): Row[] {
       booking,
       cancelBy: booking ? keepTogether(formatStudioDate(booking.cancelBy)) : '',
       entry,
-      closes: open ? keepTogether(formatShortStudioDate(waitlistClosesAt(classInfo.startAt))) : null,
+      closes: open ? keepTogether(formatShortStudioDate(classInfo.promotionCutoff)) : null,
+      closed: waiting && !open,
       status: booking ? statusOf(booking, past) : entryStatus(entry?.status, entry?.position, classInfo, open),
     },
   ];
@@ -371,7 +382,7 @@ function entryStatus(
   }
   // Ended as not promoted, or still "waiting" for a class that has started (until the closing run, 3b).
   if (!open) return { label: 'Waitlist closed, no seat', tone: 'neutral', icon: 'close' };
-  const label = position ? `Number ${position} on the waitlist` : 'On the waitlist';
+  const label = position ? `Waitlist position ${position}` : 'On the waitlist';
   return { label, tone: 'warning', icon: 'schedule' };
 }
 

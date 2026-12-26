@@ -4,6 +4,7 @@ import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { Router } from '@angular/router';
 import { Subject, of } from 'rxjs';
 import type { CurrentUser } from '../../api/types.gen';
+import { ActionsUnderWay } from '../../core/auth/actions-under-way';
 import { AuthStore } from '../../core/auth/auth-store';
 import { ApiError } from '../../core/http/api-error';
 import { Notifier } from '../../core/notifications/notifier';
@@ -108,6 +109,19 @@ describe('CancelClassDialog (SCR-13; US-31)', () => {
     await press();
     await press();
     expect(store.cancel).toHaveBeenCalledTimes(1);
+  });
+
+  it('counts the cancelling as under way until it is answered (SCR-17)', async () => {
+    const { store, press, later } = await setup();
+    const actions = TestBed.inject(ActionsUnderWay);
+    let underWay = false;
+    store.cancel.mockImplementation(async () => {
+      underWay = actions.any;
+      return { cancelledBookings: 8, cancelledWaitlistEntries: 2 };
+    });
+    await later();
+    await press();
+    expect([underWay, actions.any]).toEqual([true, false]);
   });
 
   it('says how many were emailed and closes', async () => {

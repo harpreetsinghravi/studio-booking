@@ -5,6 +5,7 @@ import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { client } from '../../api/client.gen';
 import type { CurrentUser, MyBooking } from '../../api/types.gen';
+import { ActionsUnderWay } from '../auth/actions-under-way';
 import { CancelBookingStore } from './cancel-booking-store';
 
 const BOOKING = '/api/v1/me/bookings/b1';
@@ -21,6 +22,7 @@ const booking = (over: Partial<MyBooking> = {}): MyBooking => ({
     startAt: '2027-01-16T15:00:00Z',
     endAt: '2027-01-16T17:00:00Z',
     teacherName: 'Mira Chen',
+    promotionCutoff: '2027-01-16T13:00:00Z',
     status: 'SCHEDULED',
   },
   status: 'CONFIRMED',
@@ -312,5 +314,109 @@ describe('CancelBookingStore (US-21)', () => {
     request.flush({ type: 'x/forbidden', title: 'x', status: 403 }, { status: 403, statusText: 'x' });
     await done;
     expect(cancelling.state()).toMatchObject({ kind: 'switched', unsure: true });
+  });
+
+  // ADR-009, AC-18.8: the header names whom the question was asked of; the server compares, the page discards.
+  describe('the account check', () => {
+    const sendAndRefuse = async (discard: () => void = () => undefined) => {
+      cancelling = TestBed.runInInjectionContext(() =>
+        TestBed.inject(CancelBookingStore).open(session, signal('page'), discard),
+      );
+      const done = press();
+      await answer(BOOKING, booking());
+      const request = await take(CANCEL);
+      expect(request.request.headers.get('X-Account-Id')).toBe('u1');
+      return { done, request };
+    };
+    const different = { type: 'x/different-account', title: 'x', status: 409 };
+    const refused = { status: 409, statusText: 'x' };
+
+    it('says that nothing was cancelled when another person is signed in by the refusal', async () => {
+      const discard = vi.fn();
+      const { done, request } = await sendAndRefuse(discard);
+      session.refresh.mockImplementation(async () => {
+        user.set(ben);
+        return true;
+      });
+      request.flush(different, refused);
+      await done;
+      expect(cancelling.state()).toMatchObject({ kind: 'switched', unsure: false, refused: true });
+      expect(discard).not.toHaveBeenCalled(); // another person's data is read anew by itself
+    });
+
+    it('says the same when the change of person was known before the refusal came', async () => {
+      const { done, request } = await sendAndRefuse();
+      user.set(ben);
+      request.flush(different, refused);
+      await done;
+      expect(cancelling.state()).toMatchObject({ kind: 'switched', unsure: false, refused: true });
+    });
+
+    it.each([
+      ['is signed in again', true],
+      ['can’t be read', false],
+    ])('has the page read anew and says it failed when the same person %s', async (_, answered) => {
+      const discard = vi.fn();
+      const { done, request } = await sendAndRefuse(discard);
+      session.refresh.mockImplementation(async () => answered);
+      request.flush(different, refused);
+      await done;
+      expect(cancelling.state()).toMatchObject({ kind: 'failed', problem: 'failed' });
+      expect(discard).toHaveBeenCalledOnce();
+    });
+
+    it('leaves for the signed-out page when nobody is signed in', async () => {
+      const { done, request } = await sendAndRefuse();
+      session.refresh.mockImplementation(async () => {
+        user.set(null);
+        return true;
+      });
+      request.flush(different, refused);
+      await done;
+      expect(navigate).toHaveBeenCalledWith(['/signed-out'], { queryParams: { return: '/' } });
+    });
+
+    it('drops what a read-back found when somebody else turns out to be signed in', async () => {
+      const done = press();
+      await answer(BOOKING, booking());
+      await lose(CANCEL);
+      session.refresh.mockImplementation(async () => {
+        user.set(ben);
+        return true;
+      });
+      await answer(BOOKING, cancelled);
+      await done;
+      expect(cancelling.state()).toMatchObject({ kind: 'switched', unsure: true });
+    });
+
+    it('trusts nothing it read back when who is signed in can’t be read', async () => {
+      const done = press();
+      await answer(BOOKING, booking());
+      await lose(CANCEL);
+      session.refresh.mockImplementation(async () => false);
+      await answer(BOOKING, cancelled);
+      await done;
+      expect(cancelling.state()).toMatchObject({ kind: 'failed', problem: 'unread' });
+    });
+  });
+
+  // SCR-17: a session that ends now is said as one that ended during an action.
+  it('counts as under way from the press to its end', async () => {
+    const actions = TestBed.inject(ActionsUnderWay);
+    const done = press();
+    await answer(BOOKING, booking());
+    expect(actions.any).toBe(true);
+    await answer(CANCEL, cancelled);
+    await done;
+    expect(actions.any).toBe(false);
+  });
+
+  it('does not say "nothing was cancelled" to the next person after a booking that was cancelled', async () => {
+    const done = press();
+    await answer(BOOKING, booking());
+    await answer(CANCEL, cancelled);
+    await done;
+    user.set(ben);
+    expect(cancelling.state()).toMatchObject({ kind: 'switched', refused: false });
   });
 });

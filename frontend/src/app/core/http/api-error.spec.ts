@@ -51,3 +51,20 @@ describe('toProblem', () => {
     expect(toProblem(new HttpErrorResponse({ status: 502, error: '<html>' }))).toBeNull();
   });
 });
+
+describe('the two refusals the booking pages tell apart', () => {
+  const error = (status: number, slug: string | null) =>
+    new ApiError(status, slug === null ? null : { type: `https://x/problems/${slug}`, title: 'x', status });
+
+  it('knows a different account by status and slug (ADR-009)', () => {
+    expect(error(409, 'different-account').isDifferentAccount).toBe(true);
+    expect(error(409, 'class-full').isDifferentAccount).toBe(false);
+    expect(error(409, null).isDifferentAccount).toBe(false);
+  });
+
+  it('takes the proxy’s 429, which has no problem document, for no limit of the person’s', () => {
+    expect(error(429, 'rate-limited').isRateLimited).toBe(true);
+    expect(error(429, null).isRateLimited).toBe(false);
+    expect(error(503, 'rate-limited').isRateLimited).toBe(false);
+  });
+});

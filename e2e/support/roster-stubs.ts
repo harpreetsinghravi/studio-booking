@@ -51,7 +51,8 @@ export async function stubRoster(page: Page, over: Partial<RosterStubs> = {}): P
         cancelledBookings: stubs.bookings.length,
         cancelledWaitlistEntries: stubs.waiting,
       };
-      Object.assign(stubs, { status: 'CANCELLED', bookings: [], waiting: 0 });
+      // The server goes on listing who was booked when the class was cancelled (AC-31.5); the counts are 0.
+      Object.assign(stubs, { status: 'CANCELLED', waiting: 0 });
       return route.fulfill({ json: answer });
     },
     cancel: (route, bookingId) => {
@@ -75,8 +76,9 @@ export async function stubRoster(page: Page, over: Partial<RosterStubs> = {}): P
       startLocal: '2027-01-16T10:00',
       durationMinutes: 120,
       teacherName: 'Mira Chen',
+      promotionCutoff: '2027-01-16T13:00:00Z',
       capacity: 6,
-      confirmedCount: stubs.bookings.length,
+      confirmedCount: stubs.status === 'CANCELLED' ? 0 : stubs.bookings.length,
       waitingCount: stubs.waiting,
       status: stubs.status,
       started: stubs.started,
