@@ -73,7 +73,10 @@ function retryAfterSeconds(value: string | null | undefined): number | undefined
 export function toProblem(error: unknown): ProblemDetail | null {
   const body = error instanceof HttpErrorResponse ? error.error : error;
   if (body && typeof body === 'object' && 'status' in body && 'title' in body) {
-    return body as ProblemDetail;
+    // `type` may be left out, and then means "about:blank" (RFC 9457 §3.1.1), as in a proxy's own JSON answers: every
+    // reader of a problem gets a string.
+    const problem = body as ProblemDetail;
+    return typeof problem.type === 'string' ? problem : { ...problem, type: 'about:blank' };
   }
   return null;
 }

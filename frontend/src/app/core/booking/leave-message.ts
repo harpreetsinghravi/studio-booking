@@ -139,6 +139,9 @@ export function leaveHeading(state: LeaveState): { readonly heading: string; rea
         } @else if (s.refused) {
           <p>Nothing was changed.</p>
         }
+        @if (next()) {
+          <p>{{ next() }}</p>
+        }
       }
       @case ('signed-out') {
         <p>We couldn’t confirm whether you left the waitlist.</p>
@@ -170,6 +173,8 @@ export class LeaveMessage {
   readonly phone = input<string | undefined>();
   /** Who is signed in now. */
   readonly name = input<string>('');
+  /** With another account signed in: whom the next press on this page is for. */
+  readonly next = input('');
   /** A link back to the class, where the page isn't the class's own. */
   readonly offerReturn = input(false);
   /** Whether this page shows the button for leaving this place. A message never names one that isn't there. */

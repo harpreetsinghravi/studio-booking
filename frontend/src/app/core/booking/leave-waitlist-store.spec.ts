@@ -104,6 +104,20 @@ describe('LeaveWaitlistStore (US-27)', () => {
     expect(leaving.state()?.kind).toBe('gone');
   });
 
+  // R2: Ben signs in between the question who is signed in and the read; his session finds no such place.
+  it.each([
+    ['another account asked for', () => (user.set(ben), true), 'switched'],
+    ['nobody can say who asked for', () => false, 'failed'],
+  ])('doesn’t say "not found" of a place that %s', async (_, then, kind) => {
+    const done = leaving.leave(entry(), 'u1');
+    const read = await take(ENTRY);
+    session.refresh.mockImplementation(async () => then());
+    read.flush({ type: 'x/not-found', title: 'x', status: 404 }, { status: 404, statusText: 'x' });
+    await done;
+    expect(leaving.state()?.kind).toBe(kind);
+    backend.expectNone(LEAVE);
+  });
+
   it('reads what happened when the server says the place is no longer waiting', async () => {
     const done = press();
     await answer(ENTRY, entry());

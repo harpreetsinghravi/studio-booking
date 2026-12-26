@@ -34,6 +34,8 @@ const DEFAULT_ICONS: Record<StatusTone, string> = {
       white-space: nowrap;
     }
     .icon {
+      // The label is one unbroken line: at large text it is the chip that runs out of room, never the icon.
+      flex-shrink: 0;
       width: 16px;
       height: 16px;
       font-size: 16px;

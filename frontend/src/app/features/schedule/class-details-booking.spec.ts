@@ -782,6 +782,42 @@ describe('ClassDetailsPage booking (SCR-02; US-18, US-19)', () => {
     });
   });
 
+  // D1: cancelling met another account; the card then offers that account a press of its own, and says so.
+  it.each([
+    ['a seat to book', state(null), 'If you book now, the seat will be for Ben Cole.'],
+    ['a booking of their own', state(booking), 'If you cancel now, it’s Ben Cole’s booking that is cancelled.'],
+  ])('after a cancellation met another account with %s', async (_, bens, sentence) => {
+    await render(ana, booking);
+    await press('Cancel booking');
+    element.ownerDocument.querySelectorAll<HTMLButtonElement>('mat-dialog-container button').forEach((button) => {
+      if (button.textContent?.trim() === 'Cancel booking') button.click();
+    });
+    await settle();
+    await answer(ME, ben);
+    await answer(STATE, bens);
+    expect(alert()).toContain('Nothing was cancelled.');
+    expect(alert()).toContain(sentence);
+  });
+
+  // R1: the same after cancelling: what is read again is kept only if it is still this person's.
+  it('shows another account’s state under no one else’s name after a refused cancellation', async () => {
+    await render(ana, booking);
+    await press('Cancel booking');
+    element.ownerDocument.querySelectorAll<HTMLButtonElement>('mat-dialog-container button').forEach((button) => {
+      if (button.textContent?.trim() === 'Cancel booking') button.click();
+    });
+    await settle();
+    await answer(ME, ana);
+    await answer('/api/v1/me/bookings/b1', booking);
+    await refuse('/api/v1/me/bookings/b1/cancel', 409, 'different-account');
+    await refuse(ME, 500, 'internal-error');
+    await answer(CLASS, details());
+    await answer(STATE, state(null));
+    await answer(ME, ben);
+    await answer(STATE, state(null));
+    expect(alert()).toContain('You’re now signed in as Ben Cole.');
+  });
+
   // R11: the page's own read ends the doubt when it shows the seat or the place, and only then.
   it.each([
     ['keeps the doubt when the read shows no seat', null, true],
@@ -791,6 +827,7 @@ describe('ClassDetailsPage booking (SCR-02; US-18, US-19)', () => {
     TestBed.configureTestingModule({ providers: [{ provide: LostAnswers, useValue: lost }] });
     lost.set('u1', 'book c1', true);
     await render(ana, mine);
+    if (mine) await answer(ME, ana); // whose read it was, asked before the doubt ends (R1)
     expect(lost.has('u1', 'book c1')).toBe(doubt);
   });
 

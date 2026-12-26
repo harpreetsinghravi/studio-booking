@@ -41,7 +41,6 @@ export type JoinPhase =
 /** What joining needs of the page's booking store: the person's state on this class, and the class. */
 export interface OwnState {
   set(value: MyClassState): void;
-  reload(): void;
   /** `undefined` when it can't be read; kept only while `userId` is still signed in. */
   readState(classId: string, userId: string): Promise<MyClassState | undefined>;
   refreshClass(classId: string): Promise<ClassDetails | 'deleted' | null>;
@@ -164,7 +163,8 @@ export class WaitlistJoinStore {
             phase.set({ kind: 'switched', unsure: lost, refused: true });
           } else {
             notAdded('failed');
-            own.reload();
+            // Kept only if it is still this person's (ADR-009).
+            await own.readState(id, user.id);
           }
           await own.refreshClass(id);
           return;

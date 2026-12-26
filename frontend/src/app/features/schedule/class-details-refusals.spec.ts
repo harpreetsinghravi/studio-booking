@@ -6,6 +6,7 @@ import { client } from '../../api/client.gen';
 import type { ClassDetails, CurrentUser, MyBooking } from '../../api/types.gen';
 import { AuthStore } from '../../core/auth/auth-store';
 import { errorInterceptor } from '../../core/http/error-interceptor';
+import { LostAnswers } from '../../core/http/lost-answers';
 import { Notifier } from '../../core/notifications/notifier';
 import { StudioStore } from '../../core/studio/studio-store';
 import { ClassDetailsPage } from './class-details-page';
@@ -198,9 +199,46 @@ describe('ClassDetailsPage: the account check and the limits (SCR-02; ADR-009, A
       await refuse(action.url, 409, 'different-account');
       await answer(ME, status === 200 ? ana : { status }, status);
       await answer(STATE, nothing);
+      await answer(ME, status === 200 ? ana : { status }, status);
       await answer(CLASS, action.item);
       expect([heading(), alert()]).toEqual([action.failed[0], expect.stringContaining(action.failed[1])]);
       expect(button('Try again')).toBeDefined();
+    });
+
+    // R1: a 409 whose question gets no answer. What is read next may already be the other account's.
+    const doubted = async () => {
+      await send();
+      await lose(action.url);
+      await answer(STATE, nothing);
+      await answer(ME, ana);
+      await press('Try again');
+      await answer(ME, ana);
+      await answer(STATE, nothing);
+      await answer(ME, ana);
+      await answer(CLASS, action.item);
+      await refuse(action.url, 409, 'different-account');
+      await refuse(ME, 500, 'internal-error');
+      await answer(STATE, { classId: 'c1', booking, waitlistEntry: null });
+    };
+    const lostDoubt = () => TestBed.inject(LostAnswers).has('u1', action.name === 'booking' ? 'book c1' : 'join c1');
+
+    it('shows another account nothing under the old name when the 409’s question got no answer (R1)', async () => {
+      await doubted();
+      await answer(ME, ben);
+      await answer(STATE, nothing);
+      await answer(CLASS, action.item);
+      expect(heading()).toBe('A different account is signed in');
+      expect(element.querySelector('aside app-status-chip')).toBeNull();
+      expect(lostDoubt()).toBe(true);
+    });
+
+    it('keeps the doubt and shows nothing read when nobody can say whose it is (R1)', async () => {
+      await doubted();
+      await refuse(ME, 500, 'internal-error');
+      await answer(CLASS, action.item);
+      expect(element.querySelector('aside app-status-chip')).toBeNull();
+      expect(button('Cancel booking')).toBeUndefined();
+      expect(lostDoubt()).toBe(true);
     });
 
     it('drops what a read-back found when it can’t tell who is signed in', async () => {
@@ -244,6 +282,63 @@ describe('ClassDetailsPage: the account check and the limits (SCR-02; ADR-009, A
       await refuse(action.url, 401, 'session-ended');
       expect(TestBed.inject(AuthStore).endedDuringAction()).toBe(true);
     });
+  });
+
+  // D1: whoever a next press would act for is named, and only where that account is offered a press.
+  describe('after another account signs in', () => {
+    const forBen = async (item: ClassDetails, press_: string, url: string, mine: object, then: ClassDetails = item) => {
+      await render(item);
+      await pressThrough(press_);
+      await refuse(url, 409, 'different-account');
+      await answer(ME, ben);
+      await answer(STATE, mine);
+      await answer(CLASS, then);
+    };
+    const entry = { id: 'e1', classInfo: booking.classInfo, status: 'WAITING', position: 1, waitlistOpen: true };
+
+    it.each([
+      ['booking, the seat free', open, 'Book a seat', BOOK, nothing, 'If you book now, the seat will be for Ben Cole.'],
+      ['joining', full, 'Join the waitlist', JOIN, nothing, 'If you join now, the place will be for Ben Cole.'],
+      [
+        'joining, with a booking there',
+        full,
+        'Join the waitlist',
+        JOIN,
+        { ...nothing, booking },
+        'If you cancel now, it’s Ben Cole’s booking that is cancelled.',
+      ],
+      [
+        'joining, with a place there',
+        full,
+        'Join the waitlist',
+        JOIN,
+        { ...nothing, waitlistEntry: entry },
+        'If you leave now, it’s Ben Cole’s place that is given up.',
+      ],
+    ])('says whom the next press is for: %s', async (_, item, name, url, mine, sentence) => {
+      await forBen(item, name, url, mine);
+      expect(alert()).toContain(`You’re now signed in as Ben Cole. ${sentence}`);
+    });
+
+    it('says it of joining once a class that was being booked is full', async () => {
+      await forBen(open, 'Book a seat', BOOK, nothing, full);
+      expect(alert()).toContain('If you join now, the place will be for Ben Cole.');
+    });
+
+    it('says nothing of a next press where that account has none', async () => {
+      const closed = { ...full, waitlistOpen: false };
+      await forBen(full, 'Join the waitlist', JOIN, nothing, closed);
+      expect(alert()).toContain('You’re now signed in as Ben Cole.');
+      expect(alert()).not.toContain('If you');
+    });
+  });
+
+  it.each(actions)('offers "Try again" without pressing for it over the limit: $name (D3)', async (action) => {
+    await render(action.item);
+    expect(button(action.button)?.classList).toContain('mat-mdc-unelevated-button');
+    await pressThrough(action.button);
+    await refuse(action.url, 429, 'rate-limited', { 'Retry-After': '60' });
+    expect(button('Try again')?.classList).toContain('mat-mdc-outlined-button');
   });
 
   it('doesn’t mark a session that ends on an idle page', async () => {

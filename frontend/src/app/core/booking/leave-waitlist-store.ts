@@ -126,6 +126,11 @@ export class LeaveWaitlistStore {
       if (gone()) return;
       if (before === undefined) return failed(lost ? 'unread' : 'failed');
       if (before === null) {
+        // Also what another account gets, signed in since the check above: asked again before it is believed (ADR-009).
+        // A lost press's read has asked already.
+        const known = lost || (await session.refresh());
+        if (gone()) return;
+        if (!known) return failed('failed');
         remember(false);
         return set({ kind: 'gone' });
       }

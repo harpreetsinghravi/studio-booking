@@ -111,8 +111,10 @@ export class MyBookingsStore {
       }
     };
 
+    /** The read of the lists for whoever is signed in now. */
+    let first: Promise<void> = Promise.resolve();
     effect(() => {
-      if (userId()) untracked(() => void load());
+      if (userId()) untracked(() => (first = load()));
     });
 
     return {
@@ -131,6 +133,8 @@ export class MyBookingsStore {
         return load();
       },
       reload: load,
+      /** Resolves once the lists of the person signed in have been read, or couldn't be. */
+      settled: (): Promise<void> => first,
 
       /** What the person has on one class now; `undefined` when it can't be read. */
       classState: async (classId: string): Promise<MyClassState | undefined> => {

@@ -80,7 +80,8 @@
 @media (max-width: 360px) {
   .toolbar {
     gap: var(--space-1);
-    padding-inline: var(--space-2);
+    // Room for the focus ring of what stands in the first row, also when large text makes more rows (WCAG 2.4.7).
+    padding: var(--space-2);
   }
   .brand {
     font-size: 1rem;

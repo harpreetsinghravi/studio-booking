@@ -284,15 +284,21 @@
               </div>
             }
             @case ('switched') {
-              <div class="note warn">
-                <h3>A different account is signed in</h3>
-                <p class="wrap">You’re now signed in as {{ auth.user()?.name }}.</p>
-                @if (join.unsure) {
-                  <p>We couldn’t confirm whether the other account joined the waitlist.</p>
-                } @else if (join.refused) {
-                  <p>Nothing was changed.</p>
-                }
-              </div>
+              @if (known()) {
+                <div class="note warn">
+                  <h3>A different account is signed in</h3>
+                  @if (join.refused && !join.unsure) {
+                    <p>Nothing was changed.</p>
+                  }
+                  <p class="wrap">
+                    You’re now signed in as {{ auth.user()?.name }}.
+                    {{ nextPress() }}
+                  </p>
+                  @if (join.unsure) {
+                    <p>We couldn’t confirm whether the other account joined the waitlist.</p>
+                  }
+                </div>
+              }
             }
             @case ('signed-out') {
               <div class="note warn">
@@ -334,7 +340,7 @@
               }
               @case ('switched') {
                 <!-- Said once, so only when it is known what this account may do here. -->
-                @if (viewer() !== 'customer' || booking.state.hasValue() || booking.state.error()) {
+                @if (known()) {
                   <div class="note warn">
                     <h3>A different account is signed in</h3>
                     @if (phase.refused && !phase.unsure) {
@@ -342,9 +348,7 @@
                     }
                     <p class="wrap">
                       You’re now signed in as {{ auth.user()?.name }}.
-                      @if (offered()) {
-                        If you book now, the seat will be for {{ auth.user()?.name }}.
-                      }
+                      {{ nextPress() }}
                     </p>
                     @if (phase.unsure) {
                       <p>
@@ -590,7 +594,7 @@
                   </p>
                 } @else if (joinable()) {
                   <button
-                    matButton="filled"
+                    [matButton]="join.kind === 'limited' ? 'outlined' : 'filled'"
                     type="button"
                     class="action-button join-button"
                     [disabled]="join.kind === 'sending' || phase.kind === 'sending'"
@@ -695,7 +699,7 @@
                 </div>
               } @else {
                 <button
-                  matButton="filled"
+                  [matButton]="phase.kind === 'limited' ? 'outlined' : 'filled'"
                   type="button"
                   class="action-button book-button"
                   [disabled]="phase.kind === 'sending'"
@@ -800,6 +804,7 @@
       [phone]="studio.details()?.phone"
       [name]="auth.user()?.name ?? ''"
       [canLeave]="leaveOffered()"
+      [next]="nextPress()"
     />
   </div>
 </ng-template>
@@ -812,6 +817,11 @@
     [class.error]="said.tone === 'error'"
   >
     <h3>{{ said.heading }}</h3>
-    <app-cancel-message [state]="said.state" [phone]="studio.details()?.phone" [name]="auth.user()?.name ?? ''" />
+    <app-cancel-message
+      [state]="said.state"
+      [phone]="studio.details()?.phone"
+      [name]="auth.user()?.name ?? ''"
+      [next]="nextPress()"
+    />
   </div>
 </ng-template>

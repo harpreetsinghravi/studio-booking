@@ -295,7 +295,10 @@ describe('ClassDetailsPage waitlist (SCR-02; US-19, US-26, US-27, US-28)', () =>
     await choose('Leave waitlist');
     await answer(ME, ana);
     if (found) await answer(ENTRY, found);
-    else await refuse(ENTRY, 404, 'not-found');
+    else {
+      await refuse(ENTRY, 404, 'not-found');
+      await answer(ME, ana); // asked again before "not there" is believed (R2)
+    }
     backend.expectNone(LEAVE);
   };
   const over: [string, MyWaitlistEntry | null][] = [
@@ -416,7 +419,22 @@ describe('ClassDetailsPage waitlist (SCR-02; US-19, US-26, US-27, US-28)', () =>
     lost.set('u1', 'join c1', true);
     lost.set('u1', 'book c1', true);
     await render(ana, state(entry(1)));
+    expect(lost.has('u1', 'join c1')).toBe(true); // not before it is known whose read it was (R1)
+    await answer(ME, ana);
     expect([lost.has('u1', 'join c1'), lost.has('u1', 'book c1')]).toEqual([false, true]);
+  });
+
+  it.each([
+    ['another account is signed in', 200],
+    ['nobody can say who is', 500],
+  ])('keeps the doubt when its own read shows a place and %s (R1)', async (_, status) => {
+    const lost = new LostAnswers();
+    TestBed.configureTestingModule({ providers: [{ provide: LostAnswers, useValue: lost }] });
+    lost.set('u1', 'join c1', true);
+    await render(ana, state(entry(1)));
+    await answer(ME, status === 200 ? ben : {}, status);
+    expect(lost.has('u1', 'join c1')).toBe(true);
+    if (status === 200) await answer(STATE, state(null));
   });
 
   it('shows a changed class before joining it', async () => {

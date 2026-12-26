@@ -75,7 +75,9 @@ test.describe('another account has signed in', () => {
     await page.goto(CLASS_PATH);
     await joinButton(page).press('Enter');
     await expect(card(page).getByRole('alert')).toContainText('Nothing was changed.');
-    await expect(card(page).getByRole('alert')).toContainText('You’re now signed in as Ben Cole.');
+    await expect(card(page).getByRole('alert')).toContainText(
+      'You’re now signed in as Ben Cole. If you join now, the place will be for Ben Cole.',
+    );
     expect(stubs.joins).toHaveLength(1);
     await expectAccessible();
   });
@@ -121,6 +123,7 @@ test.describe('the limits', () => {
         await page.goto(CLASS_PATH);
         await smallAndLarge(page);
         await bookButton(page).press('Enter');
+        await expect(tryAgain(page)).toHaveClass(/mat-mdc-outlined-button/);
         const alert = card(page).getByRole('alert');
         await expect(alert).toContainText(
           `You’ve booked very often in a short time, so your seat wasn’t booked. Try again in ${wait}, or call (212) 555-0147.`,

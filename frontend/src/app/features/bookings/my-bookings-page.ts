@@ -149,9 +149,23 @@ export class MyBookingsPage {
   protected readonly said = computed(() => {
     if (this.reading()) return null;
     const cancel = this.cancelling.state();
-    if (cancel && cancel.kind !== 'sending') return { cancel, leave: null, ...cancelHeading(cancel) };
     const leave = this.leaving.state();
+    // What names another account is said once, with what that account can do here: not before its lists are read.
+    const kind = cancel?.kind ?? leave?.kind;
+    if (kind === 'switched' && this.list.status() === 'loading') return null;
+    if (cancel && cancel.kind !== 'sending') return { cancel, leave: null, ...cancelHeading(cancel) };
     return leave && leave.kind !== 'sending' ? { cancel: null, leave, ...leaveHeading(leave) } : null;
+  });
+  /** After another account has signed in: whom the next press on this list is for, where it offers one. */
+  protected readonly nextPress = computed(() => {
+    const name = this.auth.user()?.name;
+    if (!name) return '';
+    if (this.cancelling.state()) {
+      const offered = this.upcoming().some((row) => row.booking?.cancellableOnline);
+      return offered ? `If you cancel now, it’s ${name}’s booking that is cancelled.` : '';
+    }
+    const offered = this.upcoming().some((row) => row.closes);
+    return offered ? `If you leave now, it’s ${name}’s place that is given up.` : '';
   });
   /** The row the outcome stands above: one that is still there to act on. */
   protected readonly saidAt = computed(() => {
@@ -225,6 +239,7 @@ export class MyBookingsPage {
     if (state.kind === 'promoted') await this.#checkSeat(state.entry, askedBy);
     const now = this.leaving.state();
     if (this.#left || !now) return;
+    await this.#listsRead(now.kind);
     this.#afterRender(() => this.#tell(now.entry.id, leaveHeading(now).heading));
   }
 
@@ -270,7 +285,15 @@ export class MyBookingsPage {
     const state = this.cancelling.state();
     if (!state) return;
     this.#apply(state);
+    await this.#listsRead(state.kind);
     this.#afterRender(() => this.#tell(state.booking.id, cancelHeading(state).heading));
+  }
+
+  /** What is said about another account waits for that account's lists (see `said`). */
+  async #listsRead(kind: string): Promise<void> {
+    if (kind !== 'switched' || !this.auth.isCustomer()) return;
+    await new Promise<void>((resolve) => this.#afterRender(resolve));
+    await this.list.settled();
   }
 
   /** The lists show what is now known, and are then read again. */

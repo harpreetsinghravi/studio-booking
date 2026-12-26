@@ -68,3 +68,17 @@ describe('the two refusals the booking pages tell apart', () => {
     expect(error(503, 'rate-limited').isRateLimited).toBe(false);
   });
 });
+
+// R3: RFC 9457 lets `type` be left out, as a proxy's own JSON answer may; it then means "about:blank".
+describe('a problem without a type', () => {
+  it.each([409, 429, 403, 503])('is read without an error: %i', async (status) => {
+    const body = { title: 'x', status };
+    const response = new HttpErrorResponse({ status, error: body });
+    const error: ApiError = await unwrap(Promise.resolve({ data: undefined, error: body, response })).then(
+      () => Promise.reject(new Error('answered')),
+      (refusal: ApiError) => refusal,
+    );
+    expect([error.isDifferentAccount, error.isRateLimited, error.isCsrfRefusal]).toEqual([false, false, false]);
+    expect(error.problem?.type).toBe('about:blank');
+  });
+});

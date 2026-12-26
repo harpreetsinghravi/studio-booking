@@ -118,6 +118,26 @@ describe('CancelBookingStore (US-21)', () => {
     expect(cancelling.state()?.kind).toBe('gone');
   });
 
+  // R2: Ben signs in between the question who is signed in and the read; his session finds no such booking.
+  it('doesn’t say "not found" of a booking that another account asked for', async () => {
+    const done = press();
+    const read = await take(BOOKING);
+    session.refresh.mockImplementation(async () => (user.set(ben), true));
+    read.flush({ type: 'x/not-found', title: 'x', status: 404 }, { status: 404, statusText: 'x' });
+    await done;
+    expect(cancelling.state()?.kind).toBe('switched');
+    backend.expectNone(CANCEL);
+  });
+
+  it('doesn’t say "not found" when nobody can say who asked', async () => {
+    const done = press();
+    const read = await take(BOOKING);
+    session.refresh.mockImplementation(async () => false);
+    read.flush({ type: 'x/not-found', title: 'x', status: 404 }, { status: 404, statusText: 'x' });
+    await done;
+    expect(cancelling.state()).toMatchObject({ kind: 'failed', problem: 'failed' });
+  });
+
   it.each([
     ['class-started', 422, 'started'],
     ['not-found', 404, 'gone'],

@@ -101,7 +101,8 @@ export class ClassDetailsPage {
   /** How a cancellation from this page ended. */
   protected readonly cancelSaid = computed(() => {
     const state = this.cancelling.state();
-    return state && state.kind !== 'sending' ? { state, ...cancelHeading(state) } : null;
+    if (!state || state.kind === 'sending' || (state.kind === 'switched' && !this.known())) return null;
+    return { state, ...cancelHeading(state) };
   });
   /** A booking that may or may not be cancelled: its chip claims neither. */
   protected readonly cancelUnchecked = computed(() => {
@@ -116,6 +117,7 @@ export class ClassDetailsPage {
   protected readonly leaveSaid = computed(() => {
     const state = this.leaving.state();
     if (!state || state.kind === 'sending' || this.closedOnThem()) return null;
+    if (state.kind === 'switched' && !this.known()) return null;
     return { state, ...leaveHeading(state) };
   });
   /** An answer that left the person waiting, on a class whose waitlist has closed since. */
@@ -223,6 +225,27 @@ export class ClassDetailsPage {
     return this.booking.state.hasValue() && !this.booking.booking() && !this.seated() && !this.entry();
   });
 
+  /** Whether it is known what the signed-in account may do here: what names another account is said once, so it waits. */
+  protected readonly known = computed(
+    () => this.viewer() !== 'customer' || this.booking.state.hasValue() || !!this.booking.state.error(),
+  );
+
+  /**
+   * After another account has signed in: whom the next press on this card is for, said with the news (SCR-02). Nothing
+   * where that account is offered no button.
+   */
+  protected readonly nextPress = computed(() => {
+    const name = this.auth.user()?.name;
+    const view = this.view();
+    if (!name || !view) return '';
+    if (this.offered()) return `If you book now, the seat will be for ${name}.`;
+    if (this.joinable()) return `If you join now, the place will be for ${name}.`;
+    if (this.booking.booking()?.cancellableOnline && !view.cancelled && !view.started) {
+      return `If you cancel now, it’s ${name}’s booking that is cancelled.`;
+    }
+    return this.leaveOffered() ? `If you leave now, it’s ${name}’s place that is given up.` : '';
+  });
+
   protected readonly joinLabel = computed(() => {
     const { kind } = this.joining.phase();
     if (kind === 'sending') return 'Joining…';
@@ -317,7 +340,7 @@ export class ClassDetailsPage {
 
   /** The person's own state and the class, anew. */
   #reread(): void {
-    this.booking.reload();
+    void this.booking.reload();
     void this.booking.refreshClass(this.id());
   }
 
@@ -518,7 +541,7 @@ export class ClassDetailsPage {
   }
 
   protected checkBooking(): void {
-    this.booking.state.reload();
+    void this.booking.reload();
     this.#find('#seats')?.focus();
   }
 

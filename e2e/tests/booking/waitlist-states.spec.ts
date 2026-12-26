@@ -179,6 +179,11 @@ test.describe('US-27 leave the waitlist', () => {
       await enlarge(page);
       await expect(card(page)).toContainText('You’re number 2 on the waitlist');
       await expect(card(page)).toContainText('Can’t come any more? Leave the waitlist.');
+      // D6: at large text the chip's one line runs long: its icon keeps its shape.
+      await page.evaluate(() => (document.documentElement.style.fontSize = '200%'));
+      const icon = card(page).locator('app-status-chip mat-icon');
+      expect((await icon.boundingBox())!.width).toBe(16);
+      await page.evaluate(() => (document.documentElement.style.fontSize = ''));
       await expectNoSidewaysScroll(page, 'waiting');
       await expectAccessible();
       await leave(page).dblclick();

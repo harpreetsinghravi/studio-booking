@@ -96,10 +96,19 @@ export class ClassBookingStore {
       if (mine.booking) this.#lostAnswers.set(userId, bookChange(mine.classId), false);
       if (mine.waitlistEntry) this.#lostAnswers.set(userId, joinChange(mine.classId), false);
     };
-    // Also the page's own reads, not only those made after a lost answer.
+    // Also the page's own reads, not only those made after a lost answer. Another tab may have signed somebody else in,
+    // and then the read shows that person's booking: who is signed in is asked before a doubt is ended (ADR-009).
     effect(() => {
       const user = userId();
-      if (user && state.hasValue()) noteShown(state.value(), user);
+      if (!user || !state.hasValue()) return;
+      const mine = state.value();
+      const doubted =
+        (mine.booking && this.#lostAnswers.has(user, bookChange(mine.classId))) ||
+        (mine.waitlistEntry && this.#lostAnswers.has(user, joinChange(mine.classId)));
+      if (!doubted) return;
+      void session.refresh().then((answered) => {
+        if (answered && session.user()?.id === user) noteShown(mine, user);
+      });
     });
 
     /** Reads the class again for its seats and state. A failed read leaves the page as it is: null. */
@@ -231,8 +240,10 @@ export class ClassBookingStore {
           if (signedIn?.id !== user.id || signedIn.role !== user.role) switched();
           else {
             refused('failed');
-            // What the page showed is discarded and read again; for another person that happens by itself.
-            state.reload();
+            // What the page showed is discarded and read again, and kept only if it is still this person's: the
+            // question above may have got no answer while another account is signed in. For another person that happens
+            // by itself.
+            await readState(id, user.id);
           }
           await refreshClass(id);
           return;
@@ -322,9 +333,19 @@ export class ClassBookingStore {
       phase: phase.asReadonly(),
       booking,
       book,
-      /** Reads the person's state anew, after the server refused the account the page was showing. */
-      reload: (): void => {
-        state.reload();
+      /**
+       * Reads the person's state anew, after the server refused the account the page was showing or after a read that
+       * failed. Kept only if that person is still signed in.
+       */
+      reload: async (): Promise<void> => {
+        const user = userId();
+        if (!user) return;
+        // A read that failed is asked again by the resource itself, which shows that it is being read. Who is signed in
+        // is asked too: for another person the page then reads afresh.
+        if (state.error()) {
+          state.reload();
+          await session.refresh();
+        } else await readState(classId(), user);
       },
       /** The person's state, for what joining and leaving the waitlist change. */
       set: (value: MyClassState): void => state.set(value),
