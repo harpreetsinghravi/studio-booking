@@ -6,6 +6,7 @@ import static com.example.studiobooking.notifications.EmailLayout.paragraph;
 
 import com.example.studiobooking.common.time.StudioTime;
 import com.example.studiobooking.studio.StudioInfo;
+import java.time.Clock;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
@@ -29,7 +30,14 @@ class EmailRenderer {
 
     private final EmailLayout layout;
 
-    EmailRenderer(StudioInfo studio, StudioTime studioTime, @Value("${app.public-base-url}") String publicBaseUrl) {
+    private final Clock clock;
+
+    EmailRenderer(
+            StudioInfo studio,
+            StudioTime studioTime,
+            Clock clock,
+            @Value("${app.public-base-url}") String publicBaseUrl) {
+        this.clock = clock;
         this.studio = studio;
         this.studioTime = studioTime;
         this.publicBaseUrl =
@@ -86,7 +94,7 @@ class EmailRenderer {
                         button("Set your password", link),
                         paragraph(lifetime),
                         paragraph(unexpected),
-                        paragraph(questions())));
+                        layout.contactParagraph(questions())));
     }
 
     private RenderedEmail resetPassword(Map<String, String> payload) {
@@ -124,7 +132,7 @@ class EmailRenderer {
                         button("Reset your password", link),
                         paragraph(lifetime),
                         paragraph(unexpected),
-                        paragraph(questions())));
+                        layout.contactParagraph(questions())));
     }
 
     private RenderedEmail confirmEmail(Map<String, String> payload) {
@@ -159,42 +167,45 @@ class EmailRenderer {
                         button("Choose your password", link),
                         paragraph(lifetime),
                         paragraph(unexpected),
-                        paragraph(questions())));
+                        layout.contactParagraph(questions())));
     }
 
     /** The booking, the cancel-by time and how to reach the studio; nothing else (FR-94, AC-18.9). */
     private RenderedEmail bookingConfirmed(Map<String, String> payload) {
-        var cancelBy = Instant.parse(payload.getOrDefault("cancelBy", ""));
-        var bookedAt = Instant.parse(payload.getOrDefault("bookedAt", ""));
-        // Booked after the cancel-by time: a deadline in the past would read as a chance to cancel (FR-32).
-        return booked(payload, "Booking confirmed", "Your seat is confirmed.", cancellingBy(bookedAt, cancelBy));
-    }
-
-    /** What the confirmation says about cancelling (AC-18.1, FR-32). */
-    private String cancellingBy(Instant bookedAt, Instant cancelBy) {
-        if (bookedAt.isAfter(cancelBy)) {
-            return "This class starts in less than 24 hours, so this booking can’t be cancelled online. Call the studio on "
-                    + plain(studio.phone()) + " if you can’t come.";
-        }
-        return "Cancel online until " + studioTime.display(cancelBy) + ".";
+        return booked(payload, "Booking confirmed", "Your seat is confirmed.");
     }
 
     /** That the seat is theirs, the class, and until when it can be given up (FR-48, AC-28.1). */
     private RenderedEmail seatPromoted(Map<String, String> payload) {
-        var cancelBy = studioTime.display(Instant.parse(payload.getOrDefault("cancelBy", "")));
-        return booked(
-                payload,
-                "You have a seat",
-                "A seat came free and it’s yours: you’re booked from the waitlist.",
-                "Cancel online until " + cancelBy + ".");
+        return booked(payload, "You have a seat", "A seat came free and it’s yours: you’re booked from the waitlist.");
+    }
+
+    /**
+     * What a seat's email says about cancelling (AC-18.1, AC-28.1, FR-32), judged when it is sent: a retry can leave
+     * hours after the booking, and a deadline in the past would read as a chance to cancel. Cancelling at exactly the
+     * cancel-by time is still allowed (RULE-04).
+     */
+    private String cancellingBy(Instant startAt, Instant cancelBy) {
+        var now = clock.instant();
+        if (!now.isAfter(cancelBy)) {
+            return "Cancel online until " + studioTime.display(cancelBy) + ".";
+        }
+        if (!now.isBefore(startAt)) {
+            return "This booking can’t be cancelled online.";
+        }
+        return "This class starts in less than 24 hours, so this booking can’t be cancelled online. Call the studio on "
+                + plain(studio.phone()) + " if you can’t come.";
     }
 
     /** A seat that is the reader's: what happened, the class, and what can still be done about it. */
-    private RenderedEmail booked(Map<String, String> payload, String heading, String sentence, String cancelling) {
+    private RenderedEmail booked(Map<String, String> payload, String heading, String sentence) {
         var name = payload.getOrDefault("name", "");
         var title = payload.getOrDefault("classTitle", "");
         var teacher = payload.getOrDefault("teacherName", "");
-        var when = studioTime.display(Instant.parse(payload.getOrDefault("startAt", "")));
+        var startAt = Instant.parse(payload.getOrDefault("startAt", ""));
+        var when = studioTime.display(startAt);
+        var cancelling = cancellingBy(startAt, Instant.parse(payload.getOrDefault("cancelBy", "")));
+        var myBookings = publicBaseUrl + "/my/bookings";
         var subject = headerValue(heading + ": " + title + ", " + when);
         var text = """
                 Hello %s,
@@ -207,11 +218,21 @@ class EmailRenderer {
 
                 %s
 
+                My bookings: %s
+
                 %s
 
                 %s
                 """.formatted(
-                plain(name), sentence, plain(title), when, plain(teacher), cancelling, questions(), footerText());
+                        plain(name),
+                        sentence,
+                        plain(title),
+                        when,
+                        plain(teacher),
+                        cancelling,
+                        myBookings,
+                        questions(),
+                        footerText());
         return email(
                 subject,
                 text,
@@ -220,8 +241,9 @@ class EmailRenderer {
                         paragraph("Hello " + name + ","),
                         paragraph(sentence),
                         classDetails(title, when, teacher),
-                        paragraph(cancelling),
-                        paragraph(questions())));
+                        layout.contactParagraph(cancelling),
+                        button("See my bookings", myBookings),
+                        layout.contactParagraph(questions())));
     }
 
     /** The same words whoever cancelled: the class, and how to reach the studio (FR-49, FR-94). */
@@ -278,7 +300,7 @@ class EmailRenderer {
         if (!classPage.isEmpty()) {
             blocks.add(button("Open the class page", classPage));
         }
-        blocks.add(paragraph(questions()));
+        blocks.add(layout.contactParagraph(questions()));
         return email(subject, text, heading, blocks);
     }
 

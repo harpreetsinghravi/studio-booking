@@ -2,6 +2,7 @@ package com.example.studiobooking.notifications;
 
 import com.example.studiobooking.studio.StudioInfo;
 import java.util.List;
+import java.util.regex.Pattern;
 import org.springframework.web.util.HtmlUtils;
 
 /**
@@ -9,7 +10,8 @@ import org.springframework.web.util.HtmlUtils;
  * button with the link's address below it, a readable width and the footer (FR-94). Inline styles only, since mail
  * programs drop style sheets; system fonts and no image, local or remote, so that opening an email tells nobody.
  *
- * <p>Every method escapes what it is given. The blocks it returns are HTML.
+ * <p>Every method escapes what it is given. The blocks it returns are HTML. A time of day never wraps in itself, and
+ * the studio's phone number can be pressed to call it.
  */
 final class EmailLayout {
 
@@ -23,6 +25,11 @@ final class EmailLayout {
     private static final String SANS = "Arial,Helvetica,sans-serif";
     private static final String SERIF = "Georgia,'Times New Roman',serif";
 
+    /** The time and zone of a shown instant, "10:00 AM EST" (StudioTime.display). */
+    private static final Pattern TIME = Pattern.compile("\\d{1,2}:\\d{2} [AP]M [A-Z][A-Za-z0-9+:-]*");
+
+    private static final String NOWRAP = "white-space:nowrap;";
+
     private final StudioInfo studio;
 
     EmailLayout(StudioInfo studio) {
@@ -35,13 +42,46 @@ final class EmailLayout {
     }
 
     static String paragraph(String text) {
-        return "<p style=\"margin:0 0 16px;\">" + escape(text) + "</p>\n";
+        return block(timesUnbroken(escape(text)));
+    }
+
+    /** A paragraph that names the studio's phone number: the number is a link that calls it. */
+    String contactParagraph(String text) {
+        var html = timesUnbroken(escape(text));
+        var phone = studio.phone().strip();
+        if (!phone.isEmpty()) {
+            html = html.replace(
+                    escape(phone),
+                    "<a href=\"" + escape(dialled(phone)) + "\" style=\"color:" + ACCENT + ";" + NOWRAP + "\">"
+                            + escape(phone) + "</a>");
+        }
+        return block(html);
+    }
+
+    private static String block(String html) {
+        return "<p style=\"margin:0 0 16px;\">" + html + "</p>\n";
+    }
+
+    private static String timesUnbroken(String html) {
+        return TIME.matcher(html).replaceAll("<span style=\"" + NOWRAP + "\">$0</span>");
+    }
+
+    /** The number as a tel: address (RFC 3966). Ten digits are a North American number, as the studio's are. */
+    static String dialled(String phone) {
+        var digits = phone.replaceAll("[^0-9]", "");
+        if (phone.startsWith("+")) {
+            return "tel:+" + digits;
+        }
+        if (digits.length() == 10) {
+            return "tel:+1" + digits;
+        }
+        return digits.length() == 11 && digits.startsWith("1") ? "tel:+" + digits : "tel:" + digits;
     }
 
     /** The class a booking or a waitlist is for: title, start, teacher. */
     static String classDetails(String title, String when, String teacher) {
-        return "<p style=\"margin:0 0 16px;\"><strong>" + escape(title) + "</strong><br>" + escape(when)
-                + "<br>Teacher: " + escape(teacher) + "</p>\n";
+        return block("<strong>" + escape(title) + "</strong><br>" + timesUnbroken(escape(when)) + "<br>Teacher: "
+                + escape(teacher));
     }
 
     /** The email's one button, and the address it leads to in full. */
@@ -61,6 +101,8 @@ final class EmailLayout {
                 <head>
                 <meta charset="utf-8">
                 <meta name="viewport" content="width=device-width, initial-scale=1">
+                <meta name="color-scheme" content="light">
+                <meta name="supported-color-schemes" content="light">
                 <title>%s</title>
                 </head>
                 <body style="margin:0;padding:0;background-color:%s;color:%s;">
