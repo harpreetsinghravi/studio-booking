@@ -122,7 +122,8 @@
     />
   } @else if (!data()) {
     <app-slow-notice />
-    <div class="skeleton" aria-busy="true" aria-label="Loading the roster">
+    <p class="visually-hidden" role="status">Loading the roster…</p>
+    <div class="skeleton" aria-hidden="true">
       @for (row of [1, 2, 3, 4, 5]; track row) {
         <span></span>
       }

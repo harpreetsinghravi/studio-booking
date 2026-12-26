@@ -9,7 +9,8 @@
   @switch (list.status()) {
     @case ('loading') {
       <app-slow-notice />
-      <div class="skeleton" aria-busy="true" aria-label="Loading your bookings">
+      <p class="visually-hidden" role="status">Loading your bookings…</p>
+      <div class="skeleton" aria-hidden="true">
         @for (row of [1, 2, 3]; track row) {
           <span></span>
         }

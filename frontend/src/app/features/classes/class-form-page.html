@@ -33,7 +33,8 @@
     <app-error-state heading="We couldn’t load this class" message="Try again." (retry)="reloadClass()" />
   } @else {
     <app-slow-notice />
-    <div class="skeleton" aria-busy="true" aria-label="Loading the class"><span></span><span></span><span></span></div>
+    <p class="visually-hidden" role="status">Loading the class…</p>
+    <div class="skeleton" aria-hidden="true"><span></span><span></span><span></span></div>
   }
 } @else {
   @if (closed(); as reason) {
