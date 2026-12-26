@@ -20,7 +20,7 @@ export function leaveHeading(state: LeaveState): { readonly heading: string; rea
       return { heading: 'No longer on the waitlist', tone: 'warn' };
     case 'moved':
       // Places are given in the order of joining, so a number only ever gets smaller.
-      return { heading: 'You’ve moved up', tone: 'warn' };
+      return { heading: state.unsure ? 'We’re not sure yet' : 'You’ve moved up', tone: 'warn' };
     case 'changed':
       return { heading: 'This class has changed', tone: 'warn' };
     case 'gone':
@@ -74,7 +74,9 @@ export function leaveHeading(state: LeaveState): { readonly heading: string; rea
         <p>Your place on the waitlist for {{ named() }} had already ended.</p>
       }
       @case ('moved') {
-        @if (s.entry.position) {
+        @if (s.unsure) {
+          <p>We’re still not sure whether you left. You show as waiting for {{ named() }}.</p>
+        } @else if (s.entry.position) {
           <p>You’re now number {{ s.entry.position }} for {{ named() }}, and still on the waitlist.</p>
         } @else {
           <p>You’re still on the waitlist for {{ named() }}.</p>
@@ -82,7 +84,10 @@ export function leaveHeading(state: LeaveState): { readonly heading: string; rea
         <p>If you still want to leave, press {{ button() }} again.</p>
       }
       @case ('changed') {
-        <p>It’s now {{ s.entry.classInfo.title }}, {{ now() }}. You’re still on the waitlist.</p>
+        <p>
+          It’s now {{ s.entry.classInfo.title }}, {{ now() }}.
+          {{ s.unsure ? 'We’re still not sure whether you left the waitlist.' : 'You’re still on the waitlist.' }}
+        </p>
         <p>If you still want to leave, press {{ button() }} again.</p>
       }
       @case ('gone') {

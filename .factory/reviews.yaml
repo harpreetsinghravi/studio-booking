@@ -2818,7 +2818,7 @@ slices:
       - a11y
   - slice: 3a
     author: "a7a0fcac039011806,a6bea26fae0512277"
-    round: 1
+    round: 3
     started: "2026-12-25T18:51:49Z"
     closed: null
     skipped_kinds: []
@@ -2887,173 +2887,293 @@ slices:
         severity: major
         summary: D1 Automatic booking not unmistakable before joining
         where: class-details-page
-        status: fixed
+        status: closed
         fixer: a559123ea897f120b
-        verified_by: null
+        verified_by: a39a0ac0d943292c3
         at: "2026-12-25T19:38:58Z"
         fixed_at: "2026-12-25T21:42:38Z"
+        verified_at: "2026-12-26T00:20:39Z"
       - id: F-7
         round: 1
         reviewer: design
         severity: major
         summary: D2 The rule disappears once waiting
         where: class-details-page
-        status: fixed
+        status: closed
         fixer: a559123ea897f120b
-        verified_by: null
+        verified_by: a39a0ac0d943292c3
         at: "2026-12-25T19:38:58Z"
         fixed_at: "2026-12-25T21:42:38Z"
+        verified_at: "2026-12-26T00:20:39Z"
       - id: F-8
         round: 1
         reviewer: design
         severity: major
         summary: D3 Closed waitlist unclear for those who waited
         where: class-details-page
-        status: fixed
+        status: closed
         fixer: a559123ea897f120b
-        verified_by: null
+        verified_by: a39a0ac0d943292c3
         at: "2026-12-25T19:38:58Z"
         fixed_at: "2026-12-25T21:42:38Z"
+        verified_at: "2026-12-26T00:20:39Z"
       - id: F-9
         round: 1
         reviewer: design
         severity: minor
         summary: D4 Chances unknown until joining
         where: class-details-page
-        status: fixed
+        status: closed
         fixer: a559123ea897f120b
-        verified_by: null
+        verified_by: a39a0ac0d943292c3
         at: "2026-12-25T19:38:58Z"
         fixed_at: "2026-12-25T21:42:38Z"
+        verified_at: "2026-12-26T00:20:39Z"
       - id: F-10
         round: 1
         reviewer: design
         severity: minor
         summary: D5 Good news in red
         where: class-details-page
-        status: fixed
+        status: closed
         fixer: a559123ea897f120b
-        verified_by: null
+        verified_by: a39a0ac0d943292c3
         at: "2026-12-25T19:38:58Z"
         fixed_at: "2026-12-25T21:42:38Z"
+        verified_at: "2026-12-26T00:20:39Z"
       - id: F-11
         round: 1
         reviewer: design
         severity: minor
         summary: D6 Full said four times
         where: class-details-page
-        status: fixed
+        status: closed
         fixer: a559123ea897f120b
-        verified_by: null
+        verified_by: a39a0ac0d943292c3
         at: "2026-12-25T19:38:58Z"
         fixed_at: "2026-12-25T21:42:38Z"
+        verified_at: "2026-12-26T00:20:39Z"
       - id: F-12
         round: 1
         reviewer: design
         severity: minor
         summary: D7 Moved up reads as a contradiction
         where: class-details-page
-        status: fixed
+        status: closed
         fixer: a559123ea897f120b
-        verified_by: null
+        verified_by: a39a0ac0d943292c3
         at: "2026-12-25T19:38:58Z"
         fixed_at: "2026-12-25T21:42:38Z"
+        verified_at: "2026-12-26T00:20:39Z"
       - id: F-13
         round: 1
         reviewer: design
         severity: minor
         summary: D8 System words
         where: class-details-page
-        status: fixed
+        status: closed
         fixer: a559123ea897f120b
-        verified_by: null
+        verified_by: a39a0ac0d943292c3
         at: "2026-12-25T19:38:58Z"
         fixed_at: "2026-12-25T21:42:38Z"
+        verified_at: "2026-12-26T00:20:39Z"
       - id: F-14
         round: 1
         reviewer: design
         severity: minor
         summary: D9 Jump link reads as a fee
         where: class-details-page
-        status: fixed
+        status: closed
         fixer: a559123ea897f120b
-        verified_by: null
+        verified_by: a39a0ac0d943292c3
         at: "2026-12-25T19:38:58Z"
         fixed_at: "2026-12-25T21:42:38Z"
+        verified_at: "2026-12-26T00:20:39Z"
       - id: F-15
         round: 1
         reviewer: design
         severity: minor
         summary: D10 Cancel question implies rebooking
         where: class-details-page
-        status: fixed
+        status: closed
         fixer: a559123ea897f120b
-        verified_by: null
+        verified_by: a39a0ac0d943292c3
         at: "2026-12-25T19:38:58Z"
         fixed_at: "2026-12-25T21:42:38Z"
+        verified_at: "2026-12-26T00:20:39Z"
       - id: F-16
         round: 1
         reviewer: design
         severity: minor
         summary: D11 Terms in short omit automatic booking
         where: class-details-page
-        status: fixed
+        status: closed
         fixer: a559123ea897f120b
-        verified_by: null
+        verified_by: a39a0ac0d943292c3
         at: "2026-12-25T19:38:58Z"
         fixed_at: "2026-12-25T21:42:38Z"
+        verified_at: "2026-12-26T00:20:39Z"
       - id: F-17
         round: 1
         reviewer: code
         severity: major
         summary: R6 The device clock decides the cut-off
         where: waitlist-closing.ts
-        status: fixed
+        status: closed
         fixer: a559123ea897f120b
-        verified_by: null
+        verified_by: aa8f7401654c9889f
         at: "2026-12-25T19:39:33Z"
         fixed_at: "2026-12-25T21:42:38Z"
+        verified_at: "2026-12-26T00:20:39Z"
       - id: F-18
         round: 1
         reviewer: code
         severity: minor
         summary: R7 Outcome of leaving hides a booking or keeps a place
         where: class-details-page.ts
-        status: fixed
+        status: closed
         fixer: a559123ea897f120b
-        verified_by: null
+        verified_by: aa8f7401654c9889f
         at: "2026-12-25T19:39:33Z"
         fixed_at: "2026-12-25T21:42:38Z"
+        verified_at: "2026-12-26T00:20:39Z"
       - id: F-19
         round: 1
         reviewer: code
         severity: minor
         summary: R8 Join works while a booking is under way
         where: class-details-page.ts
-        status: fixed
+        status: closed
         fixer: a559123ea897f120b
-        verified_by: null
+        verified_by: aa8f7401654c9889f
         at: "2026-12-25T19:39:33Z"
         fixed_at: "2026-12-25T21:42:39Z"
+        verified_at: "2026-12-26T00:20:39Z"
       - id: F-20
         round: 1
         reviewer: code
         severity: minor
         summary: "R9 Waiting: automatic booking not said"
         where: class-details-page.html
-        status: fixed
+        status: closed
         fixer: a559123ea897f120b
-        verified_by: null
+        verified_by: aa8f7401654c9889f
         at: "2026-12-25T19:39:33Z"
         fixed_at: "2026-12-25T21:42:39Z"
+        verified_at: "2026-12-26T00:20:39Z"
       - id: F-21
         round: 1
         reviewer: code
         severity: minor
         summary: "R10 Tests that can't notice R6; a loose match"
         where: waitlist.spec.ts
-        status: fixed
+        status: closed
         fixer: a559123ea897f120b
-        verified_by: null
+        verified_by: aa8f7401654c9889f
         at: "2026-12-25T19:39:33Z"
         fixed_at: "2026-12-25T21:42:39Z"
+        verified_at: "2026-12-26T00:20:39Z"
+      - id: F-22
+        round: 2
+        reviewer: code
+        severity: minor
+        summary: R11 An answer that may still take effect is told as a failure
+        where: leave-message.ts
+        status: closed
+        fixer: orchestrator
+        verified_by: af89a83dc0aec7649
+        at: "2026-12-26T00:20:39Z"
+        fixed_at: "2026-12-26T00:20:39Z"
+        verified_at: "2026-12-26T00:25:55Z"
+      - id: F-23
+        round: 2
+        reviewer: code
+        severity: minor
+        summary: R12 Waitlist or a seat offered beside a seat just given
+        where: class-details-page.html
+        status: closed
+        fixer: orchestrator
+        verified_by: af89a83dc0aec7649
+        at: "2026-12-26T00:20:39Z"
+        fixed_at: "2026-12-26T00:20:39Z"
+        verified_at: "2026-12-26T00:25:55Z"
+      - id: F-24
+        round: 2
+        reviewer: design
+        severity: minor
+        summary: N1 Not said why the person who pressed Leave is booked
+        where: leave-message.ts
+        status: closed
+        fixer: orchestrator
+        verified_by: af89a83dc0aec7649
+        at: "2026-12-26T00:20:40Z"
+        fixed_at: "2026-12-26T00:20:40Z"
+        verified_at: "2026-12-26T00:25:55Z"
+      - id: F-25
+        round: 2
+        reviewer: design
+        severity: minor
+        summary: N2 Both outcomes told above the seat line that answers it
+        where: cancel-message.ts
+        status: closed
+        fixer: orchestrator
+        verified_by: af89a83dc0aec7649
+        at: "2026-12-26T00:20:40Z"
+        fixed_at: "2026-12-26T00:20:40Z"
+        verified_at: "2026-12-26T00:25:55Z"
+      - id: F-26
+        round: 2
+        reviewer: design
+        severity: minor
+        summary: N4 Three heavy paragraphs per waiting row
+        where: my-bookings-page.html
+        status: closed
+        fixer: orchestrator
+        verified_by: af89a83dc0aec7649
+        at: "2026-12-26T00:20:40Z"
+        fixed_at: "2026-12-26T00:20:40Z"
+        verified_at: "2026-12-26T00:25:55Z"
+      - id: F-27
+        round: 2
+        reviewer: design
+        severity: minor
+        summary: N5 Free to cancel shown after the cut-off (test data)
+        where: waitlist-states.spec.ts
+        status: closed
+        fixer: orchestrator
+        verified_by: af89a83dc0aec7649
+        at: "2026-12-26T00:20:40Z"
+        fixed_at: "2026-12-26T00:20:40Z"
+        verified_at: "2026-12-26T00:25:55Z"
+      - id: F-28
+        round: 2
+        reviewer: design
+        severity: minor
+        summary: N3 Signed-out page does not say whether joining worked (OI-L6)
+        where: signed-out-page.ts
+        status: open
+        fixer: null
+        verified_by: null
+        at: "2026-12-26T00:20:40Z"
+      - id: F-29
+        round: 3
+        reviewer: code
+        severity: minor
+        summary: N6 Told of a seat that has been cancelled since on another device
+        where: class-details-page.ts
+        status: fixed
+        fixer: orchestrator
+        verified_by: null
+        at: "2026-12-26T00:25:55Z"
+        fixed_at: "2026-12-26T00:25:55Z"
+      - id: F-30
+        round: 3
+        reviewer: code
+        severity: minor
+        summary: N7 After a lost answer a refused retry is told as nothing changed
+        where: leave-waitlist-store.ts
+        status: fixed
+        fixer: orchestrator
+        verified_by: null
+        at: "2026-12-26T00:25:55Z"
+        fixed_at: "2026-12-26T00:25:55Z"

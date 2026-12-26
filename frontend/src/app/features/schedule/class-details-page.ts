@@ -390,7 +390,9 @@ export class ClassDetailsPage {
     this.booking.set({ classId: id, booking: this.booking.booking(), waitlistEntry: null });
     this.reading.set(true);
     try {
-      await this.booking.readState(id, userId);
+      const mine = await this.booking.readState(id, userId);
+      // Booked from the waitlist, and cancelled since on another device (N6).
+      if (mine && !mine.booking) this.leaving.seatGone();
     } finally {
       this.reading.set(false);
     }

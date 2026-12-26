@@ -480,6 +480,19 @@ describe('ClassDetailsPage waitlist (SCR-02; US-19, US-26, US-27, US-28)', () =>
     expect(button('Cancel booking')).toBeDefined();
   });
 
+  it('offers the waitlist again when the seat from it has been cancelled since (N6)', async () => {
+    await render(ana, state(entry(1)));
+    await press('Leave the waitlist');
+    await choose('Leave waitlist');
+    await answer(ME, ana);
+    await answer(ENTRY, entry(null, { status: 'PROMOTED' }));
+    await answer(CLASS, full());
+    await answer(STATE, state(null));
+    expect(alert()).toContain('No longer on the waitlist');
+    expect(text()).not.toContain('You have a seat');
+    expect(button('Join the waitlist')).toBeDefined();
+  });
+
   it.each([
     ['full', full()],
     ['with a free seat', full({ seatsLeft: 1, availability: 'AVAILABLE', waitlistOpen: false })],

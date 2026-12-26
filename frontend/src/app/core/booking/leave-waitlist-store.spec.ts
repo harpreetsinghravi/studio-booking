@@ -144,6 +144,42 @@ describe('LeaveWaitlistStore (US-27)', () => {
     expect(leaving.state()).toMatchObject({ kind: 'failed', problem });
   });
 
+  describe('after an earlier press got no answer, and may still take effect (N7)', () => {
+    beforeEach(async () => {
+      const first = press();
+      await answer(ENTRY, entry());
+      await lose(LEAVE);
+      await answer(ENTRY, entry());
+      await first;
+      expect(leaving.state()).toMatchObject({ kind: 'failed', problem: 'unknown' });
+    });
+
+    it.each([
+      [503, 'busy'],
+      [400, 'bad-request'],
+    ] as const)('a %i answer to the next press is not told as "nothing changed"', async (status, slug) => {
+      const second = press();
+      await answer(ENTRY, entry());
+      await refuse(LEAVE, status, slug);
+      await second;
+      expect(leaving.state()).toMatchObject({ kind: 'failed', problem: 'unknown' });
+    });
+
+    it.each([
+      ['moved', entry({ position: 1 })],
+      ['changed', entry({ classInfo: { ...entry().classInfo, title: 'Other' } })],
+    ] as const)('a place that has %s stays unsure, also for the press after it', async (kind, found) => {
+      const second = press();
+      await answer(ENTRY, found);
+      await second;
+      expect(leaving.state()).toMatchObject({ kind, unsure: true });
+      const third = leaving.leave(found, 'u1');
+      await answer(ENTRY, gone);
+      await third;
+      expect(leaving.state()).toMatchObject({ kind: 'left', checked: true });
+    });
+  });
+
   it('sends nothing for somebody who has signed in meanwhile, and shows them nothing of the place’s owner', async () => {
     session.refresh.mockImplementation(async () => {
       user.set(ben);

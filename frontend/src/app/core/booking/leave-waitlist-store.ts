@@ -19,10 +19,10 @@ export type LeaveOutcome =
   | { readonly kind: 'promoted' }
   /** The place has ended some other way (the waitlist closed, or the class was cancelled). */
   | { readonly kind: 'ended' }
-  /** Nothing was sent: the place in the queue is no longer the one the question named. */
-  | { readonly kind: 'moved' }
-  /** Nothing was sent: the class is no longer what the question named. */
-  | { readonly kind: 'changed' }
+  /** Nothing was sent now: the place in the queue isn't the one the question named. `unsure`: an earlier press may still land. */
+  | { readonly kind: 'moved'; readonly unsure: boolean }
+  /** Nothing was sent now: the class is no longer what the question named. */
+  | { readonly kind: 'changed'; readonly unsure: boolean }
   | { readonly kind: 'gone' }
   /**
    * `failed`: nothing changed. `busy`: the same, the server gave up waiting. `unknown`: no answer, and the place still
@@ -114,10 +114,12 @@ export class LeaveWaitlistStore {
         if (over === 'left') return set(lost ? { kind: 'left', checked: true } : { kind: 'already' }, before);
         return set({ kind: over }, before);
       }
-      if (!sameClass(shown, before)) return set({ kind: 'changed' }, before);
+      if (!sameClass(shown, before)) return set({ kind: 'changed', unsure: lost }, before);
       // Somebody who is next may think twice about what somebody third would give up.
-      if (before.position !== shown.position) return set({ kind: 'moved' }, before);
+      if (before.position !== shown.position) return set({ kind: 'moved', unsure: lost }, before);
 
+      /** This request did nothing; an earlier one without an answer still may (N7). */
+      const refused = (problem: 'failed' | 'busy') => failed(lost ? 'unknown' : problem);
       set({ kind: 'sending', unsettled: true }, before);
       try {
         const { data } = await unwrap(leaveWaitlist({ path: { entryId: shown.id } }));
@@ -126,7 +128,7 @@ export class LeaveWaitlistStore {
       } catch (error) {
         if (gone()) return;
         if (!(error instanceof ApiError)) throw error;
-        if (isBusy(error)) return failed('busy');
+        if (isBusy(error)) return refused('busy');
         const slug = error.problem?.type.split('/').pop();
         // Ended meanwhile, most likely by being given a seat: what happened is read, never guessed.
         if (isOutcomeUnknown(error) || slug === 'entry-not-waiting') {
@@ -147,10 +149,10 @@ export class LeaveWaitlistStore {
           await session.refresh();
           const signedIn = session.user();
           if (left() || !signedIn) return;
-          return signedIn.id !== user.id ? set({ kind: 'switched', unsure: false }) : failed('failed');
+          return signedIn.id !== user.id ? set({ kind: 'switched', unsure: false }) : refused('failed');
         }
         if (error.isCsrfRefusal) await session.refreshCsrfToken();
-        if (!gone()) failed('failed');
+        if (!gone()) refused('failed');
       }
     };
 
@@ -172,6 +174,11 @@ export class LeaveWaitlistStore {
           clearTimeout(progress);
           if (announced) void this.#announcer.announce('', 'polite');
         }
+      },
+      /** The seat that ended the place has been given up since: nobody is told that they have it. */
+      seatGone: (): void => {
+        const now = state();
+        if (now?.kind === 'promoted') state.set({ kind: 'ended', entry: now.entry });
       },
       clear: (): void => {
         if (state()?.kind !== 'sending') state.set(null);
@@ -196,6 +203,6 @@ function sameClass(shown: MyWaitlistEntry, now: MyWaitlistEntry): boolean {
 /** Whether this leaves it unknown that the place was given up. */
 function isUnsure(state: LeaveOutcome): boolean {
   if (state.kind === 'sending') return state.unsettled;
-  if (state.kind === 'switched') return state.unsure;
+  if (state.kind === 'switched' || state.kind === 'moved' || state.kind === 'changed') return state.unsure;
   return state.kind === 'failed' && (state.problem === 'unknown' || state.problem === 'unread');
 }
