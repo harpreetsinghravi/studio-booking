@@ -1,0 +1,4 @@
+# Only for `npm run icons` (regenerating the icon font); neither the build nor the app needs Python.
+# fontTools: MIT licence. Brotli (WOFF2 compression): MIT licence.
+fonttools==4.69.1
+brotli==1.2.1

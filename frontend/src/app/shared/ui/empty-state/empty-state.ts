@@ -7,8 +7,8 @@ import { MatIconModule } from '@angular/material/icon';
   imports: [MatIconModule],
   template: `
     <div class="empty" role="status">
-      @if (icon(); as name) {
-        <mat-icon class="icon" aria-hidden="true" [fontIcon]="name" />
+      @if (icon(); as iconName) {
+        <mat-icon class="icon" aria-hidden="true" [fontIcon]="iconName" />
       } @else {
         <span class="app-band" aria-hidden="true"></span>
       }

@@ -57,3 +57,10 @@ Angular CLI does not come with an end-to-end testing framework by default. You c
 ## Additional Resources
 
 For more information on using the Angular CLI, including detailed command references, visit the [Angular CLI Overview and Command Reference](https://angular.dev/tools/cli) page.
+
+## Icons
+The app ships only the Material Symbols it uses (`src/styles/icons/`, about 7 kB instead of 4 MB).
+
+To add one, use its name, run `npm run icons` (needs Python 3) and commit the two changed files. The build and
+`test:arch` fail while an icon in use is missing. A name is found in a template (an `icon` or `...Icon` attribute, or
+the text of `<mat-icon>`) and in any TypeScript declaration whose name contains "icon"; anything else is reported.
