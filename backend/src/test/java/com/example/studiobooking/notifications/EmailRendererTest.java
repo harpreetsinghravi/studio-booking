@@ -22,7 +22,8 @@ class EmailRendererTest {
                     "(212) 555-0147",
                     "hello@example.com",
                     "America/New_York"),
-            new StudioTime(ZoneId.of("America/New_York")));
+            new StudioTime(ZoneId.of("America/New_York")),
+            "https://studio.example/");
 
     @Test
     @DisplayName("AC-03.1 the set-password email carries the link, the 72-hour lifetime and the studio footer")
@@ -42,7 +43,7 @@ class EmailRendererTest {
                 .contains("http://localhost:8080/set-password#token=abc_DEF-123")
                 .contains("72 hours")
                 .contains("Fig Street Pottery\n41 Fig Street\nBrooklyn, NY 11201");
-        assertThat(email.html()).contains("<a href=\"http://localhost:8080/set-password#token=abc_DEF-123\">");
+        assertThat(email.html()).contains("<a href=\"http://localhost:8080/set-password#token=abc_DEF-123\"");
     }
 
     @Test
@@ -83,7 +84,8 @@ class EmailRendererTest {
                         "555-0100",
                         "hello@example.com",
                         "UTC"),
-                new StudioTime(ZoneId.of("UTC")));
+                new StudioTime(ZoneId.of("UTC")),
+                "http://x");
 
         var email = hostile.render(EmailTemplate.SET_PASSWORD, Map.of("name", "A", "link", "http://x"));
 
@@ -117,7 +119,7 @@ class EmailRendererTest {
                 .contains("60 minutes")
                 .contains("41 Fig Street");
         assertThat(email.html())
-                .contains("<a href=\"http://localhost:8080/set-password#token=abc_DEF-123\">")
+                .contains("<a href=\"http://localhost:8080/set-password#token=abc_DEF-123\"")
                 .contains("Ana &lt;b&gt;Ruiz&lt;/b&gt;")
                 .doesNotContain("<b>");
     }
@@ -196,6 +198,73 @@ class EmailRendererTest {
         assertThat(email.html())
                 .contains("Cancel online until Mon 11 Jan 2027, 6:30 PM EST.")
                 .doesNotContain("<a ");
+    }
+
+    /** A payload with everything any template reads; each ignores the rest. */
+    private static Map<String, String> everything() {
+        var payload = new java.util.HashMap<>(booking("2027-01-04T15:00:00Z", "Pinch pots"));
+        payload.put("link", "https://studio.example/set-password#token=abc");
+        payload.put("classId", "0192f0a0-0000-7000-8000-000000000002");
+        return payload;
+    }
+
+    @ParameterizedTest
+    @org.junit.jupiter.params.provider.EnumSource(EmailTemplate.class)
+    @DisplayName("OI-H4 one layout: name, serif heading, phone, footer, a readable width and nothing loaded from afar")
+    void should_shareOneLayout(EmailTemplate template) {
+        var mail = renderer.render(template, everything());
+
+        assertThat(mail.html())
+                .contains("max-width:560px")
+                .containsPattern("color:#a8452a;\">Fig Street Pottery</p>\n<h1 style=\"[^\"]*Georgia[^\"]*\">")
+                .containsOnlyOnce("<h1 ")
+                .contains("Call (212) 555-0147")
+                .contains(renderer.footerHtml())
+                .doesNotContain("<img", "<link", "<script", "<style", "url(", "@import", "src=");
+        assertThat(mail.text()).contains("(212) 555-0147").contains(renderer.footerText());
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+        "SET_PASSWORD, https://studio.example/set-password#token=abc",
+        "RESET_PASSWORD, https://studio.example/set-password#token=abc",
+        "CONFIRM_EMAIL, https://studio.example/set-password#token=abc",
+        "WAITLIST_CLOSED, https://studio.example/classes/0192f0a0-0000-7000-8000-000000000002"
+    })
+    @DisplayName("OI-H4 one button, with the address it leads to written below it and in the plain text")
+    void should_showTheAddressBelowTheButton(EmailTemplate template, String link) {
+        var mail = renderer.render(template, everything());
+
+        assertThat(mail.html())
+                .containsOnlyOnce("<a ")
+                .containsSubsequence("<a href=\"" + link + "\"", "</a></p>\n<p ", ">" + link + "</p>");
+        assertThat(mail.text()).contains(link);
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+        "SET_PASSWORD, 'If you weren’t expecting this, ignore this email: nothing happens until the link is used.'",
+        "RESET_PASSWORD, 'If it wasn’t you, ignore this email: your password stays as it is.'",
+        "CONFIRM_EMAIL, 'If it wasn’t you, ignore this email: nobody can use the account without this link.'"
+    })
+    @DisplayName("OI-H4 what to do with an unexpected email is its own paragraph")
+    void should_setTheUnexpectedApart(EmailTemplate template, String sentence) {
+        var mail = renderer.render(template, everything());
+
+        assertThat(mail.text()).contains("\n\n" + sentence + "\n\n");
+        assertThat(mail.html()).contains(">" + sentence + "</p>");
+    }
+
+    @Test
+    @DisplayName("OI-M3 'No seat came free' says a seat may be free now and leads to the class page, in both parts")
+    void should_leadToTheClassPage() {
+        var mail = renderer.render(EmailTemplate.WAITLIST_CLOSED, everything());
+        var page = "https://studio.example/classes/0192f0a0-0000-7000-8000-000000000002";
+        var sentence =
+                "No seat came free before the waitlist closed. If one is free now, you can book it on the class page.";
+
+        assertThat(mail.text()).contains(sentence, "Class page: " + page);
+        assertThat(mail.html()).contains(sentence, ">Open the class page</a>", "href=\"" + page + "\"");
     }
 
     private static Map<String, String> booking(String bookedAt, String title) {
@@ -301,7 +370,8 @@ class EmailRendererTest {
 
         assertThat(email.subject()).startsWith("No seat came free: Pinch pots, Sat 16 Jan 2027");
         assertThat(email.text())
-                .contains("No seat came free, so you’re not booked on this class. Its waitlist has now closed.")
+                .contains(
+                        "No seat came free before the waitlist closed. If one is free now, you can book it on the class page.")
                 .contains("Teacher: Mira Chen")
                 .contains("(212) 555-0147")
                 .contains("41 Fig Street");
