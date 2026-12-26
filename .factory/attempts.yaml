@@ -264,3 +264,33 @@ attempts:
     gate: perf
     result: pass
     agent: orchestrator
+  - at: "2026-12-26T01:13:10Z"
+    phase: building
+    slice: 3a
+    gate: browsers
+    result: fail
+    agent: orchestrator
+  - at: "2026-12-26T01:13:10Z"
+    phase: building
+    slice: 3a
+    gate: browsers
+    result: fail
+    agent: orchestrator
+  - at: "2026-12-26T01:13:10Z"
+    phase: building
+    slice: 3a
+    gate: build+integration+unit+contract
+    result: pass
+    agent: orchestrator
+  - at: "2026-12-26T01:13:10Z"
+    phase: building
+    slice: 3a
+    gate: lint+security-fast
+    result: pass
+    agent: orchestrator
+  - at: "2026-12-26T01:13:10Z"
+    phase: building
+    slice: 3a
+    gate: browsers
+    result: pass
+    agent: orchestrator

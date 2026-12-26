@@ -2820,7 +2820,7 @@ slices:
     author: "a7a0fcac039011806,a6bea26fae0512277"
     round: 3
     started: "2026-12-25T18:51:49Z"
-    closed: null
+    closed: "2026-12-26T01:13:10Z"
     skipped_kinds: []
     findings:
       - id: F-1
@@ -3161,19 +3161,89 @@ slices:
         severity: minor
         summary: N6 Told of a seat that has been cancelled since on another device
         where: class-details-page.ts
-        status: fixed
+        status: closed
         fixer: orchestrator
-        verified_by: null
+        verified_by: a8f2acc6871dd2f0b
         at: "2026-12-26T00:25:55Z"
         fixed_at: "2026-12-26T00:25:55Z"
+        verified_at: "2026-12-26T01:11:11Z"
       - id: F-30
         round: 3
         reviewer: code
         severity: minor
         summary: N7 After a lost answer a refused retry is told as nothing changed
         where: leave-waitlist-store.ts
-        status: fixed
+        status: closed
         fixer: orchestrator
-        verified_by: null
+        verified_by: a8f2acc6871dd2f0b
         at: "2026-12-26T00:25:55Z"
         fixed_at: "2026-12-26T00:25:55Z"
+        verified_at: "2026-12-26T01:11:11Z"
+      - id: F-31
+        round: 3
+        reviewer: code
+        severity: minor
+        summary: Q1 Told to press a button that is gone (OI-L8)
+        where: leave-message.ts
+        status: open
+        fixer: null
+        verified_by: null
+        at: "2026-12-26T01:03:20Z"
+      - id: F-32
+        round: 3
+        reviewer: design
+        severity: minor
+        summary: "Q2 A closed waitlist told as open in My bookings (OI-L2, OI-L10)"
+        where: my-bookings-page.html
+        status: open
+        fixer: null
+        verified_by: null
+        at: "2026-12-26T01:03:20Z"
+      - id: F-33
+        round: 3
+        reviewer: a11y
+        severity: minor
+        summary: "Q3 WebKit 390 px: mouse click in the question can miss (OI-L9)"
+        where: confirm-dialog
+        status: open
+        fixer: null
+        verified_by: null
+        at: "2026-12-26T01:03:20Z"
+      - id: F-34
+        round: 3
+        reviewer: design
+        severity: minor
+        summary: Q4 Booked and no seat for the same class (OI-L10)
+        where: my-bookings-page.html
+        status: open
+        fixer: null
+        verified_by: null
+        at: "2026-12-26T01:03:20Z"
+      - id: F-35
+        round: 3
+        reviewer: a11y
+        severity: major
+        summary: "A11Y-1 Forbidden label on three loading placeholders (axe aria-prohibited-attr; from 1b and 2c)"
+        where: "my-bookings, class-form, roster pages"
+        status: closed
+        fixer: orchestrator
+        verified_by: a8f2acc6871dd2f0b
+        at: "2026-12-26T01:11:11Z"
+        fixed_at: "2026-12-26T01:11:11Z"
+        verified_at: "2026-12-26T01:11:11Z"
+      - id: F-36
+        round: 3
+        reviewer: code
+        severity: minor
+        summary: R1 My bookings still tells of a seat cancelled since on another device (OI-L8)
+        where: "my-bookings-page.ts:219"
+        status: open
+        fixer: null
+        verified_by: null
+        at: "2026-12-26T01:11:11Z"
+    reviewed_by:
+      - gates
+      - code
+      - security
+      - design
+      - a11y
