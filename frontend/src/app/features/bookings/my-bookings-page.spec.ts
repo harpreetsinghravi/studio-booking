@@ -456,5 +456,43 @@ describe('MyBookingsPage (SCR-08; US-20, US-21)', () => {
       expect(text('li[data-id="e1"]')).toContain('Number 1 on the waitlist');
       backend.expectNone((request) => request.url.endsWith('/leave'));
     });
+
+    // OI-L8 (R1): the seat may have been cancelled since on another device.
+    it.each([
+      ['has the seat', true],
+      ['cancelled it since', false],
+    ])('after "promoted" reads the class state: the person %s (OI-L8)', async (_, seated) => {
+      await render();
+      await lists(withPlaces(place()), pageOf([]));
+      leaveButton()?.click();
+      await settle();
+      await choose('Leave waitlist');
+      await answer('/auth/me', ana);
+      await answer('waitlist-entries/e1', place({ status: 'PROMOTED', position: null }));
+      // Nothing is said before it is known.
+      expect(element.querySelector('app-outcome')).toBeNull();
+      const state = await take('class-states/class-w');
+      state.flush({ classId: 'class-w', booking: seated ? booking('b9', 'x', '2027-01-16T15:00:00Z') : null });
+      await settle();
+      const said = text('app-outcome');
+      expect(said.includes('so you’re booked for Hand building')).toBe(seated);
+      expect(said.includes('No longer on the waitlist')).toBe(!seated);
+    });
+
+    it('names no button once the place has moved to the past (OI-L8)', async () => {
+      await render();
+      await lists(withPlaces(place()), pageOf([]));
+      leaveButton()?.click();
+      await settle();
+      await choose('Leave waitlist');
+      await answer('/auth/me', ana);
+      const started = place({ position: 1 });
+      await answer('waitlist-entries/e1', {
+        ...started,
+        classInfo: { ...started.classInfo, status: 'CANCELLED' },
+      });
+      expect(leaveButton()).toBeNull();
+      expect(text()).not.toContain('press Leave waitlist');
+    });
   });
 });

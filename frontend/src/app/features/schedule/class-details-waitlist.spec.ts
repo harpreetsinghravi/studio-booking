@@ -518,4 +518,49 @@ describe('ClassDetailsPage waitlist (SCR-02; US-19, US-26, US-27, US-28)', () =>
       expect(text()).toContain('See my bookings');
     },
   );
+
+  // OI-L8: the class was moved, or started, while the page stood open. The button goes; no message may name it.
+  it.each([
+    ['its waitlist has closed', { waitlistOpen: false }, true],
+    ['it has started', { waitlistOpen: false, started: true }, false],
+  ])('names no "Leave the waitlist" button once %s (OI-L8)', async (_, now, elsewhere) => {
+    await render(ana, state(entry(2)));
+    await press('Leave the waitlist');
+    await choose('Leave waitlist');
+    await answer(ME, ana);
+    await answer(ENTRY, entry(1));
+    await answer(CLASS, full(now));
+    expect(button('Leave the waitlist')).toBeUndefined();
+    expect(alert()).toContain('You’ve moved up');
+    expect(alert()).not.toContain('press Leave');
+    expect(alert()).not.toContain('Try again');
+    expect(!!element.querySelector('[role="alert"] a[href="/my/bookings"]')).toBe(elsewhere);
+  });
+
+  it('names the button while it is there (OI-L8)', async () => {
+    await render(ana, state(entry(2)));
+    await press('Leave the waitlist');
+    await choose('Leave waitlist');
+    await answer(ME, ana);
+    await answer(ENTRY, entry(1));
+    await answer(CLASS, full());
+    expect(alert()).toContain('press Leave the waitlist again.');
+    expect(alert()).not.toContain('My bookings');
+  });
+
+  it('never says "not on the waitlist" after a join that was never answered, on the next press too', async () => {
+    await render(ana);
+    await press('Join the waitlist');
+    await answer(ME, ana);
+    await answer(CLASS, full());
+    await lose(JOIN);
+    await answer(STATE, state(null));
+    await press('Try again');
+    await answer(ME, ana);
+    await answer(STATE, state(null));
+    await answer(CLASS, full());
+    await refuse(JOIN, 503, 'busy');
+    expect(alert()).toContain('We’re not sure yet');
+    expect(alert()).not.toContain('weren’t added');
+  });
 });

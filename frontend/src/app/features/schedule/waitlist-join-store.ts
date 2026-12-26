@@ -117,6 +117,8 @@ export class WaitlistJoinStore {
       if (shown && !sameOffer(shown, current)) return phase.set({ kind: 'changed', unsure: lost });
       if (!current.waitlistOpen) return refused(current.availability === 'AVAILABLE' ? 'seats' : 'closed');
 
+      /** This request added nobody; an earlier one without an answer still may have. */
+      const notAdded = (problem: 'failed' | 'busy') => failed(lost ? 'unknown' : problem);
       phase.set({ kind: 'sending', unsettled: true });
       try {
         const { data } = await unwrap(joinWaitlist({ body: { classId: id } }));
@@ -126,7 +128,7 @@ export class WaitlistJoinStore {
       } catch (error) {
         if (gone()) return;
         if (!(error instanceof ApiError)) throw error;
-        if (isBusy(error)) return failed('busy');
+        if (isBusy(error)) return notAdded('busy');
         if (isOutcomeUnknown(error)) {
           const noAnswer = error.status === 0;
           const mine = await own.readState(id, user.id);
@@ -165,10 +167,10 @@ export class WaitlistJoinStore {
           const signedIn = session.user();
           if (left() || !signedIn) return;
           const changed = signedIn.id !== user.id || signedIn.role !== user.role;
-          return changed ? phase.set({ kind: 'switched', unsure: false }) : failed('failed');
+          return changed ? phase.set({ kind: 'switched', unsure: false }) : notAdded('failed');
         }
         if (error.isCsrfRefusal) await session.refreshCsrfToken();
-        if (!gone()) failed('failed');
+        if (!gone()) notAdded('failed');
       }
     };
 

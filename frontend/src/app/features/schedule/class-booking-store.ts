@@ -165,6 +165,8 @@ export class ClassBookingStore {
         return phase.set({ kind: 'confirming', unsure: lost });
 
       // From here on a switch of account leaves it open whether this person got the seat.
+      /** This request booked nothing; an earlier one without an answer still may have. */
+      const refused = (problem: 'failed' | 'busy') => failed(lost ? 'unknown' : problem);
       phase.set({ kind: 'sending', confirmed, unsettled: true });
       try {
         const { data } = await unwrap(createMyBooking({ body: { classId: id } }));
@@ -175,7 +177,7 @@ export class ClassBookingStore {
       } catch (error) {
         if (gone()) return;
         if (!(error instanceof ApiError)) throw error;
-        if (isBusy(error)) return failed('busy');
+        if (isBusy(error)) return refused('busy');
         if (isOutcomeUnknown(error)) {
           noAnswer = error.status === 0;
           const found = await readBooking(id, user.id);
@@ -227,10 +229,10 @@ export class ClassBookingStore {
           // Refused, so nothing is unsettled for the person who pressed. When the read failed too, they are still shown
           // as signed in: nobody else can be named (R8).
           const changed = signedIn.id !== user.id || signedIn.role !== user.role;
-          return changed ? switched() : failed('failed');
+          return changed ? switched() : refused('failed');
         }
         if (error.isCsrfRefusal) await session.refreshCsrfToken();
-        if (!gone()) failed('failed');
+        if (!gone()) refused('failed');
       }
     };
 

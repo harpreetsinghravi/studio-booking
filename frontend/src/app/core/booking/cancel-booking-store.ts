@@ -119,6 +119,8 @@ export class CancelBookingStore {
       }
       if (!sameClass(shown, before)) return set({ kind: 'changed' }, before);
 
+      /** This request did nothing; an earlier one without an answer still may have. */
+      const refused = (problem: 'failed' | 'busy') => failed(lost ? 'unknown' : problem);
       set({ kind: 'sending', unsettled: true }, before);
       try {
         const { data } = await unwrap(cancelMyBooking({ path: { bookingId: shown.id } }));
@@ -127,7 +129,7 @@ export class CancelBookingStore {
       } catch (error) {
         if (gone()) return;
         if (!(error instanceof ApiError)) throw error;
-        if (isBusy(error)) return failed('busy');
+        if (isBusy(error)) return refused('busy');
         if (isOutcomeUnknown(error)) {
           const noAnswer = error.status === 0;
           const found = await read();
@@ -162,10 +164,10 @@ export class CancelBookingStore {
           await session.refresh();
           const signedIn = session.user();
           if (left() || !signedIn) return;
-          return signedIn.id !== user.id ? set({ kind: 'switched', unsure: false }) : failed('failed');
+          return signedIn.id !== user.id ? set({ kind: 'switched', unsure: false }) : refused('failed');
         }
         if (error.isCsrfRefusal) await session.refreshCsrfToken();
-        if (!gone()) failed('failed');
+        if (!gone()) refused('failed');
       }
     };
 

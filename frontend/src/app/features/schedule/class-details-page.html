@@ -436,7 +436,7 @@
               }
             }
           }
-        } @else if (waiting && !v.closed && v.item.waitlistOpen) {
+        } @else if (waiting && leaveOffered()) {
           <!-- Just after joining the confirmation above says it all. -->
           @if (join.kind !== 'joined' && join.kind !== 'found' && join.kind !== 'already') {
             @if (leaveUnchecked()) {
@@ -743,7 +743,13 @@
     [class.error]="said.tone === 'error'"
   >
     <h3>{{ said.heading }}</h3>
-    <app-leave-message [state]="said.state" [phone]="studio.details()?.phone" [name]="auth.user()?.name ?? ''" />
+    <app-leave-message
+      [state]="said.state"
+      [phone]="studio.details()?.phone"
+      [name]="auth.user()?.name ?? ''"
+      [canLeave]="leaveOffered()"
+      [myBookings]="!!entry() && !view()?.closed"
+    />
   </div>
 </ng-template>
 

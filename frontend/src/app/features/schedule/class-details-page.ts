@@ -172,6 +172,12 @@ export class ClassDetailsPage {
     };
   });
 
+  /** The card shows "Leave the waitlist": a place, no seat, and a waitlist that is open. */
+  protected readonly leaveOffered = computed(() => {
+    const view = this.view();
+    return !!view && !view.closed && view.item.waitlistOpen && !!this.entry() && !this.booking.booking();
+  });
+
   /** The person's state is being read again after leaving found the place already over: nothing is offered yet. */
   protected readonly reading = signal(false);
   /** The person has, or may just have been given, a seat that isn't on the card yet. */

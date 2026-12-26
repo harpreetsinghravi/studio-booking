@@ -180,6 +180,7 @@
           [phone]="studio.details()?.phone"
           [name]="auth.user()?.name ?? ''"
           [offerReturn]="true"
+          [canLeave]="leaveOffered()"
         />
       }
     </div>

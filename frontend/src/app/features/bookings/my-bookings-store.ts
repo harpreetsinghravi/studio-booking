@@ -1,6 +1,13 @@
 import { Service, Signal, computed, effect, linkedSignal, untracked } from '@angular/core';
-import { listMyBookingItems } from '../../api/sdk.gen';
-import type { CurrentUser, MyBooking, MyBookingItem, MyItemScope, MyWaitlistEntry } from '../../api/types.gen';
+import { getMyClassState, listMyBookingItems } from '../../api/sdk.gen';
+import type {
+  CurrentUser,
+  MyBooking,
+  MyBookingItem,
+  MyClassState,
+  MyItemScope,
+  MyWaitlistEntry,
+} from '../../api/types.gen';
 import { toProblem, unwrap } from '../../core/http/api-error';
 
 export const MY_PAGE_SIZE = 20;
@@ -111,6 +118,15 @@ export class MyBookingsStore {
         return load();
       },
       reload: load,
+
+      /** What the person has on one class now; `undefined` when it can't be read. */
+      classState: async (classId: string): Promise<MyClassState | undefined> => {
+        try {
+          return (await unwrap(getMyClassState({ path: { classId } }))).data;
+        } catch {
+          return undefined;
+        }
+      },
 
       /** Appends the next page and answers the ids it added. */
       showMore: async (scope: MyItemScope): Promise<readonly string[]> => {
