@@ -290,13 +290,13 @@
                   @if (join.refused && !join.unsure) {
                     <p>Nothing was changed.</p>
                   }
+                  @if (join.unsure) {
+                    <p>We couldn’t confirm whether the other account joined the waitlist.</p>
+                  }
                   <p class="wrap">
                     You’re now signed in as {{ auth.user()?.name }}.
                     {{ nextPress() }}
                   </p>
-                  @if (join.unsure) {
-                    <p>We couldn’t confirm whether the other account joined the waitlist.</p>
-                  }
                 </div>
               }
             }
@@ -346,10 +346,6 @@
                     @if (phase.refused && !phase.unsure) {
                       <p>You haven’t been booked.</p>
                     }
-                    <p class="wrap">
-                      You’re now signed in as {{ auth.user()?.name }}.
-                      {{ nextPress() }}
-                    </p>
                     @if (phase.unsure) {
                       <p>
                         We couldn’t confirm whether the earlier try booked a seat for the other account. Check that
@@ -361,6 +357,10 @@
                         }
                       </p>
                     }
+                    <p class="wrap">
+                      You’re now signed in as {{ auth.user()?.name }}.
+                      {{ nextPress() }}
+                    </p>
                   </div>
                 }
               }

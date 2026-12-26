@@ -241,9 +241,9 @@ export class ClassDetailsPage {
     if (this.offered()) return `If you book now, the seat will be for ${name}.`;
     if (this.joinable()) return `If you join now, the place will be for ${name}.`;
     if (this.booking.booking()?.cancellableOnline && !view.cancelled && !view.started) {
-      return `If you cancel now, it’s ${name}’s booking that is cancelled.`;
+      return `If you cancel now, ${name}’s booking will be cancelled.`;
     }
-    return this.leaveOffered() ? `If you leave now, it’s ${name}’s place that is given up.` : '';
+    return this.leaveOffered() ? `If you leave now, ${name}’s place will be given up.` : '';
   });
 
   protected readonly joinLabel = computed(() => {

@@ -305,7 +305,7 @@ describe('ClassDetailsPage: the account check and the limits (SCR-02; ADR-009, A
         'Join the waitlist',
         JOIN,
         { ...nothing, booking },
-        'If you cancel now, it’s Ben Cole’s booking that is cancelled.',
+        'If you cancel now, Ben Cole’s booking will be cancelled.',
       ],
       [
         'joining, with a place there',
@@ -313,7 +313,7 @@ describe('ClassDetailsPage: the account check and the limits (SCR-02; ADR-009, A
         'Join the waitlist',
         JOIN,
         { ...nothing, waitlistEntry: entry },
-        'If you leave now, it’s Ben Cole’s place that is given up.',
+        'If you leave now, Ben Cole’s place will be given up.',
       ],
     ])('says whom the next press is for: %s', async (_, item, name, url, mine, sentence) => {
       await forBen(item, name, url, mine);

@@ -551,6 +551,8 @@ describe('ClassDetailsPage booking (SCR-02; US-18, US-19)', () => {
     await answer(ME, ben);
     await answer(STATE, state(null));
     expect(alert()).toContain('We couldn’t confirm whether the earlier try booked a seat for the other account.');
+    // The doubt first, then the invitation (SCR-02).
+    expect(alert()).toMatch(/earlier try booked a seat.*You’re now signed in as Ben Cole/s);
   });
 
   it('promises the new account no seat where it can’t book one', async () => {
@@ -785,7 +787,7 @@ describe('ClassDetailsPage booking (SCR-02; US-18, US-19)', () => {
   // D1: cancelling met another account; the card then offers that account a press of its own, and says so.
   it.each([
     ['a seat to book', state(null), 'If you book now, the seat will be for Ben Cole.'],
-    ['a booking of their own', state(booking), 'If you cancel now, it’s Ben Cole’s booking that is cancelled.'],
+    ['a booking of their own', state(booking), 'If you cancel now, Ben Cole’s booking will be cancelled.'],
   ])('after a cancellation met another account with %s', async (_, bens, sentence) => {
     await render(ana, booking);
     await press('Cancel booking');

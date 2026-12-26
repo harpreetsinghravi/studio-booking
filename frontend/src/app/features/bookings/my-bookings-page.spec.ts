@@ -455,7 +455,7 @@ describe('MyBookingsPage (SCR-08; US-20, US-21)', () => {
       await answer('scope=UPCOMING', withPlaces(place({ id: 'e2' })));
       await answer('scope=PAST', pageOf([]));
       await answer('/auth/me', bens);
-      expect(text('app-outcome')).toContain('If you leave now, it’s Ben Cole’s place that is given up.');
+      expect(text('app-outcome')).toContain('If you leave now, Ben Cole’s place will be given up.');
     });
 
     it('asks, leaves, moves the row to the past and focuses what happened (AC-27.1)', async () => {
@@ -595,7 +595,7 @@ describe('MyBookingsPage (SCR-08; US-20, US-21)', () => {
     await answer('scope=UPCOMING', pageOf([booking('b3', 'Pinch pots', '2027-01-16T15:00:00Z')]));
     await answer('scope=PAST', pageOf([]));
     await answer('/auth/me', bens);
-    expect(text('app-outcome')).toContain('If you cancel now, it’s Ben Cole’s booking that is cancelled.');
+    expect(text('app-outcome')).toContain('If you cancel now, Ben Cole’s booking will be cancelled.');
     await vi.waitFor(() => expect(document.activeElement).toBe(element.querySelector('app-outcome')));
   });
 

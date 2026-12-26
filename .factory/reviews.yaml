@@ -3671,33 +3671,36 @@ slices:
         severity: major
         summary: "D1 Joining, different account: not said whom the next press is for"
         where: class-joining-different-account
-        status: fixed
+        status: closed
         fixer: aec224a6e2c862bde
-        verified_by: null
+        verified_by: af178287701d30bb5
         at: "2026-12-26T19:13:17Z"
         fixed_at: "2026-12-26T19:26:31Z"
+        verified_at: "2026-12-26T19:27:20Z"
       - id: F-2
         round: 1
         reviewer: design
         severity: major
         summary: "D2 Roster pictures at 320 cut off, states unseen"
         where: "roster-cancelled-320, -empty-320"
-        status: fixed
+        status: closed
         fixer: aec224a6e2c862bde
-        verified_by: null
+        verified_by: af178287701d30bb5
         at: "2026-12-26T19:13:17Z"
         fixed_at: "2026-12-26T19:26:31Z"
+        verified_at: "2026-12-26T19:27:20Z"
       - id: F-3
         round: 1
         reviewer: design
         severity: minor
         summary: D3 Try again is prominent though refused for hours
         where: "class-*-limit"
-        status: fixed
+        status: closed
         fixer: aec224a6e2c862bde
-        verified_by: null
+        verified_by: af178287701d30bb5
         at: "2026-12-26T19:13:17Z"
         fixed_at: "2026-12-26T19:26:31Z"
+        verified_at: "2026-12-26T19:27:20Z"
       - id: F-4
         round: 1
         reviewer: design
@@ -3724,22 +3727,24 @@ slices:
         severity: minor
         summary: D6 Clock icon squashed at 320
         where: class-waiting-320
-        status: fixed
+        status: closed
         fixer: aec224a6e2c862bde
-        verified_by: null
+        verified_by: af178287701d30bb5
         at: "2026-12-26T19:13:18Z"
         fixed_at: "2026-12-26T19:26:31Z"
+        verified_at: "2026-12-26T19:27:20Z"
       - id: F-7
         round: 1
         reviewer: design
         severity: minor
         summary: D7 Menu button ring cut off at 320
         where: roster-cancelled-320
-        status: fixed
+        status: closed
         fixer: aec224a6e2c862bde
-        verified_by: null
+        verified_by: af178287701d30bb5
         at: "2026-12-26T19:13:18Z"
         fixed_at: "2026-12-26T19:26:31Z"
+        verified_at: "2026-12-26T19:27:20Z"
       - id: F-8
         round: 1
         reviewer: design
@@ -3786,30 +3791,93 @@ slices:
         severity: minor
         summary: "R1 After a 409 with an unreadable session the other person's state is shown and doubt cleared"
         where: "class-booking-store.ts:100, waitlist-join-store.ts:167"
-        status: fixed
+        status: closed
         fixer: aec224a6e2c862bde
-        verified_by: null
+        verified_by: a602fe2c711299cf8
         at: "2026-12-26T19:14:54Z"
         fixed_at: "2026-12-26T19:26:31Z"
+        verified_at: "2026-12-26T19:26:55Z"
       - id: F-13
         round: 1
         reviewer: code
         severity: minor
         summary: "R2 A 404 caused by another person's session reads as booking not found"
         where: "cancel-booking-store.ts:129, leave-waitlist-store.ts:125"
-        status: fixed
+        status: closed
         fixer: aec224a6e2c862bde
-        verified_by: null
+        verified_by: a602fe2c711299cf8
         at: "2026-12-26T19:14:54Z"
         fixed_at: "2026-12-26T19:26:31Z"
+        verified_at: "2026-12-26T19:26:55Z"
       - id: F-14
         round: 1
         reviewer: code
         severity: minor
         summary: R3 A problem document without type makes the error getter throw
         where: "api-error.ts:27"
-        status: fixed
+        status: closed
         fixer: aec224a6e2c862bde
-        verified_by: null
+        verified_by: a602fe2c711299cf8
         at: "2026-12-26T19:14:54Z"
         fixed_at: "2026-12-26T19:26:31Z"
+        verified_at: "2026-12-26T19:26:55Z"
+      - id: F-15
+        round: 1
+        reviewer: code
+        severity: major
+        summary: I1 The icon check misses names built or passed in code
+        where: find-icons.mjs
+        status: open
+        fixer: null
+        verified_by: null
+        at: "2026-12-26T19:27:15Z"
+      - id: F-16
+        round: 1
+        reviewer: code
+        severity: minor
+        summary: I2 A name in icons.json without its glyph passes the check
+        where: "icons.mjs:25"
+        status: open
+        fixer: null
+        verified_by: null
+        at: "2026-12-26T19:27:15Z"
+      - id: F-17
+        round: 1
+        reviewer: code
+        severity: minor
+        summary: I3 Python packages pinned without hashes
+        where: "requirements.txt:3"
+        status: open
+        fixer: null
+        verified_by: null
+        at: "2026-12-26T19:27:15Z"
+      - id: F-18
+        round: 1
+        reviewer: code
+        severity: minor
+        summary: I4 Full stop alone on a line at 320
+        where: "set-password-page.html:206"
+        status: open
+        fixer: null
+        verified_by: null
+        at: "2026-12-26T19:27:15Z"
+      - id: F-19
+        round: 1
+        reviewer: design
+        severity: minor
+        summary: D8 The doubt about the earlier try comes after the invitation to book
+        where: different-account states
+        status: open
+        fixer: null
+        verified_by: null
+        at: "2026-12-26T19:27:20Z"
+      - id: F-20
+        round: 1
+        reviewer: design
+        severity: minor
+        summary: D9 Awkward sentences for cancelling and leaving as another person
+        where: different-account states
+        status: open
+        fixer: null
+        verified_by: null
+        at: "2026-12-26T19:27:20Z"

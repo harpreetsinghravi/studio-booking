@@ -162,10 +162,10 @@ export class MyBookingsPage {
     if (!name) return '';
     if (this.cancelling.state()) {
       const offered = this.upcoming().some((row) => row.booking?.cancellableOnline);
-      return offered ? `If you cancel now, it’s ${name}’s booking that is cancelled.` : '';
+      return offered ? `If you cancel now, ${name}’s booking will be cancelled.` : '';
     }
     const offered = this.upcoming().some((row) => row.closes);
-    return offered ? `If you leave now, it’s ${name}’s place that is given up.` : '';
+    return offered ? `If you leave now, ${name}’s place will be given up.` : '';
   });
   /** The row the outcome stands above: one that is still there to act on. */
   protected readonly saidAt = computed(() => {
