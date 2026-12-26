@@ -202,15 +202,16 @@ class OutdatedEmailIT {
         var anas = app.book(ana, glazing).json().get("id").asString();
         app.cancel(ana, anas);
         app.cancel(ben, bens);
-        // Ana's cancellation in the other class is not overtaken either.
-        app.cancel(cara, carasSeat);
+        // Her cancellation in another class still holds.
+        var slips = classes.scheduled(mira, "Slips", "2027-01-21T10:00", 1);
+        app.cancel(ana, app.book(ana, slips).json().get("id").asString());
         assertThat(app.book(ana, glazing).status()).isEqualTo(201);
 
         send();
 
         assertThat(delivered)
-                .doesNotContain("ana@example.com Booking cancelled")
-                .contains("ben@example.com Booking cancelled", "cara@example.com Booking cancelled");
+                .containsOnlyOnce("ana@example.com Booking cancelled")
+                .contains("ben@example.com Booking cancelled");
     }
 
     @Test
