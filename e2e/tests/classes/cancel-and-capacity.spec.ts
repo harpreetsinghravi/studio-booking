@@ -30,6 +30,7 @@ test.describe('US-31 cancel a class', () => {
       await expectNoSidewaysScroll(page, 'a roster with "Cancel class"');
       await cancelClass(page).press('Enter');
       await expect(dialog(page)).toContainText('2 booked and 2 waiting people will be emailed.');
+      await expect(dialog(page)).toContainText('They lose their seats and waitlist places. This can’t be undone.');
       await expect(page.getByRole('dialog', { name: 'Cancel Pinch pots?' })).toBeVisible();
       await expect(keep(page)).toBeFocused();
       await expectAccessible();
@@ -85,7 +86,7 @@ test.describe('US-31 cancel a class', () => {
       stubs.waiting = 2;
       await settled(page);
       await confirm(page).press('Enter');
-      await expect(dialog(page)).toContainText('This has changed since you were asked.');
+      await expect(dialog(page)).toContainText('The numbers changed. Before: 2 booked, 1 waiting.');
       await expect(dialog(page)).toContainText('2 booked and 2 waiting people');
       expect(stubs.classCancels).toBe(0);
       await expectAccessible();
@@ -108,6 +109,11 @@ test.describe('US-31 cancel a class', () => {
         await confirm(page).press('Enter');
         const said = dialog(page).getByRole('alert');
         await expect(said).toContainText('We’re not sure whether Pinch pots was cancelled.');
+        // D2: it may be cancelled already, so nothing is promised about it.
+        await expect(said).toContainText(
+          'If Pinch pots wasn’t cancelled, trying again cancels it and emails 2 booked people.',
+        );
+        await expect(dialog(page)).not.toContainText(/will be emailed|can’t be undone/);
         // Said once, by the dialog: no general "something went wrong" beside it.
         await expect(page.locator('mat-snack-bar-container')).toHaveCount(0);
         await expectAccessible();
@@ -160,10 +166,11 @@ test.describe('US-31 cancel a class', () => {
     async ({ page, expectAccessible }) => {
       await stubRoster(page);
       let cancelled = false;
+      // Once cancelled, the list is not answered for again: the row has to say so without it (D4).
       await page.route(/\/api\/v1\/staff\/classes(\?|$)/, (route) =>
-        route.fulfill({
-          json: listPage([listItem({ id: 'k1', title: 'Pinch pots', status: cancelled ? 'CANCELLED' : 'SCHEDULED' })]),
-        }),
+        cancelled
+          ? new Promise(() => {})
+          : route.fulfill({ json: listPage([listItem({ id: 'k1', title: 'Pinch pots' })]) }),
       );
       await page.route('**/api/v1/staff/classes/k1/cancel', (route) => {
         cancelled = true;
@@ -179,7 +186,8 @@ test.describe('US-31 cancel a class', () => {
       await confirm(page).press('Enter');
       const said = page.getByText('Pinch pots is cancelled. 2 people were emailed.', { exact: true });
       await expect(said).toBeFocused();
-      await expect(page.getByRole('main')).toContainText('Cancelled');
+      // The counts are still the old ones (8 of 8, 2 waiting): the status is what says it.
+      await expect(page.locator('tr[mat-row] app-status-chip')).toHaveText('Cancelled');
       await expectAccessible();
     },
   );
@@ -214,6 +222,9 @@ test(
     await expect(dialog(page)).toContainText('so it can’t be deleted. You can cancel it instead.');
     await expectAccessible();
     await expectNoSidewaysScroll(page, 'delete refused');
+    // D3: the safe answer is the filled button, and has the focus's first stop.
+    await expect(dialog(page).getByRole('button', { name: 'Keep class' })).toHaveClass(/mat-mdc-unelevated-button/);
+    await expect(dialog(page).getByRole('button', { name: 'Cancel class' })).toHaveClass(/mat-mdc-outlined-button/);
     await dialog(page).getByRole('button', { name: 'Cancel class' }).press('Enter');
     await expect(page.getByRole('dialog', { name: 'Cancel Pinch pots?' })).toContainText(
       'Nobody is booked or waiting, so nobody will be emailed.',
@@ -319,7 +330,7 @@ test.describe('US-30 capacity', () => {
       await page.getByLabel('Capacity').fill('7');
       await page.getByRole('button', { name: 'Save changes' }).click();
       await expect(page.getByRole('alert').filter({ hasText: 'There is a problem' })).toContainText(
-        '8 people are booked. Lowest allowed: 8',
+        'Capacity: 8 people are booked. Lowest allowed: 8',
       );
       await expect(page.getByLabel('Capacity')).toHaveAttribute('aria-invalid', 'true');
       await expect(page.getByRole('link', { name: 'Cancel this class' })).toBeVisible();
