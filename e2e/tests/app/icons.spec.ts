@@ -3,9 +3,13 @@ import type { Response } from '@playwright/test';
 import { expect, test } from '../../fixtures';
 
 // The icon font holds only the icons in use (OI-H2): each must still be drawn as one glyph, in a real browser.
-const { icons } = JSON.parse(
-  readFileSync(new URL('../../../frontend/src/styles/icons/icons.json', import.meta.url), 'utf8'),
-) as { icons: string[] };
+// Read by the test, not on loading: the picture run loads every spec in a container that has only this folder.
+const iconsInUse = (): string[] =>
+  (
+    JSON.parse(readFileSync(new URL('../../../frontend/src/styles/icons/icons.json', import.meta.url), 'utf8')) as {
+      icons: string[];
+    }
+  ).icons;
 
 test.describe('icon font', () => {
   test.beforeEach(async ({ page }) => {
@@ -36,7 +40,7 @@ test.describe('icon font', () => {
       );
       probe.remove();
       return found;
-    }, icons);
+    }, iconsInUse());
 
     // A ligature the font doesn't have shows as its letters, several glyphs wide.
     expect(widths.filter(({ width }) => Math.abs(width - 24) > 0.5)).toEqual([]);

@@ -163,7 +163,7 @@ test.describe('the limits', () => {
       await page.goto(`/classes/${item.id}`);
       await card(page).getByRole('button', { name: 'Book a seat' }).click();
       await expect(card(page).getByRole('alert')).toContainText(
-        /You’ve booked very often in a short time, so your seat wasn’t booked\. Try again in about 24 hours, or call \(\d{3}\) \d{3}-\d{4}\./,
+        /You’ve booked very often in a short time, so your seat wasn’t booked\. Try again in about 24 hours, or\s+call \(\d{3}\) \d{3}-\d{4}\./,
       );
       await expectAccessible();
       expect((await stateOf(baseURL!, ana, item.id)).booking).toBeNull();
@@ -188,7 +188,7 @@ test.describe('the limits', () => {
       await page.goto(`/classes/${item.id}`);
       await card(page).getByRole('button', { name: 'Join the waitlist' }).click();
       await expect(card(page).getByRole('alert')).toContainText(
-        /so you’re not on this one\. Try again in about 24 hours, or call \(\d{3}\) \d{3}-\d{4}\./,
+        /so you’re not on this one\. Try again in about 24 hours, or\s+call \(\d{3}\) \d{3}-\d{4}\./,
       );
       await expectAccessible();
       expect((await stateOf(baseURL!, ana, item.id)).waitlistEntry).toBeNull();
