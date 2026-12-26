@@ -94,7 +94,13 @@ class CustomerBookingsTest {
         lenient()
                 .when(catalogue.reference(CLASS))
                 .thenReturn(new ClassRef(
-                        CLASS, "Pinch pots", START, START.plusSeconds(7200), "Mira Chen", ClassStatus.SCHEDULED));
+                        CLASS,
+                        "Pinch pots",
+                        START,
+                        START.plusSeconds(7200),
+                        "Mira Chen",
+                        ClassStatus.SCHEDULED,
+                        Instant.parse("2027-01-16T13:00:00Z")));
     }
 
     @AfterEach
@@ -359,6 +365,13 @@ class CustomerBookingsTest {
     }
 
     private static ClassRef classAt(UUID id, Instant start) {
-        return new ClassRef(id, "Pinch pots", start, start.plusSeconds(7200), "Mira Chen", ClassStatus.SCHEDULED);
+        return new ClassRef(
+                id,
+                "Pinch pots",
+                start,
+                start.plusSeconds(7200),
+                "Mira Chen",
+                ClassStatus.SCHEDULED,
+                Instant.parse("2027-01-16T13:00:00Z"));
     }
 }

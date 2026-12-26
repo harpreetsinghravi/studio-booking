@@ -11,6 +11,7 @@ import com.example.studiobooking.common.security.CurrentActor;
 import com.example.studiobooking.common.security.SecurityLog;
 import com.example.studiobooking.studio.StudioInfo;
 import java.time.Clock;
+import java.time.Instant;
 import java.util.Objects;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
@@ -66,7 +67,7 @@ public class Waitlist {
     /** One of the caller's own entries, whatever its state; anyone else's is 404 (FR-35). */
     @Transactional(readOnly = true)
     public MyWaitlistEntry one(UUID entryId) {
-        return view(own(entryId, CurrentActor.id()));
+        return view(own(entryId, CurrentActor.id()), clock.instant());
     }
 
     /** Leaves the queue (FR-43). Leaving again changes nothing (NFR-05). */
@@ -105,7 +106,7 @@ public class Waitlist {
                     throw TooManyOwnRequestsException.joining(seconds, studio.phone());
                 });
         var saved = entries.saveAndFlush(WaitlistEntry.bySelf(classId, customerId, now));
-        return view(own(Objects.requireNonNull(saved.getId()), customerId));
+        return view(own(Objects.requireNonNull(saved.getId()), customerId), now);
     }
 
     private MyWaitlistEntry leaveLocked(UUID entryId, UUID customerId) {
@@ -115,25 +116,25 @@ public class Waitlist {
         var placed = own(entryId, customerId);
         var entry = placed.entry();
         if (entry.getStatus() == WaitlistStatus.LEFT) {
-            return view(placed);
+            return view(placed, now);
         }
         if (entry.getStatus() != WaitlistStatus.WAITING) {
             throw new BusinessRuleException("entry-not-waiting", "You’re no longer on this waitlist.");
         }
         entry.end(WaitlistStatus.LEFT, now, customerId);
-        return view(new PlacedEntry(entries.saveAndFlush(entry), 0));
+        return view(new PlacedEntry(entries.saveAndFlush(entry), 0), now);
     }
 
     private PlacedEntry own(UUID entryId, UUID customerId) {
         return entries.placedOfOwn(entryId, customerId).orElseThrow(WaitlistEntryIds::notFound);
     }
 
-    private MyWaitlistEntry view(PlacedEntry placed) {
+    private MyWaitlistEntry view(PlacedEntry placed, Instant now) {
         var entry = placed.entry();
         @Nullable
         UUID promotedBookingId = entry.getStatus() == WaitlistStatus.PROMOTED
                 ? bookings.idOfPromotion(Objects.requireNonNull(entry.getId())).orElse(null)
                 : null;
-        return BookingViews.waiting(placed, catalogue.reference(entry.getClassId()), promotedBookingId);
+        return BookingViews.waiting(placed, catalogue.reference(entry.getClassId()), promotedBookingId, now);
     }
 }

@@ -77,7 +77,14 @@ class MyBookingControllerTest {
         var start = Instant.parse("2027-01-16T15:00:00Z");
         return new MyBooking(
                 BOOKING,
-                new ClassRef(CLASS, "Pinch pots", start, start.plusSeconds(7200), "Mira Chen", ClassStatus.SCHEDULED),
+                new ClassRef(
+                        CLASS,
+                        "Pinch pots",
+                        start,
+                        start.plusSeconds(7200),
+                        "Mira Chen",
+                        ClassStatus.SCHEDULED,
+                        Instant.parse("2027-01-16T13:00:00Z")),
                 BookingStatus.CONFIRMED,
                 BookingSource.SELF,
                 Instant.parse("2027-01-04T15:00:00Z"),

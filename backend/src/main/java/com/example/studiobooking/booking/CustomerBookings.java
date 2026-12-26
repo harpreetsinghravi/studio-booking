@@ -105,7 +105,7 @@ public class CustomerBookings {
         var waiting = booking != null
                 ? null
                 : entries.placedWaiting(classId, CurrentActor.id())
-                        .map(placed -> BookingViews.waiting(placed, classInfo, null))
+                        .map(placed -> BookingViews.waiting(placed, classInfo, null, now))
                         .orElse(null);
         return new MyClassState(classId, booking, waiting);
     }
@@ -158,7 +158,8 @@ public class CustomerBookings {
                                         placed,
                                         Objects.requireNonNull(
                                                 classInfo.get(placed.entry().getClassId())),
-                                        promotions.get(placed.entry().getId()))))
+                                        promotions.get(placed.entry().getId()),
+                                        now)))
                 .filter(item -> upcoming(item, now) == (scope == MyItemScope.UPCOMING))
                 .sorted(scope == MyItemScope.UPCOMING ? soonestFirst : newestFirst)
                 .toList();
@@ -217,8 +218,9 @@ public class CustomerBookings {
         return new MyBookingItem(MyItemKind.BOOKING, view.id(), classInfo, classInfo.startAt(), view, null);
     }
 
-    private static MyBookingItem item(PlacedEntry placed, ClassRef classInfo, @Nullable UUID promotedBookingId) {
-        var view = BookingViews.waiting(placed, classInfo, promotedBookingId);
+    private static MyBookingItem item(
+            PlacedEntry placed, ClassRef classInfo, @Nullable UUID promotedBookingId, Instant now) {
+        var view = BookingViews.waiting(placed, classInfo, promotedBookingId, now);
         return new MyBookingItem(MyItemKind.WAITLIST_ENTRY, view.id(), classInfo, classInfo.startAt(), null, view);
     }
 

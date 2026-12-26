@@ -18,4 +18,5 @@ public record StaffClassListItem(
         int waitingCount,
         @Schema(types = {"string", "null"}) @Nullable String priceUsd,
         ClassStatus status,
-        boolean started) {}
+        boolean started,
+        Instant promotionCutoff) {}

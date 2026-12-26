@@ -6,8 +6,8 @@ public final class OwnAccountHeader {
     public static final String NAME = "X-Account-Id";
 
     public static final String DESCRIPTION =
-            "CurrentUser.id of the person the form, list or dialog was loaded for. Only compared with the session's own"
-                    + " account (ADR-009).";
+            "CurrentUser.id of the person the form, list or dialog was loaded for. Only compared with the account of the"
+                    + " session (ADR-009).";
 
     private OwnAccountHeader() {}
 }
