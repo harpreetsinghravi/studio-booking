@@ -479,6 +479,33 @@ describe('MyBookingsPage (SCR-08; US-20, US-21)', () => {
       expect(said.includes('No longer on the waitlist')).toBe(!seated);
     });
 
+    // R7: while the seat is read, nothing says there is nothing, and no button pretends to work.
+    it('says it is checking the seat, not that there are no bookings', async () => {
+      await render();
+      await lists(withPlaces(place()), pageOf([]));
+      leaveButton()?.click();
+      await settle();
+      await choose('Leave waitlist');
+      await answer('/auth/me', ana);
+      await answer('waitlist-entries/e1', place({ status: 'PROMOTED', position: null }));
+      await take('class-states/class-w');
+      expect(text()).not.toContain('You have no bookings yet');
+      expect(text()).not.toContain('Nothing booked');
+      expect(text()).toContain('Checking your seat…');
+    });
+
+    it('shows other rows’ buttons as waiting while the seat is read', async () => {
+      await render();
+      await lists(withPlaces(place(), place({ id: 'e2' }, '2027-01-18T15:00:00Z')), pageOf([]));
+      leaveButton()?.click();
+      await settle();
+      await choose('Leave waitlist');
+      await answer('/auth/me', ana);
+      await answer('waitlist-entries/e1', place({ status: 'PROMOTED', position: null }));
+      await take('class-states/class-w');
+      expect(leaveButton()?.getAttribute('aria-disabled')).toBe('true');
+    });
+
     it('names no button once the place has moved to the past (OI-L8)', async () => {
       await render();
       await lists(withPlaces(place()), pageOf([]));

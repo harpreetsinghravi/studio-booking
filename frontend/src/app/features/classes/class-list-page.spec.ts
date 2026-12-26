@@ -350,6 +350,20 @@ describe('ClassListPage (SCR-11)', () => {
     expect(await list('UPCOMING')).toBeDefined();
   });
 
+  // R9
+  it('announces a late result rather than taking the focus from what the person moved on to', async () => {
+    const { send, settle, notifier } = await openDelete();
+    const request = await send();
+    TestBed.inject(MatDialog).closeAll();
+    await settle();
+    const elsewhere = document.body.appendChild(document.createElement('button'));
+    elsewhere.focus();
+    request.flush(null, { status: 204, statusText: 'No Content' });
+    await settle();
+    await vi.waitFor(() => expect(notifier.announce).toHaveBeenCalledWith('Wheel throwing basics deleted.'));
+    expect(document.activeElement).toBe(elsewhere);
+  });
+
   it('takes the row away and reads the list again once deleted (AC-14.1)', async () => {
     const { root, send, settle, list, notifier } = await openDelete();
     (await send()).flush(null, { status: 204, statusText: 'No Content' });

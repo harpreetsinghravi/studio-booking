@@ -164,6 +164,7 @@
     type="button"
     [matMenuTriggerFor]="menu"
     [attr.aria-label]="'Actions for ' + row.title"
+    [attr.data-class]="row.id"
   >
     <mat-icon aria-hidden="true" fontIcon="more_vert" />
   </button>

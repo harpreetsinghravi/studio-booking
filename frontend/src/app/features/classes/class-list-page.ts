@@ -317,7 +317,7 @@ export class ClassListPage {
       });
     }
     this.#reload();
-    this.#afterRender(() => this.outcomeLine()?.nativeElement.focus());
+    this.#afterRender(() => this.#tellOutcome(id, message));
   }
 
   /** The answer can come after the person has left: then there is nothing here to change or to focus. */
@@ -340,7 +340,18 @@ export class ClassListPage {
     }
     this.#reload();
     // The row and its menu are gone: the result takes focus and is said first (SR-04).
-    this.#afterRender(() => this.outcomeLine()?.nativeElement.focus());
+    this.#afterRender(() => this.#tellOutcome(id, result));
+  }
+
+  /**
+   * Focus on the result, where the person is still with the class it is about. Where they have gone elsewhere meanwhile
+   * (another dialog, another row), it is announced instead.
+   */
+  #tellOutcome(id: string, result: string): void {
+    const active = this.#host.nativeElement.ownerDocument.activeElement;
+    const stayed = !active || active === active.ownerDocument.body || active.getAttribute('data-class') === id;
+    if (stayed) this.outcomeLine()?.nativeElement.focus();
+    else this.#notifier.announce(result);
   }
 
   #focusHeading(): void {
