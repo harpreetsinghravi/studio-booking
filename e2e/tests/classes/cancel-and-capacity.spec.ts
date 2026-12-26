@@ -294,7 +294,7 @@ test.describe('US-30 capacity', () => {
   }
 
   test(
-    'raising it says how many from the waitlist now have seats',
+    'raising it says the counts of the saved class',
     { tag: ['@US-30', '@AC-30.1', '@a11y'] },
     async ({ page, expectAccessible }) => {
       await openForm(page, (route) =>
@@ -302,9 +302,7 @@ test.describe('US-30 capacity', () => {
       );
       await page.getByLabel('Capacity').fill('10');
       await page.getByRole('button', { name: 'Save changes' }).click();
-      await expect(
-        page.getByText('Capacity saved. 2 people from the waitlist now have seats and were emailed.').first(),
-      ).toBeVisible();
+      await expect(page.getByText('Capacity saved. 10 booked, 1 waiting.').first()).toBeVisible();
       await expect(page).toHaveURL(/\/office\/classes\/k1$/);
       await expectAccessible();
     },
