@@ -81,8 +81,22 @@ final class BookingViews {
 
     /** To the customer only, whoever cancelled (FR-49, FR-52). */
     static EmailRequest cancellation(CustomerContact contact, ClassRef classInfo) {
+        return notice(EmailTemplate.BOOKING_CANCELLED, contact, classInfo);
+    }
+
+    /** To someone who was waiting when the waitlist closed (FR-50). */
+    static EmailRequest noSeat(CustomerContact contact, ClassRef classInfo) {
+        return notice(EmailTemplate.WAITLIST_CLOSED, contact, classInfo);
+    }
+
+    /** To everyone whose booking or place a class cancellation ended (FR-51). */
+    static EmailRequest classCancelled(CustomerContact contact, ClassRef classInfo) {
+        return notice(EmailTemplate.CLASS_CANCELLED, contact, classInfo);
+    }
+
+    private static EmailRequest notice(EmailTemplate template, CustomerContact contact, ClassRef classInfo) {
         return new EmailRequest(
-                EmailTemplate.BOOKING_CANCELLED,
+                template,
                 contact.email(),
                 Map.of(
                         "name", contact.name(),

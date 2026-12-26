@@ -291,4 +291,37 @@ class EmailRendererTest {
                 .doesNotContain("<Pinch>")
                 .doesNotContain("<a ");
     }
+
+    @Test
+    @DisplayName("FR-50 AC-29.1 the 'no seat' email names the class and says the waitlist has closed")
+    void should_renderNoSeat() {
+        var email = renderer.render(EmailTemplate.WAITLIST_CLOSED, classPayload());
+
+        assertThat(email.subject()).startsWith("No seat came free: Pinch pots, Sat 16 Jan 2027");
+        assertThat(email.text())
+                .contains("No seat came free, so you’re not booked on this class. Its waitlist has now closed.")
+                .contains("Teacher: Mira Chen")
+                .contains("(212) 555-0147")
+                .contains("41 Fig Street");
+    }
+
+    @Test
+    @DisplayName("FR-51 AC-31.1 the 'Class cancelled' email names the class, with hostile input escaped")
+    void should_renderClassCancelled() {
+        var email = renderer.render(EmailTemplate.CLASS_CANCELLED, classPayload());
+
+        assertThat(email.subject()).startsWith("Class cancelled: Pinch pots, Sat 16 Jan 2027");
+        assertThat(email.text())
+                .contains("The studio has cancelled this class.")
+                .contains("Hello <b>Ana</b>,");
+        assertThat(email.html()).contains("Hello &lt;b&gt;Ana&lt;/b&gt;,").doesNotContain("<b>Ana");
+    }
+
+    private static Map<String, String> classPayload() {
+        return Map.of(
+                "name", "<b>Ana</b>",
+                "classTitle", "Pinch pots",
+                "teacherName", "Mira Chen",
+                "startAt", "2027-01-16T15:00:00Z");
+    }
 }
