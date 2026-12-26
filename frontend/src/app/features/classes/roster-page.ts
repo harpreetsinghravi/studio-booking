@@ -45,6 +45,7 @@ import {
   studioParts,
 } from '../../shared/util/studio-date';
 import { telHref } from '../../shared/util/tel-href';
+import { keepRowFocus } from '../../shared/util/keep-row-focus';
 import { CancelClassClosed, openCancelClass } from './cancel-class-dialog';
 import { ClassListPlace } from './class-list-place';
 import { classStatus } from './class-status';
@@ -163,6 +164,7 @@ export class RosterPage {
   });
 
   constructor() {
+    keepRowFocus(this.rows);
     inject(DestroyRef).onDestroy(() => (this.#left = true));
     // Effect at the boundary: the document's title follows the class.
     effect(() => {

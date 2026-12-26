@@ -3622,8 +3622,31 @@ slices:
         severity: minor
         summary: Q1 Focus lost after the has-started dialog
         where: "roster-page.ts, class-list-page.ts"
+        status: closed
+        fixer: orchestrator
+        verified_by: a425a98b8df025a68
+        at: "2026-12-26T03:33:57Z"
+        fixed_at: "2026-12-26T03:33:57Z"
+        verified_at: "2026-12-26T06:32:52Z"
+      - id: F-33
+        round: 2
+        reviewer: a11y
+        severity: major
+        summary: "G2 Focus lost when a list comes back in another order (staff, classes, roster; older than 3b)"
+        where: shared/util/keep-row-focus.ts
         status: fixed
         fixer: orchestrator
         verified_by: null
-        at: "2026-12-26T03:33:57Z"
-        fixed_at: "2026-12-26T03:33:57Z"
+        at: "2026-12-26T06:49:26Z"
+        fixed_at: "2026-12-26T06:49:26Z"
+      - id: F-34
+        round: 2
+        reviewer: gates
+        severity: minor
+        summary: G3 The axe fixture fails when an animation is cancelled
+        where: e2e/fixtures/index.ts
+        status: fixed
+        fixer: orchestrator
+        verified_by: null
+        at: "2026-12-26T06:49:26Z"
+        fixed_at: "2026-12-26T06:49:26Z"

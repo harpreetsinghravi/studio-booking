@@ -35,6 +35,7 @@ import { SlowNotice } from '../../shared/ui/slow-notice/slow-notice';
 import { StatusChip } from '../../shared/ui/status-chip/status-chip';
 import { formatDuration } from '../../shared/util/class-format';
 import { formatStudioDay, keepTogether, studioParts } from '../../shared/util/studio-date';
+import { keepRowFocus } from '../../shared/util/keep-row-focus';
 import { openCancelClass } from './cancel-class-dialog';
 import { ClassListPlace } from './class-list-place';
 import { ClassListStore, PAGE_SIZE } from './class-list-store';
@@ -167,6 +168,7 @@ export class ClassListPage {
   #rereading = false;
 
   constructor() {
+    keepRowFocus(this.rows);
     inject(DestroyRef).onDestroy(() => (this.#left = true));
     // A pager press belongs to the tab it was made on.
     effect(() => {
