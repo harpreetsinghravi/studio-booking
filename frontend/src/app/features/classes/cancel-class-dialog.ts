@@ -62,7 +62,7 @@ export function openCancelClass(dialog: MatDialog, data: CancelClassData) {
   imports: [MatDialogModule, MatButtonModule, MatProgressBarModule],
   host: { class: 'opening', '[class.opening]': 'guard.opening()' },
   template: `
-    <h2 mat-dialog-title>Cancel {{ data.title }}?</h2>
+    <h2 mat-dialog-title>Cancel {{ title() }}?</h2>
     <mat-dialog-content>
       <!-- There before it has anything to say, so that the question is said when it arrives. -->
       <div role="status">
@@ -186,6 +186,9 @@ export class CancelClassDialog {
   protected readonly notSure = signal(false);
   protected readonly problem = signal<{ readonly text: string; readonly unsure: boolean } | null>(null);
   readonly #asked = signal<Asked | null>(null);
+  /** The class's name as last read: it may have been renamed since the list or the roster showed it. */
+  readonly #readTitle = signal<string | null>(null);
+  protected readonly title = computed(() => this.#readTitle() ?? this.data.title);
   protected readonly when = computed(() => {
     const asked = this.#asked();
     return asked ? `The class is on ${keepTogether(formatShortStudioDate(asked.startAt))}.` : '';
@@ -200,7 +203,7 @@ export class CancelClassDialog {
   });
   protected readonly ifNotCancelled = computed(() => {
     const asked = this.#asked();
-    return asked ? ifNotCancelled(this.data.title, asked.booked, asked.waiting) : '';
+    return asked ? ifNotCancelled(this.title(), asked.booked, asked.waiting) : '';
   });
 
   constructor() {
@@ -216,12 +219,15 @@ export class CancelClassDialog {
   }
 
   protected async check(): Promise<void> {
+    // "Try again" goes while the class is read: its focus moves to the button that stays.
+    this.#host.nativeElement.querySelector<HTMLElement>('button.keep')?.focus();
     this.state.set('checking');
     this.problem.set(null);
     try {
       const current = await this.#store.read(this.data.classId);
       if (this.#closed || this.#switched()) return;
       if (this.#over(current) || !current) return;
+      this.#readTitle.set(current.title);
       this.#asked.set(asked(current));
       this.notSure.set(this.#unsure());
       this.state.set('ready');
@@ -231,7 +237,7 @@ export class CancelClassDialog {
       // The signed-out or refused page takes over (error interceptor).
       if (error instanceof ApiError && (error.status === 401 || error.status === 403)) return this.#ref.close();
       this.state.set('unread');
-      this.#say(`We couldn’t check who is booked on ${this.data.title}.`, this.#unsure());
+      this.#say(`We couldn’t check who is booked on ${this.title()}.`, this.#unsure());
     }
   }
 
@@ -272,12 +278,12 @@ export class CancelClassDialog {
     if (this.#switched()) return;
     if (this.#over(current) || !current) return;
     const now = asked(current);
+    this.#readTitle.set(current.title);
     const before = this.#asked();
     if (JSON.stringify(now) !== JSON.stringify(before)) {
       this.#asked.set(now);
       // Nothing more is sent for a dialog that has been closed.
-      if (this.#closed)
-        return this.#notifier.error(`${this.data.title} was not cancelled. Who is booked on it has changed.`);
+      if (this.#closed) return this.#notCancelled('Who is booked has changed, so nothing was sent.');
       this.changed.set(whatChanged(before, now));
       this.busy.set(false);
       this.guard.arm();
@@ -285,13 +291,16 @@ export class CancelClassDialog {
       return this.#keepInView('.changed');
     }
 
+    // Closed while the class was being read: nothing is cancelled for someone who has stepped back.
+    if (this.#closed) return this.#notCancelled('You closed the question, so nothing was sent.');
+
     this.#inFlight = true;
     try {
       const result = await this.#store.cancel(id);
       this.#store.remember(this.#askedBy, id, false);
       if (this.#switched()) return;
       const emailed = result.cancelledBookings + result.cancelledWaitlistEntries;
-      this.#finish(`${this.data.title} is cancelled.${emailedWords(emailed, now.booked + now.waiting)}`);
+      this.#finish(`${this.title()} is cancelled.${emailedWords(emailed, now.booked + now.waiting)}`);
     } catch (error) {
       if (this.#switched()) return;
       await this.#fail(error);
@@ -312,7 +321,10 @@ export class CancelClassDialog {
       }
       this.#store.remember(this.#askedBy, id, true);
       // What "trying again" is said to do is what was last read.
-      if (current) this.#asked.set(asked(current));
+      if (current) {
+        this.#readTitle.set(current.title);
+        this.#asked.set(asked(current));
+      }
       this.data.stale();
       const what =
         error.status === 0 ? 'We lost the connection while cancelling.' : 'Something went wrong while cancelling.';
@@ -328,12 +340,13 @@ export class CancelClassDialog {
 
   /** Whether there is nothing left to cancel; then says so. */
   #over(current: StaffClass | null): boolean {
-    if (!current) this.#finish(`${this.data.title} has been deleted.`, true);
+    if (current) this.#readTitle.set(current.title);
+    if (!current) this.#finish(`${this.title()} has been deleted.`, true);
     else if (current.status === 'CANCELLED') {
       this.#finish(
         this.#unsure()
-          ? `${this.data.title} is cancelled. Anyone who was booked or waiting is emailed.`
-          : `${this.data.title} had already been cancelled.`,
+          ? `${this.title()} is cancelled. Anyone who was booked or waiting is emailed.`
+          : `${this.title()} had already been cancelled.`,
       );
     } else if (current.started) this.#started();
     else return false;
@@ -341,7 +354,7 @@ export class CancelClassDialog {
   }
 
   #started(): void {
-    const message = `${this.data.title} has started, so it can’t be cancelled.`;
+    const message = `${this.title()} has started, so it can’t be cancelled.`;
     this.data.stale();
     if (this.#closed) return this.#notifier.error(message);
     this.state.set('blocked');
@@ -357,8 +370,8 @@ export class CancelClassDialog {
     this.busy.set(false);
     this.#say(
       unsure
-        ? `${what} We’re not sure whether ${this.data.title} was cancelled. Try again: we’ll check first, so nobody is emailed twice.`
-        : `${what} ${this.data.title} was not cancelled.`,
+        ? `${what} We’re not sure whether ${this.title()} was cancelled. Try again: we’ll check first, so nobody is emailed twice.`
+        : `${what} ${this.title()} was not cancelled.`,
       unsure,
     );
   }
@@ -383,11 +396,17 @@ export class CancelClassDialog {
       this.#ref.close();
       return true;
     }
+    const about = sent ? `We’re not sure whether ${this.title()} was cancelled.` : 'Nothing was cancelled.';
+    // The dialog was closed meanwhile: what is left to say is said as a notice.
+    if (this.#closed) {
+      this.#notifier.error(`You’re now signed in as ${user.name}. ${about}`);
+      return true;
+    }
+    this.#focusKeep();
     this.state.set('blocked');
     this.busy.set(false);
     this.changed.set(null);
     this.notSure.set(sent);
-    const about = sent ? `We’re not sure whether ${this.data.title} was cancelled.` : 'Nothing was cancelled.';
     this.problem.set({ text: `You’re now signed in as ${user.name}. ${about}`, unsure: sent });
     return true;
   }

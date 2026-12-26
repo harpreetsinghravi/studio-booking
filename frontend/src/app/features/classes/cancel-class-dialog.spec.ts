@@ -77,7 +77,7 @@ describe('CancelClassDialog (SCR-13; US-31)', () => {
     };
     const text = () => element.textContent?.replace(/\s+/g, ' ') ?? '';
     const buttons = () => [...element.querySelectorAll('mat-dialog-actions button')].map((b) => b.textContent?.trim());
-    return { element, store, auth, ref, notifier, router, data, confirm, press, later, settle, text, buttons };
+    return { fixture, element, store, auth, ref, notifier, router, data, confirm, press, later, settle, text, buttons };
   }
 
   afterEach(() => vi.useRealTimers());
@@ -270,4 +270,82 @@ describe('CancelClassDialog (SCR-13; US-31)', () => {
     expect(text()).toContain('You’re now signed in as Jo Park. Nothing was cancelled.');
     expect(buttons()).toEqual(['Close']);
   });
+
+  /** A promise the test lets go when it wants. */
+  const held = <T>() => {
+    let release!: (value: T) => void;
+    let fail!: (reason: unknown) => void;
+    const promise = new Promise<T>((resolve, reject) => ((release = resolve), (fail = reject)));
+    return { promise, release, fail };
+  };
+
+  // R4: "Close" during the reads before sending is a step back.
+  it.each(['the session', 'the class'])('sends nothing when it is closed while %s is read', async (which) => {
+    const { fixture, store, auth, notifier, press, later, settle } = await setup();
+    const read = held<unknown>();
+    if (which === 'the session') auth.refresh.mockReturnValue(read.promise as Promise<boolean>);
+    else store.read.mockReturnValue(read.promise);
+    await later();
+    await press();
+    fixture.destroy();
+    read.release(which === 'the session' ? true : wheel());
+    await settle();
+    expect(store.cancel).not.toHaveBeenCalled();
+    expect(notifier.error).toHaveBeenCalledWith(
+      'You closed the question, so nothing was sent. Wheel throwing basics was not cancelled.',
+    );
+  });
+
+  // R5
+  it('is headed by the name the class has now', async () => {
+    const { element, store, press, later, data } = await setup(wheel({ title: 'Raku evening' }));
+    expect(element.querySelector('h2')?.textContent).toBe('Cancel Raku evening?');
+    store.read.mockResolvedValue(wheel({ title: 'Raku night' }));
+    await later();
+    await press();
+    expect(element.querySelector('h2')?.textContent).toBe('Cancel Raku night?');
+    await later();
+    await press();
+    expect(data.done).toHaveBeenCalledWith('Raku night is cancelled. 10 people were emailed.', false);
+  });
+
+  // R6: the button that goes while the class is read hands its focus on.
+  it('keeps the focus in the dialog when "Try again" goes', async () => {
+    const { element, store, settle } = await setup();
+    document.body.append(element);
+    store.read.mockRejectedValueOnce(new Error('down'));
+    const dialog = TestBed.createComponent(CancelClassDialog);
+    const host = dialog.nativeElement as HTMLElement;
+    document.body.append(host);
+    await settle();
+    const retry = [...host.querySelectorAll('button')].find(
+      (b) => b.textContent?.trim() === 'Try again',
+    ) as HTMLElement;
+    retry.focus();
+    store.read.mockReturnValue(new Promise(() => undefined));
+    retry.click();
+    await settle();
+    expect(document.activeElement).toBe(host.querySelector('button.keep'));
+    host.remove();
+    element.remove();
+  });
+
+  it.each([false, true])(
+    'says it is not sure when somebody else signs in while it is under way (closed: %s)',
+    async (closed) => {
+      const { fixture, store, auth, notifier, press, later, settle, text } = await setup();
+      const sent = held<never>();
+      store.cancel.mockReturnValue(sent.promise);
+      await later();
+      await press();
+      if (closed) fixture.destroy();
+      auth.user.set(jo);
+      await settle();
+      sent.fail(refused(503, 'busy'));
+      await settle();
+      const said = 'You’re now signed in as Jo Park. We’re not sure whether Wheel throwing basics was cancelled.';
+      if (closed) expect(notifier.error).toHaveBeenCalledWith(said);
+      else expect(text()).toContain(said);
+    },
+  );
 });
