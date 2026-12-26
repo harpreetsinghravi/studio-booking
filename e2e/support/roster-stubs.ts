@@ -27,6 +27,11 @@ export interface RosterStubs {
   title: string;
   sent: string[];
   cancel: (route: Route, bookingId: string) => Promise<unknown>;
+  status: 'SCHEDULED' | 'CANCELLED';
+  /** Each POST …/cancel of the class itself. */
+  classCancels: number;
+  /** How the next one is answered; the default cancels the class. */
+  cancelClass: (route: Route) => Promise<unknown>;
 }
 
 export async function stubRoster(page: Page, over: Partial<RosterStubs> = {}): Promise<RosterStubs> {
@@ -37,6 +42,18 @@ export async function stubRoster(page: Page, over: Partial<RosterStubs> = {}): P
     waiting: 0,
     title: 'Pinch pots',
     sent: [],
+    status: 'SCHEDULED',
+    classCancels: 0,
+    cancelClass: (route) => {
+      const answer = {
+        classId: 'k1',
+        status: 'CANCELLED',
+        cancelledBookings: stubs.bookings.length,
+        cancelledWaitlistEntries: stubs.waiting,
+      };
+      Object.assign(stubs, { status: 'CANCELLED', bookings: [], waiting: 0 });
+      return route.fulfill({ json: answer });
+    },
     cancel: (route, bookingId) => {
       stubs.bookings = stubs.bookings.filter((each) => each.bookingId !== bookingId);
       return route.fulfill({ json: { id: bookingId } });
@@ -51,7 +68,26 @@ export async function stubRoster(page: Page, over: Partial<RosterStubs> = {}): P
       stubs.sent.push(cancel[1]);
       return stubs.cancel(route, cancel[1]);
     }
+    const classInfo = () => ({
+      id: 'k1',
+      title: stubs.title,
+      startAt: '2027-01-16T15:00:00Z',
+      startLocal: '2027-01-16T10:00',
+      durationMinutes: 120,
+      teacherName: 'Mira Chen',
+      capacity: 6,
+      confirmedCount: stubs.bookings.length,
+      waitingCount: stubs.waiting,
+      status: stubs.status,
+      started: stubs.started,
+      priceUsd: '35.00',
+    });
     switch (`${request.method()} ${path}`) {
+      case 'GET /staff/classes/k1':
+        return route.fulfill({ json: classInfo() });
+      case 'POST /staff/classes/k1/cancel':
+        stubs.classCancels++;
+        return stubs.cancelClass(route);
       case 'GET /auth/csrf':
         return route.fulfill({ status: 204, body: '' });
       case 'GET /auth/me':
@@ -61,20 +97,7 @@ export async function stubRoster(page: Page, over: Partial<RosterStubs> = {}): P
       case 'GET /staff/classes/k1/roster':
         return route.fulfill({
           json: {
-            classInfo: {
-              id: 'k1',
-              title: stubs.title,
-              startAt: '2027-01-16T15:00:00Z',
-              startLocal: '2027-01-16T10:00',
-              durationMinutes: 120,
-              teacherName: 'Mira Chen',
-              capacity: 6,
-              confirmedCount: stubs.bookings.length,
-              waitingCount: stubs.waiting,
-              status: 'SCHEDULED',
-              started: stubs.started,
-              priceUsd: '35.00',
-            },
+            classInfo: classInfo(),
             bookings: stubs.bookings,
             attendanceWindow: { opensAt: '2027-01-16T15:00:00Z', closesAt: '2027-01-23T15:00:00Z', open: false },
           },

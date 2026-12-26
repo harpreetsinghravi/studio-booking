@@ -199,6 +199,28 @@ test.describe('visual', { tag: ['@visual'] }, () => {
     });
   });
 
+  // US-31, from fixed answers.
+  test.describe('cancelling a class', () => {
+    test.beforeEach(({ page }) => page.clock.setFixedTime(NOW));
+
+    test('the question', async ({ page }) => {
+      await stubRoster(page, { waiting: 2 });
+      await page.goto(ROSTER_PATH);
+      await page.getByRole('button', { name: 'Cancel class' }).click();
+      await expect(page.getByRole('dialog')).toContainText('will be emailed');
+      await expect(page.locator('app-cancel-class-dialog')).not.toHaveClass(/(^| )opening( |$)/);
+      await page.mouse.move(-1, -1);
+      await expect(page).toHaveScreenshot('class-cancel-question.png');
+    });
+
+    test('a cancelled class', async ({ page }) => {
+      await stubRoster(page, { status: 'CANCELLED', bookings: [] });
+      await page.goto(ROSTER_PATH);
+      await expect(page.getByRole('main')).toContainText('Nobody is booked on it.');
+      await expect(page).toHaveScreenshot('class-roster-cancelled.png', { fullPage: true });
+    });
+  });
+
   // US-26 to US-28: the waitlist, from fixed answers.
   test.describe('waitlist', () => {
     test.beforeEach(({ page }) => page.clock.setFixedTime(NOW));
