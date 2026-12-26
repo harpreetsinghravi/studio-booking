@@ -1,7 +1,7 @@
 # Changes to the approved specification
 
 ## CR-3, 2026-12-25 (awaiting approval; CR-2 before it)
-Reasons and options: `docs/design/change-proposal-3.md` §3. Change request: `docs/client/changes/CR-3.md`.
+Reasons and options: `docs/design/change-proposal-3.md` §3, §4 and §6. Change request: `docs/client/changes/CR-3.md`. Parts B and C were added on 2026-12-26. Rows without a part belong to part A.
 
 | Id | Change | Built in |
 |---|---|---|
@@ -9,8 +9,13 @@ Reasons and options: `docs/design/change-proposal-3.md` §3. Change request: `do
 | FR-26, FR-40 | They name the limit of NFR-12, for the customer's own requests only | 2c-fix |
 | Q-11 | Note: any number of different classes, but not more than 20 in one hour | 2c-fix |
 | ASSUMPTION-09 | Rejoining a waitlist and rebooking stay within the limits of NFR-12 | 2c-fix |
-| AC-18.10 | New: the 21st own booking in 60 minutes, or the 6th of one class in 24 hours, is refused; accepted again at exactly 60 minutes or 24 hours | 2c-fix |
+| AC-18.10 | New: the 21st own booking in 60 minutes, or the 6th of one class in 24 hours, is refused; accepted again at exactly 60 minutes or 24 hours, the later if both apply | 2c-fix |
 | AC-26.10 | New: the same for joining waitlists | 2c-fix (3a was merged before) |
+| FR-67, FR-68, RULE-11, "Roster" in the glossary | Part B: for a cancelled class, staff see the customers whose booking or place the class cancellation ended | 2c-fix (booked), 3c (waiting) |
+| AC-31.5 | Part B, new: the booked customers of a cancelled class; not who had cancelled before; a customer is refused | 2c-fix |
+| AC-32.4 | Part B, new: the same for the waiting customers | 3c |
+| FR-53 | Part C: an unsent email that is no longer true is not sent; "Class cancelled" always is | 3b |
+| NFR-28, ASSUMPTION-33 | Part C: skipped emails are deleted after 30 days too | 4b |
 
 ## CR-2, 2026-12-23 (awaiting approval; CR-1 before it)
 Reasons and options: `docs/design/change-proposal-2.md`. Change request: `docs/client/changes/CR-2.md`.

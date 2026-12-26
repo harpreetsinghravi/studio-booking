@@ -14,7 +14,7 @@ Teacher [All teachers v]
                                              Rows per page 10   1-5 of 5  < >
 ```
 ## Components
-`app-page-header`, tabs (`nav` of links, not `mat-tab` content), one native select for the teacher (kept in the address as `?teacher=`), `app-data-table` (server paging, fixed order by start), `app-status-chip`, row actions menu (`mat-menu`): Open roster, Edit, Copy, Cancel class (not on started classes), Delete (only if never booked). Handset: card list (title, time, teacher, "8 / 8 booked, 2 waiting", chip).
+`app-page-header`, tabs (`nav` of links, not `mat-tab` content), one native select for the teacher (kept in the address as `?teacher=`), `app-data-table` (server paging, fixed order by start), `app-status-chip`, row actions menu (`mat-menu`): Open roster, Edit, Copy, Cancel class (not on started classes), Delete (only while nobody is booked or waiting). Handset: card list (title, time, teacher, "8 / 8 booked, 2 waiting", chip).
 ## Columns
 Class (title link + price and length), Starts (relative for the next 48 h "Tomorrow, 6:30 PM", absolute otherwise; tooltip full date with zone), Teacher, Booked ("8 / 8", right-aligned), Waiting (right-aligned), Status chip (Scheduled • ok, Full ● warn, Cancelled × neutral, Ended neutral on the "Last 30 days" tab).
 The teacher list holds active staff (`GET /staff/teachers`). Classes of someone who has left appear under "All teachers". The tab counts follow the filter, and choosing a teacher goes to the first page. "See classes" in SCR-15 opens the list with that teacher chosen. The teacher filter and the price arrive in 3c (change proposal 2, D2; moved by change proposal 3).

@@ -495,7 +495,7 @@ AC-18.10 Given Ana made 20 bookings of her own within the last 60 minutes, or 5 
          When she books "Pinch pots"
          Then it is refused, nothing is stored and no email is sent
          And she is told when she can try again and shown the studio's phone number
-         And the same request is accepted exactly 60 minutes after the first of the 20, or exactly 24 hours after the first of the 5
+         And the same request is accepted exactly 60 minutes after the first of the 20, or exactly 24 hours after the first of the 5; when both apply, the later
 ```
 
 ## US-19 [Must] As ROLE-customer, I want the last seat to go to exactly one person, so that nobody is turned away at the studio door. Traces: FR-27, FR-28, RULE-01, NFR-03
@@ -706,7 +706,7 @@ AC-26.10 Given Ana joined 20 waitlists herself within the last 60 minutes, or th
          When she asks to join its waitlist
          Then it is refused, nothing is stored and no email is sent
          And she is told when she can try again and shown the studio's phone number
-         And the same request is accepted exactly 60 minutes after the first of the 20, or exactly 24 hours after the first of the 5
+         And the same request is accepted exactly 60 minutes after the first of the 20, or exactly 24 hours after the first of the 5; when both apply, the later
 ```
 
 ## US-27 [Must] As ROLE-customer, I want to leave a waitlist, so that I'm not given a seat I no longer want. Traces: FR-43, RULE-06
@@ -804,7 +804,7 @@ AC-30.4  Given Ana is signed in as a customer
          Then it is refused and the capacity is unchanged
 ```
 
-## US-31 [Must] As ROLE-teacher or ROLE-admin, I want to cancel a class, so that customers know it isn't happening and nobody turns up. Traces: FR-04, FR-51, FR-63, RULE-10, Q-07, Q-06
+## US-31 [Must] As ROLE-teacher or ROLE-admin, I want to cancel a class, so that customers know it isn't happening and nobody turns up. Traces: FR-04, FR-51, FR-63, FR-67, RULE-10, RULE-11, Q-07, Q-06
 
 **Acceptance criteria**
 ```gherkin
@@ -821,6 +821,11 @@ AC-31.3  Given "Wheel throwing basics" started 5 minutes ago
 AC-31.4  Given Ana is signed in as a customer
          When she submits a class cancellation
          Then it is refused and the class stays Scheduled
+AC-31.5  Given Ana and Ben held Confirmed bookings for "Pinch pots" and Cara had cancelled hers, and Mira then cancelled the class
+         When Mira opens its roster
+         Then it shows Ana Ruiz and Ben Okafor as booked when the class was cancelled, with email, booking time and, where given, phone
+         And Cara is not shown
+         And when Ana, signed in as a customer, requests that roster, access is refused and no names are returned
 ```
 
 ## US-32 [Must] As ROLE-teacher, I want to see a class's waitlist in order, so that I know who may get a seat and can answer phone questions. Traces: FR-68, RULE-11
@@ -836,6 +841,11 @@ AC-32.2  Given nobody is waiting for "Pinch pots"
 AC-32.3  Given Ana is signed in as a customer
          When she requests the "Pinch pots" waitlist
          Then access is refused and no names are returned
+AC-32.4  Given Ana was #1 and Ben #2 on the "Pinch pots" waitlist and Cara had left it, and Mira then cancelled the class
+         When Mira opens its roster
+         Then it shows 1 Ana Ruiz, 2 Ben Okafor as waiting when the class was cancelled, with email and phone where given
+         And Cara is not shown
+         And when Ana, signed in as a customer, requests that waitlist, access is refused and no names are returned
 ```
 
 ## US-33 [Must] As ROLE-teacher, I want to mark who attended, so that the studio knows whom to collect payment from and who did not show. Traces: FR-69, FR-70, RULE-12, ASSUMPTION-12

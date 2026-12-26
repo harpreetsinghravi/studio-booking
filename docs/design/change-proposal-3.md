@@ -8,7 +8,7 @@ Customers can book, cancel and join waitlists (2b, 2c and 3a, merged). Waitlists
 
 **Gap 1: the wrong person.** Ana and Ben share a computer. Ana has a class open in one tab, and Ben signs in in another. If Ana presses "Book a seat" or "Join the waitlist" at that moment, it can count for Ben. The page checks who is signed in just before it sends, so only a switch within the last seconds slips through, but the page can't rule it out by itself. Changing one's name, phone or email address would have the same gap once it is built. Cancelling and leaving don't: the server already refuses to touch somebody else's booking or place.
 
-**Gap 2: a loop.** Someone with a script can book and cancel the same class without end. Every round sends two emails. Two accounts can do the same with a full class by cancelling and rejoining in turn.
+**Gap 2: a loop.** Someone with a script can book and cancel the same class without end. Every round sends up to two emails. Two accounts can do the same with a full class by cancelling and rejoining in turn.
 
 No real person is at risk today: the app runs only on your Mac, with test data.
 
@@ -17,22 +17,25 @@ No real person is at risk today: the app runs only on your Mac, with test data.
 | # | Question | Recommended | What changes for people | If you refuse |
 |---|---|---|---|---|
 | D1 | Let the page say whose account a change is meant for, and let the server refuse when someone else is signed in? | **Yes** | Almost nobody notices. In the rare case above nothing is booked or changed, and the page says "A different account is signed in" | A seat or a waitlist place can still, rarely, go to the wrong person, and later one person's details could be saved in another's account. I advise against opening the site like that: you would have to accept the risk in writing before the release |
-| D2 | Approve the wording and layout as built on the schedule, class, sign-up, password and My bookings pages and in the back office (class list, class form, roster)? | **Yes** | Nothing: they are on the pages now, or arrive with 3b | The pages go back to the older approved words, which are less clear and in a few places not true |
+| D2 | Approve the wording and layout as built on the schedule, class, sign-up, password and My bookings pages and in the back office (class list, class form, roster)? | **Yes** | They are on the pages now, or arrive with 3b. One exception: two waitlist labels differ from the words you approved; their tests missed it. We correct the pages and tests | The pages go back to the older approved words, which are less clear and in a few places not true |
 | D3 | Add one small increment before the next one (3c): a smaller icon file, emails that look like the studio's, and a clearer page when someone reloads the "Set your password" page? | **Yes** | Pages with icons load less (the icon file is 4 MB today). Emails show the studio's name and a clear button. A reload no longer says "This link isn't valid" when the link still works | Icons and emails move to just before the release. Two more plain emails are then added and have to be redone |
 | D4 | Limit how often one customer can book: 20 times an hour, and the same class 5 times in 24 hours? The same for joining waitlists, counted separately | **Yes** | **It changes your earlier answer to Q-11** ("no limit on how many different classes a customer books"): any number is still possible, just not more than 20 in one hour. Normal customers never meet the limit. Over it the page says when to try again and gives the phone number. Cancelling is never limited, and staff can still book for the customer once that is built | Someone could flood a mailbox and the class with bookings. It would then have to be settled another way before real emails go out |
-| D5 | Settle the open points of 3a and 3b? Mainly: after a class is cancelled, staff still see who was booked or waiting, with email and phone; and the "No seat came free" email no longer says something untrue (section 6) | **Yes** | Staff can call somebody whose "Class cancelled" email didn't arrive. They see nobody they couldn't see before the cancellation. The email adds: "If one is free now, you can book it on the class page." | Staff can't look up whom to call, and the email is sometimes wrong. I advise against opening the site like that |
+| D5 | After staff cancel a class, let them still see who was booked or waiting, with email and phone? (CR-3, part B) | **Yes** | Staff can call somebody whose "Class cancelled" email didn't arrive. They see nobody they couldn't see before the cancellation, and nobody who had cancelled earlier | Staff can't look up whom to call. I advise against opening the site like that |
+| D6 | Make three small corrections: the "No seat came free" email, the closing time in My bookings, and the page after being signed out? (section 6) | **Yes** | The email adds: "If one is free now, you can book it on the class page." My bookings says when a waitlist has closed. Someone signed out in the middle of booking reads "Sign in to see whether it went through." | The email is sometimes wrong. I advise against opening the site like that |
+
+**Also part of what you approve: emails that are no longer true are not sent** (CR-3, part C). Example: "You have a seat", when the class has been cancelled meanwhile. "Class cancelled" is always sent. This stands or falls with your answer to the database question for 3b (X-db-destructive, a request of its own). If you refuse that one, part C comes out here too (list at the end of section 4).
 
 **For your information.** The teacher filter and price in the staff class list, approved in proposal 2, move from 2c to 3c. The approved plan allows this.
 
-**Cost.** About **0.95 factory session**, one review pass included (0.5 to 1.7; judgement, not calibrated ⚠️): D1 0.15, D2 nothing to build, D3 0.50 (three more emails exist now), D4 0.15, D5 0.15. The project goes from about 21.1 to about **22.05 expected sessions: just over the 16 to 22 you accepted**. With the high estimate it is 22.8. If you want to stay under 22, leave out the list of people for a cancelled class (about 0.1), or some of the optional stories (together about 1.3). The price and the hosting cost stay $0. No new service or technology.
+**Cost.** About **0.95 factory session**, one review pass included (0.5 to 1.7; judgement, not calibrated ⚠️): D1 0.15, D2 nothing worth counting, D3 0.50 (three more emails exist now), D4 0.15, D5 0.10, D6 0.05. The project goes from about 21.1 to about 22.05 expected sessions, and **the range moves from the 16 to 22 you accepted to about 19 to 25**. The expected total is now just above the top you accepted. What brings it down: leaving out the optional stories (about 1.3 together, down to about 20.75). Refusing D5 saves only about 0.1 (21.95), and I advise against opening the site without it. The price and the hosting cost stay $0. No new service or technology.
 
 **When.** 3b is finished first. Then everything here is built together as increment 2c-fix, before 3c; only the waiting people of a cancelled class come in 3c, with the waitlist on the roster. If 3b is merged before you answer, 3c may start. When your approval comes, it stops at the next clean commit until 2c-fix is merged. **The site must not open to customers before D1 is in, and no real emails go out before D4 is.**
 
 **Not seen yet.** The new state of the "Set your password" page, the new emails, the "different account" message on My account, the "too many" messages, the roster of a cancelled class and the new sentence on the signed-out page exist only as text. They will be checked on desktop and phone before they are merged.
 
-**Approval:** three, in this order: **CR-3** (the change request for D4, `docs/client/changes/CR-3.md`), **A1** (the requirements, because D4 changes them) and **A2** (the design, for D1 to D5).
+**Approval:** three, in this order: **CR-3** (the change request, `docs/client/changes/CR-3.md`: part A for D4, part B for D5, part C for the skipped emails), **A1** (the requirements, because CR-3 changes them) and **A2** (the design, for D1 to D6).
 
-**Without D4:** the others need A2 alone. If you refuse D4, tell us "without D4" and run nothing yet. The limit is first taken out of the requirements and the design (list at the end of section 3); then you run only A2.
+**If you refuse something,** tell us which, for example "without D4", and run nothing yet. It is first taken out of the documents (lists at the end of sections 2, 3, 4 and 6). Parts A and B of CR-3 can each be refused alone; you then run the same three approvals for the rest. CR-3 and A1 fall away only if all three parts do.
 
 **To answer:** "accept all recommendations", or name the ones you want different.
 
@@ -67,7 +70,7 @@ No real person is at risk today: the app runs only on your Mac, with test data.
 
 **Breaking: yes,** for any older client. The only client is our own page, delivered with the server. A tab left open over the update gets 400 and says "Something went wrong, so your seat wasn't booked" until it is reloaded.
 
-**Order of merging:** version 0.4.0 goes to `main` together with the code. The contract gate compares the fields of every built operation's answer, so with D5's new fields it would fail on the document alone. It doesn't compare headers or error answers; the tests below do (`ContractConformanceIT`, read, not run).
+**Order of merging:** version 0.4.0 goes to `main` together with the code. The contract gate compares the fields of every built operation's answer, so with D6's new fields it would fail on the document alone. It doesn't compare headers or error answers; the tests below do (`ContractConformanceIT`, read, not run).
 
 ### Effect on what is built
 
@@ -99,7 +102,7 @@ No real person is at risk today: the app runs only on your Mac, with test data.
 
 ## 3. D4. A limit on bookings per customer
 
-**Source:** OI-J1 (security review of 2c, R3). **Decision record:** `adr/ADR-007-abuse-limits-in-memory.md`, point 5. **Change request:** `docs/client/changes/CR-3.md`. **Built in** 2c-fix, for waitlists too: 3a was merged without the limit; **A4 condition "booking limit"**: before real email goes out.
+**Source:** OI-J1 (security review of 2c, R3). **Decision record:** `adr/ADR-007-abuse-limits-in-memory.md`, point 5. **Change request:** `docs/client/changes/CR-3.md`, part A. **Built in** 2c-fix, for waitlists too: 3a was merged without the limit; **A4 condition "booking limit"**: before real email goes out.
 
 - **Numbers:** 20 bookings in any 60 minutes, and 5 of the same class in any 24 hours, per customer. Cancelled ones count; bookings by staff, promotions and refused tries don't. ⚠️ Judgement: a customer who books a whole season stays below 20, and nobody changes their mind about one class five times a day.
 - **Joining a waitlist** (`joinWaitlist`) has the same numbers in a count of its own. Otherwise two accounts could cancel and rejoin a full class in turn, each cancellation giving the other the seat. The promotion itself is never limited (FR-44).
@@ -109,19 +112,19 @@ No real person is at risk today: the app runs only on your Mac, with test data.
 - **The page** (SCR-02): "Not booked", "You've booked very often in a short time, so your seat wasn't booked. Try again in {n} minutes, or call (212) 555-0147." Over an hour: "in about {n} hours".
 - **Where it counts:** the booking rows themselves, not the in-memory `AbuseLimiter`. The SRS keeps rate-limit counters for an hour at most, and one window is a day; a restart would also clear them. The rows are there already, so there is no migration and nothing new is stored. The booking locks the customer's account row first, so simultaneous requests can't pass the limit together. The count has a lower time bound only, because a parallel booking can carry a slightly later time (ADR-007).
 
-**Why it needs CR-3 and A1.** FR-26 promises a seat to every customer who may book, and FR-40 a waitlist place, both without this exception. And you accepted "no limit on how many different classes a customer books" (Q-11). So the limit goes into NFR-12, with a reference in FR-26 and FR-40 for the customer's own requests only; what staff book for a customer (FR-72) isn't limited. Two criteria are added, AC-18.10 (booking) and AC-26.10 (joining), both built in 2c-fix: 196 before, 198 after. No existing criterion changes, because none comes near the numbers.
+**Why it needs CR-3 and A1.** FR-26 promises a seat to every customer who may book, and FR-40 a waitlist place, both without this exception. And you accepted "no limit on how many different classes a customer books" (Q-11). So the limit goes into NFR-12, with a reference in FR-26 and FR-40 for the customer's own requests only; what staff book for a customer (FR-72) isn't limited. Two criteria are added, AC-18.10 (booking) and AC-26.10 (joining), both built in 2c-fix (with D5's two: 196 before, 200 after). When both limits apply, the later time counts. No existing criterion changes, because none comes near the numbers.
 
 **Tests** (server with a fixed clock): the 20th booking in an hour passes, the 21st gets 429 with the right `Retry-After`; at 59:59 refused, at 60:00 accepted; the same for the 5th and 6th of one class around 24 hours, across a clock change too; a refusal leaves no row, email or activity date and doesn't lengthen the wait; staff bookings don't count; another customer isn't affected; cancelling at the limit works; already booked and full come before 429; two simultaneous requests at 19 for different classes → one passes, also when the one that commits first carries the later `booked_at` (`BookingLimitConcurrencyIT`). Page: both texts, a missing `Retry-After`, "Try again". For joining: `WaitlistJoinLimitIT`, with the two accounts that cancel and rejoin in turn (`dev-plan.md`).
 
-**If D4 is refused,** this comes out before you approve A2; A1 is then not needed:
-- **Requirements:** the CR-3 sentences in NFR-12, FR-26 and FR-40, in `SRS.md` (version, Q-11, security row, counters row, counts), the note at Q-11 in `open-questions.md`, the CR-3 sentence in ASSUMPTION-09 (`assumptions.md`, `SRS.md`), AC-18.10 and AC-26.10 with NFR-12 in the traces of US-18 and US-26, and the CR-3 part of the changelog. `CR-3.md` stays, marked as withdrawn.
-- **Plan:** both criteria in `slice-scope.yaml` and `dev-plan.md`, with the counts (back to 196 in total, 172 Must, 15 carried, 2c 15, 3a 24, slice 2 48, slice 3 56), and the ranges in SCR-02's story line.
+**If D4 is refused,** this comes out before you approve anything:
+- **Requirements:** the CR-3 sentences in NFR-12, FR-26 and FR-40, in `SRS.md` (Q-11, security row, counters row, counts), the note at Q-11 in `open-questions.md`, the CR-3 sentence in ASSUMPTION-09 (`assumptions.md`, `SRS.md`), AC-18.10 and AC-26.10 with NFR-12 in the traces of US-18 and US-26, and the part A rows of the changelog. In `CR-3.md`, part A is marked as withdrawn.
+- **Plan:** both criteria in `slice-scope.yaml` and `dev-plan.md`, with the counts (two fewer in total and Must; 15 carried, 2c 15, 3a 24, slice 2 48, slice 3 one fewer), and the ranges in SCR-02's story line.
 - **Design:** the 429 of `createMyBooking` and `joinWaitlist` with its texts in the contract; point 5 of ADR-007 and its mentions in `architecture.md`, `data-model.md`, SCR-02 and `dev-plan.md` (`WaitlistJoinLimitIT` too).
 - OI-J1 and its A4 condition stay open.
 
 ## 4. D2. Documents in line with what is built
 
-The full replacement texts are in the page specs on this branch, taken from the built pages in `frontend/src`. Those of 3b come from its branch (57e7ef3); if a text there still changes before the merge, its page spec follows. No criterion changes. Two sentences fixed by a criterion are not on the pages word for word since 3a: "Waitlist position 2" (AC-20.1) and "You're number 1 on the waitlist" for somebody already waiting (AC-27.1). The specs keep the criteria's words, and 2c-fix puts the pages right.
+The full replacement texts are in the page specs on this branch, taken from the built pages in `frontend/src`. Those of 3b come from its branch (57e7ef3); if a text there still changes before the merge, its page spec follows. No existing criterion changes. Two sentences fixed by a criterion are not on the pages word for word since 3a: "Waitlist position 2" (AC-20.1) and "You're number 1 on the waitlist" for somebody already waiting (AC-27.1). The specs keep the criteria's words, and 2c-fix corrects the pages and the tests that missed it.
 
 | Document | Issue | What the approved spec said | What it says now |
 |---|---|---|---|
@@ -136,7 +139,7 @@ The full replacement texts are in the page specs on this branch, taken from the 
 | SCR-13 | OI-L1, M1 | The question names the next person waiting; "Jo Mbeki moved up"; one sentence before cancelling a class | No name, and the time when the waitlist closes; who moved up isn't said; the class's time, "They lose their seats and waitlist places. This can't be undone.", asked again if the numbers changed |
 | SCR-11, 12 | OI-M1 | List as a table from 860 px; no "Delete" once a class has had a booking; "2 people from the waitlist now have seats and were emailed." | Cards below 68.75em (1100 px), because the table cut a button at 1024; "Delete" refuses and offers "Cancel class"; "Capacity saved. 10 booked, 1 waiting." |
 | ADR-001 §6, `data-model.md`, `architecture.md` §5 | OI-M2 | Nothing | A class moved to another start takes a waitlist again; only one with nobody booked or waiting can be moved |
-| ADR-005, `data-model.md` | OI-M5 | An email ends as sent or failed | Or as `SKIPPED`: no longer true before it was sent. Kept 30 days like the others. It has a request of its own (X-db-destructive, 2026-12-26). If you refuse that, these lines come out again |
+| FR-53, NFR-28; ADR-005, `data-model.md` | OI-M5 | Every email is sent or fails; FR-47 to FR-50 say "shall email" | An unsent email that is no longer true ends as `SKIPPED`. Kept 30 days like the others (CR-3, part C; below) |
 | SCR-13 | OI-J3, 2c | Cards below 860 px; order not stated | Cards below 68.75em (1100 px; 1024 before 3b); order by customer name; "2 / 6 booked"; "Keep booking"; seven outcomes; "We can't find that class" |
 | `_shared.md` G3, G7 | OI-J3, 2c | A disabled cancel button after the deadline; focus on the safest button | No button, only the reason and the phone ("To cancel, call the studio on ..." in My bookings, "Please call the studio on ..." on the class page); a question that doesn't fit its window opens at its title |
 | SCR-03 | OI-H1 | One sentence after "Send it again" | Five answers; none claims that an email was sent; "After you sign up, we'll take you back to {class} ..." |
@@ -146,11 +149,16 @@ The full replacement texts are in the page specs on this branch, taken from the 
 
 **Not copied from the build:** nothing is left of the interim sentences of OI-I1 once 3b is merged, except the reason line on the roster until 3c (SCR-13). SCR-10 needs no edit: it lists topics, not sentences.
 
-**New text, not built yet:** D5's sentences (section 6); SCR-07 "Open the link in your email again" (D3); "You haven't been booked.", "Nothing was cancelled." or "Nothing was changed." with "A different account is signed in" where the page doesn't say it yet (D1); the limit's message (D4).
+**New text, not built yet:** the sentences of D5 and D6 (section 6); SCR-07 "Open the link in your email again" (D3); "You haven't been booked.", "Nothing was cancelled." or "Nothing was changed." with "A different account is signed in" where the page doesn't say it yet (D1); the limit's message (D4).
+
+**If X-db-destructive is refused,** the skipping leaves the code of 3b (its own request), and part C comes out here:
+- **Requirements:** the CR-3 sentence in FR-53, "or are skipped" in NFR-28 and ASSUMPTION-33, "or skipped" in the outbox row of `SRS.md` §4.1, and the part C rows of the changelog. In `CR-3.md`, part C is marked as withdrawn.
+- **Design:** the `SKIPPED` paragraph and "or skipped" in ADR-005; in `data-model.md` the value in both checks, the `last_error` note, the migration row and "or skipped" under retention; the sentence in `architecture.md` §8; the migration in `dev-plan.md` (3b and §13).
+- An outdated email can then still arrive after a mail outage, and OI-M5 is closed.
 
 ## 5. D3. Increment 2c-fix, and the plan
 
-D1 first, then D4, then the three below, then D5, as one pull request: about 0.85 session, plus 0.1 for its review pass.
+D1 first, then D4, then the three below, then D5 and D6, as one pull request: about 0.85 session, plus 0.1 for its review pass.
 
 | Work | Issue | Done when |
 |---|---|---|
@@ -160,12 +168,12 @@ D1 first, then D4, then the three below, then D5, as one pull request: about 0.8
 
 - **Order (`dev-plan.md`):** 3b, 2c-fix, 3c. 3b is merged under the contract now in force. Only while this approval is open may 3c start before 2c-fix; it then stops at the next clean commit until 2c-fix is merged.
 - **3c** takes the teacher filter and price; about 0.95 session.
-- **`slice-scope.yaml`:** AC-18.10 is added under 2c and AC-26.10 under 3a (D4). No story, existing criterion or operation moves; the update of 26 December changes nothing in it. The gate runs 2c-fix with `increment: 3b`, which includes both. These documents must not reach `main` before the code, or the gate would miss the tests of AC-18.10 and AC-26.10.
+- **`slice-scope.yaml`:** the file is approved with A2. It gains AC-18.10 under 2c and AC-26.10 under 3a (D4), AC-31.5 under 3b and AC-32.4 under 3c (D5). No story, existing criterion or operation moves. The gate runs 2c-fix with `increment: 3b`, which includes the first three. These documents must not reach `main` before the code, or the gate would miss their tests.
 - **OI-J2** was a duplicate and is joined with OI-B18.
 
-## 6. D5. Open points of 3a and 3b
+## 6. D5 and D6. Open points of 3a and 3b
 
-All contract changes are additive and part of 0.4.0.
+D5 is OI-M4; D6 is OI-L2, L6, L10 (first part) and M3. All contract changes are additive and part of 0.4.0. **OI-L8 and OI-L9** (a message that named a missing button; a mouse click beside "Leave waitlist") were built and tested in 3b: no work is left.
 
 | Issue | Recommendation | Built in |
 |---|---|---|
@@ -178,23 +186,29 @@ All contract changes are additive and part of 0.4.0.
 | OI-L10 (second part): one class both "Booked" and "Waitlist closed, no seat" | **Leave it.** Both are true, and AC-29.3 and AC-29.4 ask for them | - |
 | OI-M1: "Review cancelling" instead of "Cancel class" on the refused delete | **Keep "Cancel class".** One name for one action, and it opens a question first | - |
 
-**OI-M4 and privacy**
-- **What:** `getRoster` returns the bookings that were cancelled together with the class, each with the new `status`; `getClassWaitlist` does the same for the places. The approved SCR-13 already expected these people; the approved contract didn't.
+**D5 (OI-M4) and privacy**
+- **What:** `getRoster` of a cancelled class returns the bookings that were cancelled together with it; `getClassWaitlist` does the same for the places. No new field: `classInfo.status` says that the class is cancelled. The page leaves out "Seats" and "Waiting", which would both say 0. The approved SCR-13 already expected these people; the approved contract didn't.
 - **Why:** an email can fail, and then somebody turns up. Preventing that is the point of US-31.
 - **Who sees it:** teachers and admins, one class at a time, as on every roster (FR-90). No list, no export, no search. Customers get 403.
 - **Not returned:** anyone who had cancelled or left before. That was their own decision, and there is nothing to call about.
 - **How long:** nothing new is stored. As on every roster, the identity goes 24 months after the class (FR-86), or at once when the account is closed ("Former customer"). A shorter time only for cancelled classes would be a rule of its own; not worth it.
-- **Requirements:** FR-67 and RULE-11 name only Confirmed bookings. I read them as what a roster must at least show, and FR-90 as the limit, so no requirement changes. ⚠️ If you read them as the limit, one sentence in FR-67 and RULE-11 comes first, with a change request of its own.
+- **Requirements (CR-3, part B):** the approved ones name only Confirmed bookings and Waiting entries. FR-67, FR-68, RULE-11 and "Roster" in the glossary now include the people whose booking or place the class cancellation ended. New: AC-31.5 (booked, 2c-fix) and AC-32.4 (waiting, 3c). FR-90 stays as it is.
 - **Privacy notice:** "the people booked on it" also names those waiting, and those of a cancelled class. It stays a draft for the lawyer.
 
-**If D5 is refused:** the four fields, the two descriptions and the "from 2c-fix" sentences in SCR-08, 13 and 17 and in `architecture.md` §8 come out. OI-L2, L6, L10, M3 and M4 stay open, M3 and M4 marked "before real customers".
+**If D5 is refused,** part B comes out:
+- **Requirements:** the CR-3 sentences in FR-67, FR-68, RULE-11 and the glossary, AC-31.5 and AC-32.4 with FR-67 and RULE-11 in the traces of US-31, the counts in `SRS.md`, and the part B rows of the changelog. In `CR-3.md`, part B is marked as withdrawn.
+- **Plan:** both criteria in `slice-scope.yaml` and `dev-plan.md`, with the counts (two fewer in total and Must; 3b 14, 3c 18, slice 3 two fewer).
+- **Design:** the descriptions of `getRoster` and `getClassWaitlist` with the changelog line; the sentence in `architecture.md` §4.3; the index note in `data-model.md`; the cancelled class in SCR-13, whose list stays empty.
+- OI-M4 stays open, marked "before real customers".
+
+**If D6 is refused:** the three fields (`promotionCutoff` twice, `waitlistOpen`) and the "from 2c-fix" sentences about them in SCR-08 and 13, the row in SCR-17 and the email's sentence in `architecture.md` §8 come out. OI-L2, L6, L10 and M3 stay open, M3 marked "before real customers".
 
 ## 7. Approval and files
 In this order:
-1. **CR-3:** `docs/client/changes/CR-3.md`, for D4.
-2. **A1:** `docs/spec/02-requirements.md` (NFR-12, FR-26, FR-40), `04-user-stories.md` (AC-18.10, AC-26.10), `assumptions.md` (ASSUMPTION-09), `SRS.md`, `open-questions.md` (the note at Q-11) and `CHANGELOG.md`. All for D4 only.
-3. **A2:** the design, for D1 to D5.
+1. **CR-3:** `docs/client/changes/CR-3.md`: part A (D4), part B (D5), part C (skipped emails).
+2. **A1:** `docs/spec/02-requirements.md` (A: NFR-12, FR-26, FR-40; B: FR-67, FR-68, RULE-11; C: FR-53, NFR-28), `04-user-stories.md` (A: AC-18.10, AC-26.10; B: AC-31.5, AC-32.4), `assumptions.md` (A: ASSUMPTION-09; C: ASSUMPTION-33), `SRS.md`, `open-questions.md` (A: the note at Q-11) and `CHANGELOG.md`.
+3. **A2:** the design, for D1 to D6.
 
 **A2** covers every approved design file changed here: `api/openapi.yaml`, `architecture.md`, `data-model.md`, `dev-plan.md`, `slice-scope.yaml`, `ux/pages/_shared.md`, and SCR-01, 02, 03, 06, 07, 08, 09, 11, 12, 13, 15 and 17 (in 15 only "2c" became "3c"). Also changed: ADR-001, ADR-005, ADR-007, ADR-009 (new), `open-issues.md` and this proposal. D1 repairs a defect and needs no change request.
 
-**Checked:** the version of 25 December passed the contract linter, the design critic and the spec critic. **The update of 26 December (D5, the texts of 3a and 3b, order and cost) has not been checked by any of them yet.** No test or gate has been run on these edits.
+**Checked:** the version of 25 December passed the contract linter and both critics. Both critics passed the first update of 26 December with findings (S1 to S5, E1 to E8), which are worked in here. This final text: checked: see below. No test or gate has been run on these edits.

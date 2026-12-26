@@ -30,7 +30,7 @@ info:
     can be absent; when the two cancel operations answer booking-not-confirmed. Additive: createMyBooking
     answers 429 rate-limited over 20 own bookings an hour, or 5 of the same class in 24 hours, and
     joinWaitlist the same for own waitlist joins, counted separately (CR-3, ADR-007). ClassRef and
-    StaffClassListItem gain promotionCutoff, MyWaitlistEntry gains waitlistOpen, RosterBooking gains status,
+    StaffClassListItem gain promotionCutoff, MyWaitlistEntry gains waitlistOpen,
     and getRoster of a Cancelled class returns the bookings that were cancelled with it (before, an empty
     list). All of this is built in 2c-fix. In 3c: getClassWaitlist of a Cancelled class does the same.
 servers:
@@ -2484,13 +2484,11 @@ components:
           type: boolean
     RosterBooking:
       type: object
-      required: [bookingId, status, customer, bookedAt, source, attendance]
+      required: [bookingId, customer, bookedAt, source, attendance]
       properties:
         bookingId:
           type: string
           format: uuid
-        status:
-          $ref: '#/components/schemas/BookingStatus'
         customer:
           description: Null when the record has been anonymised ("Former customer")
           oneOf:

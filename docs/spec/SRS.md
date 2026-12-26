@@ -4,7 +4,7 @@ IEEE 29148-inspired. No TBDs in Must scope; NFRs quantified.
 
 | | |
 |---|---|
-| Version | 1.4 for change request CR-3 · 2026-12-25; before it 1.3 for CR-2 · 2026-12-23, 1.2 for CR-1 · 2026-12-22 and 1.1 for A1 · 2026-12-21 · product analyst (P3; A1 fix round 1 after the spec-critic, `.factory/reports/product-analyst-a1-fixes.md`) |
+| Version | 1.4 for change request CR-3 (parts A, B and C) · 2026-12-26; before it 1.3 for CR-2 · 2026-12-23, 1.2 for CR-1 · 2026-12-22 and 1.1 for A1 · 2026-12-21 · product analyst (P3; A1 fix round 1 after the spec-critic, `.factory/reports/product-analyst-a1-fixes.md`) |
 | Status | Draft for the spec-critic and approval A1 |
 | Approved scope | Proposal (A0 approved 2026-12-21), `docs/client/proposal.md` |
 | How to read it | This document consolidates and points. The requirement text lives in one place only: business, functional and non-functional requirements and business rules in `02-requirements.md`, roles in `03-roles-permissions.md`, stories and acceptance criteria in `04-user-stories.md`, state models in `05-workflows.md`, screens in `06-screens.md`. Where this document and those files disagree, those files win and this document is corrected. |
@@ -66,7 +66,7 @@ This is the project's single glossary (ubiquitous language). It supersedes the d
 | Waitlist position | 1-based rank of a Waiting entry by join time | |
 | Promotion | Automatic conversion of the earliest Waiting entry into a Confirmed booking when a seat frees before the cut-off, in the same operation (RULE-07) | Staff booking for a customer |
 | Promotion cut-off | T − 2 elapsed hours: promotion stops and the waitlist closes; from then a Waiting entry no longer blocks its customer from booking a free seat (RULE-08) | Cancel-by time |
-| Roster | Staff view of a class's Confirmed customers (name, email, phone, booking time) and its waitlist (RULE-11) | Schedule |
+| Roster | Staff view of a class's Confirmed customers (name, email, phone, booking time) and its waitlist; for a Cancelled class, the customers whose booking or place the class cancellation ended (RULE-11; CR-3, part B) | Schedule |
 | Attendance mark | Staff record of Attended or No-show for one Confirmed booking, settable from T until T + 7 days (RULE-12) | Booking status |
 | Attendance window | T to the same local studio time 7 calendar days later, both ends included (RULE-12) | |
 | No-show | A Confirmed customer marked as not attending; no automatic consequence and no fee (ASSUMPTION-12, ASSUMPTION-32) | Late cancellation |
@@ -245,7 +245,7 @@ Stateful entities and their transitions (who may trigger each, side effects): cl
 | Confirmation, reset and set-password links | Until used, superseded or expired (≤ 72 h) | Unusable; removed with the account | FR-12..14, FR-20, FR-74 |
 | Sessions | 60 minutes idle or 12 hours | Ended | NFR-11 |
 | Rate-limit counters (email address, IP address) | The limit window (≤ 1 hour). The limits on bookings and waitlist joins keep no counter: they count the records themselves (CR-3) | Discarded | NFR-12 |
-| Email outbox entries | 30 days after sent or final failure | Deleted | NFR-28, ASSUMPTION-33 |
+| Email outbox entries | 30 days after sent, final failure or skipped (CR-3, part C) | Deleted | NFR-28, ASSUMPTION-33 |
 | Application logs (user IDs only) | 30 days | Deleted | NFR-16 |
 | Closure log (account IDs only) | While a backup older than the closure exists (≤ 30 days) | Deleted | NFR-17 |
 | Database backups | Daily, ≤ 30 days | Deleted | NFR-07, NFR-17 |
@@ -311,7 +311,7 @@ Non-blocking items for A1:
 | 6 | PA-09 (local UAT environment) and PA-10 (owner time) remain ⚠️ | Orchestrator | UAT plan |
 
 ## 9. Traceability summary
-QA owns the full matrix (`traceability.md`, from slice 0). Counts (after CR-3): 11 BR · 96 FR (87 Must, 9 Should) · 29 NFR · 20 RULE · 4 ROLE · 40 US (34 Must, 6 Should) · 198 AC · 17 SCR · 36 ASSUMPTION + 10 PA · 48 legal register rows.
+QA owns the full matrix (`traceability.md`, from slice 0). Counts (after CR-3): 11 BR · 96 FR (87 Must, 9 Should) · 29 NFR · 20 RULE · 4 ROLE · 40 US (34 Must, 6 Should) · 200 AC · 17 SCR · 36 ASSUMPTION + 10 PA · 48 legal register rows.
 
 **BR → FR** (every BR has at least one FR):
 | BR | FRs |
