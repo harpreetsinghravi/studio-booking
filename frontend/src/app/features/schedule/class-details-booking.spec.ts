@@ -742,4 +742,22 @@ describe('ClassDetailsPage booking (SCR-02; US-18, US-19)', () => {
       backend.expectNone(`${MINE}/cancel`);
     });
   });
+
+  // R1: a refusal after a press that got no answer does not say that nothing was booked.
+  it.each(['class-full', 'class-cancelled'])('is not sure after a lost answer, then %s', async (slug) => {
+    await render(ana);
+    await press();
+    await precheck();
+    await lose(BOOK);
+    await answer(STATE, state(null));
+    await press('Try again');
+    await answer(ME, ana);
+    await answer(STATE, state(null));
+    await answer(CLASS, details());
+    await refuse(BOOK, 409, slug);
+    await answer(CLASS, details({ seatsLeft: 0, availability: 'FULL' }));
+    expect(heading()).toBe('We’re not sure yet');
+    expect(alert()).toContain('can’t say whether your earlier try made one.');
+    expect(alert()).not.toContain('You haven’t been booked.');
+  });
 });

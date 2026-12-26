@@ -20,6 +20,7 @@ import { MatRadioModule } from '@angular/material/radio';
 import { Router } from '@angular/router';
 import type { StaffAccount, StaffRole } from '../../api/types.gen';
 import { AuthStore } from '../../core/auth/auth-store';
+import { LostAnswers } from '../../core/http/lost-answers';
 import { ApiError } from '../../core/http/api-error';
 import { UnconfirmedChange } from '../../core/http/outcome';
 import { Notifier } from '../../core/notifications/notifier';
@@ -65,8 +66,10 @@ export class ChangeRoleDialog {
   readonly #submit = injectFormSubmit();
   #closed = false;
   #focused = false;
-  /** A save that got no answer: a later failure doesn't say that nothing changed. */
-  #unconfirmed = false;
+  /** A save that got no answer, also from an earlier opening: a later failure doesn't say that nothing changed. */
+  readonly #lostAnswers = inject(LostAnswers);
+  readonly #askedBy = this.#auth.user()?.id ?? '';
+  readonly #change = `role ${this.data.account.id}`;
 
   protected readonly name = this.data.account.name;
   protected readonly isSelf = this.data.account.id === this.#auth.user()?.id;
@@ -136,7 +139,9 @@ export class ChangeRoleDialog {
     this.refusal.set(null);
     await this.#submit(this.model, this.roleForm, 'Saving…', async () => {
       try {
-        await this.#done(await this.#store.changeRole(current, role, etag, this.isSelf));
+        const account = await this.#store.changeRole(current, role, etag, this.isSelf);
+        this.#lostAnswers.set(this.#askedBy, this.#change, false);
+        await this.#done(account);
       } catch (error) {
         const message = await this.#failure(error, role);
         if (message === null) return undefined;
@@ -165,7 +170,7 @@ export class ChangeRoleDialog {
   /** The message for a change that was not made, or null when a system page takes over. */
   async #failure(error: unknown, role: StaffRole): Promise<string | null> {
     if (error instanceof UnconfirmedChange) {
-      this.#unconfirmed = true;
+      this.#lostAnswers.set(this.#askedBy, this.#change, true);
       // Your own role may be gone: reading staff data again would be refused and replace this page.
       if (!this.isSelf) {
         this.account.reload();
@@ -174,6 +179,7 @@ export class ChangeRoleDialog {
       return `We couldn’t confirm whether ${this.name} is now ${article(role)}. Check the role before you try again.`;
     }
     if (!(error instanceof ApiError)) throw error;
+    const unsure = this.#lostAnswers.has(this.#askedBy, this.#change);
     if (error.isCsrfRefusal) {
       await this.#auth.refreshCsrfToken();
     } else if (error.status === 401 || error.status === 403) {
@@ -182,17 +188,20 @@ export class ChangeRoleDialog {
     } else if (error.status === 412) {
       this.account.reload();
       this.#store.accounts.reload();
-      return `${this.name}’s account was changed by someone else. Nothing was saved. Check the role and save again.`;
+      // After a lost answer the change in between may have been this person's own.
+      return unsure
+        ? `${this.name}’s account has changed since. We’re not sure whether your earlier save did that. Check the role and save again.`
+        : `${this.name}’s account was changed by someone else. Nothing was saved. Check the role and save again.`;
     } else if (error.status === 404) {
       this.#store.accounts.reload();
-      return 'This account no longer exists. Nothing was saved.';
+      return unsure ? 'This account no longer exists.' : 'This account no longer exists. Nothing was saved.';
     } else if (error.problem?.type.endsWith('last-admin')) {
       this.blocked.set(true);
       return this.isSelf
         ? 'You’re the only admin. Make someone else an admin first.'
         : `${this.name} is the only admin. Make someone else an admin first.`;
     }
-    return this.#unconfirmed
+    return unsure
       ? `We’re not sure whether ${this.name} is now ${article(role)}. Check the role before you try again.`
       : `${this.name}’s role was not changed. Try again.`;
   }

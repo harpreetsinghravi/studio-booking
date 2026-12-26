@@ -4,6 +4,7 @@ import { Router } from '@angular/router';
 import { joinWaitlist } from '../../api/sdk.gen';
 import type { ClassDetails, MyClassState } from '../../api/types.gen';
 import { ApiError, unwrap } from '../../core/http/api-error';
+import { LostAnswers } from '../../core/http/lost-answers';
 import { isBusy, isOutcomeUnknown } from '../../core/http/outcome';
 import { ClassOnPage, Session, sameOffer } from './class-on-page';
 
@@ -21,7 +22,8 @@ export type JoinPhase =
   | { readonly kind: 'already'; readonly position: number | null }
   /** There is a seat of this person's: joining has no point. */
   | { readonly kind: 'booked' }
-  | { readonly kind: 'refused'; readonly reason: JoinRefusal }
+  /** `unsure`: an earlier press got no answer and may still have joined. */
+  | { readonly kind: 'refused'; readonly reason: JoinRefusal; readonly unsure: boolean }
   | {
       readonly kind: 'failed';
       readonly problem: 'failed' | 'busy' | 'unknown' | 'unread';
@@ -49,6 +51,7 @@ export class WaitlistJoinStore {
   readonly #router = inject(Router);
   readonly #announcer = inject(LiveAnnouncer);
   readonly #destroyRef = inject(DestroyRef);
+  readonly #lostAnswers = inject(LostAnswers);
 
   /** Call from an injection context. */
   open(classId: Signal<string>, page: ClassOnPage, session: Session, own: OwnState) {
@@ -72,18 +75,22 @@ export class WaitlistJoinStore {
       if (last.kind === 'sending' || !user) return;
       const id = classId();
       const shown = page.value();
-      const lost = isUnsure(last);
+      const change = `join ${id}`;
+      const lost = isUnsure(last) || this.#lostAnswers.has(user.id, change);
+      /** What is now known of the change, also when nobody is here to be told. */
+      const remember = (unanswered: boolean) => this.#lostAnswers.set(user.id, change, unanswered);
       const left = () => this.#destroyRef.destroyed || classId() !== id;
       // Asked after every wait: nothing of one person is sent, kept or shown once another is signed in.
       const gone = () => left() || session.user()?.id !== user.id;
       const failed = (problem: 'failed' | 'busy' | 'unknown' | 'unread', noAnswer = false) =>
         phase.set({ kind: 'failed', problem, noAnswer });
-      const refused = (reason: JoinRefusal) => phase.set({ kind: 'refused', reason });
+      const refused = (reason: JoinRefusal) => phase.set({ kind: 'refused', reason, unsure: lost });
       /** The place or the seat the state shows, if it shows one. */
       const settledBy = (mine: MyClassState, kind: 'found' | 'already'): boolean => {
         if (mine.booking) phase.set({ kind: 'booked' });
         else if (mine.waitlistEntry) phase.set({ kind, position: mine.waitlistEntry.position ?? null });
         else return false;
+        remember(false);
         return true;
       };
 
@@ -120,12 +127,17 @@ export class WaitlistJoinStore {
       /** This request added nobody; an earlier one without an answer still may have. */
       const notAdded = (problem: 'failed' | 'busy') => failed(lost ? 'unknown' : problem);
       phase.set({ kind: 'sending', unsettled: true });
+      // Unanswered until answered: the page can be left meanwhile.
+      remember(true);
       try {
         const { data } = await unwrap(joinWaitlist({ body: { classId: id } }));
+        remember(false);
         if (gone()) return;
         own.set({ classId: id, booking: null, waitlistEntry: data });
         phase.set({ kind: 'joined', position: data.position ?? null });
       } catch (error) {
+        // A refusal settles this request, never an earlier one.
+        if (error instanceof ApiError && (isBusy(error) || !isOutcomeUnknown(error))) remember(lost);
         if (gone()) return;
         if (!(error instanceof ApiError)) throw error;
         if (isBusy(error)) return notAdded('busy');
@@ -167,7 +179,7 @@ export class WaitlistJoinStore {
           const signedIn = session.user();
           if (left() || !signedIn) return;
           const changed = signedIn.id !== user.id || signedIn.role !== user.role;
-          return changed ? phase.set({ kind: 'switched', unsure: false }) : notAdded('failed');
+          return changed ? phase.set({ kind: 'switched', unsure: lost }) : notAdded('failed');
         }
         if (error.isCsrfRefusal) await session.refreshCsrfToken();
         if (!gone()) notAdded('failed');
@@ -217,6 +229,6 @@ const REFUSED_FACTS: Record<JoinRefusal, Partial<ClassDetails>> = {
 /** Whether this phase leaves it unknown that the person is on the waitlist. */
 function isUnsure(phase: JoinPhase): boolean {
   if (phase.kind === 'sending') return phase.unsettled;
-  if (phase.kind === 'changed') return phase.unsure;
+  if (phase.kind === 'changed' || phase.kind === 'refused') return phase.unsure;
   return phase.kind === 'failed' && (phase.problem === 'unknown' || phase.problem === 'unread');
 }

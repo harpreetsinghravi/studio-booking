@@ -5,6 +5,7 @@ import { getMyClassStateResource } from '../../api/@angular/common.gen';
 import { createMyBooking, getClassDetails, getMyClassState } from '../../api/sdk.gen';
 import type { ClassDetails, MyBooking, MyClassState } from '../../api/types.gen';
 import { ApiError, unwrap } from '../../core/http/api-error';
+import { LostAnswers } from '../../core/http/lost-answers';
 import { isBusy, isOutcomeUnknown } from '../../core/http/outcome';
 import { ClassOnPage, Session, sameOffer } from './class-on-page';
 
@@ -25,7 +26,8 @@ export type BookingPhase =
   | { readonly kind: 'already' }
   /** Refused: this person is on the waitlist, and seats are not booked past it (RULE-07). */
   | { readonly kind: 'waiting' }
-  | { readonly kind: 'refused'; readonly reason: 'full' | 'started' | 'cancelled' }
+  /** `unsure`: an earlier press got no answer and may still have booked. */
+  | { readonly kind: 'refused'; readonly reason: 'full' | 'started' | 'cancelled'; readonly unsure: boolean }
   /**
    * `failed`: nothing was booked. `busy`: the same, the server gave up waiting. `unknown`: no answer, and no booking
    * found yet. `unread`: no answer, and it couldn't be checked either.
@@ -56,6 +58,7 @@ export class ClassBookingStore {
   readonly #router = inject(Router);
   readonly #announcer = inject(LiveAnnouncer);
   readonly #destroyRef = inject(DestroyRef);
+  readonly #lostAnswers = inject(LostAnswers);
 
   /** Call from an injection context. */
   open(classId: Signal<string>, page: ClassOnPage, session: Session) {
@@ -97,6 +100,8 @@ export class ClassBookingStore {
     const readState = async (id: string, userId: string): Promise<MyClassState | undefined> => {
       try {
         const { data } = await unwrap(getMyClassState({ path: { classId: id } }));
+        // A seat that shows is the end of any doubt about it.
+        if (data.booking) this.#lostAnswers.set(userId, `book ${id}`, false);
         if (classId() === id && session.user()?.id === userId) state.set(data);
         return data;
       } catch {
@@ -120,7 +125,10 @@ export class ClassBookingStore {
       const id = classId();
       const shown = page.value();
       const confirmed = last.kind === 'confirming' || (last.kind === 'failed' && last.confirmed);
-      const lost = isUnsure(last);
+      const change = `book ${id}`;
+      const lost = isUnsure(last) || this.#lostAnswers.has(user.id, change);
+      /** What is now known of the change, also when nobody is here to be told. */
+      const remember = (unanswered: boolean) => this.#lostAnswers.set(user.id, change, unanswered);
       let noAnswer = last.kind === 'failed' && last.noAnswer;
       const left = () => this.#destroyRef.destroyed || classId() !== id;
       // Asked after every wait: nothing of one person is sent, kept or shown once another is signed in. The phase is
@@ -168,13 +176,18 @@ export class ClassBookingStore {
       /** This request booked nothing; an earlier one without an answer still may have. */
       const refused = (problem: 'failed' | 'busy') => failed(lost ? 'unknown' : problem);
       phase.set({ kind: 'sending', confirmed, unsettled: true });
+      // Unanswered until answered: the page can be left meanwhile.
+      remember(true);
       try {
         const { data } = await unwrap(createMyBooking({ body: { classId: id } }));
+        remember(false);
         if (gone()) return;
         state.set({ classId: id, booking: data, waitlistEntry: null });
         phase.set({ kind: 'booked', email: user.email });
         await refreshClass(id);
       } catch (error) {
+        // A refusal settles this request, never an earlier one.
+        if (error instanceof ApiError && (isBusy(error) || !isOutcomeUnknown(error))) remember(lost);
         if (gone()) return;
         if (!(error instanceof ApiError)) throw error;
         if (isBusy(error)) return refused('busy');
@@ -209,7 +222,7 @@ export class ClassBookingStore {
         }
         const reason = slug ? REFUSALS[slug] : undefined;
         if (reason) {
-          phase.set({ kind: 'refused', reason });
+          phase.set({ kind: 'refused', reason, unsure: lost });
           // The refusal is the newest word on the class: nothing on the page contradicts it, also if the read fails.
           // Whether there is a waitlist to offer instead comes with the refusal (AC-19.2, 19.3).
           const waitlistOpen = reason === 'full' && !!error.problem?.waitlistOpen;
@@ -295,6 +308,6 @@ const REFUSED_FACTS: Record<'full' | 'started' | 'cancelled', Partial<ClassDetai
 /** Whether this phase leaves it unknown that a seat was booked. */
 function isUnsure(phase: BookingPhase): boolean {
   if (phase.kind === 'sending') return phase.unsettled;
-  if (phase.kind === 'changed' || phase.kind === 'confirming') return phase.unsure;
+  if (phase.kind === 'changed' || phase.kind === 'confirming' || phase.kind === 'refused') return phase.unsure;
   return phase.kind === 'failed' && (phase.problem === 'unknown' || phase.problem === 'unread');
 }

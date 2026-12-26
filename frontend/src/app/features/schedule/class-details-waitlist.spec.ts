@@ -579,4 +579,21 @@ describe('ClassDetailsPage waitlist (SCR-02; US-19, US-26, US-27, US-28)', () =>
     expect(alert()).toContain('We’re not sure yet');
     expect(alert()).not.toContain('weren’t added');
   });
+
+  // R1
+  it('is not sure after a lost join, when the next try is refused', async () => {
+    await render(ana);
+    await press('Join the waitlist');
+    await answer(ME, ana);
+    await answer(CLASS, full());
+    await lose(JOIN);
+    await answer(STATE, state(null));
+    await press('Try again');
+    await answer(ME, ana);
+    await answer(STATE, state(null));
+    await answer(CLASS, full({ waitlistOpen: false }));
+    expect(alert()).toContain('We’re not sure yet');
+    expect(alert()).toContain('can’t say whether your earlier try added you.');
+    expect(alert()).not.toContain('Not on the waitlist');
+  });
 });

@@ -18,7 +18,7 @@ async function setup(current: unknown = { hasHistory: false }) {
   };
   const ref = { close: vi.fn(), afterClosed: () => of(undefined) };
   const notifier = { success: vi.fn(), error: vi.fn(), info: vi.fn() };
-  const auth = { refreshCsrfToken: vi.fn() };
+  const auth = { user: () => ({ id: 'a1' }), refreshCsrfToken: vi.fn() };
   const data = { classId: 'k1', title: 'Pinch pots', removed: vi.fn(), stale: vi.fn() };
   TestBed.configureTestingModule({
     providers: [
@@ -152,5 +152,48 @@ describe('DeleteClassDialog', () => {
     element.querySelector<HTMLButtonElement>('mat-dialog-actions button:last-child')?.click();
     await settle();
     expect(buttons()).toEqual(['Keep class', 'Delete class']);
+  });
+
+  // R1: opened again after a delete that was never answered.
+  it('is still unsure when the dialog is opened again', async () => {
+    const first = await setup();
+    first.store.delete.mockRejectedValueOnce(new UnconfirmedChange());
+    await first.press();
+    first.fixture.destroy();
+    first.store.delete.mockRejectedValueOnce(refused(503, 'busy'));
+    const again = TestBed.createComponent(DeleteClassDialog);
+    const element = again.nativeElement as HTMLElement;
+    await first.settle();
+    await again.whenStable();
+    element.querySelector<HTMLButtonElement>('button.destructive')?.click();
+    await first.settle();
+    await again.whenStable();
+    expect(element.textContent).toContain('We’re not sure whether Pinch pots was deleted.');
+    expect(element.textContent).not.toContain('was not deleted');
+  });
+
+  // R1, R6: a check that fails after an unanswered delete claims nothing; "Try again" hands its focus on.
+  it('does not say nothing was deleted when a later check fails, and keeps the focus on retry', async () => {
+    const first = await setup();
+    first.store.delete.mockRejectedValueOnce(new UnconfirmedChange());
+    await first.press();
+    first.fixture.destroy();
+    first.store.read.mockRejectedValueOnce(new Error('down'));
+    const again = TestBed.createComponent(DeleteClassDialog);
+    const element = again.nativeElement as HTMLElement;
+    document.body.append(element);
+    await first.settle();
+    await again.whenStable();
+    expect(element.textContent).toContain('We’re not sure whether Pinch pots was deleted.');
+    expect(element.textContent).not.toContain('Nothing was deleted');
+    const retry = [...element.querySelectorAll('button')].find(
+      (b) => b.textContent?.trim() === 'Try again',
+    ) as HTMLElement;
+    retry.focus();
+    first.store.read.mockReturnValue(new Promise(() => undefined));
+    retry.click();
+    await first.settle();
+    expect(document.activeElement).toBe(element.querySelector('button.keep'));
+    element.remove();
   });
 });

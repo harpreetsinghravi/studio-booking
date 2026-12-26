@@ -111,7 +111,7 @@ export class RosterPage {
   #cancelDialog: MatDialogRef<unknown, CancelClassClosed> | null = null;
   #left = false;
   /** How cancelling the class ended; another class on the page forgets it. */
-  protected readonly classCancelled = linkedSignal<string, string | null>({
+  protected readonly classCancelled = linkedSignal<string, { message: string; deleted: boolean } | null>({
     source: () => this.id(),
     computation: () => null,
   });
@@ -205,14 +205,15 @@ export class RosterPage {
       return;
     }
     this.store.clear();
-    this.classCancelled.set(message);
+    this.classCancelled.set({ message, deleted });
     // Cancelled at once (D4): no "Scheduled" and no actions beside the result while the roster is read again.
-    if (!deleted && this.store.roster.hasValue()) {
+    if (this.store.roster.hasValue() && !deleted) {
       this.store.roster.value.update(
         (roster) => roster && { ...roster, classInfo: { ...roster.classInfo, status: 'CANCELLED' as const } },
       );
     }
-    this.store.roster.reload();
+    // A deleted class has no roster to read: the page says so in its place.
+    if (!deleted) this.store.roster.reload();
     afterNextRender(
       () => {
         const outcome = this.outcome();
@@ -315,6 +316,10 @@ function words(state: StaffCancelState): { readonly heading: string; readonly to
       return { heading: 'Already cancelled', tone: 'info' };
     case 'changed':
       return { heading: 'This class has changed', tone: 'warn' };
+    case 'started':
+      return state.unsure
+        ? { heading: 'We’re not sure yet', tone: 'warn' }
+        : { heading: 'Not cancelled', tone: 'error' };
     case 'switched':
       return { heading: 'A different account is signed in', tone: 'warn' };
     case 'failed':

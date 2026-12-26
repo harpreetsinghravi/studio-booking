@@ -23,6 +23,11 @@ export function cancelHeading(state: CancelState): { readonly heading: string; r
       return { heading: 'Booking not found', tone: 'warn' };
     case 'changed':
       return { heading: 'This class has changed', tone: 'warn' };
+    case 'too-late':
+    case 'started':
+      return state.unsure
+        ? { heading: 'We’re not sure yet', tone: 'warn' }
+        : { heading: 'Not cancelled', tone: 'error' };
     case 'switched':
       return { heading: 'A different account is signed in', tone: 'warn' };
     case 'signed-out':
@@ -72,11 +77,18 @@ export function looksBookable(classInfo: MyBooking['classInfo']): boolean {
         <p>We can’t find your booking for {{ named() }} any more.</p>
       }
       @case ('started') {
-        <p>{{ named() }} has already started. Your booking was not cancelled.</p>
+        <p>
+          {{ named() }} has already started.
+          {{ s.unsure ? 'We’re not sure whether your booking was cancelled.' : 'Your booking was not cancelled.' }}
+        </p>
       }
       @case ('too-late') {
         <p>Too late to cancel online. Please contact the studio.</p>
-        <p>Your booking for {{ named() }} has not been cancelled.</p>
+        @if (s.unsure) {
+          <p>We’re still not sure whether your booking for {{ named() }} was cancelled.</p>
+        } @else {
+          <p>Your booking for {{ named() }} has not been cancelled.</p>
+        }
         @if (s.studioPhone ?? phone(); as number) {
           <p>
             Studio phone: <a class="nowrap" [href]="telHref(number)">{{ number }}</a>
@@ -84,7 +96,10 @@ export function looksBookable(classInfo: MyBooking['classInfo']): boolean {
         }
       }
       @case ('changed') {
-        <p>It’s now {{ s.booking.classInfo.title }}, {{ now() }}. Nothing was cancelled.</p>
+        <p>
+          It’s now {{ s.booking.classInfo.title }}, {{ now() }}.
+          {{ s.unsure ? 'We’re still not sure whether your booking was cancelled.' : 'Nothing was cancelled.' }}
+        </p>
         @if (s.booking.cancellableOnline) {
           <p>If you still want to cancel, press Cancel booking.</p>
         }

@@ -4,6 +4,7 @@ import { Router } from '@angular/router';
 import { getMyWaitlistEntry, leaveWaitlist } from '../../api/sdk.gen';
 import type { MyWaitlistEntry } from '../../api/types.gen';
 import { ApiError, unwrap } from '../http/api-error';
+import { LostAnswers } from '../http/lost-answers';
 import { isBusy, isOutcomeUnknown } from '../http/outcome';
 import type { CancelSession } from './cancel-session';
 
@@ -51,6 +52,7 @@ export class LeaveWaitlistStore {
   readonly #router = inject(Router);
   readonly #announcer = inject(LiveAnnouncer);
   readonly #destroyRef = inject(DestroyRef);
+  readonly #lostAnswers = inject(LostAnswers);
 
   /** Call from an injection context. `scope`: what the outcome belongs to; a change forgets it. */
   open(session: CancelSession, scope: Signal<string>) {
@@ -73,11 +75,15 @@ export class LeaveWaitlistStore {
       if (last?.kind === 'sending') return;
       const user = session.user();
       if (!user || user.id !== askedBy) {
-        if (user) state.set({ kind: 'switched', unsure: false, entry: shown });
+        const unsure = this.#lostAnswers.has(askedBy, `leave ${shown.id}`);
+        if (user) state.set({ kind: 'switched', unsure, entry: shown });
         return;
       }
       const at = scope();
-      const lost = !!last && last.entry.id === shown.id && isUnsure(last);
+      const change = `leave ${shown.id}`;
+      const lost = this.#lostAnswers.has(user.id, change);
+      /** What is now known of the change, also when nobody is here to be told. */
+      const remember = (unanswered: boolean) => this.#lostAnswers.set(user.id, change, unanswered);
       const left = () => this.#destroyRef.destroyed || scope() !== at;
       // Then the outcome is already `switched` (or nothing), by the linkedSignal above.
       const gone = () => left() || session.user()?.id !== user.id;
@@ -108,9 +114,13 @@ export class LeaveWaitlistStore {
       const before = await read();
       if (gone()) return;
       if (before === undefined) return failed(lost ? 'unread' : 'failed');
-      if (before === null) return set({ kind: 'gone' });
+      if (before === null) {
+        remember(false);
+        return set({ kind: 'gone' });
+      }
       const over = ended(before);
       if (over) {
+        remember(false);
         if (over === 'left') return set(lost ? { kind: 'left', checked: true } : { kind: 'already' }, before);
         return set({ kind: over }, before);
       }
@@ -121,11 +131,16 @@ export class LeaveWaitlistStore {
       /** This request did nothing; an earlier one without an answer still may (N7). */
       const refused = (problem: 'failed' | 'busy') => failed(lost ? 'unknown' : problem);
       set({ kind: 'sending', unsettled: true }, before);
+      // Unanswered until answered: the page can be left meanwhile.
+      remember(true);
       try {
         const { data } = await unwrap(leaveWaitlist({ path: { entryId: shown.id } }));
+        remember(false);
         if (gone()) return;
         set({ kind: 'left', checked: false }, data);
       } catch (error) {
+        // A refusal settles this request, never an earlier one.
+        if (error instanceof ApiError && (isBusy(error) || !isOutcomeUnknown(error))) remember(lost);
         if (gone()) return;
         if (!(error instanceof ApiError)) throw error;
         if (isBusy(error)) return refused('busy');
@@ -138,6 +153,7 @@ export class LeaveWaitlistStore {
           if (!found) return failed('unread', noAnswer);
           const result = ended(found);
           if (!result) return failed('unknown', noAnswer);
+          remember(false);
           if (result === 'left') return set({ kind: 'left', checked: isOutcomeUnknown(error) }, found);
           return set({ kind: result }, found);
         }
@@ -149,7 +165,7 @@ export class LeaveWaitlistStore {
           await session.refresh();
           const signedIn = session.user();
           if (left() || !signedIn) return;
-          return signedIn.id !== user.id ? set({ kind: 'switched', unsure: false }) : refused('failed');
+          return signedIn.id !== user.id ? set({ kind: 'switched', unsure: lost }) : refused('failed');
         }
         if (error.isCsrfRefusal) await session.refreshCsrfToken();
         if (!gone()) refused('failed');

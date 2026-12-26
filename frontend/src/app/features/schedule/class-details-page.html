@@ -188,8 +188,8 @@
           @switch (join.kind) {
             @case ('refused') {
               @if (join.reason !== 'seats') {
-                <div class="note error">
-                  <h3>Not on the waitlist</h3>
+                <div class="note" [class.error]="!join.unsure" [class.warn]="join.unsure">
+                  <h3>{{ join.unsure ? 'We’re not sure yet' : 'Not on the waitlist' }}</h3>
                   <p>
                     @switch (join.reason) {
                       @case ('closed') {
@@ -203,6 +203,9 @@
                       }
                     }
                   </p>
+                  @if (join.unsure) {
+                    <p>We can’t see you on the waitlist, and can’t say whether your earlier try added you.</p>
+                  }
                 </div>
               }
             }
@@ -286,8 +289,9 @@
           ) {
             @switch (phase.kind) {
               @case ('refused') {
-                <div class="note error">
-                  <h3>{{ phase.reason === 'full' ? 'Class full' : 'Not booked' }}</h3>
+                <div class="note" [class.error]="!phase.unsure" [class.warn]="phase.unsure">
+                  @let refusal = phase.reason === 'full' ? 'Class full' : 'Not booked';
+                  <h3>{{ phase.unsure ? 'We’re not sure yet' : refusal }}</h3>
                   <p>
                     @switch (phase.reason) {
                       @case ('full') {
@@ -300,8 +304,11 @@
                         This class has been cancelled.
                       }
                     }
-                    You haven’t been booked.
+                    {{ phase.unsure ? '' : 'You haven’t been booked.' }}
                   </p>
+                  @if (phase.unsure) {
+                    <p>We can’t see a booking of yours, and can’t say whether your earlier try made one.</p>
+                  }
                 </div>
               }
               @case ('switched') {

@@ -8,6 +8,7 @@ import { NavigationStart, Router } from '@angular/router';
 import { filter } from 'rxjs';
 import type { StaffAccount } from '../../api/types.gen';
 import { AuthStore } from '../../core/auth/auth-store';
+import { LostAnswers } from '../../core/http/lost-answers';
 import { ApiError } from '../../core/http/api-error';
 import { UnconfirmedChange } from '../../core/http/outcome';
 import { Notifier } from '../../core/notifications/notifier';
@@ -102,8 +103,10 @@ export class DeactivateStaffDialog {
   readonly #announcer = inject(LiveAnnouncer);
   readonly #injector = inject(Injector);
   #closed = false;
-  /** A try that got no answer: a later failure doesn't say that nothing changed. */
-  #unconfirmed = false;
+  /** A try that got no answer, also from an earlier opening: a later failure doesn't say that nothing changed. */
+  readonly #lostAnswers = inject(LostAnswers);
+  readonly #askedBy = this.#auth.user()?.id ?? '';
+  readonly #change = `deactivate ${this.data.account.id}`;
 
   protected readonly name = this.data.account.name;
   protected readonly busy = signal(false);
@@ -136,6 +139,7 @@ export class DeactivateStaffDialog {
     const announced = this.#announcer.announce('Deactivating…', 'polite');
     try {
       const account = await this.#store.deactivate(this.data.account.id);
+      this.#lostAnswers.set(this.#askedBy, this.#change, false);
       this.#store.apply(account);
       this.#notifier.success(`${this.name}’s account is deactivated.`);
       this.#finish();
@@ -159,7 +163,7 @@ export class DeactivateStaffDialog {
   async #fail(error: unknown): Promise<void> {
     let message: string;
     if (error instanceof UnconfirmedChange) {
-      this.#unconfirmed = true;
+      this.#lostAnswers.set(this.#askedBy, this.#change, true);
       message = `We couldn’t confirm whether ${this.name} was deactivated. Check the list before you try again.`;
       this.#store.accounts.reload();
     } else if (error instanceof ApiError) {
@@ -197,7 +201,7 @@ export class DeactivateStaffDialog {
       case 'last-admin':
         return `${this.name} is the only admin. Make someone else an admin first.`;
       default:
-        return this.#unconfirmed
+        return this.#lostAnswers.has(this.#askedBy, this.#change)
           ? `We’re not sure whether ${this.name} was deactivated. Check the list before you try again.`
           : `${this.name} was not deactivated. Nothing changed. Try again.`;
     }

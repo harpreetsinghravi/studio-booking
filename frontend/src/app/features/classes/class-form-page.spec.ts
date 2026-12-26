@@ -172,6 +172,17 @@ describe('ClassFormPage (SCR-12, create)', () => {
     expect(fixture.componentInstance.unsavedChanges()).not.toBeNull();
   });
 
+  // R1, R10: a refusal of a later request is not the word on an earlier one that got no answer.
+  it('does not say nothing was saved while an earlier request is unanswered', async () => {
+    const { fixture, element, store } = await render();
+    store.attempts.unanswered.set('sent', {});
+    store.create.mockRejectedValue(new ApiError(429, null));
+    await fill(fixture, FILLED);
+    await submit(fixture);
+    expect(summary(element)[0]).toContain('We couldn’t confirm whether the class was saved.');
+    expect(summary(element)[0]).not.toContain('Nothing was changed');
+  });
+
   it('puts the link to the schedule inside the summary, in its sentence (D2a-4)', async () => {
     const { fixture, element, store } = await render();
     store.create.mockRejectedValue(new UnconfirmedChange());

@@ -393,4 +393,58 @@ describe('RosterPage (SCR-13; US-22, US-23)', () => {
     expect(outcome()).toContain('We’re not sure yet');
     expect(outcome()).not.toContain('The booking system is busy. Ana Ruiz is still booked.');
   });
+
+  describe('after a cancellation that got no answer (R1)', () => {
+    async function loseOne() {
+      await render();
+      await answer(ROSTER, roster([ana]));
+      await confirm();
+      await answer('/api/v1/auth/me', mira);
+      await answer(ROSTER, roster([ana]));
+      (await take(CANCEL)).error(new ProgressEvent('error'));
+      await settle();
+      await answer(ROSTER, roster([ana]));
+    }
+    const retry = async (found: Roster) => {
+      await confirm();
+      await answer('/api/v1/auth/me', mira);
+      await answer(ROSTER, found);
+    };
+
+    it('stays unsure when the class has been renamed, and when the try after that is refused', async () => {
+      await loseOne();
+      await retry(roster([ana], { title: 'Raku' }));
+      expect(outcome()).toContain('We’re still not sure whether Ana Ruiz’s booking was cancelled.');
+      expect(outcome()).not.toContain('Nothing was cancelled');
+      await retry(roster([ana], { title: 'Raku' }));
+      await answer(CANCEL, { type: 'x/busy', title: 'x', status: 503 }, 503);
+      expect(outcome()).toContain('We’re not sure yet');
+      expect(outcome()).not.toContain('Ana Ruiz is still booked. ');
+    });
+
+    it('stays unsure when the class has started', async () => {
+      await loseOne();
+      await retry(roster([ana], { started: true }));
+      expect(outcome()).toContain('We’re not sure whether Ana Ruiz’s booking was cancelled.');
+      expect(outcome()).not.toContain('was not cancelled.');
+    });
+  });
+
+  // R8
+  it('does not call a deleted class cancelled', async () => {
+    await render();
+    await answer(ROSTER, roster([ana]));
+    element.querySelector<HTMLButtonElement>('.cancel-class')?.click();
+    await settle();
+    await answer('/api/v1/staff/classes/k1', { type: 'x/not-found', title: 'x', status: 404 }, 404);
+    await vi.waitFor(() => {
+      TestBed.tick();
+      expect(outcome()).toContain('Pinch pots has been deleted.');
+    });
+    expect(outcome()).toContain('Class deleted');
+    expect(outcome()).not.toContain('Class cancelled');
+    expect(backend.match(ROSTER)).toHaveLength(0);
+    expect(element.querySelector('table')).toBeNull();
+    TestBed.inject(MatDialog).closeAll();
+  });
 });
