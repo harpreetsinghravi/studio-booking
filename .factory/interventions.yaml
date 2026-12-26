@@ -100,3 +100,7 @@ interventions:
     phase: building
     category: approval
     summary: "X-db-destructive approve: One migration only (change-proposal-2.md section 2, Database): V...__unconfirmed_accounts_have_no_password.sql; erases passwords of UNCONFIRMED accounts in local test databases; $0. Any other data-losing change needs its own approval."
+  - at: "2026-12-26T18:35:15Z"
+    phase: building
+    category: approval
+    summary: "X-db-destructive approve: One migration only: V202612251020__add_email_outbox_skipped_status.sql; widens two checks on email_outbox, no data changed; $0"
