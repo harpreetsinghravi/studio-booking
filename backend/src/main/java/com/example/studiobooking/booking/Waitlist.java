@@ -8,6 +8,8 @@ import com.example.studiobooking.common.error.ConflictException;
 import com.example.studiobooking.common.error.SessionEndedException;
 import com.example.studiobooking.common.persistence.TransactionRetry;
 import com.example.studiobooking.common.security.CurrentActor;
+import com.example.studiobooking.common.security.SecurityLog;
+import com.example.studiobooking.studio.StudioInfo;
 import java.time.Clock;
 import java.util.Objects;
 import java.util.UUID;
@@ -31,6 +33,7 @@ public class Waitlist {
     private final CustomerActivity activity;
     private final SeatRules rules;
     private final TransactionRetry retry;
+    private final StudioInfo studio;
     private final Clock clock;
 
     Waitlist(
@@ -41,6 +44,7 @@ public class Waitlist {
             CustomerActivity activity,
             SeatRules rules,
             TransactionRetry retry,
+            StudioInfo studio,
             Clock clock) {
         this.entries = entries;
         this.bookings = bookings;
@@ -49,6 +53,7 @@ public class Waitlist {
         this.activity = activity;
         this.rules = rules;
         this.retry = retry;
+        this.studio = studio;
         this.clock = clock;
     }
 
@@ -92,6 +97,13 @@ public class Waitlist {
         if (!activity.lockActiveCustomer(customerId)) {
             throw new SessionEndedException();
         }
+        // Last of the refusals, and under the account lock, as for bookings (NFR-12).
+        OwnRequestLimit.secondsToWait(
+                        entries.ownJoinsAfter(customerId, OwnRequestLimit.countedSince(now)), classId, now)
+                .ifPresent(seconds -> {
+                    SecurityLog.overLimit("waitlist-join-limit");
+                    throw TooManyOwnRequestsException.joining(seconds, studio.phone());
+                });
         var saved = entries.saveAndFlush(WaitlistEntry.bySelf(classId, customerId, now));
         return view(own(Objects.requireNonNull(saved.getId()), customerId));
     }

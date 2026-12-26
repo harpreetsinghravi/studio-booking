@@ -7,6 +7,7 @@ import com.example.studiobooking.classes.ClassRef;
 import com.example.studiobooking.common.error.SessionEndedException;
 import com.example.studiobooking.common.persistence.TransactionRetry;
 import com.example.studiobooking.common.security.CurrentActor;
+import com.example.studiobooking.common.security.SecurityLog;
 import com.example.studiobooking.common.time.StudioTime;
 import com.example.studiobooking.common.web.PageResponse;
 import com.example.studiobooking.notifications.EmailTemplate;
@@ -261,6 +262,14 @@ public class CustomerBookings {
         }
         // Before the insert (ADR-001 §2): it waits for a closure of this account and refuses a closed one.
         var contact = activity.recordBooking(customerId, now).orElseThrow(SessionEndedException::new);
+        // Last of the refusals, and after the account row is locked, so that two requests at the limit are counted
+        // one after the other (NFR-12). The refusal rolls the activity record back.
+        OwnRequestLimit.secondsToWait(
+                        bookings.ownBookingsAfter(customerId, OwnRequestLimit.countedSince(now)), classId, now)
+                .ifPresent(seconds -> {
+                    SecurityLog.overLimit("booking-limit");
+                    throw TooManyOwnRequestsException.booking(seconds, studio.phone());
+                });
         // From the cut-off an entry nobody has closed yet holds nothing: booking ends it, without email (FR-26).
         waiting.ifPresent(entry -> {
             entry.end(WaitlistStatus.NOT_PROMOTED, now, customerId);

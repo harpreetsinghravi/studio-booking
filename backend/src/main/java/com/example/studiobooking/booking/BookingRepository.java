@@ -1,5 +1,6 @@
 package com.example.studiobooking.booking;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -31,6 +32,16 @@ interface BookingRepository extends JpaRepository<Booking, UUID> {
 
     /** Everything one customer still has a record of, served by ix_bookings_customer_id. */
     List<Booking> findByCustomerId(UUID customerId);
+
+    /**
+     * The customer's own bookings that the limit of NFR-12 counts, cancelled ones included, served by
+     * ix_bookings_customer_id. No upper bound on the time (ADR-007 point 5).
+     */
+    @Query("""
+            select new com.example.studiobooking.booking.OwnRequest(b.classId, b.bookedAt) from Booking b
+            where b.customerId = :customerId and b.source = com.example.studiobooking.booking.BookingSource.SELF
+              and b.bookedAt > :since""")
+    List<OwnRequest> ownBookingsAfter(@Param("customerId") UUID customerId, @Param("since") Instant since);
 
     /** The roster of a class, in booking order, served by ix_bookings_class_id_status. */
     List<Booking> findByClassIdAndStatusOrderByBookedAtAscIdAsc(UUID classId, BookingStatus status);
