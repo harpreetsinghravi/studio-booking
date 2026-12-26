@@ -148,6 +148,30 @@ record BookingFixture(MockMvc mvc, MutableClock clock, JdbcClient jdbc, Transact
                 .with(csrf()));
     }
 
+    Answer cancelClass(UUID teacher, Object classId) {
+        return send(post("/api/v1/staff/classes/" + classId + "/cancel")
+                .with(TestPrincipals.signedInAt(teacher, Role.TEACHER, clock.instant()))
+                .with(csrf()));
+    }
+
+    /** A capacity change sent from the class as it is stored now (FR-61, FR-62). */
+    Answer resize(UUID teacher, UUID classId, int capacity) {
+        var row =
+                tx.execute(status -> jdbc.sql("""
+                        select title, version,
+                               to_char(start_at at time zone 'America/New_York', 'YYYY-MM-DD"T"HH24:MI') as start_local
+                        from classes where id = :id""").param("id", classId).query().singleRow());
+        var body = """
+                {"title":"%s","description":"A fixture class for tests.","startLocal":"%s",
+                 "durationMinutes":120,"teacherId":"%s","capacity":%d}""".formatted(row.get("title"), row.get("start_local"), teacher, capacity);
+        return send(put("/api/v1/staff/classes/" + classId)
+                .with(TestPrincipals.signedInAt(teacher, Role.TEACHER, clock.instant()))
+                .with(csrf())
+                .header("If-Match", "\"" + row.get("version") + "\"")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body));
+    }
+
     /** Holds the class row, as a command in progress does. */
     void lockClass(UUID classId) {
         jdbc.sql("select id from classes where id = :id for update")

@@ -64,13 +64,14 @@ const TOO_LATE_TO_CANCEL = 'This class starts in less than 24 hours, so this boo
 export const CHANGES_SAVED = 'Changes saved.';
 const UPDATE_UNCONFIRMED =
   'We couldn’t confirm whether your changes were saved. Your entries are still here: press Save changes to try again.';
-/** Not the server's text (AC-12.3), which says to cancel the class: that can't be done before increment 3b. */
-export const TIME_LOCKED =
-  'People are booked on this class, so its start time and length can’t be changed. Cancelling a class isn’t possible yet.';
+/** The words of AC-12.3, which the server says too. */
+export const TIME_LOCKED = 'People are booked on this class. Cancel it and create a new one to change the time.';
 const STARTED = 'This class has started and can’t be edited.';
 const CANCELLED = 'This class has been cancelled and can’t be edited.';
 const BUSY = 'This class was busy, so your changes weren’t saved. Your entries are still here: try again in a moment.';
-const DELETED = 'This class has been deleted. Your changes were not saved.';
+/** After a save without an answer, a later refusal doesn't say that nothing was saved. */
+const outcomeWords = (unsure: boolean) =>
+  unsure ? 'We’re not sure whether your changes were saved.' : 'Your changes were not saved.';
 const STALE = 'Someone else changed this class while you were editing. Your changes aren’t saved yet.';
 const OWN_SAVE = 'Your earlier save did go through. Your later changes aren’t saved yet. Save again to keep them.';
 const UPDATED = 'This class was updated while you were editing. Your changes aren’t saved yet.';
@@ -263,7 +264,15 @@ export class ClassFormPage implements UnsavedPage {
       .errors()
       .filter((error) => error.kind.endsWith('-local-time'))
       .map((error) => error.message);
-    const all = items.map((item) => this.#forSummary(item, clock));
+    // So does the server's "8 people are booked" (SCR-12, D9).
+    const booked = fields
+      .capacity()
+      .errors()
+      .filter((error) => error.kind === 'capacity')
+      .map((error) => error.message);
+    const all = items.map((item) =>
+      booked.includes(item.message) ? { ...item, message: `Capacity: ${item.message}` } : this.#forSummary(item, clock),
+    );
     return [...problems, ...all];
   });
   private readonly summary = viewChild(ErrorSummary);
@@ -461,12 +470,14 @@ export class ClassFormPage implements UnsavedPage {
         // means the signed-out or refused page is taking over (error interceptor).
         if (error.isCsrfRefusal) await this.#auth.refreshCsrfToken();
         else if (error.status === 401 || error.status === 403) return undefined;
+        // An earlier request without an answer may have saved it, whatever this one was refused for.
+        const refusal = this.#store.attempts.unanswered.size > 0 ? UNCONFIRMED : NOT_SAVED;
         if (this.#left) {
-          this.#notifier.error(NOT_SAVED);
+          this.#notifier.error(refusal);
           return undefined;
         }
         if (error.status === 400 && error.fieldErrors.length > 0) return this.#fieldErrors(error, fields);
-        return { kind: 'server', message: NOT_SAVED };
+        return { kind: 'server', message: refusal };
       }
     });
     if (!created) this.#focusSummary();
@@ -481,6 +492,8 @@ export class ClassFormPage implements UnsavedPage {
       const loaded = this.loaded() as Loaded;
       const model = fields().value();
       const notSaved = `Your changes to ${loaded.title} were not saved.`;
+      // Raising the capacity can give seats to people waiting.
+      const raised = Number(model.capacity) > Number(loaded.baseline.capacity);
       // Counted as possibly saved until the server says it was not: the answer may never come.
       const attempt = structuredClone(model);
       this.#unconfirmed.push(attempt);
@@ -495,13 +508,20 @@ export class ClassFormPage implements UnsavedPage {
         if (outcome.kind === 'saved') {
           this.#saved = true;
           this.#unconfirmed.length = 0;
-          this.#notifier.success(this.#left ? `Changes to ${loaded.title} saved.` : CHANGES_SAVED);
+          // The counts of the saved class (AC-30.1). Who moved up isn't claimed: seats are also booked meanwhile.
+          // The longer message stays up longer.
+          if (raised) this.#notifier.info(capacitySaved(outcome.item, this.#left));
+          else this.#notifier.success(this.#left ? `Changes to ${loaded.title} saved.` : CHANGES_SAVED);
           if (!this.#left) await this.#router.navigate(['/office/classes', id]);
           return undefined;
         }
         refused();
         if (this.#left) {
-          this.#notifier.error(`${notSaved} Someone else had changed the class.`);
+          this.#notifier.error(
+            this.#unconfirmed.length > 0
+              ? `We’re not sure whether your changes to ${loaded.title} were saved. Someone else had changed the class.`
+              : `${notSaved} Someone else had changed the class.`,
+          );
           return undefined;
         }
         this.#merge(loaded, outcome.latest, outcome.etag);
@@ -516,13 +536,18 @@ export class ClassFormPage implements UnsavedPage {
         refused();
         if (error.isCsrfRefusal) await this.#auth.refreshCsrfToken();
         else if (error.status === 401 || error.status === 403) return undefined;
+        // An earlier save without an answer may have gone through, whatever this one was refused for.
+        const unsure = this.#unconfirmed.length > 0;
         if (this.#left) {
-          this.#notifier.error(notSaved);
+          this.#notifier.error(
+            unsure ? `We’re not sure whether your changes to ${loaded.title} were saved.` : notSaved,
+          );
           return undefined;
         }
         if (error.status === 404) {
-          this.#close(DELETED);
-          this.problems.set([{ message: DELETED, link: { route: '/office/classes', text: 'Go to classes' } }]);
+          const message = `This class has been deleted. ${outcomeWords(unsure)}`;
+          this.#close(message);
+          this.problems.set([{ message, link: { route: '/office/classes', text: 'Go to classes' } }]);
           return undefined;
         }
         switch (error.problem?.type.split('/').pop()) {
@@ -530,13 +555,17 @@ export class ClassFormPage implements UnsavedPage {
             this.#lockTime(loaded);
             return {
               kind: 'server',
-              message: `${TIME_LOCKED} The time and length were put back. Your other changes are not saved yet.`,
+              message: `${TIME_LOCKED} The time and length were put back. ${
+                unsure
+                  ? 'We’re not sure whether your earlier save went through.'
+                  : 'Your other changes are not saved yet.'
+              }`,
             };
           case 'class-started':
-            await this.#showAsItIs(id, STARTED);
+            await this.#showAsItIs(id, STARTED, unsure);
             return undefined;
           case 'class-cancelled':
-            await this.#showAsItIs(id, CANCELLED);
+            await this.#showAsItIs(id, CANCELLED, unsure);
             return undefined;
           case 'capacity-below-booked': {
             const lowest = error.problem.lowestAllowed ?? 1;
@@ -549,6 +578,7 @@ export class ClassFormPage implements UnsavedPage {
           }
         }
         if (error.status === 400 && error.fieldErrors.length > 0) return this.#fieldErrors(error, fields);
+        if (unsure) return { kind: 'server', message: UPDATE_UNCONFIRMED };
         return { kind: 'server', message: isBusy(error) ? BUSY : NOT_SAVED };
       }
     });
@@ -576,7 +606,7 @@ export class ClassFormPage implements UnsavedPage {
     });
     if (closed) {
       this.model.set(theirs);
-      this.problems.set([{ message: `${closed} Your changes were not saved.` }]);
+      this.problems.set([{ message: `${closed} ${outcomeWords(earlier.length > 0)}` }]);
       return;
     }
     this.model.set(merged.model);
@@ -597,12 +627,12 @@ export class ClassFormPage implements UnsavedPage {
   }
 
   /** Nothing can be changed any more: shows the class as it is, not the entries that were refused. */
-  async #showAsItIs(id: string, reason: string): Promise<void> {
+  async #showAsItIs(id: string, reason: string, unsure: boolean): Promise<void> {
     const read = await this.#store.read(id).catch(() => null);
     if (this.#left) return;
     if (read) this.model.set(toClassModel(read.item));
     this.#close(reason);
-    this.problems.set([{ message: `${reason} Your changes were not saved.` }]);
+    this.problems.set([{ message: `${reason} ${outcomeWords(unsure)}` }]);
   }
 
   #fieldErrors(error: ApiError, fields: FieldTree<ClassFormModel>) {
@@ -623,6 +653,12 @@ export class ClassFormPage implements UnsavedPage {
       fieldTree: targets[fieldError.field as keyof typeof targets] ?? fields,
     }));
   }
+}
+
+/** SCR-12, with the class's name once the person is on another page. */
+function capacitySaved(item: StaffClass, named: boolean): string {
+  const lead = named ? `Capacity of ${item.title} saved.` : 'Capacity saved.';
+  return `${lead} ${item.confirmedCount} booked, ${item.waitingCount} waiting.`;
 }
 
 function closedReason(item: StaffClass): string | null {

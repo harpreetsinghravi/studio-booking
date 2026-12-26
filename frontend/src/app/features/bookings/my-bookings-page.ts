@@ -129,8 +129,16 @@ export class MyBookingsPage {
   protected readonly past = computed(() => this.list.past().flatMap((item) => toRow(item, true)));
   protected readonly isEmpty = computed(() => this.upcoming().length === 0 && this.past().length === 0);
 
+  /** A seat was told of: whether the person still has it is being read, and nothing is said yet. */
+  protected readonly reading = signal(false);
+  /** The place the outcome is about still has its "Leave waitlist" button. */
+  protected readonly leaveOffered = computed(() => {
+    const id = this.leaving.state()?.entry.id;
+    return this.upcoming().some((row) => row.id === id && !!row.closes);
+  });
   /** The outcome to show, unless the request is still under way. One at a time: a new action forgets the last. */
   protected readonly said = computed(() => {
+    if (this.reading()) return null;
     const cancel = this.cancelling.state();
     if (cancel && cancel.kind !== 'sending') return { cancel, leave: null, ...cancelHeading(cancel) };
     const leave = this.leaving.state();
@@ -177,7 +185,7 @@ export class MyBookingsPage {
   protected cancel(row: Row): void {
     const askedBy = this.auth.user()?.id;
     const booking = row.booking;
-    if (!askedBy || !booking || this.#question || this.busyId()) return;
+    if (!askedBy || !booking || this.#question || this.busyId() || this.reading()) return;
     const ref = askToCancel(this.#dialog, row.title, booking.classInfo.startAt);
     this.#question = { ref, askedBy };
     ref.afterClosed().subscribe((confirmed) => {
@@ -189,7 +197,7 @@ export class MyBookingsPage {
   protected leave(row: Row): void {
     const askedBy = this.auth.user()?.id;
     const entry = row.entry;
-    if (!askedBy || !entry || this.#question || this.busyId()) return;
+    if (!askedBy || !entry || this.#question || this.busyId() || this.reading()) return;
     const ref = askToLeave(this.#dialog, row.title, entry.classInfo.startAt, entry.position ?? null);
     this.#question = { ref, askedBy };
     ref.afterClosed().subscribe((confirmed) => {
@@ -205,7 +213,25 @@ export class MyBookingsPage {
     const state = this.leaving.state();
     if (!state) return;
     this.#applyLeave(state);
-    this.#afterRender(() => this.#tell(state.entry.id, leaveHeading(state).heading));
+    if (state.kind === 'promoted') await this.#checkSeat(state.entry, askedBy);
+    const now = this.leaving.state();
+    if (this.#left || !now) return;
+    this.#afterRender(() => this.#tell(now.entry.id, leaveHeading(now).heading));
+  }
+
+  /**
+   * The seat may have been cancelled since on another device (R1): what the person has now is read, as the class page
+   * does. A read that fails leaves what the server said a moment ago.
+   */
+  async #checkSeat(entry: MyWaitlistEntry, askedBy: string): Promise<void> {
+    this.reading.set(true);
+    try {
+      const mine = await this.list.classState(entry.classInfo.id);
+      // Another person by now: the outcome is already theirs (`switched`, or nothing).
+      if (this.auth.user()?.id === askedBy && mine && !mine.booking) this.leaving.seatGone();
+    } finally {
+      this.reading.set(false);
+    }
   }
 
   #applyLeave(state: LeaveState): void {

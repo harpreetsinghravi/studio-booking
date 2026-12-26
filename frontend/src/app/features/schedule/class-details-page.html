@@ -188,8 +188,8 @@
           @switch (join.kind) {
             @case ('refused') {
               @if (join.reason !== 'seats') {
-                <div class="note error">
-                  <h3>Not on the waitlist</h3>
+                <div class="note" [class.error]="!join.unsure" [class.warn]="join.unsure">
+                  <h3>{{ join.unsure ? 'We’re not sure yet' : 'Not on the waitlist' }}</h3>
                   <p>
                     @switch (join.reason) {
                       @case ('closed') {
@@ -203,6 +203,9 @@
                       }
                     }
                   </p>
+                  @if (join.unsure) {
+                    <p>We can’t see you on the waitlist, and can’t say whether your earlier try added you.</p>
+                  }
                 </div>
               }
             }
@@ -286,8 +289,9 @@
           ) {
             @switch (phase.kind) {
               @case ('refused') {
-                <div class="note error">
-                  <h3>{{ phase.reason === 'full' ? 'Class full' : 'Not booked' }}</h3>
+                <div class="note" [class.error]="!phase.unsure" [class.warn]="phase.unsure">
+                  @let refusal = phase.reason === 'full' ? 'Class full' : 'Not booked';
+                  <h3>{{ phase.unsure ? 'We’re not sure yet' : refusal }}</h3>
                   <p>
                     @switch (phase.reason) {
                       @case ('full') {
@@ -300,8 +304,11 @@
                         This class has been cancelled.
                       }
                     }
-                    You haven’t been booked.
+                    {{ phase.unsure ? '' : 'You haven’t been booked.' }}
                   </p>
+                  @if (phase.unsure) {
+                    <p>We can’t see a booking of yours, and can’t say whether your earlier try made one.</p>
+                  }
                 </div>
               }
               @case ('switched') {
@@ -436,7 +443,7 @@
               }
             }
           }
-        } @else if (waiting && !v.closed && v.item.waitlistOpen) {
+        } @else if (waiting && leaveOffered()) {
           <!-- Just after joining the confirmation above says it all. -->
           @if (join.kind !== 'joined' && join.kind !== 'found' && join.kind !== 'already') {
             @if (leaveUnchecked()) {
@@ -475,7 +482,7 @@
         } @else {
           <!-- A place and a waitlist that is not open: the server's word that it has closed (ADR-003). -->
           @if (waiting && !v.closed) {
-            <div class="note rules closed-place">
+            <div class="note rules closed-place" tabindex="-1">
               <p>The waitlist has closed and you didn’t get a seat from it.</p>
               <p>
                 {{
@@ -743,7 +750,12 @@
     [class.error]="said.tone === 'error'"
   >
     <h3>{{ said.heading }}</h3>
-    <app-leave-message [state]="said.state" [phone]="studio.details()?.phone" [name]="auth.user()?.name ?? ''" />
+    <app-leave-message
+      [state]="said.state"
+      [phone]="studio.details()?.phone"
+      [name]="auth.user()?.name ?? ''"
+      [canLeave]="leaveOffered()"
+    />
   </div>
 </ng-template>
 

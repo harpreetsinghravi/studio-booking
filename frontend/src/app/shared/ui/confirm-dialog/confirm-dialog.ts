@@ -1,8 +1,7 @@
-import { Component, DestroyRef, ElementRef, inject, signal } from '@angular/core';
+import { Component, ElementRef, inject } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
-
-const DOUBLE_CLICK_MS = 500;
+import { openingGuard } from './opening-guard';
 
 export interface ConfirmDialogData {
   /** A question naming the object, e.g. "Disable user Sam Lee?" */
@@ -29,8 +28,7 @@ export interface ConfirmDialogData {
 @Component({
   selector: 'app-confirm-dialog',
   imports: [MatDialogModule, MatButtonModule],
-  // `opening` is also a static class: a binding arrives with the first change detection, which a quick second click
-  // can beat.
+  // `opening` is also a static class: see openingGuard.
   host: { class: 'opening', '(focusin)': 'openAtTheQuestion()', '[class.opening]': 'opening()' },
   template: `
     <h2 mat-dialog-title>{{ data.title }}</h2>
@@ -78,26 +76,10 @@ export class ConfirmDialog {
   protected readonly data = inject<ConfirmDialogData>(MAT_DIALOG_DATA);
 
   readonly #host = inject<ElementRef<HTMLElement>>(ElementRef);
-  readonly #ref = inject<MatDialogRef<ConfirmDialog, boolean>>(MatDialogRef);
   #opened = false;
 
-  /**
-   * The second click of a double click on the button that asks: it closed the question by landing beside it, and on a
-   * phone could have answered it (Q3). For a moment nothing the pointer does counts; the keyboard is not affected.
-   */
-  protected readonly opening = signal(true);
-
-  constructor() {
-    this.#ref.disableClose = true;
-    const settled = setTimeout(() => {
-      this.#ref.disableClose = false;
-      this.opening.set(false);
-    }, DOUBLE_CLICK_MS);
-    this.#ref.keydownEvents().subscribe((event) => {
-      if (this.opening() && event.key === 'Escape') this.#ref.close();
-    });
-    inject(DestroyRef).onDestroy(() => clearTimeout(settled));
-  }
+  /** A double click on the button that asks must not answer the question (Q3). */
+  protected readonly opening = openingGuard(inject<MatDialogRef<ConfirmDialog, boolean>>(MatDialogRef)).opening;
 
   /**
    * D8: focus on a button below the fold opens the dialog scrolled past what it asks. The title then takes the focus:

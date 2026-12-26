@@ -165,11 +165,11 @@ describe('ClassListPage (SCR-11)', () => {
   it('offers edit and copy, and delete only where nobody is booked or waiting', async () => {
     const { load, menu } = await setup();
     await load([item({ confirmedCount: 0, waitingCount: 0 })]);
-    expect(await menu('Wheel throwing basics')).toEqual(['Open roster', 'Edit', 'Copy', 'Delete']);
+    expect(await menu('Wheel throwing basics')).toEqual(['Open roster', 'Edit', 'Copy', 'Cancel class', 'Delete']);
   });
 
   it.each([
-    ['Full one', ['Open roster', 'Edit', 'Copy']],
+    ['Full one', ['Open roster', 'Edit', 'Copy', 'Cancel class']],
     ['Started one', ['Open roster', 'Copy', 'Delete']],
   ])('offers %s only what applies', async (title, expected) => {
     const { load, menu } = await setup();
@@ -325,6 +325,44 @@ describe('ClassListPage (SCR-11)', () => {
     };
     return { ...context, confirm, send };
   }
+
+  // D4: the list has not been read again yet, and the row already says Cancelled, with its old counts.
+  it('shows a cancelled class as Cancelled at once, whatever the counts say', async () => {
+    const { root, load, menu, settle, http, list } = await setup();
+    await load([item()]);
+    expect(root.querySelector('tr[mat-row] app-status-chip')?.textContent).toContain('Full');
+    await menu('Wheel throwing basics');
+    [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')]
+      .find((node) => node.textContent?.trim() === 'Cancel class')
+      ?.click();
+    await settle();
+    let read: TestRequest | undefined;
+    await vi.waitFor(() => {
+      read ??= http.match((r) => r.url.endsWith('/staff/classes/k1'))[0];
+      expect(read).toBeDefined();
+    });
+    (read as TestRequest).flush({ ...item(), status: 'CANCELLED' });
+    await vi.waitFor(() => {
+      TestBed.tick();
+      expect(root.querySelector('tr[mat-row] app-status-chip')?.textContent).toContain('Cancelled');
+    });
+    expect(root.querySelector('tr[mat-row]')?.textContent).toContain('2 waiting');
+    expect(await list('UPCOMING')).toBeDefined();
+  });
+
+  // R9
+  it('announces a late result rather than taking the focus from what the person moved on to', async () => {
+    const { send, settle, notifier } = await openDelete();
+    const request = await send();
+    TestBed.inject(MatDialog).closeAll();
+    await settle();
+    const elsewhere = document.body.appendChild(document.createElement('button'));
+    elsewhere.focus();
+    request.flush(null, { status: 204, statusText: 'No Content' });
+    await settle();
+    await vi.waitFor(() => expect(notifier.announce).toHaveBeenCalledWith('Wheel throwing basics deleted.'));
+    expect(document.activeElement).toBe(elsewhere);
+  });
 
   it('takes the row away and reads the list again once deleted (AC-14.1)', async () => {
     const { root, send, settle, list, notifier } = await openDelete();

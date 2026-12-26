@@ -34,7 +34,8 @@ export interface Attempts {
 }
 
 export type UpdateOutcome =
-  | { readonly kind: 'saved' }
+  /** `item`: the class as the answer, or the read after a lost one, has it. */
+  | { readonly kind: 'saved'; readonly item: StaffClass }
   /** Someone else changed the class meanwhile (412). Nothing was saved by this request. */
   | { readonly kind: 'stale'; readonly latest: StaffClass; readonly etag: string };
 
@@ -81,19 +82,21 @@ export class ClassEditorStore {
     matches: (current: StaffClass) => boolean,
   ): Promise<UpdateOutcome> {
     try {
-      await unwrap(updateClass({ path: { classId }, body, headers: { 'If-Match': etag } }));
-      return { kind: 'saved' };
+      const { data } = await unwrap(updateClass({ path: { classId }, body, headers: { 'If-Match': etag } }));
+      return { kind: 'saved', item: data };
     } catch (error) {
       if (error instanceof ApiError && error.status === 412) {
         // The read failing leaves the 412 to say what is true: this request saved nothing.
         const read = await this.read(classId).catch(() => null);
         if (!read) throw error;
-        return matches(read.item) ? { kind: 'saved' } : { kind: 'stale', latest: read.item, etag: read.etag };
+        return matches(read.item)
+          ? { kind: 'saved', item: read.item }
+          : { kind: 'stale', latest: read.item, etag: read.etag };
       }
       // Nothing to read back, and nothing is sent again: the person decides.
       if (isBusy(error)) throw error;
       const { item } = await readBack(error, () => this.read(classId));
-      if (matches(item)) return { kind: 'saved' };
+      if (matches(item)) return { kind: 'saved', item };
       // Not showing yet is not "not saved": the request may still be waiting its turn on the server.
       throw new UnconfirmedChange();
     }

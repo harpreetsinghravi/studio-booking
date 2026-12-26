@@ -8,11 +8,12 @@ import { NavigationStart, Router } from '@angular/router';
 import { filter } from 'rxjs';
 import type { StaffAccount } from '../../api/types.gen';
 import { AuthStore } from '../../core/auth/auth-store';
+import { LostAnswers } from '../../core/http/lost-answers';
 import { ApiError } from '../../core/http/api-error';
 import { UnconfirmedChange } from '../../core/http/outcome';
 import { Notifier } from '../../core/notifications/notifier';
 import { ErrorSummary } from '../../shared/ui/error-summary/error-summary';
-import { StaffStore } from './staff-store';
+import { StaffStore, deactivateChange } from './staff-store';
 
 export interface DeactivateStaffData {
   readonly account: StaffAccount;
@@ -102,6 +103,10 @@ export class DeactivateStaffDialog {
   readonly #announcer = inject(LiveAnnouncer);
   readonly #injector = inject(Injector);
   #closed = false;
+  /** A try that got no answer, also from an earlier opening: a later failure doesn't say that nothing changed. */
+  readonly #lostAnswers = inject(LostAnswers);
+  readonly #askedBy = this.#auth.user()?.id ?? '';
+  readonly #change = deactivateChange(this.data.account.id);
 
   protected readonly name = this.data.account.name;
   protected readonly busy = signal(false);
@@ -134,6 +139,7 @@ export class DeactivateStaffDialog {
     const announced = this.#announcer.announce('Deactivating…', 'polite');
     try {
       const account = await this.#store.deactivate(this.data.account.id);
+      this.#lostAnswers.set(this.#askedBy, this.#change, false);
       this.#store.apply(account);
       this.#notifier.success(`${this.name}’s account is deactivated.`);
       this.#finish();
@@ -157,6 +163,7 @@ export class DeactivateStaffDialog {
   async #fail(error: unknown): Promise<void> {
     let message: string;
     if (error instanceof UnconfirmedChange) {
+      this.#lostAnswers.set(this.#askedBy, this.#change, true);
       message = `We couldn’t confirm whether ${this.name} was deactivated. Check the list before you try again.`;
       this.#store.accounts.reload();
     } else if (error instanceof ApiError) {
@@ -184,10 +191,9 @@ export class DeactivateStaffDialog {
     switch (slugOf(error)) {
       case 'teaches-upcoming-classes': {
         const count = error.problem?.upcomingClassCount ?? 1;
-        // 3b: interim until a class can be cancelled; restore "Reassign or cancel it/them first." (AC-04.3).
         return count === 1
-          ? `${this.name} teaches 1 upcoming class. Reassign it first.`
-          : `${this.name} teaches ${count} upcoming classes. Reassign them first.`;
+          ? `${this.name} teaches 1 upcoming class. Reassign or cancel it first.`
+          : `${this.name} teaches ${count} upcoming classes. Reassign or cancel them first.`;
       }
       case 'self-deactivation':
         return 'You can’t deactivate yourself while you’re the only admin.';
@@ -195,7 +201,9 @@ export class DeactivateStaffDialog {
       case 'last-admin':
         return `${this.name} is the only admin. Make someone else an admin first.`;
       default:
-        return `${this.name} was not deactivated. Nothing changed. Try again.`;
+        return this.#lostAnswers.has(this.#askedBy, this.#change)
+          ? `We’re not sure whether ${this.name} was deactivated. Check the list before you try again.`
+          : `${this.name} was not deactivated. Nothing changed. Try again.`;
     }
   }
 }

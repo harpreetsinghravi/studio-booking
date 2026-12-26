@@ -72,3 +72,38 @@ test(
     expect(said).toMatch(/Ana Ruiz.s booking was cancelled/);
   },
 );
+
+// US-31. The page's own stubs answer the roster; the class is read and cancelled here.
+test(
+  'cancelling a class: the question says who is emailed, then the result',
+  { tag: '@AC-31.1' },
+  async ({ page, listening }) => {
+    await office(page);
+    await page.route('**/api/v1/staff/classes/c2', (route) =>
+      route.fulfill({
+        json: {
+          id: 'c2',
+          title: 'Pinch pots',
+          startAt: '2027-01-16T15:00:00Z',
+          confirmedCount: 1,
+          waitingCount: 0,
+          status: 'SCHEDULED',
+          started: false,
+        },
+      }),
+    );
+    await page.route('**/api/v1/staff/classes/c2/cancel', (route) =>
+      route.fulfill({
+        json: { classId: 'c2', status: 'CANCELLED', cancelledBookings: 1, cancelledWaitlistEntries: 0 },
+      }),
+    );
+    await listening.open('/office/classes/c2', 'Pinch pots');
+    const question = await listening.heard(() => page.getByRole('button', { name: 'Cancel class' }).click());
+    expect(question).toMatch(/Cancel Pinch pots/);
+    expect(question).toMatch(/1 booked person will be emailed/);
+    const said = await listening.heard(() =>
+      page.getByRole('dialog').getByRole('button', { name: 'Cancel class' }).click(),
+    );
+    expect(said).toMatch(/1 person was emailed/);
+  },
+);

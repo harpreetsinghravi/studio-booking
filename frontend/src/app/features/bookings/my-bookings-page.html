@@ -27,13 +27,15 @@
     }
     @default {
       <!-- After a cancellation "you have no bookings yet" would not be true (D6). -->
-      @if (isEmpty() && !said()) {
+      @if (isEmpty() && !said() && !reading()) {
         <app-empty-state heading="You have no bookings yet.">
           <a matButton="outlined" routerLink="/">See the schedule</a>
         </app-empty-state>
       } @else {
         <h2 id="coming-up" class="section">Coming up</h2>
-        @if (upcoming().length === 0) {
+        @if (reading() && upcoming().length === 0) {
+          <p class="nothing" role="status">Checking your seat…</p>
+        } @else if (upcoming().length === 0) {
           <p class="nothing">Nothing booked. <a routerLink="/">See the schedule</a>.</p>
         } @else {
           <ol class="list" aria-labelledby="coming-up">
@@ -92,7 +94,7 @@
                       matButton="outlined"
                       type="button"
                       class="cancel-button leave-button"
-                      [disabled]="busyId() !== null"
+                      [disabled]="busyId() !== null || reading()"
                       disabledInteractive
                       [attr.aria-label]="
                         busyId() === row.id ? null : 'Leave waitlist: ' + row.title + ', ' + row.shortDay
@@ -111,7 +113,7 @@
                       matButton="outlined"
                       type="button"
                       class="cancel-button"
-                      [disabled]="busyId() !== null"
+                      [disabled]="busyId() !== null || reading()"
                       disabledInteractive
                       [attr.aria-label]="
                         busyId() === row.id ? null : 'Cancel booking: ' + row.title + ', ' + row.shortDay
@@ -180,6 +182,7 @@
           [phone]="studio.details()?.phone"
           [name]="auth.user()?.name ?? ''"
           [offerReturn]="true"
+          [canLeave]="leaveOffered()"
         />
       }
     </div>

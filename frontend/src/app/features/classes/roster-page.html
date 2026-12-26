@@ -11,24 +11,30 @@
   </nav>
   <app-page-header [heading]="view()?.title ?? 'Class roster'" [context]="view()?.when">
     <ng-container pageActions>
-      @if (view(); as v) {
+      @if (classCancelled()?.deleted ? null : view(); as v) {
         @if (!v.cancelled) {
           @if (v.started) {
             <button matButton="outlined" type="button" disabled disabledInteractive aria-describedby="closed-reason">
               Edit class
             </button>
+            <button matButton="outlined" type="button" disabled disabledInteractive aria-describedby="closed-reason">
+              Cancel class
+            </button>
           } @else {
             <a matButton="outlined" [routerLink]="['/office/classes', v.id, 'edit']">Edit class</a>
+            <button matButton="outlined" type="button" class="cancel-class" (click)="cancelClass($event)">
+              Cancel class
+            </button>
           }
         }
       }
     </ng-container>
   </app-page-header>
 
-  @if (view(); as v) {
+  @if (classCancelled()?.deleted ? null : view(); as v) {
     @if (v.started && !v.cancelled) {
       <p class="reason" id="closed-reason">
-        Closed because the class has started: it can’t be edited, and bookings can’t be cancelled.
+        Closed because the class has started: it can’t be edited or cancelled, and bookings can’t be cancelled.
       </p>
     }
     <app-status-chip
@@ -48,6 +54,12 @@
           <span aria-hidden="true">{{ v.booked }}</span><span class="visually-hidden">{{ v.bookedSpoken }}</span>
         </dd>
       </div>
+      @if (v.waiting > 0) {
+        <div>
+          <dt>Waiting</dt>
+          <dd>{{ v.waiting }}</dd>
+        </div>
+      }
       @if (v.price) {
         <div>
           <dt>Price</dt>
@@ -57,7 +69,11 @@
     </dl>
   }
 
-  @if (said(); as said) {
+  @if (classCancelled(); as done) {
+    <app-outcome [heading]="done.deleted ? 'Class deleted' : 'Class cancelled'" [tone]="done.deleted ? 'warn' : 'ok'">
+      <p>{{ done.message }}</p>
+    </app-outcome>
+  } @else if (said(); as said) {
     <app-outcome [heading]="said.heading" [tone]="said.tone">
       <div #outcomeText>
         @let s = said.state;
@@ -72,10 +88,21 @@
             <p>{{ s.name }}’s booking had already been cancelled.</p>
           }
           @case ('started') {
-            <p>The class has started, so {{ s.name }}’s booking was not cancelled.</p>
+            @if (s.unsure) {
+              <p>The class has started. We’re not sure whether {{ s.name }}’s booking was cancelled.</p>
+            } @else {
+              <p>The class has started, so {{ s.name }}’s booking was not cancelled.</p>
+            }
           }
           @case ('changed') {
-            <p>Nothing was cancelled. Check the class above, then try again.</p>
+            @if (s.unsure) {
+              <p>
+                We’re still not sure whether {{ s.name }}’s booking was cancelled. Check the class above, then try
+                again.
+              </p>
+            } @else {
+              <p>Nothing was cancelled. Check the class above, then try again.</p>
+            }
           }
           @case ('switched') {
             <p>You’re now signed in as {{ auth.user()?.name }}.</p>
@@ -113,7 +140,9 @@
     </app-outcome>
   }
 
-  @if (store.roster.error() && !data()) {
+  @if (classCancelled()?.deleted) {
+    <p><a routerLink="/office/classes" [queryParams]="listParams">Back to classes</a></p>
+  } @else if (store.roster.error() && !data()) {
     <app-error-state
       heading="We couldn’t load this class"
       message="Try again."

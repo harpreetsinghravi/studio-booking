@@ -5,8 +5,9 @@ import { TestBed } from '@angular/core/testing';
 import { client } from '../../api/client.gen';
 import type { StaffAccount } from '../../api/types.gen';
 import { ApiError } from '../../core/http/api-error';
+import { LostAnswers } from '../../core/http/lost-answers';
 import { UnconfirmedChange } from '../../core/http/outcome';
-import { StaffStore } from './staff-store';
+import { StaffStore, deactivateChange, inviteChange, roleChange } from './staff-store';
 
 describe('StaffStore', () => {
   let store: StaffStore;
@@ -142,11 +143,31 @@ describe('StaffStore', () => {
       expect((await done).status).toBe('DEACTIVATED');
     });
 
-    it('keeps the failure when the account shows that nothing changed', async () => {
+    it.each([0, 500, 503])('is not sure when the account does not show the change yet (%i)', async (status) => {
       const done = store.deactivate('a2').catch((e: unknown) => e);
-      await answer(`${path}/deactivate`, problem(503), 503);
+      await new Promise((resolve) => setTimeout(resolve));
+      const sent = backend.expectOne(`${path}/deactivate`);
+      if (status) sent.flush(problem(status), { status, statusText: 'x' });
+      else sent.error(new ProgressEvent('error'));
       await answer(path, mira);
+      expect(await done).toBeInstanceOf(UnconfirmedChange);
+    });
+
+    it('is not sure when the role does not show yet', async () => {
+      const done = store.changeRole(current, 'ADMIN', '"3"').catch((e: unknown) => e);
+      await answer(`${path}/role`, problem(503), 503);
+      await answer(path, mira);
+      expect(await done).toBeInstanceOf(UnconfirmedChange);
+    });
+
+    it('keeps the refusal, and reads nothing, when the server was busy and changed nothing', async () => {
+      const busy = { type: 'https://example.test/problems/busy', title: 'x', status: 503 };
+      const done = store.deactivate('a2').catch((e: unknown) => e);
+      await answer(`${path}/deactivate`, busy, 503);
       expect((await done) as ApiError).toMatchObject({ status: 503 });
+      const invited = store.invite({ name: 'Ana', email: 'ana@example.com', role: 'TEACHER' }).catch((e: unknown) => e);
+      await answer('/api/v1/admin/staff-accounts', busy, 503);
+      expect((await invited) as ApiError).toMatchObject({ status: 503 });
     });
 
     it('says so when the outcome cannot be checked', async () => {
@@ -167,11 +188,11 @@ describe('StaffStore', () => {
         expect((await done).role).toBe('TEACHER');
       });
 
-      it('keeps the failure when you are still an admin', async () => {
+      it('is not sure while you still read as an admin', async () => {
         const done = store.changeRole(own, 'TEACHER', '"3"', true).catch((e: unknown) => e);
         await answer(`${path}/role`, problem(503), 503);
         await answer('/api/v1/auth/me', { ...me, role: 'ADMIN' });
-        expect((await done) as ApiError).toMatchObject({ status: 503 });
+        expect(await done).toBeInstanceOf(UnconfirmedChange);
       });
 
       it('says so when the session cannot be read either', async () => {
@@ -213,11 +234,11 @@ describe('StaffStore', () => {
         await reload();
       });
 
-      it('keeps the failure when it is not there', async () => {
+      it('is not sure when it is not there yet', async () => {
         const done = store.invite(body).catch((e: unknown) => e);
         await answer(staff, problem(503), 503);
         await answer(find, pageOf([]));
-        expect((await done) as ApiError).toMatchObject({ status: 503 });
+        expect(await done).toBeInstanceOf(UnconfirmedChange);
       });
 
       it('says it cannot tell, and reads "in use" on a retry as the lost invitation', async () => {
@@ -231,6 +252,48 @@ describe('StaffStore', () => {
         await answer(find, pageOf([invited]));
         expect(await second).toMatchObject({ account: { id: invited.id }, readBack: true });
         await reload();
+      });
+    });
+
+    describe('doubt after a lost answer and what a read shows (R11)', () => {
+      const doubts = [roleChange('a2', 'ADMIN'), deactivateChange('a2'), inviteChange('ana@example.com')] as const;
+      const row = { ...current, email: 'Ana@example.com' };
+
+      async function doubtsAfterReading(account: StaffAccount): Promise<boolean[]> {
+        const lost = TestBed.inject(LostAnswers);
+        for (const change of doubts) lost.set('u1', change, true);
+        store.accounts.reload();
+        TestBed.tick();
+        backend
+          .expectOne((r) => list(r.url))
+          .flush({ content: [account], page: { number: 0, size: 50, totalElements: 1, totalPages: 1 } });
+        await new Promise((resolve) => setTimeout(resolve));
+        TestBed.tick();
+        return doubts.map((change) => lost.has('u1', change));
+      }
+
+      it('keeps the doubt when the list does not show the change', async () => {
+        const other = { ...row, id: 'a9', email: 'else@example.com', role: 'ADMIN' as const };
+        expect(await doubtsAfterReading(other)).toEqual([true, true, true]);
+      });
+
+      it('ends it for a role and an address the list shows', async () => {
+        expect(await doubtsAfterReading({ ...row, role: 'ADMIN', status: 'INVITED' })).toEqual([false, true, false]);
+      });
+
+      it('ends a deactivation the list shows, not an invitation to that address', async () => {
+        expect(await doubtsAfterReading({ ...row, status: 'DEACTIVATED' })).toEqual([true, false, true]);
+      });
+
+      it('ends it when the dialog reads the account', async () => {
+        const lost = TestBed.inject(LostAnswers);
+        lost.set('u1', roleChange('a2', 'ADMIN'), true);
+        TestBed.runInInjectionContext(() => store.readAccount(signal('a2')));
+        TestBed.tick();
+        await answer(path, { ...row, role: 'ADMIN' });
+        await new Promise((resolve) => setTimeout(resolve));
+        TestBed.tick();
+        expect(lost.has('u1', roleChange('a2', 'ADMIN'))).toBe(false);
       });
     });
 

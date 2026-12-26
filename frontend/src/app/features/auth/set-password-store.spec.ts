@@ -179,6 +179,16 @@ describe('SetPasswordStore', () => {
     expect(store.status()).toBe('maybe-saved');
   });
 
+  // R1
+  it('does not say nothing was changed when a try after a lost answer is refused', async () => {
+    const { save } = await lost(0);
+    await respond('/api/v1/auth/link-checks', { type: 'x', title: 'x', status: 503 }, 503);
+    await save;
+    const again = store.setPassword(TOKEN, 'terracotta glaze kiln 22');
+    await respond('/api/v1/auth/password-sets', { type: 'x', title: 'x', status: 429 }, 429);
+    expect((await again)?.message).toContain('We couldn’t confirm whether your password was saved.');
+  });
+
   it('shows the link state when the link expired meanwhile', async () => {
     const { save } = await lost(500);
     await respond('/api/v1/auth/link-checks', { state: 'EXPIRED', purpose: 'RESET_PASSWORD' });

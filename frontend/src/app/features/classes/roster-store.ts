@@ -5,6 +5,7 @@ import { getRosterResource } from '../../api/@angular/common.gen';
 import { cancelBookingForCustomer, getRoster } from '../../api/sdk.gen';
 import type { CurrentUser, Roster, RosterBooking } from '../../api/types.gen';
 import { ApiError, unwrap } from '../../core/http/api-error';
+import { LostAnswers } from '../../core/http/lost-answers';
 import { isBusy, isOutcomeUnknown } from '../../core/http/outcome';
 
 /** Where the staff's cancelling of one customer's booking stands (US-23). */
@@ -14,9 +15,10 @@ export type StaffCancelOutcome =
   | { readonly kind: 'cancelled'; readonly checked: boolean }
   /** Read before sending: it had been cancelled already, by the customer or a colleague. */
   | { readonly kind: 'already' }
-  | { readonly kind: 'started' }
+  /** `unsure`, here and below: an earlier press got no answer and may still land. */
+  | { readonly kind: 'started'; readonly unsure: boolean }
   /** Nothing was sent: the class is no longer what the question named. */
-  | { readonly kind: 'changed' }
+  | { readonly kind: 'changed'; readonly unsure: boolean }
   | {
       readonly kind: 'failed';
       readonly problem: 'failed' | 'busy' | 'unknown' | 'unread';
@@ -50,6 +52,7 @@ export class RosterStore {
   readonly #router = inject(Router);
   readonly #announcer = inject(LiveAnnouncer);
   readonly #destroyRef = inject(DestroyRef);
+  readonly #lostAnswers = inject(LostAnswers);
 
   /** Call from an injection context. */
   open(classId: Signal<string>, session: StaffSession) {
@@ -77,11 +80,15 @@ export class RosterStore {
       const user = session.user();
       const { bookingId, name } = shown;
       if (!user || user.id !== askedBy) {
-        if (session.isStaff()) state.set({ kind: 'switched', unsure: false, bookingId, name });
+        const unsure = this.#lostAnswers.has(askedBy, `cancel-for ${bookingId}`);
+        if (session.isStaff()) state.set({ kind: 'switched', unsure, bookingId, name });
         return;
       }
       const id = classId();
-      const lost = !!last && last.bookingId === bookingId && isUnsure(last);
+      const change = `cancel-for ${bookingId}`;
+      const lost = this.#lostAnswers.has(user.id, change);
+      /** What is now known of the change, also when nobody is here to be told. */
+      const remember = (unanswered: boolean) => this.#lostAnswers.set(user.id, change, unanswered);
       const left = () => this.#destroyRef.destroyed || classId() !== id;
       // Then the outcome is already `switched` (or nothing), by the linkedSignal above.
       const gone = () => left() || session.user()?.id !== user.id;
@@ -125,40 +132,53 @@ export class RosterStore {
       const before = await read();
       if (gone()) return;
       if (!before) return failed(lost ? 'unread' : 'failed');
-      if (!listed(before)) return set(lost ? { kind: 'cancelled', checked: true } : { kind: 'already' });
-      if (before.classInfo.started) return set({ kind: 'started' });
+      if (!listed(before)) {
+        remember(false);
+        return set(lost ? { kind: 'cancelled', checked: true } : { kind: 'already' });
+      }
+      if (before.classInfo.started) return set({ kind: 'started', unsure: lost });
       if (before.classInfo.title !== shown.title || before.classInfo.startAt !== shown.startAt) {
-        return set({ kind: 'changed' });
+        return set({ kind: 'changed', unsure: lost });
       }
 
+      /** This request did nothing; an earlier one without an answer still may have. */
+      const refused = (problem: 'failed' | 'busy') => failed(lost ? 'unknown' : problem);
       set({ kind: 'sending', unsettled: true });
+      // Unanswered until answered: the page can be left meanwhile.
+      remember(true);
       try {
         await unwrap(cancelBookingForCustomer({ path: { bookingId } }));
+        remember(false);
         if (gone()) return;
         drop();
         set({ kind: 'cancelled', checked: false });
         // The rest of the roster is brought up to date behind the outcome, which doesn't wait for it.
         void read();
       } catch (error) {
+        // A refusal settles this request, never an earlier one.
+        if (error instanceof ApiError && (isBusy(error) || !isOutcomeUnknown(error))) remember(lost);
         if (gone()) return;
         if (!(error instanceof ApiError)) throw error;
-        if (isBusy(error)) return failed('busy');
+        if (isBusy(error)) return refused('busy');
         if (isOutcomeUnknown(error)) {
           const noAnswer = error.status === 0;
           const found = await read();
           if (gone()) return;
           if (!found) return failed('unread', noAnswer);
-          return listed(found) ? failed('unknown', noAnswer) : set({ kind: 'cancelled', checked: true });
+          if (listed(found)) return failed('unknown', noAnswer);
+          remember(false);
+          return set({ kind: 'cancelled', checked: true });
         }
         // The session ended: the signed-out page takes over (error interceptor).
         if (error.status === 401) return state.set(null);
         const slug = error.problem?.type.split('/').pop();
         if (slug === 'class-started') {
-          set({ kind: 'started' });
+          set({ kind: 'started', unsure: lost });
           void read();
           return;
         }
         if (slug === 'booking-not-confirmed' || error.status === 404) {
+          remember(false);
           drop();
           set({ kind: 'already' });
           void read();
@@ -167,13 +187,17 @@ export class RosterStore {
         // Not staff any more: the interceptor shows the refused page.
         if (error.status === 403 && !error.isCsrfRefusal) return state.set(null);
         if (error.isCsrfRefusal) await session.refreshCsrfToken();
-        if (!gone()) failed('failed');
+        if (!gone()) refused('failed');
       }
     };
 
     return {
       roster,
       state: state.asReadonly(),
+      /** What was said about a booking no longer holds, e.g. the whole class has been cancelled since. */
+      clear: (): void => {
+        if (state()?.kind !== 'sending') state.set(null);
+      },
       cancel: async (shown: ShownBooking, askedBy: string): Promise<void> => {
         if (state()?.kind === 'sending') return;
         let announced = false;
@@ -195,6 +219,6 @@ export class RosterStore {
 
 function isUnsure(state: StaffCancelOutcome): boolean {
   if (state.kind === 'sending') return state.unsettled;
-  if (state.kind === 'switched') return state.unsure;
+  if (state.kind === 'switched' || state.kind === 'changed' || state.kind === 'started') return state.unsure;
   return state.kind === 'failed' && (state.problem === 'unknown' || state.problem === 'unread');
 }

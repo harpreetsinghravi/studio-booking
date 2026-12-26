@@ -3247,3 +3247,383 @@ slices:
       - security
       - design
       - a11y
+  - slice: 3b
+    author: "a1aca425266df1e75,ad814b0fb9827273b"
+    round: 2
+    started: "2026-12-26T01:57:41Z"
+    closed: null
+    skipped_kinds: []
+    findings:
+      - id: F-1
+        round: 1
+        reviewer: design
+        severity: major
+        summary: D1 Still on the waitlist said above did not get a seat
+        where: class-moved-up-closed
+        status: closed
+        fixer: a23df3abbc69eeeb0
+        verified_by: a0dd5bbcb87bf5945
+        at: "2026-12-26T01:57:41Z"
+        fixed_at: "2026-12-26T02:09:08Z"
+        verified_at: "2026-12-26T02:09:59Z"
+      - id: F-2
+        round: 1
+        reviewer: design
+        severity: major
+        summary: "D2 Not sure whether cancelled, yet says will be emailed"
+        where: cancel-not-sure
+        status: closed
+        fixer: a23df3abbc69eeeb0
+        verified_by: a0dd5bbcb87bf5945
+        at: "2026-12-26T01:57:41Z"
+        fixed_at: "2026-12-26T02:09:09Z"
+        verified_at: "2026-12-26T02:09:59Z"
+      - id: F-3
+        round: 1
+        reviewer: design
+        severity: major
+        summary: "D3 Refused delete: the dangerous answer is the prominent one"
+        where: delete-offers-cancel
+        status: closed
+        fixer: a23df3abbc69eeeb0
+        verified_by: a0dd5bbcb87bf5945
+        at: "2026-12-26T01:57:41Z"
+        fixed_at: "2026-12-26T02:09:09Z"
+        verified_at: "2026-12-26T02:09:59Z"
+      - id: F-4
+        round: 1
+        reviewer: design
+        severity: major
+        summary: D4 Cancelled class shown as full with waiting (stub or real)
+        where: list-cancelled
+        status: closed
+        fixer: a23df3abbc69eeeb0
+        verified_by: a0dd5bbcb87bf5945
+        at: "2026-12-26T01:57:41Z"
+        fixed_at: "2026-12-26T02:09:09Z"
+        verified_at: "2026-12-26T02:09:59Z"
+      - id: F-5
+        round: 1
+        reviewer: design
+        severity: major
+        summary: "D5 Roster button cut at 1024, class column out of sight at 860"
+        where: "roster-table, list"
+        status: closed
+        fixer: a23df3abbc69eeeb0
+        verified_by: a0dd5bbcb87bf5945
+        at: "2026-12-26T01:57:41Z"
+        fixed_at: "2026-12-26T02:09:09Z"
+        verified_at: "2026-12-26T02:09:59Z"
+      - id: F-6
+        round: 1
+        reviewer: design
+        severity: major
+        summary: D6 Row menu opens in the window corner (capture or real)
+        where: list-menu
+        status: closed
+        fixer: a23df3abbc69eeeb0
+        verified_by: a0dd5bbcb87bf5945
+        at: "2026-12-26T01:57:41Z"
+        fixed_at: "2026-12-26T02:09:09Z"
+        verified_at: "2026-12-26T02:09:59Z"
+      - id: F-7
+        round: 1
+        reviewer: design
+        severity: minor
+        summary: D7 Loss of seats only implied before cancelling
+        where: cancel-question
+        status: closed
+        fixer: a23df3abbc69eeeb0
+        verified_by: a0dd5bbcb87bf5945
+        at: "2026-12-26T01:57:41Z"
+        fixed_at: "2026-12-26T02:09:09Z"
+        verified_at: "2026-12-26T02:09:59Z"
+      - id: F-8
+        round: 1
+        reviewer: design
+        severity: minor
+        summary: D8 Asked again without saying what changed
+        where: cancel-asked-again
+        status: closed
+        fixer: a23df3abbc69eeeb0
+        verified_by: a0dd5bbcb87bf5945
+        at: "2026-12-26T01:57:41Z"
+        fixed_at: "2026-12-26T02:09:09Z"
+        verified_at: "2026-12-26T02:09:59Z"
+      - id: F-9
+        round: 1
+        reviewer: design
+        severity: minor
+        summary: D9 Capacity refusal wording and lowest value
+        where: form-capacity-refused
+        status: closed
+        fixer: a23df3abbc69eeeb0
+        verified_by: a0dd5bbcb87bf5945
+        at: "2026-12-26T01:57:41Z"
+        fixed_at: "2026-12-26T02:09:09Z"
+        verified_at: "2026-12-26T02:09:59Z"
+      - id: F-10
+        round: 1
+        reviewer: design
+        severity: minor
+        summary: D10 Accessibility statement dated tomorrow in studio time
+        where: accessibility
+        status: closed
+        fixer: a23df3abbc69eeeb0
+        verified_by: a0dd5bbcb87bf5945
+        at: "2026-12-26T01:57:42Z"
+        fixed_at: "2026-12-26T02:09:09Z"
+        verified_at: "2026-12-26T02:09:59Z"
+      - id: F-11
+        round: 1
+        reviewer: design
+        severity: minor
+        summary: "N1 Refused delete: Cancel class only opens the question (label kept, AC-14.2; OI-M1)"
+        where: delete-offers-cancel
+        status: open
+        fixer: null
+        verified_by: null
+        at: "2026-12-26T02:09:59Z"
+      - id: F-12
+        round: 1
+        reviewer: design
+        severity: minor
+        summary: N2 SCR-11 and SCR-13 still say table from 860 (OI-M1)
+        where: docs/design/ux/pages
+        status: open
+        fixer: null
+        verified_by: null
+        at: "2026-12-26T02:09:59Z"
+      - id: F-13
+        round: 1
+        reviewer: code
+        severity: major
+        summary: R1 After a lost cancel a changed class is told as nothing cancelled
+        where: "cancel-booking-store.ts:120, roster-store.ts:131"
+        status: closed
+        fixer: aadbb36e3b2219b0b
+        verified_by: a425a98b8df025a68
+        at: "2026-12-26T02:12:00Z"
+        fixed_at: "2026-12-26T02:27:16Z"
+        verified_at: "2026-12-26T02:27:36Z"
+      - id: F-14
+        round: 1
+        reviewer: code
+        severity: major
+        summary: "R2 AC-30.1, 30.2 and 31.1 have no browser test on the real API"
+        where: cancel-and-capacity.spec.ts
+        status: closed
+        fixer: a23df3abbc69eeeb0
+        verified_by: a425a98b8df025a68
+        at: "2026-12-26T02:12:00Z"
+        fixed_at: "2026-12-26T02:21:29Z"
+        verified_at: "2026-12-26T02:22:35Z"
+      - id: F-15
+        round: 1
+        reviewer: code
+        severity: minor
+        summary: R3 Number of people promoted can be wrong
+        where: "class-form-page.ts:654"
+        status: closed
+        fixer: a23df3abbc69eeeb0
+        verified_by: a425a98b8df025a68
+        at: "2026-12-26T02:12:00Z"
+        fixed_at: "2026-12-26T02:21:29Z"
+        verified_at: "2026-12-26T02:22:35Z"
+      - id: F-16
+        round: 1
+        reviewer: code
+        severity: minor
+        summary: R4 Close during the reads still cancels the class
+        where: "cancel-class-dialog.ts:288"
+        status: closed
+        fixer: a23df3abbc69eeeb0
+        verified_by: a425a98b8df025a68
+        at: "2026-12-26T02:12:00Z"
+        fixed_at: "2026-12-26T02:21:29Z"
+        verified_at: "2026-12-26T02:22:35Z"
+      - id: F-17
+        round: 1
+        reviewer: code
+        severity: minor
+        summary: R5 Renamed class shown by its old title
+        where: "cancel-class-dialog.ts:65"
+        status: closed
+        fixer: a23df3abbc69eeeb0
+        verified_by: a425a98b8df025a68
+        at: "2026-12-26T02:12:00Z"
+        fixed_at: "2026-12-26T02:21:29Z"
+        verified_at: "2026-12-26T02:22:35Z"
+      - id: F-18
+        round: 1
+        reviewer: code
+        severity: minor
+        summary: R6 Focus lost when Try again vanishes
+        where: "cancel-class-dialog.ts:113"
+        status: closed
+        fixer: a23df3abbc69eeeb0
+        verified_by: a425a98b8df025a68
+        at: "2026-12-26T02:12:00Z"
+        fixed_at: "2026-12-26T02:21:29Z"
+        verified_at: "2026-12-26T02:22:35Z"
+      - id: F-19
+        round: 1
+        reviewer: code
+        severity: minor
+        summary: R7 No bookings yet while a seat is being read
+        where: "my-bookings-page.html:32"
+        status: closed
+        fixer: a23df3abbc69eeeb0
+        verified_by: a425a98b8df025a68
+        at: "2026-12-26T02:12:00Z"
+        fixed_at: "2026-12-26T02:21:29Z"
+        verified_at: "2026-12-26T02:22:35Z"
+      - id: F-20
+        round: 1
+        reviewer: code
+        severity: minor
+        summary: R8 Deleted class under Class cancelled
+        where: "roster-page.html:73"
+        status: closed
+        fixer: a23df3abbc69eeeb0
+        verified_by: a425a98b8df025a68
+        at: "2026-12-26T02:12:00Z"
+        fixed_at: "2026-12-26T02:21:29Z"
+        verified_at: "2026-12-26T02:22:35Z"
+      - id: F-21
+        round: 1
+        reviewer: code
+        severity: minor
+        summary: R9 Late result takes focus from another dialog
+        where: "class-list-page.ts:320"
+        status: closed
+        fixer: a23df3abbc69eeeb0
+        verified_by: a425a98b8df025a68
+        at: "2026-12-26T02:12:00Z"
+        fixed_at: "2026-12-26T02:21:29Z"
+        verified_at: "2026-12-26T02:22:35Z"
+      - id: F-22
+        round: 1
+        reviewer: code
+        severity: minor
+        summary: R10 Missing tests for still unsure and closed in flight
+        where: "stores, dialog"
+        status: closed
+        fixer: a23df3abbc69eeeb0
+        verified_by: a425a98b8df025a68
+        at: "2026-12-26T02:12:00Z"
+        fixed_at: "2026-12-26T02:21:29Z"
+        verified_at: "2026-12-26T02:22:35Z"
+      - id: F-23
+        round: 2
+        reviewer: code
+        severity: minor
+        summary: R11 Doubt about a lost answer outlives the read that settles it
+        where: "class-booking-store.ts:104"
+        status: closed
+        fixer: aadbb36e3b2219b0b
+        verified_by: a425a98b8df025a68
+        at: "2026-12-26T02:22:35Z"
+        fixed_at: "2026-12-26T02:27:16Z"
+        verified_at: "2026-12-26T02:27:36Z"
+      - id: F-24
+        round: 2
+        reviewer: code
+        severity: minor
+        summary: B1 An outdated class email can arrive after Class cancelled
+        where: "EmailSender.java:113"
+        status: closed
+        fixer: a809f18e5ba39ea7e
+        verified_by: a7a5fee699ee44320
+        at: "2026-12-26T02:37:21Z"
+        fixed_at: "2026-12-26T03:04:56Z"
+        verified_at: "2026-12-26T03:04:56Z"
+      - id: F-25
+        round: 2
+        reviewer: code
+        severity: minor
+        summary: "B2 A moved class takes a waitlist again: not in ADR-001 or the data model (OI-M2)"
+        where: "StudioClass.java:124"
+        status: open
+        fixer: null
+        verified_by: null
+        at: "2026-12-26T02:37:21Z"
+      - id: F-26
+        round: 2
+        reviewer: code
+        severity: minor
+        summary: B3 No seat came free is untrue for a seat freed exactly at the cut-off (OI-M3)
+        where: "EmailRenderer.java:269"
+        status: open
+        fixer: null
+        verified_by: null
+        at: "2026-12-26T02:37:21Z"
+      - id: F-27
+        round: 2
+        reviewer: code
+        severity: minor
+        summary: "B4 Test gaps: capacity at the cut-off, forced orders with the job, moved class, times in emails"
+        where: backend tests
+        status: closed
+        fixer: a809f18e5ba39ea7e
+        verified_by: a7a5fee699ee44320
+        at: "2026-12-26T02:37:21Z"
+        fixed_at: "2026-12-26T03:04:56Z"
+        verified_at: "2026-12-26T03:04:56Z"
+      - id: F-28
+        round: 2
+        reviewer: code
+        severity: minor
+        summary: "B5 Class cancelled while No seat came free is pending: the customer hears nothing"
+        where: "BookingSeatHooks.java:59"
+        status: closed
+        fixer: a809f18e5ba39ea7e
+        verified_by: a7a5fee699ee44320
+        at: "2026-12-26T03:04:56Z"
+        fixed_at: "2026-12-26T03:13:29Z"
+        verified_at: "2026-12-26T03:13:46Z"
+      - id: F-29
+        round: 2
+        reviewer: code
+        severity: minor
+        summary: B6 No seat came free can arrive after Booking confirmed
+        where: "CustomerBookings.java:273"
+        status: closed
+        fixer: a809f18e5ba39ea7e
+        verified_by: a7a5fee699ee44320
+        at: "2026-12-26T03:04:56Z"
+        fixed_at: "2026-12-26T03:13:29Z"
+        verified_at: "2026-12-26T03:13:46Z"
+      - id: F-30
+        round: 2
+        reviewer: code
+        severity: minor
+        summary: B7 SKIPPED missing in data-model.md and ADR-005 (OI-M5)
+        where: docs/design
+        status: open
+        fixer: null
+        verified_by: null
+        at: "2026-12-26T03:04:56Z"
+      - id: F-31
+        round: 2
+        reviewer: gates
+        severity: major
+        summary: "G1 cancel-class-store 60 percent covered; its lost-answer memory never expired"
+        where: cancel-class-store.ts
+        status: closed
+        fixer: orchestrator
+        verified_by: a7a5fee699ee44320
+        at: "2026-12-26T03:04:56Z"
+        fixed_at: "2026-12-26T03:04:56Z"
+        verified_at: "2026-12-26T03:13:46Z"
+      - id: F-32
+        round: 2
+        reviewer: a11y
+        severity: minor
+        summary: Q1 Focus lost after the has-started dialog
+        where: "roster-page.ts, class-list-page.ts"
+        status: fixed
+        fixer: orchestrator
+        verified_by: null
+        at: "2026-12-26T03:33:57Z"
+        fixed_at: "2026-12-26T03:33:57Z"

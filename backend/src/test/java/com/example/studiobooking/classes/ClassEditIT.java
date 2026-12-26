@@ -432,8 +432,7 @@ class ClassEditIT {
         assertProblem(answer, 422, "time-locked");
         assertThat(answer.json().get("detail").asString())
                 // 3b: interim wording of AC-12.3.
-                .isEqualTo("People are booked on this class, so its start time and length can’t be changed."
-                        + " Cancelling a class isn’t possible yet.");
+                .isEqualTo("People are booked on this class. Cancel it and create a new one to change the time.");
         assertThat(rows()).isEqualTo(before);
     }
 

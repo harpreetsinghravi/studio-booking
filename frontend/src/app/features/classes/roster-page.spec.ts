@@ -1,7 +1,10 @@
+import { BreakpointObserver } from '@angular/cdk/layout';
 import { HttpClient, provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, TestRequest, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
+import { MatDialog } from '@angular/material/dialog';
 import { Router, provideRouter } from '@angular/router';
+import { of } from 'rxjs';
 import { client } from '../../api/client.gen';
 import type { CurrentUser, Roster, RosterBooking } from '../../api/types.gen';
 import { AuthStore } from '../../core/auth/auth-store';
@@ -80,6 +83,8 @@ describe('RosterPage (SCR-13; US-22, US-23)', () => {
         provideHttpClient(),
         provideHttpClientTesting(),
         provideRouter([]),
+        // A desk's width; the cards of narrower windows are tested in a browser.
+        { provide: BreakpointObserver, useValue: { observe: () => of({ matches: false }) } },
         {
           provide: StudioStore,
           useValue: { name: () => 'Fig Street Pottery', details: () => ({ phone: '(212) 555-0147' }) },
@@ -157,13 +162,41 @@ describe('RosterPage (SCR-13; US-22, US-23)', () => {
     expect(cancelButtons()).toHaveLength(0);
   });
 
+  it('offers cancelling the class before it starts, and shows how many wait (SCR-13)', async () => {
+    await render();
+    await answer(ROSTER, roster([ana], { waitingCount: 2 }));
+    expect(element.querySelector('.cancel-class')?.textContent?.trim()).toBe('Cancel class');
+    expect(text()).toContain('Waiting2');
+  });
+
+  // D4: the roster has not been read again yet, and nothing on it still says "Scheduled".
+  it('shows the class as Cancelled at once, whatever the counts say', async () => {
+    await render();
+    await answer(ROSTER, roster([ana], { waitingCount: 2 }));
+    element.querySelector<HTMLButtonElement>('.cancel-class')?.click();
+    await settle();
+    // Already cancelled by a colleague: the dialog says so and closes.
+    await answer('/api/v1/staff/classes/k1', { ...roster([ana]).classInfo, status: 'CANCELLED' });
+    await vi.waitFor(() => {
+      TestBed.tick();
+      expect(element.querySelector('app-status-chip')?.textContent?.trim()).toContain('Cancelled');
+    });
+    expect(element.querySelector('.cancel-class')).toBeNull();
+    expect(backend.match(ROSTER).length).toBeGreaterThan(0);
+    TestBed.inject(MatDialog).closeAll();
+  });
+
   it('takes the actions away once the class has started, and says why (AC-23.2)', async () => {
     await render();
     await answer(ROSTER, roster([ana], { started: true }));
     expect(cancelButtons()).toHaveLength(0);
     expect(text()).toContain('Closed because the class has started');
-    const edit = element.querySelector('button[aria-describedby="closed-reason"]');
-    expect(edit?.getAttribute('aria-disabled')).toBe('true');
+    const closed = [...element.querySelectorAll('button[aria-describedby="closed-reason"]')];
+    expect(closed.map((button) => [button.textContent?.trim(), button.getAttribute('aria-disabled')])).toEqual([
+      ['Edit class', 'true'],
+      ['Cancel class', 'true'],
+    ]);
+    expect(text()).toContain('it can’t be edited or cancelled');
   });
 
   it('answers "not found" for an unknown class', async () => {
@@ -342,5 +375,76 @@ describe('RosterPage (SCR-13; US-22, US-23)', () => {
       expect(outcome()).toBeUndefined();
       expect(text()).not.toContain('Nothing was cancelled.');
     });
+  });
+
+  it('never says a customer is still booked after an unanswered cancel, on the next press too', async () => {
+    await render();
+    await answer(ROSTER, roster([ana]));
+    await confirm();
+    await answer('/api/v1/auth/me', mira);
+    await answer(ROSTER, roster([ana]));
+    (await take(CANCEL)).error(new ProgressEvent('error'));
+    await settle();
+    await answer(ROSTER, roster([ana]));
+    await confirm();
+    await answer('/api/v1/auth/me', mira);
+    await answer(ROSTER, roster([ana]));
+    await answer(CANCEL, { type: 'x/busy', title: 'x', status: 503 }, 503);
+    expect(outcome()).toContain('We’re not sure yet');
+    expect(outcome()).not.toContain('The booking system is busy. Ana Ruiz is still booked.');
+  });
+
+  describe('after a cancellation that got no answer (R1)', () => {
+    async function loseOne() {
+      await render();
+      await answer(ROSTER, roster([ana]));
+      await confirm();
+      await answer('/api/v1/auth/me', mira);
+      await answer(ROSTER, roster([ana]));
+      (await take(CANCEL)).error(new ProgressEvent('error'));
+      await settle();
+      await answer(ROSTER, roster([ana]));
+    }
+    const retry = async (found: Roster) => {
+      await confirm();
+      await answer('/api/v1/auth/me', mira);
+      await answer(ROSTER, found);
+    };
+
+    it('stays unsure when the class has been renamed, and when the try after that is refused', async () => {
+      await loseOne();
+      await retry(roster([ana], { title: 'Raku' }));
+      expect(outcome()).toContain('We’re still not sure whether Ana Ruiz’s booking was cancelled.');
+      expect(outcome()).not.toContain('Nothing was cancelled');
+      await retry(roster([ana], { title: 'Raku' }));
+      await answer(CANCEL, { type: 'x/busy', title: 'x', status: 503 }, 503);
+      expect(outcome()).toContain('We’re not sure yet');
+      expect(outcome()).not.toContain('Ana Ruiz is still booked. ');
+    });
+
+    it('stays unsure when the class has started', async () => {
+      await loseOne();
+      await retry(roster([ana], { started: true }));
+      expect(outcome()).toContain('We’re not sure whether Ana Ruiz’s booking was cancelled.');
+      expect(outcome()).not.toContain('was not cancelled.');
+    });
+  });
+
+  // R8
+  it('does not call a deleted class cancelled', async () => {
+    await render();
+    await answer(ROSTER, roster([ana]));
+    element.querySelector<HTMLButtonElement>('.cancel-class')?.click();
+    await settle();
+    await answer('/api/v1/staff/classes/k1', { type: 'x/not-found', title: 'x', status: 404 }, 404);
+    await vi.waitFor(() => {
+      TestBed.tick();
+      expect(outcome()).toContain('Pinch pots has been deleted.');
+    });
+    expect(outcome()).toContain('Class deleted');
+    expect(outcome()).not.toContain('Class cancelled');
+    expect(backend.match(ROSTER)).toHaveLength(0);
+    expect(element.querySelector('table')).toBeNull();
+    TestBed.inject(MatDialog).closeAll();
   });
 });

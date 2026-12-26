@@ -36,6 +36,8 @@ test.describe('US-05 change a staff role', () => {
       await expect(dialog).toBeHidden();
       await expect(page.getByText(`${mira.name} is now an admin.`)).toBeVisible();
       await expect(page.getByRole('row').filter({ hasText: mira.name })).toContainText('Admin');
+      // Two windows are open, and only the one in front has the focus.
+      await page.bringToFront();
       await expect(page.getByRole('button', { name: `Change role for ${mira.name}` })).toBeFocused();
 
       await herPage.goto('/office/staff');

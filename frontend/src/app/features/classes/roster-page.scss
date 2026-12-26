@@ -1,5 +1,5 @@
-// SCR-13 (prototype/office/roster.html): a summary, then the booked customers as a table, or cards below 64em (1024px), where the
-// table beside the navigation would cut names in two.
+// SCR-13 (prototype/office/roster.html): a summary, then the booked customers as a table, or cards below 68.75em (1100px), where the
+// table beside the navigation would cut names or the row's button.
 :host {
   display: block;
 }
@@ -63,7 +63,8 @@ h2 {
   text-align: left;
   th,
   td {
-    padding: var(--space-2) var(--space-3);
+    // Narrow enough for five columns beside the navigation at 1100px.
+    padding: var(--space-2);
     border-bottom: 1px solid var(--mat-sys-outline-variant);
     text-align: left;
     vertical-align: middle;
@@ -74,8 +75,9 @@ h2 {
     font-weight: 700;
     white-space: nowrap;
     // Room for whole words; the table scrolls sideways before it splits them. Customer, email, phone, booked.
+    // Long surnames too: "Featherstonehaugh" in bold.
     &:nth-child(1) {
-      min-width: 8.5rem;
+      min-width: 11rem;
     }
     &:nth-child(2) {
       min-width: 9.5rem;
@@ -84,6 +86,9 @@ h2 {
     &:nth-child(4) {
       min-width: 7.5rem;
     }
+  }
+  tr > :first-child {
+    padding-inline-start: var(--space-3);
   }
   tbody tr:last-child > * {
     border-bottom: 0;
@@ -140,6 +145,10 @@ h2 {
   font: var(--mat-sys-label-medium);
 }
 
+.cancel-class {
+  --mat-button-outlined-label-text-color: var(--mat-sys-error);
+}
+
 .cancel-button {
   height: auto;
   min-height: var(--hit);
@@ -151,9 +160,10 @@ h2 {
   width: 100%;
 }
 
-// The table scrolls sideways if it must; the action's label stays on one line.
+// At 1100px there is room for the names or for the label on one line: the label takes a second line, never splitting a
+// word.
 .table .cancel-button {
-  white-space: nowrap;
+  overflow-wrap: normal;
 }
 
 .skeleton span {

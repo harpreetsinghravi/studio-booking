@@ -1,3 +1,4 @@
+import { LiveAnnouncer } from '@angular/cdk/a11y';
 import { NgTemplateOutlet } from '@angular/common';
 import {
   Component,
@@ -83,6 +84,7 @@ export class ClassDetailsPage {
   readonly #document = inject(DOCUMENT);
   readonly #host = inject<ElementRef<HTMLElement>>(ElementRef);
   readonly #injector = inject(Injector);
+  readonly #announcer = inject(LiveAnnouncer);
   protected readonly telHref = telHref;
   protected readonly formatDate = (value: string) => keepTogether(formatStudioDate(value));
 
@@ -105,10 +107,27 @@ export class ClassDetailsPage {
     return state?.kind === 'failed' && state.problem === 'unread';
   });
   protected readonly cancelBusy = computed(() => this.cancelling.state()?.kind === 'sending');
-  /** How leaving the waitlist from this page ended. */
+  /**
+   * How leaving the waitlist from this page ended. Once the waitlist has closed, nothing says that the person is still
+   * on it: the note that they got no seat does (D1).
+   */
   protected readonly leaveSaid = computed(() => {
     const state = this.leaving.state();
-    return state && state.kind !== 'sending' ? { state, ...leaveHeading(state) } : null;
+    if (!state || state.kind === 'sending' || this.closedOnThem()) return null;
+    return { state, ...leaveHeading(state) };
+  });
+  /** An answer that left the person waiting, on a class whose waitlist has closed since. */
+  protected readonly closedOnThem = computed(() => {
+    const kind = this.leaving.state()?.kind;
+    const item = this.details();
+    return (
+      (kind === 'moved' || kind === 'changed' || kind === 'failed') &&
+      !!this.entry() &&
+      !!item &&
+      item.status === 'SCHEDULED' &&
+      !item.started &&
+      !item.waitlistOpen
+    );
   });
   protected readonly leaveBusy = computed(() => this.leaving.state()?.kind === 'sending');
   /** A place that may or may not have been given up: its chip claims neither. */
@@ -170,6 +189,12 @@ export class ClassDetailsPage {
       bookable: !cancelled && !item.started && !full,
       paragraphs: item.description.split(/\n\s*\n/).filter((text) => text.trim()),
     };
+  });
+
+  /** The card shows "Leave the waitlist": a place, no seat, and a waitlist that is open. */
+  protected readonly leaveOffered = computed(() => {
+    const view = this.view();
+    return !!view && !view.closed && view.item.waitlistOpen && !!this.entry() && !this.booking.booking();
   });
 
   /** The person's state is being read again after leaving found the place already over: nothing is offered yet. */
@@ -259,6 +284,12 @@ export class ClassDetailsPage {
       untracked(() => {
         if (this.#question && user !== this.#question.askedBy) this.#question.ref.close(false);
       });
+    });
+
+    // The note that said the person is still waiting has gone: the closed note takes its place and its focus.
+    effect(() => {
+      if (!this.closedOnThem()) return;
+      untracked(() => this.#afterRender(() => this.#focusClosedPlace()));
     });
 
     // "Class not found" replaces the page with its h1 and card: focus that was there moves to the new h1.
@@ -444,6 +475,17 @@ export class ClassDetailsPage {
     }
   }
 
+  /** Where the person has gone elsewhere meanwhile, it is announced instead. */
+  #focusClosedPlace(): void {
+    const note = this.#find('.closed-place');
+    if (!note) return;
+    const active = this.#document.activeElement;
+    if (active === this.#document.body || this.#find('#seats')?.contains(active)) {
+      note.focus();
+      note.scrollIntoView?.({ block: 'nearest' });
+    } else void this.#announcer.announce(note.textContent?.replace(/\s+/g, ' ').trim() ?? '', 'polite');
+  }
+
   /**
    * Focus on the card, or on the button that stays after a failure, with what was said in view. Where the person has
    * gone elsewhere meanwhile, focus stays there: the status and alert regions have said it.
@@ -452,6 +494,7 @@ export class ClassDetailsPage {
     const active = this.#document.activeElement;
     const card = this.#find('#seats');
     if (!card || (active !== this.#document.body && !card.contains(active))) return;
+    if (this.closedOnThem()) return this.#focusClosedPlace();
     const target = button && this.#find(button);
     (target || card).focus();
     this.#showOutcome();

@@ -83,7 +83,11 @@ class SeatAllocatorTest {
                 .thenReturn(List.of(entry));
         when(activity.recordBooking(ANA, BEFORE))
                 .thenReturn(Optional.of(new CustomerContact(ANA, "Ana Ruiz", "ana@example.com", null)));
-        when(bookings.saveAndFlush(any())).thenAnswer(call -> call.getArgument(0));
+        when(bookings.saveAndFlush(any())).thenAnswer(call -> {
+            Booking booking = call.getArgument(0);
+            ReflectionTestUtils.setField(booking, BaseEntity.class, "id", UUID.randomUUID(), UUID.class);
+            return booking;
+        });
         lenient()
                 .when(catalogue.reference(CLASS))
                 .thenReturn(new ClassRef(

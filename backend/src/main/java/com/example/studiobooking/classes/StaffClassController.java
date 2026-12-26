@@ -95,6 +95,12 @@ class StaffClassController {
         management.delete(ClassIds.parse(classId));
     }
 
+    @PostMapping("/classes/{classId}/cancel")
+    CancelClassResponse cancelClass(
+            @PathVariable @Parameter(schema = @Schema(type = "string", format = "uuid")) String classId) {
+        return management.cancel(ClassIds.parse(classId));
+    }
+
     private static ResponseEntity<StaffClass> withETag(StaffClass found) {
         return ResponseEntity.ok().eTag(ETags.of(found.version())).body(found);
     }

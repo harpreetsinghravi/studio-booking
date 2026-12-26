@@ -9,6 +9,7 @@ import { Router } from '@angular/router';
 import { of } from 'rxjs';
 import type { StaffAccount } from '../../api/types.gen';
 import { AuthStore } from '../../core/auth/auth-store';
+import { UnconfirmedChange } from '../../core/http/outcome';
 import { ApiError } from '../../core/http/api-error';
 import { Notifier } from '../../core/notifications/notifier';
 import { ChangeRoleDialog } from './change-role-dialog';
@@ -164,5 +165,28 @@ describe('ChangeRoleDialog', () => {
     await fixture.whenStable();
     expect(element.textContent).toContain('has been deactivated');
     expect(element.querySelector('button[type=submit]')).toBeNull();
+  });
+
+  // R1, R10: a later answer is not the word on an earlier save that got none, also from an earlier opening.
+  it.each([
+    [412, 'We’re not sure whether your earlier save did that.'],
+    [404, 'This account no longer exists.'],
+    [503, 'We’re not sure whether Mira Chen is now an admin.'],
+  ])('claims nothing on a %i after an unanswered save', async (status, said) => {
+    await open();
+    store.changeRole.mockRejectedValueOnce(new UnconfirmedChange());
+    await choose('Admin');
+    await save();
+    fixture.destroy();
+    store.changeRole.mockRejectedValueOnce(new ApiError(status, null));
+    fixture = TestBed.createComponent(ChangeRoleDialog);
+    element = fixture.nativeElement;
+    loader = TestbedHarnessEnvironment.loader(fixture);
+    await fixture.whenStable();
+    await choose('Admin');
+    await save();
+    expect(summary()).toContain(said);
+    expect(summary()).not.toContain('Nothing was saved');
+    expect(summary()).not.toContain('was not changed');
   });
 });

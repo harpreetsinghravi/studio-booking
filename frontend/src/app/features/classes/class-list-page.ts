@@ -35,13 +35,14 @@ import { SlowNotice } from '../../shared/ui/slow-notice/slow-notice';
 import { StatusChip } from '../../shared/ui/status-chip/status-chip';
 import { formatDuration } from '../../shared/util/class-format';
 import { formatStudioDay, keepTogether, studioParts } from '../../shared/util/studio-date';
+import { openCancelClass } from './cancel-class-dialog';
 import { ClassListPlace } from './class-list-place';
 import { ClassListStore, PAGE_SIZE } from './class-list-store';
 import { ClassStatusChip, classStatus } from './class-status';
 
 /** Far beyond any studio's list; a larger number in the address is not a page. */
 const MAX_PAGE = 100_000;
-import { DeleteClassData, DeleteClassDialog } from './delete-class-dialog';
+import { DeleteClassClosed, DeleteClassData, DeleteClassDialog } from './delete-class-dialog';
 
 interface ClassRow {
   readonly id: string;
@@ -56,6 +57,7 @@ interface ClassRow {
   readonly bookedSpoken: string;
   readonly waiting: string;
   readonly status: ClassStatusChip;
+  /** Scheduled and not started: it can be edited and cancelled. */
   readonly canEdit: boolean;
   /** Nobody is booked or waiting. Whether anyone ever was is asked before deleting (FR-66). */
   readonly canDelete: boolean;
@@ -119,7 +121,9 @@ export class ClassListPage {
   private readonly list = viewChild<unknown, ElementRef<HTMLElement>>('list', { read: ElementRef });
   protected readonly isCompact = toSignal(
     inject(BreakpointObserver)
-      .observe('(max-width: 859.98px)')
+      // Below 1100px the table beside the navigation has no room for the class, its numbers and its menu (D5). In
+      // em, so that a larger text size of the browser gets the cards too.
+      .observe('(max-width: 68.74em)')
       .pipe(map((state) => state.matches)),
     { initialValue: false },
   );
@@ -159,6 +163,8 @@ export class ClassListPage {
   #announced = '';
   /** The page a press of the pager asked for, until it has arrived or failed. */
   #pagedTo: number | null = null;
+  /** A cancellation has the list read again, maybe after its question was closed: that can take its row away. */
+  #rereading = false;
 
   constructor() {
     inject(DestroyRef).onDestroy(() => (this.#left = true));
@@ -194,6 +200,11 @@ export class ClassListPage {
         const said = `Page ${arrived.number + 1} of ${arrived.totalPages}: classes ${first} to ${last} of ${arrived.totalElements}`;
         untracked(() => this.#afterRender(() => this.#readOn(said)));
       }
+    });
+    effect(() => {
+      if (this.classes.isLoading() || !this.#rereading) return;
+      this.#rereading = false;
+      untracked(() => this.#afterRender(() => this.#keepFocus()));
     });
     // The result count for screen-reader users (WCAG 4.1.3), only when it changes.
     effect(() => {
@@ -260,7 +271,7 @@ export class ClassListPage {
 
   /** `opener`: the row's menu button. The menu item that was pressed is gone by the time the dialog closes. */
   protected confirmDelete(row: ClassRow, opener: MatMenuTrigger): void {
-    const dialog = this.#dialog.open<DeleteClassDialog, DeleteClassData>(DeleteClassDialog, {
+    const dialog = this.#dialog.open<DeleteClassDialog, DeleteClassData, DeleteClassClosed>(DeleteClassDialog, {
       data: {
         classId: row.id,
         title: row.title,
@@ -275,8 +286,50 @@ export class ClassListPage {
     });
     // After a delete the button goes with its row, and the result takes focus (see `#removed`).
     dialog.afterClosed().subscribe((result) => {
-      if (result !== 'removed') opener.focus();
+      // AC-14.2: the delete was refused and cancelling was chosen instead.
+      if (result === 'cancel-instead') this.cancelClass(row, opener);
+      else if (result !== 'removed') opener.focus();
     });
+  }
+
+  protected cancelClass(row: ClassRow, opener: MatMenuTrigger): void {
+    const dialog = openCancelClass(this.#dialog, {
+      classId: row.id,
+      title: row.title,
+      done: (message, deleted) => this.#cancelled(row.id, message, deleted),
+      stale: () => {
+        this.#reload();
+        this.#rereading = true;
+      },
+    });
+    dialog.afterClosed().subscribe((result) => {
+      if (result === 'done') return;
+      opener.focus();
+      this.#keepFocus();
+    });
+  }
+
+  /**
+   * The row stays, as Cancelled; the result takes focus and is said first, as after a delete. The row says so at once
+   * (D4): not only when the list has been read again.
+   */
+  #cancelled(id: string, message: string, deleted: boolean): void {
+    if (this.#left) {
+      this.#notifier.success(message);
+      return;
+    }
+    this.outcome.set(message);
+    if (this.classes.hasValue()) {
+      this.classes.value.update((value) => {
+        if (!value) return value;
+        const content = deleted
+          ? value.content.filter((item) => item.id !== id)
+          : value.content.map((item) => (item.id === id ? { ...item, status: 'CANCELLED' as const } : item));
+        return { ...value, content };
+      });
+    }
+    this.#reload();
+    this.#afterRender(() => this.#tellOutcome(id, message));
   }
 
   /** The answer can come after the person has left: then there is nothing here to change or to focus. */
@@ -299,7 +352,24 @@ export class ClassListPage {
     }
     this.#reload();
     // The row and its menu are gone: the result takes focus and is said first (SR-04).
-    this.#afterRender(() => this.outcomeLine()?.nativeElement.focus());
+    this.#afterRender(() => this.#tellOutcome(id, result));
+  }
+
+  /**
+   * Focus on the result, where the person is still with the class it is about. Where they have gone elsewhere meanwhile
+   * (another dialog, another row), it is announced instead.
+   */
+  #tellOutcome(id: string, result: string): void {
+    const active = this.#host.nativeElement.ownerDocument.activeElement;
+    const stayed = !active || active === active.ownerDocument.body || active.getAttribute('data-class') === id;
+    if (stayed) this.outcomeLine()?.nativeElement.focus();
+    else this.#notifier.announce(result);
+  }
+
+  /** The row a question was asked from can go, e.g. once its class has started: the heading then has the focus (Q1). */
+  #keepFocus(): void {
+    const { activeElement, body } = this.#host.nativeElement.ownerDocument;
+    if (!this.#left && activeElement === body) this.#focusHeading();
   }
 
   #focusHeading(): void {

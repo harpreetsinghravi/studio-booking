@@ -7,6 +7,7 @@ import type { ClassDetails, CurrentUser, MyBooking, MyWaitlistEntry } from '../.
 import { AuthStore } from '../../core/auth/auth-store';
 import { errorInterceptor } from '../../core/http/error-interceptor';
 import { Notifier } from '../../core/notifications/notifier';
+import { LostAnswers } from '../../core/http/lost-answers';
 import { StudioStore } from '../../core/studio/studio-store';
 import { ClassDetailsPage } from './class-details-page';
 
@@ -403,6 +404,15 @@ describe('ClassDetailsPage waitlist (SCR-02; US-19, US-26, US-27, US-28)', () =>
     expect(said()).toContain('You’re number 1 on the waitlist');
   });
 
+  it('ends the doubt about a join when its own read shows the place, not otherwise (R11)', async () => {
+    const lost = new LostAnswers();
+    TestBed.configureTestingModule({ providers: [{ provide: LostAnswers, useValue: lost }] });
+    lost.set('u1', 'join c1', true);
+    lost.set('u1', 'book c1', true);
+    await render(ana, state(entry(1)));
+    expect([lost.has('u1', 'join c1'), lost.has('u1', 'book c1')]).toEqual([false, true]);
+  });
+
   it('shows a changed class before joining it', async () => {
     await render(ana);
     await press('Join the waitlist');
@@ -518,4 +528,82 @@ describe('ClassDetailsPage waitlist (SCR-02; US-19, US-26, US-27, US-28)', () =>
       expect(text()).toContain('See my bookings');
     },
   );
+
+  // OI-L8: the class started while the page stood open. The button goes; no message may name it.
+  it('names no "Leave the waitlist" button once the class has started (OI-L8)', async () => {
+    await render(ana, state(entry(2)));
+    await press('Leave the waitlist');
+    await choose('Leave waitlist');
+    await answer(ME, ana);
+    await answer(ENTRY, entry(1));
+    await answer(CLASS, full({ waitlistOpen: false, started: true }));
+    expect(button('Leave the waitlist')).toBeUndefined();
+    expect(alert()).toContain('You’ve moved up');
+    expect(alert()).not.toContain('press Leave');
+    expect(alert()).not.toContain('Try again');
+    expect(element.querySelector('[role="alert"] a[href="/my/bookings"]')).toBeNull();
+  });
+
+  // D1: once the waitlist has closed, "you're still on it" and "you didn't get a seat" contradict each other.
+  it.each([
+    ['moved up', entry(1)],
+    ['the class changed', entry(1, { classInfo: { ...classInfo, startAt: '2027-01-17T15:00:00Z' } })],
+  ])('keeps only the closed note, with the focus, when leaving found %s and it has closed', async (_, now) => {
+    await render(ana, state(entry(2)));
+    await press('Leave the waitlist');
+    await choose('Leave waitlist');
+    await answer(ME, ana);
+    await answer(ENTRY, now);
+    await answer(CLASS, full({ waitlistOpen: false }));
+    const note = element.querySelector<HTMLElement>('.closed-place');
+    expect(note?.textContent).toContain('The waitlist has closed and you didn’t get a seat from it.');
+    expect(alert()).toBe('');
+    expect(text()).not.toContain('still on the waitlist');
+    expect(text()).not.toContain('My bookings');
+    expect(document.activeElement).toBe(note);
+  });
+
+  it('names the button while it is there (OI-L8)', async () => {
+    await render(ana, state(entry(2)));
+    await press('Leave the waitlist');
+    await choose('Leave waitlist');
+    await answer(ME, ana);
+    await answer(ENTRY, entry(1));
+    await answer(CLASS, full());
+    expect(alert()).toContain('press Leave the waitlist again.');
+    expect(alert()).not.toContain('My bookings');
+  });
+
+  it('never says "not on the waitlist" after a join that was never answered, on the next press too', async () => {
+    await render(ana);
+    await press('Join the waitlist');
+    await answer(ME, ana);
+    await answer(CLASS, full());
+    await lose(JOIN);
+    await answer(STATE, state(null));
+    await press('Try again');
+    await answer(ME, ana);
+    await answer(STATE, state(null));
+    await answer(CLASS, full());
+    await refuse(JOIN, 503, 'busy');
+    expect(alert()).toContain('We’re not sure yet');
+    expect(alert()).not.toContain('weren’t added');
+  });
+
+  // R1
+  it('is not sure after a lost join, when the next try is refused', async () => {
+    await render(ana);
+    await press('Join the waitlist');
+    await answer(ME, ana);
+    await answer(CLASS, full());
+    await lose(JOIN);
+    await answer(STATE, state(null));
+    await press('Try again');
+    await answer(ME, ana);
+    await answer(STATE, state(null));
+    await answer(CLASS, full({ waitlistOpen: false }));
+    expect(alert()).toContain('We’re not sure yet');
+    expect(alert()).toContain('can’t say whether your earlier try added you.');
+    expect(alert()).not.toContain('Not on the waitlist');
+  });
 });

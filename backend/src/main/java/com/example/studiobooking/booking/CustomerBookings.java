@@ -9,6 +9,7 @@ import com.example.studiobooking.common.persistence.TransactionRetry;
 import com.example.studiobooking.common.security.CurrentActor;
 import com.example.studiobooking.common.time.StudioTime;
 import com.example.studiobooking.common.web.PageResponse;
+import com.example.studiobooking.notifications.EmailTemplate;
 import com.example.studiobooking.notifications.Notifications;
 import com.example.studiobooking.studio.StudioInfo;
 import java.time.Clock;
@@ -198,6 +199,10 @@ public class CustomerBookings {
         if (contact == null) {
             throw new SessionEndedException();
         }
+        notifications.skipPending(
+                Set.of(EmailTemplate.BOOKING_CONFIRMED, EmailTemplate.SEAT_PROMOTED),
+                Map.of(BookingViews.BOOKING_ID, bookingId.toString()),
+                "BookingCancelled");
         notifications.enqueue(BookingViews.cancellation(contact, classInfo));
         return BookingViews.mine(saved, classInfo, now);
     }
@@ -264,6 +269,7 @@ public class CustomerBookings {
         var saved =
                 bookings.saveAndFlush(Booking.bySelf(classId, customerId, now, studioTime.cancelBy(seats.startAt())));
         var classInfo = catalogue.reference(classId);
+        BookingViews.skipOvertakenByBooking(notifications, classId, customerId);
         notifications.enqueue(BookingViews.confirmation(contact, classInfo, saved));
         return Optional.of(BookingViews.mine(saved, classInfo, now));
     }

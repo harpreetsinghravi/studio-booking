@@ -12,6 +12,7 @@ import {
   effect,
   inject,
   input,
+  linkedSignal,
   untracked,
   viewChild,
 } from '@angular/core';
@@ -26,6 +27,7 @@ import { AuthStore } from '../../core/auth/auth-store';
 import { waitlistClosesAt } from '../../core/booking/waitlist-closing';
 import { toProblem } from '../../core/http/api-error';
 import { AppTitleStrategy } from '../../core/layout/app-title-strategy';
+import { Notifier } from '../../core/notifications/notifier';
 import { ConfirmDialog, ConfirmDialogData } from '../../shared/ui/confirm-dialog/confirm-dialog';
 import { EmailText } from '../../shared/ui/email-text/email-text';
 import { ErrorState } from '../../shared/ui/error-state/error-state';
@@ -43,6 +45,7 @@ import {
   studioParts,
 } from '../../shared/util/studio-date';
 import { telHref } from '../../shared/util/tel-href';
+import { CancelClassClosed, openCancelClass } from './cancel-class-dialog';
 import { ClassListPlace } from './class-list-place';
 import { classStatus } from './class-status';
 import { RosterStore, ShownBooking, StaffCancelState } from './roster-store';
@@ -57,7 +60,7 @@ interface Row {
   readonly cancellable: boolean;
 }
 
-/** SCR-13, the bookings section (US-22, US-23). The waitlist arrives in 3a, attendance and cancelling a class in 3b. */
+/** SCR-13, the bookings section (US-22, US-23) and cancelling the class (US-31). Waitlist and attendance come in 3c. */
 @Component({
   selector: 'app-roster-page',
   imports: [
@@ -85,6 +88,7 @@ export class RosterPage {
   readonly #router = inject(Router);
   readonly #dialog = inject(MatDialog);
   readonly #announcer = inject(LiveAnnouncer);
+  readonly #notifier = inject(Notifier);
   readonly #injector = inject(Injector);
   readonly #document = inject(DOCUMENT);
   readonly #host = inject<ElementRef<HTMLElement>>(ElementRef);
@@ -97,14 +101,22 @@ export class RosterPage {
   protected readonly isCompact = toSignal(
     inject(BreakpointObserver)
       // In em, so that a larger text size of the browser gets the cards too: names stay whole (Q1).
-      .observe('(max-width: 63.99em)')
+      .observe('(max-width: 68.74em)')
       .pipe(map((state) => state.matches)),
     { initialValue: false },
   );
   private readonly outcome = viewChild(Outcome);
   private readonly outcomeText = viewChild<ElementRef<HTMLElement>>('outcomeText');
   #question: { readonly ref: MatDialogRef<ConfirmDialog, boolean>; readonly askedBy: string } | null = null;
+  #cancelDialog: MatDialogRef<unknown, CancelClassClosed> | null = null;
+  /** A cancellation has the class read again, maybe after its question was closed: that can take its button away. */
+  #rereading = false;
   #left = false;
+  /** How cancelling the class ended; another class on the page forgets it. */
+  protected readonly classCancelled = linkedSignal<string, { message: string; deleted: boolean } | null>({
+    source: () => this.id(),
+    computation: () => null,
+  });
 
   protected readonly data = computed(() => (this.store.roster.hasValue() ? this.store.roster.value() : null));
   /** 404 for an unknown id; 400 for an address that cannot be an id at all. */
@@ -158,6 +170,11 @@ export class RosterPage {
       if (view) untracked(() => this.#title.setOfficeTitle(`Roster: ${view.title}`));
       else if (this.notFound()) untracked(() => this.#title.setOfficeTitle('Page not found'));
     });
+    effect(() => {
+      if (this.store.roster.isLoading() || !this.#rereading) return;
+      this.#rereading = false;
+      untracked(() => afterNextRender(() => this.#keepFocus(), { injector: this.#injector }));
+    });
     // Somebody else has signed in, found by a read of this page's own: a customer sees no roster.
     effect(() => {
       const user = this.auth.user();
@@ -168,10 +185,64 @@ export class RosterPage {
     });
   }
 
+  /** AC-31.1: the dialog reads the class, asks, and sends (also used by the class list). */
+  protected cancelClass(opener: Event): void {
+    const view = this.view();
+    if (!view || this.#question || this.#cancelDialog || this.busyId()) return;
+    const id = view.id;
+    const button = (opener.currentTarget as HTMLElement | null) ?? null;
+    const ref = openCancelClass(this.#dialog, {
+      classId: id,
+      title: view.title,
+      done: (message, deleted) => this.#classCancelled(id, message, deleted),
+      stale: () => {
+        if (this.#left) return;
+        this.store.roster.reload();
+        this.#rereading = true;
+      },
+    });
+    this.#cancelDialog = ref;
+    ref.afterClosed().subscribe((result) => {
+      this.#cancelDialog = null;
+      if (result === 'done') return;
+      button?.focus();
+      this.#keepFocus();
+    });
+  }
+
+  #classCancelled(id: string, message: string, deleted: boolean): void {
+    if (this.#left || this.id() !== id) {
+      this.#notifier.success(message);
+      return;
+    }
+    this.store.clear();
+    this.classCancelled.set({ message, deleted });
+    // Cancelled at once (D4): no "Scheduled" and no actions beside the result while the roster is read again.
+    if (this.store.roster.hasValue() && !deleted) {
+      this.store.roster.value.update(
+        (roster) => roster && { ...roster, classInfo: { ...roster.classInfo, status: 'CANCELLED' as const } },
+      );
+    }
+    // A deleted class has no roster to read: the page says so in its place.
+    if (!deleted) this.store.roster.reload();
+    afterNextRender(
+      () => {
+        const outcome = this.outcome();
+        const active = this.#document.activeElement;
+        // Where the person has gone elsewhere meanwhile, it is announced instead.
+        if (active === this.#document.body || active?.closest('[pageActions], .page-actions, app-page-header')) {
+          outcome?.focus();
+        } else void this.#announcer.announce(message, 'polite');
+      },
+      { injector: this.#injector },
+    );
+  }
+
   protected cancel(row: Row): void {
     const askedBy = this.auth.user()?.id;
     const view = this.view();
     if (!askedBy || !view || this.#question || this.busyId()) return;
+    this.classCancelled.set(null);
     const first = row.name.split(' ')[0];
     const ref = this.#dialog.open<ConfirmDialog, ConfirmDialogData, boolean>(ConfirmDialog, {
       data: {
@@ -211,6 +282,12 @@ export class RosterPage {
     }
     const text = this.outcomeText()?.nativeElement.textContent ?? '';
     void this.#announcer.announce(`${words(state).heading}. ${text.replace(/\s+/g, ' ').trim()}`, 'polite');
+  }
+
+  /** The button that opened a question can go, e.g. once the class has started: the heading then has the focus (Q1). */
+  #keepFocus(): void {
+    if (this.#left || this.#document.activeElement !== this.#document.body) return;
+    this.#host.nativeElement.querySelector<HTMLElement>('h1')?.focus();
   }
 
   protected retry(): void {
@@ -256,6 +333,10 @@ function words(state: StaffCancelState): { readonly heading: string; readonly to
       return { heading: 'Already cancelled', tone: 'info' };
     case 'changed':
       return { heading: 'This class has changed', tone: 'warn' };
+    case 'started':
+      return state.unsure
+        ? { heading: 'We’re not sure yet', tone: 'warn' }
+        : { heading: 'Not cancelled', tone: 'error' };
     case 'switched':
       return { heading: 'A different account is signed in', tone: 'warn' };
     case 'failed':

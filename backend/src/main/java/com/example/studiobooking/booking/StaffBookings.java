@@ -8,8 +8,10 @@ import com.example.studiobooking.classes.ClassLocks;
 import com.example.studiobooking.common.error.BusinessRuleException;
 import com.example.studiobooking.common.persistence.TransactionRetry;
 import com.example.studiobooking.common.security.CurrentActor;
+import com.example.studiobooking.notifications.EmailTemplate;
 import com.example.studiobooking.notifications.Notifications;
 import java.time.Clock;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
@@ -88,6 +90,10 @@ public class StaffBookings {
         var ledger = new SeatLedger(seats);
         ledger.release();
         allocator.fillFromWaitlist(seats, ledger, now);
+        notifications.skipPending(
+                Set.of(EmailTemplate.BOOKING_CONFIRMED, EmailTemplate.SEAT_PROMOTED),
+                Map.of(BookingViews.BOOKING_ID, bookingId.toString()),
+                "BookingCancelled");
         if (contact != null) {
             notifications.enqueue(BookingViews.cancellation(contact, catalogue.reference(classId)));
         }
