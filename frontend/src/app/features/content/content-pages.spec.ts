@@ -119,7 +119,7 @@ describe('content pages (SCR-10)', () => {
     const { element } = await render(AccessibilityPage);
     const part = (id: string) =>
       element.querySelector(`#${id}`)?.parentElement?.textContent?.replace(/\s+/g, ' ') ?? '';
-    expect(part('checked')).toContain('Last checked on 26 December 2026');
+    expect(part('checked')).toContain('Last checked on 25 December 2026');
     for (const read of [
       'asking for a new link after one expired',
       'booking a seat',

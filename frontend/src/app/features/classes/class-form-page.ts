@@ -262,7 +262,15 @@ export class ClassFormPage implements UnsavedPage {
       .errors()
       .filter((error) => error.kind.endsWith('-local-time'))
       .map((error) => error.message);
-    const all = items.map((item) => this.#forSummary(item, clock));
+    // So does the server's "8 people are booked" (SCR-12, D9).
+    const booked = fields
+      .capacity()
+      .errors()
+      .filter((error) => error.kind === 'capacity')
+      .map((error) => error.message);
+    const all = items.map((item) =>
+      booked.includes(item.message) ? { ...item, message: `Capacity: ${item.message}` } : this.#forSummary(item, clock),
+    );
     return [...problems, ...all];
   });
   private readonly summary = viewChild(ErrorSummary);

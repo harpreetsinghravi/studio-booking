@@ -266,7 +266,8 @@ describe('ClassFormPage (SCR-12, edit)', () => {
     await save();
     (await request('PUT', '/staff/classes/k1')).flush(...problem(422, 'capacity-below-booked', { lowestAllowed: 8 }));
     await settle();
-    expect(summary()).toEqual(['8 people are booked. Lowest allowed: 8']);
+    expect(summary()).toEqual(['Capacity: 8 people are booked. Lowest allowed: 8']);
+    expect(root.textContent).toContain('Error: 8 people are booked. Lowest allowed: 8');
     expect(root.querySelector('#class-capacity')?.getAttribute('aria-invalid')).toBe('true');
   });
 
