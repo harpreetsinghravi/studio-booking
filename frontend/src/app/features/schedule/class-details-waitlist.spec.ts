@@ -519,22 +519,38 @@ describe('ClassDetailsPage waitlist (SCR-02; US-19, US-26, US-27, US-28)', () =>
     },
   );
 
-  // OI-L8: the class was moved, or started, while the page stood open. The button goes; no message may name it.
-  it.each([
-    ['its waitlist has closed', { waitlistOpen: false }, true],
-    ['it has started', { waitlistOpen: false, started: true }, false],
-  ])('names no "Leave the waitlist" button once %s (OI-L8)', async (_, now, elsewhere) => {
+  // OI-L8: the class started while the page stood open. The button goes; no message may name it.
+  it('names no "Leave the waitlist" button once the class has started (OI-L8)', async () => {
     await render(ana, state(entry(2)));
     await press('Leave the waitlist');
     await choose('Leave waitlist');
     await answer(ME, ana);
     await answer(ENTRY, entry(1));
-    await answer(CLASS, full(now));
+    await answer(CLASS, full({ waitlistOpen: false, started: true }));
     expect(button('Leave the waitlist')).toBeUndefined();
     expect(alert()).toContain('You’ve moved up');
     expect(alert()).not.toContain('press Leave');
     expect(alert()).not.toContain('Try again');
-    expect(!!element.querySelector('[role="alert"] a[href="/my/bookings"]')).toBe(elsewhere);
+    expect(element.querySelector('[role="alert"] a[href="/my/bookings"]')).toBeNull();
+  });
+
+  // D1: once the waitlist has closed, "you're still on it" and "you didn't get a seat" contradict each other.
+  it.each([
+    ['moved up', entry(1)],
+    ['the class changed', entry(1, { classInfo: { ...classInfo, startAt: '2027-01-17T15:00:00Z' } })],
+  ])('keeps only the closed note, with the focus, when leaving found %s and it has closed', async (_, now) => {
+    await render(ana, state(entry(2)));
+    await press('Leave the waitlist');
+    await choose('Leave waitlist');
+    await answer(ME, ana);
+    await answer(ENTRY, now);
+    await answer(CLASS, full({ waitlistOpen: false }));
+    const note = element.querySelector<HTMLElement>('.closed-place');
+    expect(note?.textContent).toContain('The waitlist has closed and you didn’t get a seat from it.');
+    expect(alert()).toBe('');
+    expect(text()).not.toContain('still on the waitlist');
+    expect(text()).not.toContain('My bookings');
+    expect(document.activeElement).toBe(note);
   });
 
   it('names the button while it is there (OI-L8)', async () => {

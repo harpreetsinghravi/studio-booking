@@ -81,11 +81,12 @@ test.describe('OI-L8 a message names only what is on the page', () => {
       stubs.details = fullClass({ waitlistOpen: false });
       await settled(page);
       await leaveDialog(page).getByRole('button', { name: 'Leave waitlist' }).press('Enter');
-      const said = card(page).getByRole('alert');
-      await expect(said).toContainText('You’ve moved up');
+      // D1: only the closed note, with the focus; nothing says they are still waiting.
+      const closed = card(page).getByText('The waitlist has closed and you didn’t get a seat from it.');
+      await expect(closed).toBeVisible();
+      await expect(page.locator('.closed-place')).toBeFocused();
       await expect(card(page).getByRole('button', { name: 'Leave the waitlist' })).toHaveCount(0);
-      await expect(said).not.toContainText('press Leave');
-      await expect(said.getByRole('link', { name: 'My bookings' })).toBeVisible();
+      await expect(card(page)).not.toContainText(/moved up|still on the waitlist|You can still leave/);
       expect(stubs.leaves).toEqual([]);
       await expectAccessible();
       await expectNoSidewaysScroll(page, 'moved up, waitlist closed');

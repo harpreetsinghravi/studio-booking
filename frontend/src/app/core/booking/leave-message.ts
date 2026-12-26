@@ -100,10 +100,9 @@ export function leaveHeading(state: LeaveState): { readonly heading: string; rea
           @if (canLeave()) {
             <p>Try again: we’ll check first.</p>
           }
-          <ng-container *ngTemplateOutlet="elsewhere" />
           @if (phone(); as number) {
             <p>
-              {{ canLeave() || myBookings() ? 'Or call' : 'Call' }}
+              {{ canLeave() ? 'Or call' : 'Call' }}
               <a class="nowrap" [href]="telHref(number)">{{ number }}</a>.
             </p>
           }
@@ -116,7 +115,6 @@ export function leaveHeading(state: LeaveState): { readonly heading: string; rea
           @if (canLeave()) {
             <p>Try again: we’ll check first.</p>
           }
-          <ng-container *ngTemplateOutlet="elsewhere" />
         } @else {
           <p>We couldn’t take you off the waitlist just now.</p>
           @if (s.entry.position) {
@@ -124,7 +122,6 @@ export function leaveHeading(state: LeaveState): { readonly heading: string; rea
           } @else {
             <p>You’re still on the waitlist.</p>
           }
-          <ng-container *ngTemplateOutlet="elsewhere" />
           <p>
             {{ canLeave() ? 'Try again in a moment, or call' : 'You can also call' }}
             @if (phone(); as number) {
@@ -149,13 +146,6 @@ export function leaveHeading(state: LeaveState): { readonly heading: string; rea
     <ng-template #again>
       @if (canLeave()) {
         <p>If you still want to leave, press {{ button() }} again.</p>
-      }
-      <ng-container *ngTemplateOutlet="elsewhere" />
-    </ng-template>
-    <!-- The class page has no button any more, and My bookings still does (OI-L8). -->
-    <ng-template #elsewhere>
-      @if (!canLeave() && myBookings()) {
-        <p>You can still leave it from <a routerLink="/my/bookings">My bookings</a>.</p>
       }
     </ng-template>
   `,
@@ -182,8 +172,6 @@ export class LeaveMessage {
   readonly offerReturn = input(false);
   /** Whether this page shows the button for leaving this place. A message never names one that isn't there. */
   readonly canLeave = input(true);
-  /** Whether My bookings offers leaving where this page doesn't. */
-  readonly myBookings = input(false);
   protected readonly telHref = telHref;
   /** The name of the button on this page. */
   protected readonly button = computed(() => (this.offerReturn() ? 'Leave waitlist' : 'Leave the waitlist'));

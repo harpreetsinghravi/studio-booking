@@ -475,7 +475,7 @@
         } @else {
           <!-- A place and a waitlist that is not open: the server's word that it has closed (ADR-003). -->
           @if (waiting && !v.closed) {
-            <div class="note rules closed-place">
+            <div class="note rules closed-place" tabindex="-1">
               <p>The waitlist has closed and you didn’t get a seat from it.</p>
               <p>
                 {{
@@ -748,7 +748,6 @@
       [phone]="studio.details()?.phone"
       [name]="auth.user()?.name ?? ''"
       [canLeave]="leaveOffered()"
-      [myBookings]="!!entry() && !view()?.closed"
     />
   </div>
 </ng-template>
