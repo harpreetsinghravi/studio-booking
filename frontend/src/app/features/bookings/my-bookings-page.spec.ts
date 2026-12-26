@@ -5,6 +5,7 @@ import { Router, provideRouter } from '@angular/router';
 import { client } from '../../api/client.gen';
 import type { CurrentUser, MyBooking, MyBookingItem, MyWaitlistEntry, PageMyBookingItem } from '../../api/types.gen';
 import { AuthStore } from '../../core/auth/auth-store';
+import { LostAnswers } from '../../core/http/lost-answers';
 import { StudioStore } from '../../core/studio/studio-store';
 import { MyBookingsPage } from './my-bookings-page';
 
@@ -138,6 +139,18 @@ describe('MyBookingsPage (SCR-08; US-20, US-21)', () => {
     }
     expect(buttons()).toHaveLength(1);
     expect(buttons()[0].getAttribute('aria-label')).toBe('Cancel booking: Glazing workshop, Sun 14 Mar');
+  });
+
+  it('ends the doubt about a booking its list shows, and keeps the others (R11)', async () => {
+    await render();
+    const lost = TestBed.inject(LostAnswers);
+    const changes = ['book class-b1', 'book class-p1', 'join class-b1', 'book class-other'];
+    for (const change of changes) lost.set('u1', change, true);
+    await lists(
+      pageOf([dst]),
+      pageOf([booking('p1', 'Coil pots', '2027-01-02T15:00:00Z', { status: 'CANCELLED_BY_CUSTOMER' })]),
+    );
+    expect(changes.map((change) => lost.has('u1', change))).toEqual([false, true, true, true]);
   });
 
   it('says there are no bookings, with the schedule (AC-20.3)', async () => {

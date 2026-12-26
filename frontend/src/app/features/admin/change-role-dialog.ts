@@ -28,7 +28,7 @@ import { ErrorState } from '../../shared/ui/error-state/error-state';
 import { ErrorSummary } from '../../shared/ui/error-summary/error-summary';
 import { injectFormSubmit } from '../../shared/util/form-submit';
 import { ROLE_LABELS } from './staff-display';
-import { StaffStore } from './staff-store';
+import { StaffStore, roleChange } from './staff-store';
 
 export interface ChangeRoleData {
   readonly account: StaffAccount;
@@ -69,7 +69,6 @@ export class ChangeRoleDialog {
   /** A save that got no answer, also from an earlier opening: a later failure doesn't say that nothing changed. */
   readonly #lostAnswers = inject(LostAnswers);
   readonly #askedBy = this.#auth.user()?.id ?? '';
-  readonly #change = `role ${this.data.account.id}`;
 
   protected readonly name = this.data.account.name;
   protected readonly isSelf = this.data.account.id === this.#auth.user()?.id;
@@ -140,7 +139,7 @@ export class ChangeRoleDialog {
     await this.#submit(this.model, this.roleForm, 'Saving…', async () => {
       try {
         const account = await this.#store.changeRole(current, role, etag, this.isSelf);
-        this.#lostAnswers.set(this.#askedBy, this.#change, false);
+        this.#lostAnswers.set(this.#askedBy, roleChange(current.id, role), false);
         await this.#done(account);
       } catch (error) {
         const message = await this.#failure(error, role);
@@ -170,7 +169,7 @@ export class ChangeRoleDialog {
   /** The message for a change that was not made, or null when a system page takes over. */
   async #failure(error: unknown, role: StaffRole): Promise<string | null> {
     if (error instanceof UnconfirmedChange) {
-      this.#lostAnswers.set(this.#askedBy, this.#change, true);
+      this.#lostAnswers.set(this.#askedBy, roleChange(this.data.account.id, role), true);
       // Your own role may be gone: reading staff data again would be refused and replace this page.
       if (!this.isSelf) {
         this.account.reload();
@@ -179,7 +178,7 @@ export class ChangeRoleDialog {
       return `We couldn’t confirm whether ${this.name} is now ${article(role)}. Check the role before you try again.`;
     }
     if (!(error instanceof ApiError)) throw error;
-    const unsure = this.#lostAnswers.has(this.#askedBy, this.#change);
+    const unsure = this.#lostAnswers.has(this.#askedBy, roleChange(this.data.account.id, role));
     if (error.isCsrfRefusal) {
       await this.#auth.refreshCsrfToken();
     } else if (error.status === 401 || error.status === 403) {

@@ -13,7 +13,7 @@ import { ApiError } from '../../core/http/api-error';
 import { UnconfirmedChange } from '../../core/http/outcome';
 import { Notifier } from '../../core/notifications/notifier';
 import { ErrorSummary } from '../../shared/ui/error-summary/error-summary';
-import { StaffStore } from './staff-store';
+import { StaffStore, deactivateChange } from './staff-store';
 
 export interface DeactivateStaffData {
   readonly account: StaffAccount;
@@ -106,7 +106,7 @@ export class DeactivateStaffDialog {
   /** A try that got no answer, also from an earlier opening: a later failure doesn't say that nothing changed. */
   readonly #lostAnswers = inject(LostAnswers);
   readonly #askedBy = this.#auth.user()?.id ?? '';
-  readonly #change = `deactivate ${this.data.account.id}`;
+  readonly #change = deactivateChange(this.data.account.id);
 
   protected readonly name = this.data.account.name;
   protected readonly busy = signal(false);

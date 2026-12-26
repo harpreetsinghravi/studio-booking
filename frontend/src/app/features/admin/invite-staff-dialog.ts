@@ -19,11 +19,9 @@ import { EMAIL_FORMAT, emailAddress } from '../../shared/util/email-rules';
 import { FieldErrors } from '../../shared/util/field-errors';
 import { injectFormSubmit } from '../../shared/util/form-submit';
 import { textLength } from '../../shared/util/text-length';
-import { StaffStore } from './staff-store';
+import { StaffStore, inviteChange } from './staff-store';
 
 const EMAIL_IN_USE = 'This email address is already in use';
-
-const invitation = (email: string) => `invite ${email.trim().toLowerCase()}`;
 
 /**
  * SCR-15 "Invite a staff member" dialog (AC-03.1, AC-03.4, AC-03.5). Closes with the new account. It announces the
@@ -106,7 +104,7 @@ export class InviteStaffDialog {
           email: value.email.trim(),
           role: value.role,
         });
-        this.#lostAnswers.set(this.#askedBy, invitation(value.email), false);
+        this.#lostAnswers.set(this.#askedBy, inviteChange(value.email), false);
         // What was read back cannot be dated, so nothing is claimed about when its email left.
         if (readBack) {
           this.#notifier.info(
@@ -119,7 +117,7 @@ export class InviteStaffDialog {
         return undefined;
       } catch (error) {
         if (error instanceof UnconfirmedChange) {
-          this.#lostAnswers.set(this.#askedBy, invitation(value.email), true);
+          this.#lostAnswers.set(this.#askedBy, inviteChange(value.email), true);
           const message = `We couldn’t confirm whether the invitation to ${value.email.trim()} was sent. Check the list before you try again.`;
           this.#store.accounts.reload();
           if (!this.#closed) return { kind: 'server', message };
@@ -135,7 +133,7 @@ export class InviteStaffDialog {
           return undefined;
         }
         // An earlier try without an answer may have invited them.
-        const failed = this.#lostAnswers.has(this.#askedBy, invitation(value.email))
+        const failed = this.#lostAnswers.has(this.#askedBy, inviteChange(value.email))
           ? `We’re not sure whether the invitation to ${value.email.trim()} was sent. Check the list before you try again.`
           : 'We couldn’t send the invitation. Nothing was saved. Try again.';
         if (this.#closed) {

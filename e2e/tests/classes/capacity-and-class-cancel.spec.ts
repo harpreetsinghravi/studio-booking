@@ -102,6 +102,9 @@ test.describe('US-30 and US-31 on a full class', () => {
     async ({ page, baseURL, expectAccessible }) => {
       const item = await fullClass(baseURL!, 2, 1);
       await page.goto(`/office/classes/${item.id}`);
+      // Two booked and one waiting, each counted on its own: the sum alone would not show the two swapped.
+      await expect(page.getByRole('heading', { name: 'Booked (2)' })).toBeVisible();
+      await expect(page.getByRole('term').filter({ hasText: 'Waiting' }).locator('+ dd')).toHaveText('1');
       await page.getByRole('button', { name: 'Cancel class', exact: true }).click();
       const dialog = page.getByRole('dialog', { name: `Cancel ${item.title}?` });
       await expect(dialog).toContainText('2 booked and 1 waiting people will be emailed.');

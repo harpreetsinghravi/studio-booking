@@ -4,7 +4,7 @@ import { Router } from '@angular/router';
 import { joinWaitlist } from '../../api/sdk.gen';
 import type { ClassDetails, MyClassState } from '../../api/types.gen';
 import { ApiError, unwrap } from '../../core/http/api-error';
-import { LostAnswers } from '../../core/http/lost-answers';
+import { LostAnswers, joinChange } from '../../core/http/lost-answers';
 import { isBusy, isOutcomeUnknown } from '../../core/http/outcome';
 import { ClassOnPage, Session, sameOffer } from './class-on-page';
 
@@ -75,7 +75,7 @@ export class WaitlistJoinStore {
       if (last.kind === 'sending' || !user) return;
       const id = classId();
       const shown = page.value();
-      const change = `join ${id}`;
+      const change = joinChange(id);
       const lost = isUnsure(last) || this.#lostAnswers.has(user.id, change);
       /** What is now known of the change, also when nobody is here to be told. */
       const remember = (unanswered: boolean) => this.#lostAnswers.set(user.id, change, unanswered);

@@ -7,6 +7,7 @@ import type { ClassDetails, CurrentUser, MyBooking, MyWaitlistEntry } from '../.
 import { AuthStore } from '../../core/auth/auth-store';
 import { errorInterceptor } from '../../core/http/error-interceptor';
 import { Notifier } from '../../core/notifications/notifier';
+import { LostAnswers } from '../../core/http/lost-answers';
 import { StudioStore } from '../../core/studio/studio-store';
 import { ClassDetailsPage } from './class-details-page';
 
@@ -401,6 +402,15 @@ describe('ClassDetailsPage waitlist (SCR-02; US-19, US-26, US-27, US-28)', () =>
     await answer(STATE, state(entry(1)));
     backend.expectNone(JOIN);
     expect(said()).toContain('You’re number 1 on the waitlist');
+  });
+
+  it('ends the doubt about a join when its own read shows the place, not otherwise (R11)', async () => {
+    const lost = new LostAnswers();
+    TestBed.configureTestingModule({ providers: [{ provide: LostAnswers, useValue: lost }] });
+    lost.set('u1', 'join c1', true);
+    lost.set('u1', 'book c1', true);
+    await render(ana, state(entry(1)));
+    expect([lost.has('u1', 'join c1'), lost.has('u1', 'book c1')]).toEqual([false, true]);
   });
 
   it('shows a changed class before joining it', async () => {

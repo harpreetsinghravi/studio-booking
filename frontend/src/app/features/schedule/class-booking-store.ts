@@ -1,11 +1,11 @@
 import { LiveAnnouncer } from '@angular/cdk/a11y';
-import { DestroyRef, Service, Signal, computed, inject, linkedSignal } from '@angular/core';
+import { DestroyRef, Service, Signal, computed, effect, inject, linkedSignal } from '@angular/core';
 import { Router } from '@angular/router';
 import { getMyClassStateResource } from '../../api/@angular/common.gen';
 import { createMyBooking, getClassDetails, getMyClassState } from '../../api/sdk.gen';
 import type { ClassDetails, MyBooking, MyClassState } from '../../api/types.gen';
 import { ApiError, unwrap } from '../../core/http/api-error';
-import { LostAnswers } from '../../core/http/lost-answers';
+import { LostAnswers, bookChange, joinChange } from '../../core/http/lost-answers';
 import { isBusy, isOutcomeUnknown } from '../../core/http/outcome';
 import { ClassOnPage, Session, sameOffer } from './class-on-page';
 
@@ -79,6 +79,17 @@ export class ClassBookingStore {
     });
     const booking = computed((): MyBooking | null => (state.hasValue() ? state.value().booking : null));
 
+    /** A seat or a place that shows is the end of any doubt about it. */
+    const noteShown = (mine: MyClassState, userId: string): void => {
+      if (mine.booking) this.#lostAnswers.set(userId, bookChange(mine.classId), false);
+      if (mine.waitlistEntry) this.#lostAnswers.set(userId, joinChange(mine.classId), false);
+    };
+    // Also the page's own reads, not only those made after a lost answer.
+    effect(() => {
+      const user = userId();
+      if (user && state.hasValue()) noteShown(state.value(), user);
+    });
+
     /** Reads the class again for its seats and state. A failed read leaves the page as it is: null. */
     const refreshClass = async (id: string): Promise<ClassDetails | 'deleted' | null> => {
       try {
@@ -100,8 +111,7 @@ export class ClassBookingStore {
     const readState = async (id: string, userId: string): Promise<MyClassState | undefined> => {
       try {
         const { data } = await unwrap(getMyClassState({ path: { classId: id } }));
-        // A seat that shows is the end of any doubt about it.
-        if (data.booking) this.#lostAnswers.set(userId, `book ${id}`, false);
+        noteShown(data, userId);
         if (classId() === id && session.user()?.id === userId) state.set(data);
         return data;
       } catch {
@@ -125,7 +135,7 @@ export class ClassBookingStore {
       const id = classId();
       const shown = page.value();
       const confirmed = last.kind === 'confirming' || (last.kind === 'failed' && last.confirmed);
-      const change = `book ${id}`;
+      const change = bookChange(id);
       const lost = isUnsure(last) || this.#lostAnswers.has(user.id, change);
       /** What is now known of the change, also when nobody is here to be told. */
       const remember = (unanswered: boolean) => this.#lostAnswers.set(user.id, change, unanswered);

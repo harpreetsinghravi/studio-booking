@@ -9,6 +9,7 @@ import { AuthStore } from '../../core/auth/auth-store';
 import { errorInterceptor } from '../../core/http/error-interceptor';
 import { Notifier } from '../../core/notifications/notifier';
 import { StudioStore } from '../../core/studio/studio-store';
+import { LostAnswers } from '../../core/http/lost-answers';
 import { ClassDetailsPage } from './class-details-page';
 
 const CLASS = '/api/v1/classes/c1';
@@ -741,6 +742,18 @@ describe('ClassDetailsPage booking (SCR-02; US-18, US-19)', () => {
       backend.expectNone(ME);
       backend.expectNone(`${MINE}/cancel`);
     });
+  });
+
+  // R11: the page's own read ends the doubt when it shows the seat or the place, and only then.
+  it.each([
+    ['keeps the doubt when the read shows no seat', null, true],
+    ['ends the doubt when the read shows the seat', booking, false],
+  ])('%s', async (_, mine, doubt) => {
+    const lost = new LostAnswers();
+    TestBed.configureTestingModule({ providers: [{ provide: LostAnswers, useValue: lost }] });
+    lost.set('u1', 'book c1', true);
+    await render(ana, mine);
+    expect(lost.has('u1', 'book c1')).toBe(doubt);
   });
 
   // R1: a refusal after a press that got no answer does not say that nothing was booked.
