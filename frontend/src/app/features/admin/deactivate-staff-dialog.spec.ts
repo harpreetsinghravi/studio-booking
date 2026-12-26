@@ -27,7 +27,7 @@ describe('DeactivateStaffDialog', () => {
   const store = { deactivate: vi.fn(), apply: vi.fn(), accounts: { reload: vi.fn() } };
   const ref = { close: vi.fn(), afterClosed: () => of(undefined) };
   const notifier = { success: vi.fn(), error: vi.fn() };
-  const auth = { refreshCsrfToken: vi.fn().mockResolvedValue(undefined) };
+  const auth = { user: () => ({ id: 'a1' }), refreshCsrfToken: vi.fn().mockResolvedValue(undefined) };
   const focusList = vi.fn();
   let fixture: ReturnType<typeof TestBed.createComponent<DeactivateStaffDialog>>;
   let element: HTMLElement;
@@ -95,8 +95,8 @@ describe('DeactivateStaffDialog', () => {
   });
 
   it.each([
-    [1, 'Mira Chen teaches 1 upcoming class. Reassign it first.'],
-    [3, 'Mira Chen teaches 3 upcoming classes. Reassign them first.'],
+    [1, 'Mira Chen teaches 1 upcoming class. Reassign or cancel it first.'],
+    [3, 'Mira Chen teaches 3 upcoming classes. Reassign or cancel them first.'],
   ])('leaves only the reason and "Close" for %i upcoming classes (AC-04.3)', async (upcomingClassCount, text) => {
     store.deactivate.mockRejectedValue(refused(422, 'teaches-upcoming-classes', { upcomingClassCount }));
     await press();
@@ -127,6 +127,20 @@ describe('DeactivateStaffDialog', () => {
       expect(element.querySelector('app-error-summary a')).toBeNull();
     },
   );
+
+  // R1, R10: also after the dialog was closed and opened again.
+  it('is still unsure when the dialog is opened again', async () => {
+    store.deactivate.mockRejectedValueOnce(new UnconfirmedChange()).mockRejectedValueOnce(refused(503, 'x'));
+    await press();
+    const again = TestBed.createComponent(DeactivateStaffDialog);
+    const host = again.nativeElement as HTMLElement;
+    await again.whenStable();
+    host.querySelector<HTMLButtonElement>('button.destructive')?.click();
+    await new Promise((resolve) => setTimeout(resolve));
+    await again.whenStable();
+    expect(host.textContent).toContain('We’re not sure whether Mira Chen was deactivated.');
+    expect(host.textContent).not.toContain('Nothing changed');
+  });
 
   it('gets a new token after a CSRF refusal', async () => {
     store.deactivate.mockRejectedValue(refused(403, 'csrf-token'));

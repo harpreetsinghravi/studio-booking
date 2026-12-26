@@ -194,4 +194,46 @@ describe('LeaveWaitlistStore (US-27)', () => {
     await leaving.leave(entry(), 'u9');
     expect(leaving.state()?.kind).toBe('switched');
   });
+
+  // R1: the unanswered request is remembered when the outcome on the page has been cleared.
+  it('stays unsure about an unanswered leaving after another action has cleared it', async () => {
+    let done = press();
+    await answer(ENTRY, entry());
+    await lose(LEAVE);
+    await answer(ENTRY, entry());
+    await done;
+    leaving.clear();
+    done = press();
+    await answer(ENTRY, entry());
+    await refuse(LEAVE, 503, 'busy');
+    await done;
+    expect(leaving.state()).toMatchObject({ kind: 'failed', problem: 'unknown' });
+  });
+
+  async function loseOne() {
+    const done = press();
+    await answer(ENTRY, entry());
+    await lose(LEAVE);
+    await answer(ENTRY, entry());
+    await done;
+  }
+
+  // R1
+  it('says it is unsure to whoever signed in while the next question was open', async () => {
+    await loseOne();
+    user.set(ben);
+    await press();
+    expect(leaving.state()).toMatchObject({ kind: 'switched', unsure: true });
+  });
+
+  it('stays unsure when the next try is refused because another account is by then signed in', async () => {
+    await loseOne();
+    const done = press();
+    await answer(ENTRY, entry());
+    const request = await take(LEAVE);
+    session.refresh.mockImplementation(async () => (user.set(ben), true));
+    request.flush({ type: 'x/forbidden', title: 'x', status: 403 }, { status: 403, statusText: 'x' });
+    await done;
+    expect(leaving.state()).toMatchObject({ kind: 'switched', unsure: true });
+  });
 });

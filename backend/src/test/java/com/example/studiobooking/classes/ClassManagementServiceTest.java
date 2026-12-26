@@ -254,4 +254,47 @@ class ClassManagementServiceTest {
                 .isInstanceOf(AccessDeniedException.class);
         verify(classes, never()).saveAndFlush(any());
     }
+
+    @Test
+    @DisplayName("FR-63 the port ends the bookings before the class is stored as Cancelled; the counts are answered")
+    void should_cancelAfterTheBookings() {
+        var found = stored(Instant.parse("2027-01-16T15:00:00Z"), 6, 2, ClassStatus.SCHEDULED);
+
+        var answer = service().cancel(POTS);
+
+        assertThat(answer).isEqualTo(new CancelClassResponse(POTS, ClassStatus.CANCELLED, 6, 2));
+        assertThat(found.getStatus()).isEqualTo(ClassStatus.CANCELLED);
+        assertThat(found.getCancelledAt()).isEqualTo(NOW);
+        var order = inOrder(hooks, classes);
+        order.verify(hooks).beforeClassCancelled(any(), eq(NOW), eq(MIRA));
+        order.verify(classes).saveAndFlush(found);
+    }
+
+    @ParameterizedTest
+    @CsvSource({"-1, class-started", "0, class-started", "1, ''"})
+    @DisplayName("AC-31.3 cancelling stops at the start")
+    void should_stopCancellingAtTheStart(int secondsToStart, String refusal) {
+        stored(NOW.plusSeconds(secondsToStart), 1, 0, ClassStatus.SCHEDULED);
+
+        if (refusal.isEmpty()) {
+            assertThat(service().cancel(POTS).cancelledBookings()).isOne();
+        } else {
+            assertThatThrownBy(() -> service().cancel(POTS))
+                    .satisfies(thrown -> assertThat(typeOf(thrown)).isEqualTo(refusal));
+            verifyNoInteractions(hooks);
+        }
+    }
+
+    @Test
+    @DisplayName("NFR-05 cancelling a Cancelled class does nothing; someone who is no longer staff is refused")
+    void should_cancelOnceAndForStaffOnly() {
+        stored(Instant.parse("2027-01-16T15:00:00Z"), 0, 0, ClassStatus.CANCELLED);
+
+        assertThat(service().cancel(POTS)).isEqualTo(new CancelClassResponse(POTS, ClassStatus.CANCELLED, 0, 0));
+
+        when(staff.lockCaller(MIRA)).thenReturn(false);
+        assertThatThrownBy(() -> service().cancel(POTS)).isInstanceOf(AccessDeniedException.class);
+        verifyNoInteractions(hooks);
+        verify(classes, never()).saveAndFlush(any());
+    }
 }

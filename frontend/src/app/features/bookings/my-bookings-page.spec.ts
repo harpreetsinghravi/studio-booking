@@ -5,6 +5,7 @@ import { Router, provideRouter } from '@angular/router';
 import { client } from '../../api/client.gen';
 import type { CurrentUser, MyBooking, MyBookingItem, MyWaitlistEntry, PageMyBookingItem } from '../../api/types.gen';
 import { AuthStore } from '../../core/auth/auth-store';
+import { LostAnswers } from '../../core/http/lost-answers';
 import { StudioStore } from '../../core/studio/studio-store';
 import { MyBookingsPage } from './my-bookings-page';
 
@@ -138,6 +139,18 @@ describe('MyBookingsPage (SCR-08; US-20, US-21)', () => {
     }
     expect(buttons()).toHaveLength(1);
     expect(buttons()[0].getAttribute('aria-label')).toBe('Cancel booking: Glazing workshop, Sun 14 Mar');
+  });
+
+  it('ends the doubt about a booking its list shows, and keeps the others (R11)', async () => {
+    await render();
+    const lost = TestBed.inject(LostAnswers);
+    const changes = ['book class-b1', 'book class-p1', 'join class-b1', 'book class-other'];
+    for (const change of changes) lost.set('u1', change, true);
+    await lists(
+      pageOf([dst]),
+      pageOf([booking('p1', 'Coil pots', '2027-01-02T15:00:00Z', { status: 'CANCELLED_BY_CUSTOMER' })]),
+    );
+    expect(changes.map((change) => lost.has('u1', change))).toEqual([false, true, true, true]);
   });
 
   it('says there are no bookings, with the schedule (AC-20.3)', async () => {
@@ -455,6 +468,71 @@ describe('MyBookingsPage (SCR-08; US-20, US-21)', () => {
       expect(text('li[data-id="e1"]')).toContain('press Leave waitlist again.');
       expect(text('li[data-id="e1"]')).toContain('Number 1 on the waitlist');
       backend.expectNone((request) => request.url.endsWith('/leave'));
+    });
+
+    // OI-L8 (R1): the seat may have been cancelled since on another device.
+    it.each([
+      ['has the seat', true],
+      ['cancelled it since', false],
+    ])('after "promoted" reads the class state: the person %s (OI-L8)', async (_, seated) => {
+      await render();
+      await lists(withPlaces(place()), pageOf([]));
+      leaveButton()?.click();
+      await settle();
+      await choose('Leave waitlist');
+      await answer('/auth/me', ana);
+      await answer('waitlist-entries/e1', place({ status: 'PROMOTED', position: null }));
+      // Nothing is said before it is known.
+      expect(element.querySelector('app-outcome')).toBeNull();
+      const state = await take('class-states/class-w');
+      state.flush({ classId: 'class-w', booking: seated ? booking('b9', 'x', '2027-01-16T15:00:00Z') : null });
+      await settle();
+      const said = text('app-outcome');
+      expect(said.includes('so you’re booked for Hand building')).toBe(seated);
+      expect(said.includes('No longer on the waitlist')).toBe(!seated);
+    });
+
+    // R7: while the seat is read, nothing says there is nothing, and no button pretends to work.
+    it('says it is checking the seat, not that there are no bookings', async () => {
+      await render();
+      await lists(withPlaces(place()), pageOf([]));
+      leaveButton()?.click();
+      await settle();
+      await choose('Leave waitlist');
+      await answer('/auth/me', ana);
+      await answer('waitlist-entries/e1', place({ status: 'PROMOTED', position: null }));
+      await take('class-states/class-w');
+      expect(text()).not.toContain('You have no bookings yet');
+      expect(text()).not.toContain('Nothing booked');
+      expect(text()).toContain('Checking your seat…');
+    });
+
+    it('shows other rows’ buttons as waiting while the seat is read', async () => {
+      await render();
+      await lists(withPlaces(place(), place({ id: 'e2' }, '2027-01-18T15:00:00Z')), pageOf([]));
+      leaveButton()?.click();
+      await settle();
+      await choose('Leave waitlist');
+      await answer('/auth/me', ana);
+      await answer('waitlist-entries/e1', place({ status: 'PROMOTED', position: null }));
+      await take('class-states/class-w');
+      expect(leaveButton()?.getAttribute('aria-disabled')).toBe('true');
+    });
+
+    it('names no button once the place has moved to the past (OI-L8)', async () => {
+      await render();
+      await lists(withPlaces(place()), pageOf([]));
+      leaveButton()?.click();
+      await settle();
+      await choose('Leave waitlist');
+      await answer('/auth/me', ana);
+      const started = place({ position: 1 });
+      await answer('waitlist-entries/e1', {
+        ...started,
+        classInfo: { ...started.classInfo, status: 'CANCELLED' },
+      });
+      expect(leaveButton()).toBeNull();
+      expect(text()).not.toContain('press Leave waitlist');
     });
   });
 });

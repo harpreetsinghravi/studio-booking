@@ -4,7 +4,11 @@ import com.example.studiobooking.common.security.CurrentActor;
 import java.time.Clock;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
+import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
@@ -18,6 +22,8 @@ import tools.jackson.databind.json.JsonMapper;
  */
 @Service
 public class Notifications {
+
+    private static final Logger log = LoggerFactory.getLogger(Notifications.class);
 
     private final JdbcClient jdbc;
     private final JsonMapper json;
@@ -48,6 +54,34 @@ public class Notifications {
                 .param("actor", actor)
                 .query(UUID.class)
                 .single();
+    }
+
+    /**
+     * Marks SKIPPED, in the caller's transaction, the emails still waiting that the caller's change makes untrue:
+     * those of these templates whose payload holds every entry of {@code match}. They stay in the outbox with
+     * the reason and are never sent. One the sender is delivering at this moment may still arrive.
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void skipPending(Set<EmailTemplate> templates, Map<String, String> match, String reason) {
+        var now = OffsetDateTime.ofInstant(clock.instant(), ZoneOffset.UTC);
+        jdbc.sql("""
+                        update email_outbox
+                        set status = 'SKIPPED', finished_at = :now, claimed_until = null, last_error = :reason,
+                            updated_at = :now, updated_by = :actor
+                        where status = 'PENDING' and template in (:templates) and payload @> cast(:match as jsonb)
+                        returning id, template""")
+                .param("now", now)
+                .param("reason", reason)
+                .param("actor", CurrentActor.id())
+                .param("templates", templates.stream().map(EmailTemplate::name).toList())
+                .param("match", json.writeValueAsString(match))
+                .query((row, index) -> Map.entry(row.getString("id"), row.getString("template")))
+                .list()
+                .forEach(skipped -> log.info(
+                        "email-skipped outboxId={} template={} reason={}",
+                        skipped.getKey(),
+                        skipped.getValue(),
+                        reason));
     }
 
     /**

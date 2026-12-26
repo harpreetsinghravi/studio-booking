@@ -101,6 +101,30 @@ class OutboxRepository {
         return rows;
     }
 
+    /** False once a command has skipped or removed a row after it was claimed. */
+    @Transactional(readOnly = true)
+    boolean isPending(UUID id) {
+        return jdbc.sql("select exists (select 1 from email_outbox where id = :id and status = 'PENDING')")
+                .param("id", id)
+                .query(Boolean.class)
+                .single();
+    }
+
+    /** Gives up on a row without sending it, and without counting it as a failure. */
+    @Transactional
+    void markSkipped(UUID id, Instant now, String reason) {
+        jdbc.sql("""
+                        update email_outbox
+                        set status = 'SKIPPED', finished_at = :now, claimed_until = null, last_error = :reason,
+                            updated_at = :now
+                        where id = :id and status = 'PENDING'""")
+                .param("now", ts(now))
+                .param("reason", reason)
+                .param("id", id)
+                .update();
+    }
+
+    /** Also for a row skipped while it was being sent: it did go out. */
     @Transactional
     void markSent(UUID id, Instant now) {
         jdbc.sql("""
@@ -110,31 +134,35 @@ class OutboxRepository {
                         where id = :id""").param("now", ts(now)).param("id", id).update();
     }
 
+    /** False, with nothing changed, if the row was skipped while it was being sent. */
     @Transactional
-    void reschedule(UUID id, Instant now, Instant nextAttemptAt, String error) {
-        jdbc.sql("""
+    boolean reschedule(UUID id, Instant now, Instant nextAttemptAt, String error) {
+        return jdbc.sql("""
                         update email_outbox
                         set next_attempt_at = :next, claimed_until = null, last_error = left(:error, 200),
                             updated_at = :now
-                        where id = :id""")
-                .param("next", ts(nextAttemptAt))
-                .param("error", error)
-                .param("now", ts(now))
-                .param("id", id)
-                .update();
+                        where id = :id and status = 'PENDING'""")
+                        .param("next", ts(nextAttemptAt))
+                        .param("error", error)
+                        .param("now", ts(now))
+                        .param("id", id)
+                        .update()
+                > 0;
     }
 
+    /** False, with nothing changed, if the row was skipped while it was being sent. */
     @Transactional
-    void markFailed(UUID id, Instant now, String error) {
-        jdbc.sql("""
+    boolean markFailed(UUID id, Instant now, String error) {
+        return jdbc.sql("""
                         update email_outbox
                         set status = 'FAILED', finished_at = :now, claimed_until = null,
                             last_error = left(:error, 200), payload = payload - 'link', updated_at = :now
-                        where id = :id""")
-                .param("now", ts(now))
-                .param("error", error)
-                .param("id", id)
-                .update();
+                        where id = :id and status = 'PENDING'""")
+                        .param("now", ts(now))
+                        .param("error", error)
+                        .param("id", id)
+                        .update()
+                > 0;
     }
 
     private static OffsetDateTime ts(Instant instant) {

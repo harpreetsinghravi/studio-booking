@@ -4,6 +4,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -173,6 +174,25 @@ class StaffClassControllerTest {
         }
         mvc.perform(get(list).with(TestPrincipals.customer())).andExpect(status().isForbidden());
         mvc.perform(get(list)).andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    @DisplayName("AC-31.4 staff cancel a class; a customer gets 403, a visitor 401, and no CSRF token is 403")
+    void should_cancelForStaffOnly() throws Exception {
+        when(management.cancel(POTS)).thenReturn(new CancelClassResponse(POTS, ClassStatus.CANCELLED, 8, 2));
+        var url = ONE + "/cancel";
+
+        for (var actor : List.of(TestPrincipals.teacher(), TestPrincipals.admin())) {
+            mvc.perform(post(url).with(actor).with(csrf()))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.status").value("CANCELLED"))
+                    .andExpect(jsonPath("$.cancelledBookings").value(8))
+                    .andExpect(jsonPath("$.cancelledWaitlistEntries").value(2));
+        }
+        mvc.perform(post(url).with(TestPrincipals.customer()).with(csrf())).andExpect(status().isForbidden());
+        mvc.perform(post(url).with(csrf())).andExpect(status().isUnauthorized());
+        mvc.perform(post(url).with(TestPrincipals.teacher())).andExpect(status().isForbidden());
+        verify(management, times(2)).cancel(POTS);
     }
 
     @ParameterizedTest

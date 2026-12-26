@@ -42,7 +42,8 @@ export const test = base.extend<Fixtures & Options>({
       // color-contrast failures at partial opacity.
       await target.evaluate(async () => {
         await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-        await Promise.all(document.getAnimations().map((animation) => animation.finished));
+        // An animation whose element goes meanwhile is cancelled, and `finished` then rejects: that is settled too.
+        await Promise.allSettled(document.getAnimations().map((animation) => animation.finished));
       });
       // A Material snackbar holds its content in an aria-hidden wrapper for its first 150 ms, then moves it into the
       // live region. Scan after the move; a wrapper that stays hidden fails here.

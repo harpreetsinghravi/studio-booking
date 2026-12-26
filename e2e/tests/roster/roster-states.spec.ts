@@ -119,7 +119,7 @@ test.describe('US-23 cancel for a customer', () => {
     },
   );
 
-  for (const width of [860, 1023, 1024, 1280])
+  for (const width of [860, 1024, 1099, 1100, 1280])
     test(
       `names, dates and headings stay whole at ${width}px, with cards where the table has no room`,
       { tag: ['@US-22', '@AC-22.1'] },
@@ -128,7 +128,7 @@ test.describe('US-23 cancel for a customer', () => {
         await page.setViewportSize({ width, height: 800 });
         await page.goto(ROSTER_PATH);
         await expect(page.getByText('Ben Okafor').first()).toBeVisible();
-        await expect(page.getByRole('table')).toHaveCount(width < 1024 ? 0 : 1);
+        await expect(page.getByRole('table')).toHaveCount(width < 1100 ? 0 : 1);
         const split = await page.getByRole('main').evaluate((main) => {
           // A word is split when its letters stand on more than one line.
           const found: string[] = [];

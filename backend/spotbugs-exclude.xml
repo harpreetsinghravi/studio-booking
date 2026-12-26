@@ -60,7 +60,7 @@
             <Method name="confirmEmail"/>
             <Method name="document"/>
             <Method name="bookingConfirmed"/>
-            <Method name="bookingCancelled"/>
+            <Method name="classNotice"/>
             <Method name="seatPromoted"/>
         </Or>
         <Bug pattern="VA_FORMAT_STRING_USES_NEWLINE"/>

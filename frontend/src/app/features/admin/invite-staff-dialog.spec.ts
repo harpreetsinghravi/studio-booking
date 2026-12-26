@@ -25,7 +25,7 @@ describe('InviteStaffDialog', () => {
   const store = { invite: vi.fn(), accounts: { reload: vi.fn() } };
   const ref = { close: vi.fn() };
   const notifier = { success: vi.fn(), info: vi.fn(), error: vi.fn() };
-  const auth = { refreshCsrfToken: vi.fn().mockResolvedValue(undefined) };
+  const auth = { user: () => ({ id: 'a1' }), refreshCsrfToken: vi.fn().mockResolvedValue(undefined) };
   let element: HTMLElement;
   let loader: HarnessLoader;
   let fixture: ReturnType<typeof TestBed.createComponent<InviteStaffDialog>>;
@@ -219,5 +219,21 @@ describe('InviteStaffDialog', () => {
     await send();
     expect(store.invite).toHaveBeenCalledTimes(1);
     expect(summary()).toContain('Use 100 characters or fewer');
+  });
+
+  // R1, R10: also after the dialog was closed and opened again.
+  it('is still unsure about an unanswered invitation when opened again', async () => {
+    store.invite.mockRejectedValueOnce(new UnconfirmedChange()).mockRejectedValueOnce(new ApiError(503, null));
+    await fill('Mira Chen', 'mira@example.com');
+    await send();
+    fixture.destroy();
+    fixture = TestBed.createComponent(InviteStaffDialog);
+    element = fixture.nativeElement;
+    loader = TestbedHarnessEnvironment.loader(fixture);
+    await fixture.whenStable();
+    await fill('Mira Chen', 'Mira@example.com');
+    await send();
+    expect(summary()).toContain('We’re not sure whether the invitation to Mira@example.com was sent.');
+    expect(summary()).not.toContain('Nothing was saved');
   });
 });

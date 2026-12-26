@@ -253,7 +253,8 @@ class AuthorizationNegativeIT {
                 Map.entry("getMyBooking", this::anothersBookingIsNotFound),
                 Map.entry("cancelMyBooking", this::anothersBookingCantBeCancelled),
                 Map.entry("getRoster", this::everyStaffMemberSeesEveryRoster),
-                Map.entry("cancelBookingForCustomer", this::everyStaffMemberCancelsAnyBooking));
+                Map.entry("cancelBookingForCustomer", this::everyStaffMemberCancelsAnyBooking),
+                Map.entry("cancelClass", this::everyStaffMemberCancelsAnyClass));
         var implemented = implemented();
         var tests = new ArrayList<DynamicTest>();
         for (var op : contract()) {
@@ -599,5 +600,14 @@ class AuthorizationNegativeIT {
 
         assertThat(answer.status()).isEqualTo(200);
         assertThat(statusOfBooking(his)).isEqualTo("CANCELLED_BY_STAFF");
+    }
+
+    private void everyStaffMemberCancelsAnyClass() {
+        var owner = accounts.active(TestAccounts.uniqueEmail("jo"), "Jo Park", Role.TEACHER);
+        var id = classes.scheduled(owner, SECRET_TITLE, "2099-01-16T10:00", 8);
+
+        var answer = signedIn("TEACHER").exchange("POST", "/api/v1/staff/classes/" + id + "/cancel", null);
+
+        assertThat(answer.status()).isEqualTo(200);
     }
 }

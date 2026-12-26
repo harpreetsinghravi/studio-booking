@@ -48,7 +48,15 @@ public final class SecurityLog {
 
     /** One account changed another (or itself). Written once the change is committed: nothing for a rollback. */
     public static void changed(String event, UUID actorId, UUID accountId) {
-        Runnable line = () -> log.info("event={} outcome=success actor={} account={}", event, actorId, accountId);
+        afterCommit(() -> log.info("event={} outcome=success actor={} account={}", event, actorId, accountId));
+    }
+
+    /** A staff action on a class that reaches its customers. Written once it is committed. */
+    public static void changedClass(String event, UUID actorId, UUID classId) {
+        afterCommit(() -> log.info("event={} outcome=success actor={} class={}", event, actorId, classId));
+    }
+
+    private static void afterCommit(Runnable line) {
         if (!TransactionSynchronizationManager.isSynchronizationActive()) {
             line.run();
             return;

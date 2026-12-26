@@ -111,7 +111,8 @@ export class SetPasswordStore {
         this.#unanswered = token;
         return this.#verify(token, error, mine);
       }
-      return { fieldErrors: [], message: NOT_SAVED };
+      // An earlier save of this link without an answer may have gone through.
+      return { fieldErrors: [], message: token === this.#unanswered ? UNCONFIRMED : NOT_SAVED };
     }
   }
 

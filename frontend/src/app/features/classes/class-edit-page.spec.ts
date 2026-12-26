@@ -205,8 +205,9 @@ describe('ClassFormPage (SCR-12, edit)', () => {
     expect(['date', 'time', 'duration'].map((id) => control(id).disabled)).toEqual([true, true, true]);
     expect(control('title').disabled).toBe(false);
     expect(root.querySelector('#time-lock')?.textContent).toContain(
-      'People are booked or waiting on this class, and cancelling a class isn’t possible yet',
+      'People are booked or waiting on this class. To change the time, cancel the class and create a new one.',
     );
+    expect(root.querySelector('#time-lock a')?.getAttribute('href')).toBe('/office/classes/k1');
     expect(control('date').getAttribute('aria-describedby')).toContain('time-lock');
     await type('title', 'Wheel throwing');
     await save();
@@ -228,7 +229,7 @@ describe('ClassFormPage (SCR-12, edit)', () => {
       }),
     );
     await settle();
-    expect(summary()[0]).toContain('Cancelling a class isn’t possible yet.');
+    expect(summary()[0]).toContain('Cancel it and create a new one to change the time.');
     expect(control('time').value).toBe('18:30');
     expect(control('time').disabled).toBe(true);
     expect(control('title').value).toBe('Wheel throwing');
@@ -263,8 +264,101 @@ describe('ClassFormPage (SCR-12, edit)', () => {
     await save();
     (await request('PUT', '/staff/classes/k1')).flush(...problem(422, 'capacity-below-booked', { lowestAllowed: 8 }));
     await settle();
-    expect(summary()).toEqual(['8 people are booked. Lowest allowed: 8']);
+    expect(summary()).toEqual(['Capacity: 8 people are booked. Lowest allowed: 8']);
+    expect(root.textContent).toContain('Error: 8 people are booked. Lowest allowed: 8');
     expect(root.querySelector('#class-capacity')?.getAttribute('aria-invalid')).toBe('true');
+  });
+
+  // AC-30.1: the counts of the save's own answer, and no claim about who moved up (seats are also booked meanwhile).
+  it('says the counts after raising the capacity, from the save’s own answer', async () => {
+    const { type, save, request, settle, notifier, http } = await open();
+    await type('capacity', '10');
+    await save();
+    const put = await request('PUT', '/staff/classes/k1');
+    expect(http.match(() => true)).toHaveLength(0); // nothing is read before the save
+    put.flush({ ...wheel, capacity: 10, confirmedCount: 10, waitingCount: 1 });
+    await settle();
+    expect(notifier.info).toHaveBeenCalledWith('Capacity saved. 10 booked, 1 waiting.');
+  });
+
+  it('names the class in that notice when the page has been left', async () => {
+    const { type, save, request, settle, notifier, harness } = await open();
+    await type('capacity', '10');
+    await save();
+    const put = await request('PUT', '/staff/classes/k1');
+    harness.fixture.destroy();
+    put.flush({ ...wheel, capacity: 10, confirmedCount: 10, waitingCount: 0 });
+    await settle();
+    expect(notifier.info).toHaveBeenCalledWith('Capacity of Wheel throwing basics saved. 10 booked, 0 waiting.');
+  });
+
+  // R1: a later refusal is not the word on an earlier save that got no answer.
+  it.each([
+    ['class-started', { started: true }, 'This class has started and can’t be edited.'],
+    ['class-cancelled', { status: 'CANCELLED' }, 'This class has been cancelled and can’t be edited.'],
+  ])('is not sure about an unanswered save when a later one is refused: %s', async (slug, now, reason) => {
+    const { type, save, request, settle, summary } = await open();
+    await type('title', 'Title A');
+    await save();
+    (await request('PUT', '/staff/classes/k1')).error(new ProgressEvent('error'));
+    (await request('GET', '/staff/classes/k1')).error(new ProgressEvent('error'));
+    await settle();
+    await save();
+    (await request('PUT', '/staff/classes/k1')).flush(...problem(422, slug));
+    (await request('GET', '/staff/classes/k1')).flush({ ...wheel, ...now });
+    await settle();
+    expect(summary()).toEqual([`${reason} We’re not sure whether your changes were saved.`]);
+  });
+
+  // R1: the other refusals that used to say the changes were not saved.
+  it.each([
+    [404, 'not-found', 'This class has been deleted. We’re not sure whether your changes were saved.'],
+    [422, 'time-locked', 'We’re not sure whether your earlier save went through.'],
+  ])('claims nothing on a %i %s after an unanswered save', async (status, slug, said) => {
+    const { type, save, request, settle, summary } = await open();
+    await type('title', 'Title A');
+    await save();
+    (await request('PUT', '/staff/classes/k1')).error(new ProgressEvent('error'));
+    (await request('GET', '/staff/classes/k1')).error(new ProgressEvent('error'));
+    await settle();
+    await save();
+    (await request('PUT', '/staff/classes/k1')).flush(...problem(status, slug));
+    await settle();
+    expect(summary()[0]).toContain(said);
+    expect(summary()[0]).not.toContain('not saved');
+  });
+
+  it('claims nothing when the class turns out started on a stale save after an unanswered one', async () => {
+    const { type, save, request, settle, summary } = await open();
+    await type('title', 'Title A');
+    await save();
+    (await request('PUT', '/staff/classes/k1')).error(new ProgressEvent('error'));
+    (await request('GET', '/staff/classes/k1')).error(new ProgressEvent('error'));
+    await settle();
+    await save();
+    (await request('PUT', '/staff/classes/k1')).flush(...problem(412, 'stale-version'));
+    (await request('GET', '/staff/classes/k1')).flush({ ...wheel, started: true }, { headers: { ETag: '"4"' } });
+    await settle();
+    expect(summary()).toEqual([
+      'This class has started and can’t be edited. We’re not sure whether your changes were saved.',
+    ]);
+  });
+
+  it.each([
+    [503, 'busy'],
+    [400, 'bad-request'],
+  ])('never says nothing was saved after an unanswered save, on a %i', async (status, slug) => {
+    const { type, save, request, settle, summary } = await open();
+    await type('title', 'Title A');
+    await save();
+    (await request('PUT', '/staff/classes/k1')).error(new ProgressEvent('error'));
+    (await request('GET', '/staff/classes/k1')).error(new ProgressEvent('error'));
+    await settle();
+    await save();
+    (await request('PUT', '/staff/classes/k1')).flush(...problem(status, slug));
+    await settle();
+    expect(summary()[0]).toContain('We couldn’t confirm whether your changes were saved.');
+    expect(summary().join(' ')).not.toMatch(/Nothing was changed|weren’t saved/);
   });
 
   it('keeps what was typed after a stale save, takes in the other change, then saves over it', async () => {

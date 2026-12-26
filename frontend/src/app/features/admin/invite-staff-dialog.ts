@@ -8,6 +8,7 @@ import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatRadioModule } from '@angular/material/radio';
 import type { StaffAccount, StaffRole } from '../../api/types.gen';
 import { AuthStore } from '../../core/auth/auth-store';
+import { LostAnswers } from '../../core/http/lost-answers';
 import { ApiError } from '../../core/http/api-error';
 import { UnconfirmedChange } from '../../core/http/outcome';
 import { Notifier } from '../../core/notifications/notifier';
@@ -18,7 +19,7 @@ import { EMAIL_FORMAT, emailAddress } from '../../shared/util/email-rules';
 import { FieldErrors } from '../../shared/util/field-errors';
 import { injectFormSubmit } from '../../shared/util/form-submit';
 import { textLength } from '../../shared/util/text-length';
-import { StaffStore } from './staff-store';
+import { StaffStore, inviteChange } from './staff-store';
 
 const EMAIL_IN_USE = 'This email address is already in use';
 
@@ -83,6 +84,10 @@ export class InviteStaffDialog {
   );
   private readonly summary = viewChild(ErrorSummary);
 
+  /** Tries that got no answer, also from an earlier opening of this dialog. */
+  readonly #lostAnswers = inject(LostAnswers);
+  readonly #askedBy = this.#auth.user()?.id ?? '';
+
   constructor() {
     inject(DestroyRef).onDestroy(() => (this.#closed = true));
   }
@@ -99,6 +104,7 @@ export class InviteStaffDialog {
           email: value.email.trim(),
           role: value.role,
         });
+        this.#lostAnswers.set(this.#askedBy, inviteChange(value.email), false);
         // What was read back cannot be dated, so nothing is claimed about when its email left.
         if (readBack) {
           this.#notifier.info(
@@ -111,6 +117,7 @@ export class InviteStaffDialog {
         return undefined;
       } catch (error) {
         if (error instanceof UnconfirmedChange) {
+          this.#lostAnswers.set(this.#askedBy, inviteChange(value.email), true);
           const message = `We couldn’t confirm whether the invitation to ${value.email.trim()} was sent. Check the list before you try again.`;
           this.#store.accounts.reload();
           if (!this.#closed) return { kind: 'server', message };
@@ -125,8 +132,12 @@ export class InviteStaffDialog {
           this.#ref.close();
           return undefined;
         }
+        // An earlier try without an answer may have invited them.
+        const failed = this.#lostAnswers.has(this.#askedBy, inviteChange(value.email))
+          ? `We’re not sure whether the invitation to ${value.email.trim()} was sent. Check the list before you try again.`
+          : 'We couldn’t send the invitation. Nothing was saved. Try again.';
         if (this.#closed) {
-          this.#notifier.error('We couldn’t send the invitation. Nothing was saved. Try again.');
+          this.#notifier.error(failed);
           return undefined;
         }
         if (error.status === 409) {
@@ -139,7 +150,7 @@ export class InviteStaffDialog {
             fieldTree: fields[fieldError.field as 'name' | 'email' | 'role'] ?? fields,
           }));
         }
-        return { kind: 'server', message: 'We couldn’t send the invitation. Nothing was saved. Try again.' };
+        return { kind: 'server', message: failed };
       }
     });
     if (!sent && !this.#closed) afterNextRender(() => this.summary()?.focus(), { injector: this.#injector });

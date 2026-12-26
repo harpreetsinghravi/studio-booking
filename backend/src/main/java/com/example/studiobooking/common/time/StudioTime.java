@@ -90,6 +90,11 @@ public final class StudioTime {
         return start.minus(PROMOTION_CUTOFF_BEFORE_START);
     }
 
+    /** A class that starts at or before this has reached its cut-off at {@code now} (FR-45). */
+    public Instant latestStartPastCutoff(Instant now) {
+        return now.plus(PROMOTION_CUTOFF_BEFORE_START);
+    }
+
     /** The last moment attendance can be marked: 7 calendar days after the start, inclusive (RULE-12). */
     public Instant attendanceWindowEnd(Instant start) {
         return calendar(start, time -> time.plusDays(ATTENDANCE_WINDOW_DAYS));

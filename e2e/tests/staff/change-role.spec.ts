@@ -45,6 +45,33 @@ test.describe('US-05 change a staff role', () => {
     },
   );
 
+  test(
+    'the focus stays with the person when the list comes back in another order',
+    { tag: ['@US-05', '@a11y'] },
+    async ({ page, baseURL }) => {
+      const mira = await activeStaff(baseURL!, uniqueName('Moved'));
+      await signInAsAdmin(page);
+      let reversed = false;
+      await page.route('**/api/v1/admin/staff-accounts?**', async (route) => {
+        const response = await route.fetch();
+        const body = (await response.json()) as { content: { name: string }[] };
+        // Hers is the last row, then the first: a row that goes up is the one that is moved in the document.
+        body.content.sort((a, b) => Number(a.name === mira.name) - Number(b.name === mira.name));
+        if (reversed) body.content.reverse();
+        await route.fulfill({ response, json: body });
+      });
+      await openStaff(page);
+      const dialog = await openRoleDialog(page, mira.name);
+      await dialog.getByRole('radio', { name: 'Admin' }).check();
+      reversed = true;
+      await dialog.getByRole('button', { name: 'Save role' }).click();
+      const row = page.getByRole('row').filter({ hasText: mira.name });
+      await expect(row).toContainText('Admin');
+      await expect(page.getByRole('row').nth(1)).toContainText(mira.name);
+      await expect(page.getByRole('button', { name: `Change role for ${mira.name}` })).toBeFocused();
+    },
+  );
+
   // Stubbed: other tests add admins to the shared stack, and if this admin were not the only one the change would
   // succeed and break every later test. The server rule is a backend test.
   test(

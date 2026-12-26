@@ -27,6 +27,7 @@ import { Notifier } from '../../core/notifications/notifier';
 import { ErrorState } from '../../shared/ui/error-state/error-state';
 import { PageHeader } from '../../shared/ui/page-header/page-header';
 import { StatusChip } from '../../shared/ui/status-chip/status-chip';
+import { keepRowFocus } from '../../shared/util/keep-row-focus';
 import { ChangeRoleData, ChangeRoleDialog } from './change-role-dialog';
 import { DeactivateStaffData, DeactivateStaffDialog } from './deactivate-staff-dialog';
 import { InviteStaffDialog } from './invite-staff-dialog';
@@ -111,6 +112,7 @@ export class StaffListPage {
   #announced: string | undefined;
 
   constructor() {
+    keepRowFocus(this.rows);
     // Announce the result count to screen-reader users (WCAG 4.1.3). Side effect at the boundary only.
     // Only when it changes: a re-read after a change must not talk over that change's own message.
     effect(() => {

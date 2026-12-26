@@ -14,8 +14,8 @@ import org.hibernate.type.SqlTypes;
 import org.jspecify.annotations.Nullable;
 
 /**
- * One session of a class (data-model.md "classes"). The seat counters, {@code has_history} and
- * {@code waitlist_closed_at} are never written from here: triggers and the cut-off job own them (ADR-001).
+ * One session of a class (data-model.md "classes"). The seat counters and {@code has_history} are never written from
+ * here: triggers own them (ADR-001).
  */
 @Entity
 @Table(name = "classes")
@@ -48,8 +48,13 @@ class StudioClass extends BaseEntity {
     @Column(nullable = false)
     private ClassStatus status;
 
-    @Column(insertable = false, updatable = false)
+    @Column(insertable = false)
     private @Nullable Instant cancelledAt;
+
+    // Written here, read by the audit of a cancelled class.
+    @SuppressWarnings("unused")
+    @Column(insertable = false)
+    private @Nullable UUID cancelledBy;
 
     @JdbcTypeCode(SqlTypes.SMALLINT)
     @Column(nullable = false, insertable = false, updatable = false)
@@ -61,7 +66,8 @@ class StudioClass extends BaseEntity {
     @Column(nullable = false, insertable = false, updatable = false)
     private boolean hasHistory;
 
-    @Column(insertable = false, updatable = false)
+    /** Recorded by the cut-off job ({@link ClassWaitlists}); cleared or set here by staff commands. */
+    @Column(insertable = false)
     private @Nullable Instant waitlistClosedAt;
 
     // Written here, read by the daily run (FR-86).
@@ -115,8 +121,26 @@ class StudioClass extends BaseEntity {
         this.teacherId = details.teacherId();
         this.capacity = details.capacity();
         this.priceUsd = details.priceUsd();
+        if (!startAt.equals(this.startAt)) {
+            // A moved class has a new cut-off. Only a class with nobody booked or waiting can be moved, and a
+            // waitlist recorded as closed at the old time would stay closed for good.
+            this.waitlistClosedAt = null;
+        }
         this.startAt = startAt;
         this.identityRetainedUntil = identityRetainedUntil;
+    }
+
+    /**
+     * FR-63. The caller holds the class lock and has ended every booking and entry: the database refuses the class
+     * otherwise (ck_classes_cancelled_empty). The waitlist is closed with it, so the cut-off job passes it by.
+     */
+    void cancel(Instant at, UUID by) {
+        this.status = ClassStatus.CANCELLED;
+        this.cancelledAt = at;
+        this.cancelledBy = by;
+        if (this.waitlistClosedAt == null) {
+            this.waitlistClosedAt = at;
+        }
     }
 
     String getTitle() {

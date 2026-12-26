@@ -1,4 +1,4 @@
-import { Service, Signal, signal } from '@angular/core';
+import { Service, Signal, effect, inject, signal, untracked } from '@angular/core';
 import { getStaffAccountResource, listStaffAccountsResource } from '../../api/@angular/common.gen';
 import {
   changeStaffRole,
@@ -10,9 +10,15 @@ import {
 } from '../../api/sdk.gen';
 import type { InviteStaffRequest, StaffAccount, StaffRole } from '../../api/types.gen';
 import { ApiError, unwrap } from '../../core/http/api-error';
-import { isOutcomeUnknown, readBack } from '../../core/http/outcome';
+import { LostAnswers } from '../../core/http/lost-answers';
+import { UnconfirmedChange, isBusy, isOutcomeUnknown, readBack } from '../../core/http/outcome';
 
 export const PAGE_SIZE = 50;
+
+/** The changes made here, as {@link LostAnswers} knows them. */
+export const roleChange = (staffId: string, role: StaffRole): string => `role ${staffId} ${role}`;
+export const deactivateChange = (staffId: string): string => `deactivate ${staffId}`;
+export const inviteChange = (email: string): string => `invite ${email.trim().toLowerCase()}`;
 
 export interface Invitation {
   readonly account: StaffAccount;
@@ -26,6 +32,7 @@ export interface Invitation {
  */
 @Service({ autoProvided: false })
 export class StaffStore {
+  readonly #lostAnswers = inject(LostAnswers);
   /** Addresses whose invitation got no answer. */
   readonly #unanswered = new Set<string>();
   readonly page = signal(0);
@@ -33,9 +40,30 @@ export class StaffStore {
     query: { page: this.page(), size: PAGE_SIZE, sort: 'name,asc' },
   }));
 
+  constructor() {
+    effect(() => {
+      if (!this.accounts.hasValue()) return;
+      const { content } = this.accounts.value();
+      untracked(() => content.forEach((account) => this.#shows(account)));
+    });
+  }
+
   /** One account with its ETag (`headers()`). Call from an injection context. */
   readAccount(id: Signal<string>) {
-    return getStaffAccountResource(() => ({ path: { staffId: id() } }));
+    const account = getStaffAccountResource(() => ({ path: { staffId: id() } }));
+    effect(() => {
+      if (!account.hasValue()) return;
+      const value = account.value();
+      untracked(() => this.#shows(value));
+    });
+    return account;
+  }
+
+  /** What an account as read shows to have happened, whoever asked for it: no doubt is left about that. */
+  #shows(account: StaffAccount): void {
+    this.#lostAnswers.shown(roleChange(account.id, account.role));
+    if (account.status === 'DEACTIVATED') this.#lostAnswers.shown(deactivateChange(account.id));
+    else if (account.email) this.#lostAnswers.shown(inviteChange(account.email));
   }
 
   /** Shows the server's new version of a row at once, then re-reads the list. */
@@ -50,7 +78,7 @@ export class StaffStore {
 
   /**
    * Sends an invitation (72-hour set-password link by email). Throws ApiError: 409 email-in-use, 400 per field, or
-   * {@link UnconfirmedChange} when it cannot be told whether the invitation was saved.
+   * {@link UnconfirmedChange} when no answer came and no invitation shows: it may still be saved.
    */
   async invite(body: InviteStaffRequest): Promise<Invitation> {
     const address = body.email.toLowerCase();
@@ -61,10 +89,12 @@ export class StaffStore {
     } catch (error) {
       // "In use" after an attempt with no answer may be that very attempt.
       const again = error instanceof ApiError && error.status === 409 && this.#unanswered.has(address);
-      if (!again && !isOutcomeUnknown(error)) throw error;
+      // `busy` is the server saying it changed nothing.
+      if (!again && (isBusy(error) || !isOutcomeUnknown(error))) throw error;
       this.#unanswered.add(address);
       const found = again ? await this.#findInvitation(body) : await readBack(error, () => this.#findInvitation(body));
-      if (!found) throw error;
+      // Not showing is not "not saved": the request may still be waiting its turn on the server.
+      if (!found) throw again ? error : new UnconfirmedChange();
       account = found;
       wasReadBack = true;
     }
@@ -76,6 +106,7 @@ export class StaffStore {
   /** A matching open invitation, if there is one: the newest accounts come first, so one page is enough. */
   async #findInvitation(body: InviteStaffRequest): Promise<StaffAccount | undefined> {
     const { data } = await unwrap(listStaffAccounts({ query: { page: 0, size: PAGE_SIZE, sort: 'createdAt,desc' } }));
+    data.content.forEach((account) => this.#shows(account));
     return data.content.find(
       (account) =>
         account.status === 'INVITED' &&
@@ -85,7 +116,10 @@ export class StaffStore {
     );
   }
 
-  /** Throws ApiError when refused or not done, {@link UnconfirmedChange} when that cannot be told. */
+  /**
+   * Throws ApiError when the server refused and did nothing, {@link UnconfirmedChange} when no answer came and the
+   * change does not show (yet).
+   */
   async deactivate(staffId: string): Promise<StaffAccount> {
     try {
       const { data } = await unwrap(deactivateStaff({ path: { staffId } }));
@@ -122,6 +156,7 @@ export class StaffStore {
 
   async #read(staffId: string): Promise<StaffAccount> {
     const { data } = await unwrap(getStaffAccount({ path: { staffId } }));
+    this.#shows(data);
     return data;
   }
 
@@ -135,8 +170,10 @@ export class StaffStore {
     read: () => Promise<StaffAccount>,
     done: (account: StaffAccount) => boolean,
   ): Promise<StaffAccount> {
+    if (isBusy(error)) throw error;
     const account = await readBack(error, read);
     if (done(account)) return account;
-    throw error;
+    // Not showing yet is not "not done": the request may still land.
+    throw new UnconfirmedChange();
   }
 }

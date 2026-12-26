@@ -15,10 +15,8 @@ class TeachesUpcomingClassesException extends ProblemException {
     }
 
     private static String message(String staffName, long count) {
-        // 3b: interim text, no class can be cancelled yet. Restore "Reassign or cancel it first." / "... them first."
-        // (AC-04.3).
         return staffName.strip() + " teaches " + count + " upcoming " + (count == 1 ? "class" : "classes")
-                + ". Reassign " + (count == 1 ? "it" : "them") + " first.";
+                + ". Reassign or cancel " + (count == 1 ? "it" : "them") + " first.";
     }
 
     @Override

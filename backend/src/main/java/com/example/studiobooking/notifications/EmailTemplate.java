@@ -16,5 +16,9 @@ public enum EmailTemplate {
     /** A waitlist entry became a booking (FR-48). Payload: name, classTitle, teacherName, startAt, cancelBy. */
     SEAT_PROMOTED,
     /** A booking was cancelled by the customer or by staff (FR-49). Payload: name, classTitle, teacherName, startAt. */
-    BOOKING_CANCELLED
+    BOOKING_CANCELLED,
+    /** The waitlist closed without a seat (FR-50). Payload: name, classTitle, teacherName, startAt. */
+    WAITLIST_CLOSED,
+    /** The studio cancelled the class (FR-51). Payload: name, classTitle, teacherName, startAt. */
+    CLASS_CANCELLED
 }

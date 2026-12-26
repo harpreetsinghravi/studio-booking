@@ -123,7 +123,9 @@ test.describe('failed requests', () => {
     for (const expected of [1, 2]) {
       await dialog.getByRole('button', { name: 'Send invitation' }).click();
       await expect.poll(attempts).toBe(expected);
-      await expect(dialog.getByRole('alert')).toContainText('We couldn’t send the invitation.');
+      await expect(dialog.getByRole('alert')).toContainText(
+        'We couldn’t confirm whether the invitation to mira@example.com was sent.',
+      );
     }
   });
 
@@ -140,7 +142,7 @@ test.describe('failed requests', () => {
     await expectAccessible();
   });
 
-  test('deactivate: a failure says that nothing changed, once, and can be retried', async ({ page }) => {
+  test('deactivate: a lost answer is not said to have changed nothing, once, and can be retried', async ({ page }) => {
     const attempts = await stubApi(page, 'POST /admin/staff-accounts/u2/deactivate', admin);
     await page.goto('/office/staff');
     await page.getByRole('button', { name: 'Deactivate Mira Chen' }).click();
@@ -149,7 +151,8 @@ test.describe('failed requests', () => {
     for (const expected of [1, 2]) {
       await dialog.getByRole('button', { name: 'Deactivate Mira Chen' }).click();
       await expect.poll(attempts).toBe(expected);
-      await expect(dialog.getByRole('alert')).toContainText('Mira Chen was not deactivated. Nothing changed.');
+      await expect(dialog.getByRole('alert')).toContainText('We couldn’t confirm whether Mira Chen was deactivated.');
+      await expect(dialog.getByRole('alert')).not.toContainText('Nothing changed');
     }
     await expect(page.locator('mat-snack-bar-container')).toHaveCount(0);
   });

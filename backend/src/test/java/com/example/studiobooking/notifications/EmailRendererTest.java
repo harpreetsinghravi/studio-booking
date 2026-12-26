@@ -9,6 +9,8 @@ import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 /** Hostile input in every interpolated value (threat T-4, ADR-005 §3): HTML is escaped, headers have no CR or LF. */
 class EmailRendererTest {
@@ -290,5 +292,58 @@ class EmailRendererTest {
                 .contains("&lt;Pinch&gt; pots")
                 .doesNotContain("<Pinch>")
                 .doesNotContain("<a ");
+    }
+
+    @Test
+    @DisplayName("FR-50 AC-29.1 the 'no seat' email names the class and says the waitlist has closed")
+    void should_renderNoSeat() {
+        var email = renderer.render(EmailTemplate.WAITLIST_CLOSED, classPayload());
+
+        assertThat(email.subject()).startsWith("No seat came free: Pinch pots, Sat 16 Jan 2027");
+        assertThat(email.text())
+                .contains("No seat came free, so you’re not booked on this class. Its waitlist has now closed.")
+                .contains("Teacher: Mira Chen")
+                .contains("(212) 555-0147")
+                .contains("41 Fig Street");
+    }
+
+    @Test
+    @DisplayName("FR-51 AC-31.1 the 'Class cancelled' email names the class, with hostile input escaped")
+    void should_renderClassCancelled() {
+        var email = renderer.render(EmailTemplate.CLASS_CANCELLED, classPayload());
+
+        assertThat(email.subject()).startsWith("Class cancelled: Pinch pots, Sat 16 Jan 2027");
+        assertThat(email.text())
+                .contains("The studio has cancelled this class.")
+                .contains("Hello <b>Ana</b>,");
+        assertThat(email.html()).contains("Hello &lt;b&gt;Ana&lt;/b&gt;,").doesNotContain("<b>Ana");
+    }
+
+    private static Map<String, String> classPayload() {
+        return Map.of(
+                "name", "<b>Ana</b>",
+                "classTitle", "Pinch pots",
+                "teacherName", "Mira Chen",
+                "startAt", "2027-01-16T15:00:00Z");
+    }
+
+    @ParameterizedTest
+    @CsvSource(
+            delimiter = '|',
+            value = {
+                "WAITLIST_CLOSED | 2027-01-16T15:00:00Z | Sat 16 Jan 2027, 10:00 AM EST",
+                "WAITLIST_CLOSED | 2027-07-17T14:00:00Z | Sat 17 Jul 2027, 10:00 AM EDT",
+                "CLASS_CANCELLED | 2027-01-16T15:00:00Z | Sat 16 Jan 2027, 10:00 AM EST",
+                "CLASS_CANCELLED | 2027-07-17T14:00:00Z | Sat 17 Jul 2027, 10:00 AM EDT"
+            })
+    @DisplayName("FR-95 the class notices show the start in studio time with its zone, winter and summer")
+    void should_showStudioTimeAndZone(EmailTemplate template, String startAt, String shown) {
+        var email = renderer.render(
+                template,
+                Map.of("name", "Ana Ruiz", "classTitle", "Pinch pots", "teacherName", "Mira Chen", "startAt", startAt));
+
+        assertThat(email.subject()).endsWith(": Pinch pots, " + shown);
+        assertThat(email.text()).contains(shown);
+        assertThat(email.html()).contains(shown);
     }
 }

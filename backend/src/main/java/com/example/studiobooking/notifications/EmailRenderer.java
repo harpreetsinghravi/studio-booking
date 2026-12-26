@@ -32,6 +32,8 @@ class EmailRenderer {
             case BOOKING_CONFIRMED -> bookingConfirmed(payload);
             case SEAT_PROMOTED -> seatPromoted(payload);
             case BOOKING_CANCELLED -> bookingCancelled(payload);
+            case WAITLIST_CLOSED -> waitlistClosed(payload);
+            case CLASS_CANCELLED -> classCancelled(payload);
         };
         return new RenderedEmail(email.subject(), email.text(), document(email.subject(), email.html()));
     }
@@ -256,15 +258,33 @@ class EmailRenderer {
 
     /** The same words whoever cancelled: the class, and how to reach the studio (FR-49, FR-94). */
     private RenderedEmail bookingCancelled(Map<String, String> payload) {
+        return classNotice(payload, "Booking cancelled", "Your booking has been cancelled.");
+    }
+
+    /** To someone who was still waiting when the waitlist closed (FR-50, AC-29.1). */
+    private RenderedEmail waitlistClosed(Map<String, String> payload) {
+        return classNotice(
+                payload,
+                "No seat came free",
+                "No seat came free, so you’re not booked on this class. Its waitlist has now closed.");
+    }
+
+    /** To the booked and the waiting alike (FR-51, AC-31.1). */
+    private RenderedEmail classCancelled(Map<String, String> payload) {
+        return classNotice(payload, "Class cancelled", "The studio has cancelled this class.");
+    }
+
+    /** One sentence about one class, and how to reach the studio; nothing else (FR-94). */
+    private RenderedEmail classNotice(Map<String, String> payload, String heading, String sentence) {
         var name = payload.getOrDefault("name", "");
         var title = payload.getOrDefault("classTitle", "");
         var teacher = payload.getOrDefault("teacherName", "");
         var when = studioTime.display(Instant.parse(payload.getOrDefault("startAt", "")));
-        var subject = headerValue("Booking cancelled: " + title + ", " + when);
+        var subject = headerValue(heading + ": " + title + ", " + when);
         var text = """
                 Hello %s,
 
-                Your booking has been cancelled.
+                %s
 
                 %s
                 %s
@@ -275,6 +295,7 @@ class EmailRenderer {
                 %s
                 """.formatted(
                         plain(name),
+                        sentence,
                         plain(title),
                         when,
                         plain(teacher),
@@ -283,12 +304,13 @@ class EmailRenderer {
                         footerText());
         var html = """
                 <p>Hello %s,</p>
-                <p>Your booking has been cancelled.</p>
+                <p>%s</p>
                 <p><strong>%s</strong><br>%s<br>Teacher: %s</p>
                 <p>Questions? Call %s or write to %s.</p>
                 <p>%s</p>
                 """.formatted(
                         escape(name),
+                        escape(sentence),
                         escape(title),
                         escape(when),
                         escape(teacher),

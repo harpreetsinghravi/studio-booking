@@ -147,22 +147,42 @@ test.describe('US-14 delete a class', () => {
     },
   );
 
-  // Stubbed: a class cannot have history before there are bookings (2a). Cancelling instead (AC-14.2) comes in 3b.
-  test('refuses a class that has had a booking', { tag: ['@US-14', '@a11y'] }, async ({ page, expectAccessible }) => {
-    await page.route(LIST, (route) =>
-      route.fulfill({ json: listPage([listItem({ confirmedCount: 0, waitingCount: 0 })]) }),
-    );
-    await page.route('**/api/v1/staff/classes/11111111-1111-4111-8111-111111111111', (route) =>
-      route.fulfill({ json: { hasHistory: true }, headers: { ETag: '"1"' } }),
-    );
-    await page.goto('/office/classes');
-    await page.getByRole('button', { name: 'Actions for Wheel throwing basics' }).click();
-    await page.getByRole('menuitem', { name: 'Delete' }).click();
-    const dialog = page.getByRole('dialog');
-    await expect(dialog).toContainText('has had a booking or a waitlist entry, so it can’t be deleted');
-    await expect(dialog.getByRole('button', { name: 'Delete class' })).toHaveCount(0);
-    await expectAccessible();
-  });
+  // Stubbed: the history, and the refusal to delete, are the server's.
+  test(
+    'refuses a class that has had a booking, and offers to cancel it',
+    { tag: ['@US-14', '@AC-14.2', '@a11y'] },
+    async ({ page, expectAccessible }) => {
+      await page.route(LIST, (route) =>
+        route.fulfill({ json: listPage([listItem({ confirmedCount: 0, waitingCount: 0 })]) }),
+      );
+      await page.route('**/api/v1/staff/classes/11111111-1111-4111-8111-111111111111', (route) =>
+        route.fulfill({
+          json: {
+            hasHistory: true,
+            title: 'Wheel throwing basics',
+            startAt: '2027-01-12T23:30:00Z',
+            confirmedCount: 0,
+            waitingCount: 0,
+            status: 'SCHEDULED',
+            started: false,
+          },
+          headers: { ETag: '"1"' },
+        }),
+      );
+      await page.goto('/office/classes');
+      await page.getByRole('button', { name: 'Actions for Wheel throwing basics' }).click();
+      await page.getByRole('menuitem', { name: 'Delete' }).click();
+      const dialog = page.getByRole('dialog');
+      await expect(dialog).toContainText('has had a booking or a waitlist entry, so it can’t be deleted');
+      await expect(dialog.getByRole('button', { name: 'Delete class' })).toHaveCount(0);
+      await expectAccessible();
+      await dialog.getByRole('button', { name: 'Cancel class' }).press('Enter');
+      await expect(page.getByRole('dialog', { name: 'Cancel Wheel throwing basics?' })).toContainText(
+        'Nobody is booked or waiting, so nobody will be emailed.',
+      );
+      await expectAccessible();
+    },
+  );
 
   test.describe('a lost answer', () => {
     test.use({ expectedHttpErrors: [503] });

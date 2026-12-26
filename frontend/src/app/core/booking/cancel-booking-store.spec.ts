@@ -238,4 +238,79 @@ describe('CancelBookingStore (US-21)', () => {
     expect(session.refreshCsrfToken).toHaveBeenCalled();
     expect(cancelling.state()).toMatchObject({ kind: 'failed', problem: 'failed' });
   });
+
+  // R1, R10: whatever a later press finds, an unanswered request may still land.
+  async function loseOne() {
+    const done = press();
+    await answer(BOOKING, booking());
+    await lose(CANCEL);
+    await answer(BOOKING, booking());
+    await done;
+  }
+  const busy = async () => {
+    const done = press();
+    await answer(BOOKING, booking());
+    await refuse(CANCEL, 503, 'busy');
+    await done;
+  };
+  const moved = booking({ classInfo: { ...booking().classInfo, title: 'Other' } });
+
+  it('stays unsure when the next press finds the class renamed, and the one after is refused', async () => {
+    await loseOne();
+    const done = press();
+    await answer(BOOKING, moved);
+    await done;
+    expect(cancelling.state()).toMatchObject({ kind: 'changed', unsure: true });
+    await busy();
+    expect(cancelling.state()).toMatchObject({ kind: 'failed', problem: 'unknown' });
+  });
+
+  it.each([
+    ['too-late-to-cancel', 'too-late'],
+    ['class-started', 'started'],
+  ])('stays unsure through the refusal %s', async (slug, kind) => {
+    await loseOne();
+    const done = press();
+    await answer(BOOKING, booking());
+    await refuse(CANCEL, 422, slug);
+    await done;
+    expect(cancelling.state()).toMatchObject({ kind, unsure: true });
+  });
+
+  it('remembers it when the outcome has been cleared, and on another page', async () => {
+    await loseOne();
+    cancelling.clear();
+    await busy();
+    expect(cancelling.state()).toMatchObject({ kind: 'failed', problem: 'unknown' });
+    cancelling = TestBed.runInInjectionContext(() => TestBed.inject(CancelBookingStore).open(session, signal('other')));
+    await busy();
+    expect(cancelling.state()).toMatchObject({ kind: 'failed', problem: 'unknown' });
+  });
+
+  it('forgets it once the booking is known to be cancelled', async () => {
+    await loseOne();
+    const done = press();
+    await answer(BOOKING, cancelled);
+    await done;
+    await busy();
+    expect(cancelling.state()).toMatchObject({ kind: 'failed', problem: 'busy' });
+  });
+
+  it('says it is unsure to whoever signed in while the next question was open', async () => {
+    await loseOne();
+    user.set(ben);
+    await press();
+    expect(cancelling.state()).toMatchObject({ kind: 'switched', unsure: true });
+  });
+
+  it('stays unsure when the next try is refused because another account is by then signed in', async () => {
+    await loseOne();
+    const done = press();
+    await answer(BOOKING, booking());
+    const request = await take(CANCEL);
+    session.refresh.mockImplementation(async () => (user.set(ben), true));
+    request.flush({ type: 'x/forbidden', title: 'x', status: 403 }, { status: 403, statusText: 'x' });
+    await done;
+    expect(cancelling.state()).toMatchObject({ kind: 'switched', unsure: true });
+  });
 });

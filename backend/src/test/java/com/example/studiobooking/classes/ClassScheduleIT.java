@@ -632,7 +632,7 @@ class ClassScheduleIT {
         assertThat(answer.status()).isEqualTo(422);
         assertThat(answer.json().get("type").asString()).endsWith("/teaches-upcoming-classes");
         assertThat(answer.json().get("detail").asString())
-                .isEqualTo("Mira Chen teaches 1 upcoming class. Reassign it first.");
+                .isEqualTo("Mira Chen teaches 1 upcoming class. Reassign or cancel it first.");
         assertThat(answer.json().get("upcomingClassCount").asInt()).isEqualTo(1);
         assertThat(accounts.statusOf(mira)).isEqualTo("ACTIVE");
     }

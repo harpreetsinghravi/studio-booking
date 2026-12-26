@@ -1,7 +1,15 @@
-import { Service, Signal, computed, effect, linkedSignal, untracked } from '@angular/core';
-import { listMyBookingItems } from '../../api/sdk.gen';
-import type { CurrentUser, MyBooking, MyBookingItem, MyItemScope, MyWaitlistEntry } from '../../api/types.gen';
+import { Service, Signal, computed, effect, inject, linkedSignal, untracked } from '@angular/core';
+import { getMyClassState, listMyBookingItems } from '../../api/sdk.gen';
+import type {
+  CurrentUser,
+  MyBooking,
+  MyBookingItem,
+  MyClassState,
+  MyItemScope,
+  MyWaitlistEntry,
+} from '../../api/types.gen';
 import { toProblem, unwrap } from '../../core/http/api-error';
+import { LostAnswers, bookChange, joinChange } from '../../core/http/lost-answers';
 
 export const MY_PAGE_SIZE = 20;
 
@@ -32,6 +40,8 @@ const LOADING: Lists = { status: 'loading', upcoming: NONE, past: NONE };
 /** The signed-in customer's bookings and waitlist places, upcoming and past (SCR-08; US-20). Provided by the page. */
 @Service({ autoProvided: false })
 export class MyBookingsStore {
+  readonly #lostAnswers = inject(LostAnswers);
+
   /** Call from an injection context. */
   open(session: ListSession) {
     const userId = computed(() => (session.isCustomer() ? (session.user()?.id ?? null) : null));
@@ -43,6 +53,14 @@ export class MyBookingsStore {
     });
     /** Counts the reads, so that an answer overtaken by a later one is dropped. */
     let reads = 0;
+
+    /** A seat or a place on either list is the end of any doubt about it. */
+    const noteShown = (user: string, items: readonly MyBookingItem[]): void => {
+      for (const { classInfo, booking, waitlistEntry } of items) {
+        if (booking?.status === 'CONFIRMED') this.#lostAnswers.set(user, bookChange(classInfo.id), false);
+        if (waitlistEntry?.status === 'WAITING') this.#lostAnswers.set(user, joinChange(classInfo.id), false);
+      }
+    };
 
     const page = async (scope: MyItemScope, number: number) =>
       (await unwrap(listMyBookingItems({ query: { scope, page: number, size: MY_PAGE_SIZE } }))).data;
@@ -80,8 +98,10 @@ export class MyBookingsStore {
         const past = await scopeList('PAST', before.past.pages);
         const theirs = await stillTheirs(user);
         if (read !== reads) return;
-        if (theirs) lists.set({ status: 'ready', upcoming, past });
-        else if (userId() === user) lists.set({ ...LOADING, status: 'failed' });
+        if (theirs) {
+          noteShown(user, [...upcoming.items, ...past.items]);
+          lists.set({ status: 'ready', upcoming, past });
+        } else if (userId() === user) lists.set({ ...LOADING, status: 'failed' });
       } catch (error) {
         if (read !== reads || userId() !== user) return;
         // A list that is on screen stays when reading it again fails.
@@ -112,6 +132,21 @@ export class MyBookingsStore {
       },
       reload: load,
 
+      /** What the person has on one class now; `undefined` when it can't be read. */
+      classState: async (classId: string): Promise<MyClassState | undefined> => {
+        const user = userId();
+        try {
+          const { data } = await unwrap(getMyClassState({ path: { classId } }));
+          if (user && userId() === user) {
+            if (data.booking) this.#lostAnswers.set(user, bookChange(classId), false);
+            if (data.waitlistEntry) this.#lostAnswers.set(user, joinChange(classId), false);
+          }
+          return data;
+        } catch {
+          return undefined;
+        }
+      },
+
       /** Appends the next page and answers the ids it added. */
       showMore: async (scope: MyItemScope): Promise<readonly string[]> => {
         const user = userId();
@@ -128,6 +163,7 @@ export class MyBookingsStore {
           if (userId() !== user) return [];
           busy.set({ scope: null, failed: theirs ? null : scope });
           if (!theirs || read !== reads) return [];
+          noteShown(user, [...previous.content, ...next.content]);
           const known = new Set(list.items.map((item) => item.id));
           const items = unique([...list.items, ...previous.content, ...next.content]);
           lists.update((value) => ({

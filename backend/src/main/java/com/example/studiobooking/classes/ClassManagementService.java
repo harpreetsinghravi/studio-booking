@@ -7,6 +7,7 @@ import com.example.studiobooking.common.error.PreconditionFailedException;
 import com.example.studiobooking.common.error.RequestValidationException;
 import com.example.studiobooking.common.persistence.TransactionRetry;
 import com.example.studiobooking.common.security.CurrentActor;
+import com.example.studiobooking.common.security.SecurityLog;
 import com.example.studiobooking.common.time.StudioTime;
 import com.example.studiobooking.common.web.PageResponse;
 import jakarta.persistence.EntityManager;
@@ -46,14 +47,10 @@ public class ClassManagementService {
     private static final int LAST_YEAR = 9990;
     private static final int START_STEP_MINUTES = 5;
 
-    // 3b: interim text, no class can be cancelled yet. Restore "People are booked on this class. Cancel it and create
-    // a new one to change the time." (AC-12.3).
-    private static final String TIME_LOCKED = "People are booked on this class, so its start time and length can’t be"
-            + " changed. Cancelling a class isn’t possible yet.";
+    private static final String TIME_LOCKED =
+            "People are booked on this class. Cancel it and create a new one to change the time.";
 
-    // 3b: interim text. Restore "This class has had bookings, so it can’t be deleted. Cancel it instead." (FR-66).
-    private static final String HAS_HISTORY =
-            "This class has had bookings, so it can’t be deleted. Cancelling a class isn’t possible yet.";
+    private static final String HAS_HISTORY = "This class has had bookings, so it can’t be deleted. Cancel it instead.";
 
     private final ClassRepository classes;
     private final ClassLocks locks;
@@ -239,6 +236,34 @@ public class ClassManagementService {
             classes.delete(found);
             return id;
         });
+    }
+
+    /**
+     * Cancels a class that has not started (FR-63): its bookings and waitlist entries end first, each customer is
+     * emailed, then the class. A repeat changes nothing and sends nothing, whether or not the class has started since.
+     */
+    public CancelClassResponse cancel(UUID id) {
+        var actor = CurrentActor.id();
+        return retry.execute(() -> cancelLocked(id, actor));
+    }
+
+    private CancelClassResponse cancelLocked(UUID id, UUID actor) {
+        var seats = locks.lockForSeatChange(id);
+        requireStaff(staff.lockCaller(actor));
+        var now = clock.instant();
+        if (seats.status() == ClassStatus.CANCELLED) {
+            return new CancelClassResponse(id, ClassStatus.CANCELLED, 0, 0);
+        }
+        if (!seats.startAt().isAfter(now)) {
+            throw new BusinessRuleException("class-started", "This class has started and can’t be cancelled.");
+        }
+        hooks.beforeClassCancelled(seats, now, actor);
+        var found = find(id);
+        found.cancel(now, actor);
+        classes.saveAndFlush(found);
+        SecurityLog.changedClass("class-cancelled", actor, id);
+        // Under the lock the counters are exact, and all of what they count has just ended.
+        return new CancelClassResponse(id, ClassStatus.CANCELLED, seats.confirmedCount(), seats.waitingCount());
     }
 
     private StudioClass find(UUID id) {
