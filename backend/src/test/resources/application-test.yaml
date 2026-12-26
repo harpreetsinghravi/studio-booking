@@ -2,6 +2,14 @@ springdoc:
   api-docs:
     enabled: true
 spring:
+  datasource:
+    hikari:
+      # Every cached test context keeps its pool open against one PostgreSQL (100 connections), and Hikari's default
+      # holds all 10 for good: ten contexts and the next one gets "too many clients". Opened on demand and dropped
+      # when idle, the maximum unchanged. Don't bound the context cache or use @DirtiesContext instead: closing a
+      # context stops the container that all of them share.
+      minimum-idle: 0
+      idle-timeout: 10000
   jpa:
     properties:
       hibernate:

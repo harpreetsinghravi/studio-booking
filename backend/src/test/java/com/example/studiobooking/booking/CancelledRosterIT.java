@@ -5,6 +5,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 
 import com.example.studiobooking.accounts.Role;
 import com.example.studiobooking.support.IntegrationTest;
+import com.example.studiobooking.support.LockWaits;
 import com.example.studiobooking.support.MutableClock;
 import com.example.studiobooking.support.TestAccounts;
 import com.example.studiobooking.support.TestClasses;
@@ -12,6 +13,7 @@ import com.example.studiobooking.support.TestPrincipals;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
+import java.util.function.Supplier;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -143,6 +145,36 @@ class CancelledRosterIT {
         assertThat(customer.status()).isEqualTo(403);
         assertThat(visitor.status()).isEqualTo(401);
         assertThat(customer.body() + visitor.body()).doesNotContain("Ana Ruiz", "Ben Okafor", "example.com\",\"phone");
+    }
+
+    @Test
+    @DisplayName("AC-31.5 a class cancelled while its roster is read is shown as before, never running and empty")
+    void should_readTheRosterFromOneSnapshot() throws Exception {
+        book(ana);
+        book(ben);
+        // The roster has read the class and waits to read the bookings; then the cancellation commits.
+        Supplier<BookingFixture.Answer> read = () -> app.roster(mira, pots);
+        var during = new LockWaits(jdbc, tx)
+                .behind(
+                        () -> jdbc.sql("lock table bookings in access exclusive mode")
+                                .update(),
+                        List.of(read),
+                        () -> {
+                            jdbc.sql("""
+                                    update bookings set status = 'CANCELLED_BY_STUDIO', cancelled_at = booked_at
+                                    where class_id = :id""").param("id", pots).update();
+                            jdbc.sql("update classes set status = 'CANCELLED', cancelled_at = now() where id = :id")
+                                    .param("id", pots)
+                                    .update();
+                        })
+                .getFirst()
+                .json();
+
+        assertThat(during.get("classInfo").get("status").asString()).isEqualTo("SCHEDULED");
+        assertThat(names(during)).containsExactly("Ana Ruiz", "Ben Okafor");
+        var after = app.roster(mira, pots).json();
+        assertThat(after.get("classInfo").get("status").asString()).isEqualTo("CANCELLED");
+        assertThat(names(after)).containsExactly("Ana Ruiz", "Ben Okafor");
     }
 
     @Test

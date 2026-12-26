@@ -4,6 +4,7 @@
 // Thresholds per docs/architecture/quality-gates.md G8. Results: /scripts/results/k6-summary.json.
 import exec from 'k6/execution';
 import http from 'k6/http';
+import { Counter, Rate } from 'k6/metrics';
 import { check, fail, sleep } from 'k6';
 
 const BASE_URL = __ENV.BASE_URL || 'http://localhost:8080';
@@ -25,19 +26,30 @@ function shape(profile, smokeVus, loadVus) {
   };
 }
 
+// What the customers got done, so that a run in which nothing was booked or joined can't pass; and whether every
+// answer to a change of their own data was one of those expected. A rate of its own: among all the checks, a few
+// changes all refused would stay below 1%.
+const bookingsMade = new Counter('bookings_made');
+const joinsMade = new Counter('waitlist_joins_made');
+const ownChangesExpected = new Rate('own_changes_expected');
+
 export const options = {
   scenarios: {
     staff: shape(PROFILE, 2, 15),
     visitors: { ...shape(PROFILE, 2, 25), exec: 'visitor' },
     customers: { ...shape(PROFILE, 2, 10), exec: 'customer' },
   },
-  // Time to sign up the customers: their links arrive with the email sender's next run.
+  // Time to sign up the customers, about 1 to 1.5 minutes (estimate; the run logs it): see signUpCustomers.
   setupTimeout: '3m',
   thresholds: {
     'http_req_duration{type:read}': ['p(95)<500'],
     'http_req_duration{type:write}': ['p(95)<800'],
     http_req_failed: [{ threshold: 'rate<0.01', abortOnFail: true, delayAbortEval: '10s' }],
     checks: ['rate>0.99'],
+    own_changes_expected: ['rate>0.99'],
+    // Well below what a run does (load: some 500 bookings and 70 joins; smoke: some 20 and 3).
+    bookings_made: [PROFILE === 'smoke' ? 'count>=10' : 'count>=150'],
+    waitlist_joins_made: [PROFILE === 'smoke' ? 'count>=1' : 'count>=20'],
   },
   summaryTrendStats: ['avg', 'med', 'p(95)', 'p(99)', 'max'],
 };
@@ -47,8 +59,12 @@ const STAFF_CLASSES = `${BASE_URL}/api/v1/staff/classes`;
 const SORTS = ['name,asc', 'name,desc', 'createdAt,desc'];
 // The stack's Mailpit, from inside the compose network: where the customers' sign-up links are read.
 const MAILPIT_URL = __ENV.MAILPIT_URL || 'http://mailpit:8025';
-// Taken in turn, so that each stays below a customer's own limits (NFR-12: 20 bookings an hour, 5 of one class a day).
+// Taken in turn, which spreads the bookings over a customer's own limits (NFR-12: 20 an hour, 5 of one class a day).
+// About a third of the tries go to one class, so some customers do pass 5 there: that 429 is a right answer.
 const CUSTOMERS = 60;
+// The API's email sender takes 20 messages every 15 s: the last customer's link leaves in the third run, within 45 s
+// of the last sign-up. All links share one deadline, with 30 s to spare.
+const LINK_WAIT_MS = (Math.ceil(CUSTOMERS / 20) * 15 + 30) * 1000;
 
 // One sign-in for the whole run: per-VU sign-ins from one IP would (correctly) hit the login rate limit.
 export function setup() {
@@ -73,7 +89,8 @@ export function setup() {
 // Customers made through the real sign-up, because no seeded account can sign in (NFR-10). The password is made up
 // for this run and lives only in this process.
 function signUpCustomers() {
-  const run = Date.now().toString(36);
+  const started = Date.now();
+  const run = started.toString(36);
   const password = `k6 ${run} ${Math.random().toString(36).slice(2)}`;
   const people = [];
   for (let i = 0; i < CUSTOMERS; i += 1) {
@@ -81,13 +98,19 @@ function signUpCustomers() {
     send(person, '/auth/sign-up', { name: 'Load Test', email: person.email, adultConfirmed: true }, 201);
     people.push(person);
   }
-  return people.map((person) => {
-    send(person, '/auth/password-sets', { token: linkToken(person.email), newPassword: password }, 204);
+  const deadline = Date.now() + LINK_WAIT_MS;
+  const customers = people.map((person) => {
+    send(person, '/auth/password-sets', { token: linkToken(person.email, deadline), newPassword: password }, 204);
     const signedIn = send(person, '/auth/login', { email: person.email, password }, 200);
     http.get(`${BASE_URL}/api/v1/auth/csrf`, { jar: person.jar, tags: { name: 'setup' } });
     const cookies = person.jar.cookiesForURL(BASE_URL);
     return { id: signedIn.json('id'), session: cookies['SESSION'][0], xsrf: cookies['XSRF-TOKEN'][0] };
   });
+  console.log(`signed up ${CUSTOMERS} customers in ${Math.round((Date.now() - started) / 1000)} s`);
+  // So that the counters exist, and their thresholds are judged, even if nothing is ever booked or joined.
+  bookingsMade.add(0);
+  joinsMade.add(0);
+  return customers;
 }
 
 function send(person, path, body, expected) {
@@ -112,9 +135,9 @@ function ownHeaders(me, extra) {
   return { 'X-XSRF-TOKEN': me.xsrf, 'X-Account-Id': me.id, ...extra };
 }
 
-function linkToken(email) {
+function linkToken(email, deadline) {
   const params = { tags: { name: 'setup' } };
-  for (let attempt = 0; attempt < 60; attempt += 1) {
+  do {
     const found = http.get(`${MAILPIT_URL}/api/v1/search?query=${encodeURIComponent(`to:${email}`)}`, params);
     const id = found.status === 200 ? found.json('messages.0.ID') : undefined;
     if (id) {
@@ -123,8 +146,8 @@ function linkToken(email) {
       if (match) return match[1];
     }
     sleep(1);
-  }
-  return fail('no sign-up email arrived');
+  } while (Date.now() < deadline);
+  return fail('no sign-up email arrived in time');
 }
 
 function pick(list) {
@@ -205,6 +228,23 @@ export function visitor() {
   sleep(1 + Math.random() * 2);
 }
 
+// The last part of a problem's `type`; empty for an answer that isn't a problem (nginx's own 429 is a page).
+function slug(res) {
+  try {
+    return String(res.json('type')).split('/').pop();
+  } catch {
+    return '';
+  }
+}
+
+// Whether a change to the customer's own data got an expected answer: its success status, or one of the refusals
+// named for it as "status slug".
+function expected(res, name, success, refusals) {
+  const right = res.status === success || refusals.includes(`${res.status} ${slug(res)}`);
+  ownChangesExpected.add(right);
+  check(res, { [name]: () => right });
+}
+
 // A customer looks at a class and books it (SCR-02). Three in ten go for the same class, the soonest one, so that
 // bookings queue for one class lock (ADR-001). "Full", "already booked" and a customer's own limit (NFR-12) are right
 // answers, not failures.
@@ -220,7 +260,11 @@ export function customer(data) {
   });
   const ids = list.status === 200 ? list.json('content.#.id') : [];
   if (ids.length > 0) {
-    const classId = page === 0 ? ids[0] : pick(ids);
+    // Every seventh try is for a full class of the page, if it has one, so that waitlists are joined in every run
+    // (perf/seed.sql fills one class in twenty).
+    const full = list.json('content').filter((item) => item.seatsLeft === 0);
+    let classId = page === 0 ? ids[0] : pick(ids);
+    if (full.length > 0 && exec.scenario.iterationInTest % 7 === 0) classId = full[0].id;
     const state = http.get(`${BASE_URL}/api/v1/me/class-states/${classId}`, {
       tags: { type: 'read', name: 'GET /me/class-states/{classId}' },
     });
@@ -230,7 +274,13 @@ export function customer(data) {
       tags: { type: 'write', name: 'POST /me/bookings' },
       responseCallback: http.expectedStatuses(201, 409, 429),
     });
-    check(res, { 'booking 201, 409 or 429': (r) => [201, 409, 429].includes(r.status) });
+    expected(res, 'booking made or rightly refused', 201, [
+      '409 class-full',
+      '409 already-booked',
+      '409 already-waiting',
+      '429 rate-limited',
+    ]);
+    bookingsMade.add(res.status === 201 ? 1 : 0);
     if (res.status === 409 && res.json('waitlistOpen') === true) joinAndLeave(me, classId);
     myBookings(me, res);
   }
@@ -246,14 +296,20 @@ function joinAndLeave(me, classId) {
     tags: { type: 'write', name: 'POST /me/waitlist-entries' },
     responseCallback: http.expectedStatuses(201, 409, 429),
   });
-  check(joined, { 'join 201, 409 or 429': (r) => [201, 409, 429].includes(r.status) });
+  expected(joined, 'join made or rightly refused', 201, [
+    '409 seats-available',
+    '409 already-booked',
+    '409 already-waiting',
+    '429 rate-limited',
+  ]);
+  joinsMade.add(joined.status === 201 ? 1 : 0);
   if (joined.status !== 201) return;
   const left = http.post(`${BASE_URL}/api/v1/me/waitlist-entries/${joined.json('id')}/leave`, null, {
     headers,
     tags: { type: 'write', name: 'POST /me/waitlist-entries/{id}/leave' },
     responseCallback: http.expectedStatuses(200, 422),
   });
-  check(left, { 'leave 200 or 422': (r) => r.status === 200 || r.status === 422 });
+  expected(left, 'left or rightly refused', 200, ['422 entry-not-waiting']);
 }
 
 // My bookings (SCR-08), then cancelling what was just booked, so that a freed seat queues for the same class lock. A
@@ -269,7 +325,7 @@ function myBookings(me, booked) {
     tags: { type: 'write', name: 'POST /me/bookings/{id}/cancel' },
     responseCallback: http.expectedStatuses(200, 422),
   });
-  check(res, { 'cancel 200 or 422': (r) => r.status === 200 || r.status === 422 });
+  expected(res, 'cancelled or rightly refused', 200, ['422 too-late-to-cancel']);
 }
 
 // Invite, set role, deactivate: the requests that lock the admin rows (RULE-20), so they are load-tested together.

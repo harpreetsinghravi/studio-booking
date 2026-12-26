@@ -11,6 +11,7 @@ import com.example.studiobooking.support.Outbox;
 import com.example.studiobooking.support.TestAccounts;
 import com.example.studiobooking.support.TestClasses;
 import com.example.studiobooking.support.TestPrincipals;
+import java.net.URI;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
@@ -236,6 +237,47 @@ class NamedAccountIT {
     }
 
     @Test
+    @DisplayName("ADR-009 no other spelling of a path reaches a change without the header")
+    void should_requireItHoweverThePathIsWritten() {
+        var changes = changesOfAna();
+        var before = stored();
+
+        for (var change : changes) {
+            var path = change.path();
+            for (var spelled : new String[] {
+                path + "/",
+                path + ";a=b",
+                path.replace("/me/", "/%6De/"),
+                path.replace("/me/", "/m%65/"),
+                path.replace("/me/", "/me%2F"),
+                path.replace("/me/", "/me;a=b/"),
+                path.replace("/me/", "//me/"),
+                path.replace("/me/", "/./me/"),
+                path.replace("/me/", "/x/../me/"),
+                path.replace("/me/", "/ME/")
+            }) {
+                var builder = request(HttpMethod.POST, URI.create(spelled))
+                        .with(TestPrincipals.signedInAt(ana, Role.CUSTOMER, clock.instant()))
+                        .with(csrf());
+                if (change.body() != null) {
+                    builder.contentType(MediaType.APPLICATION_JSON).content(change.body());
+                }
+                assertThat(statusOf(builder)).as(spelled).isBetween(400, 499);
+            }
+        }
+        assertThat(stored()).isEqualTo(before);
+    }
+
+    /** The firewall's own refusals have no problem body, so only the status is read. */
+    private int statusOf(MockHttpServletRequestBuilder builder) {
+        try {
+            return mvc.perform(builder).andReturn().getResponse().getStatus();
+        } catch (Exception e) {
+            throw new AssertionError(e);
+        }
+    }
+
+    @Test
     @DisplayName("ADR-009 none forgotten: every change under /me refuses a request without the header")
     void should_requireItOnEveryChange() {
         var reading = Set.of(RequestMethod.GET, RequestMethod.HEAD, RequestMethod.OPTIONS);
@@ -245,6 +287,10 @@ class NamedAccountIT {
                 if (!pattern.equals("/api/v1/me") && !pattern.startsWith("/api/v1/me/")) {
                     continue;
                 }
+                // A mapping with no method answers every one of them, and the loop below would pass it by.
+                assertThat(mapping.getMethodsCondition().getMethods())
+                        .as(pattern)
+                        .isNotEmpty();
                 for (var method : mapping.getMethodsCondition().getMethods()) {
                     if (reading.contains(method)) {
                         continue;
