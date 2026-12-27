@@ -68,6 +68,8 @@ test.describe('US-24 and US-32: booking for a customer and the waitlist', () => 
       await expectAccessible();
 
       await page.getByRole('button', { name: 'Cancel class' }).click();
+      // For a moment after the question opens the pointer doesn't count (a double click).
+      await expect(page.locator('app-cancel-class-dialog')).not.toHaveClass(/(^| )opening( |$)/);
       await page.getByRole('dialog').getByRole('button', { name: 'Cancel class' }).click();
       await expect(page.getByRole('heading', { name: 'Waiting when the class was cancelled (1)' })).toBeVisible();
       await expect(page.getByRole('main')).toContainText(waits.email);
@@ -109,8 +111,16 @@ test.describe('US-24 and US-32: booking for a customer and the waitlist', () => 
   });
 });
 
-/** A studio wall-clock start a minute or two ahead: the only way a real class gets to its start in a test. */
+const STEP = 5 * 60_000;
+/** Enough to create the class and book it before it starts: a booking after the start is refused. */
+const MARGIN = 90_000;
+
+/**
+ * The next studio wall-clock start a real class can have (whole 5 minutes) that leaves the margin: the only way a real
+ * class gets to its start in a test. America/New_York is a whole number of hours from UTC, so the step is the same.
+ */
 function startingSoon(): { date: string; time: string } {
+  const start = Math.ceil((Date.now() + MARGIN) / STEP) * STEP;
   const parts = Object.fromEntries(
     new Intl.DateTimeFormat('en-CA', {
       timeZone: 'America/New_York',
@@ -121,23 +131,28 @@ function startingSoon(): { date: string; time: string } {
       minute: '2-digit',
       hourCycle: 'h23',
     })
-      .formatToParts(new Date(Date.now() + 120_000))
+      .formatToParts(new Date(start))
       .map((part) => [part.type, part.value]),
   );
   return { date: `${parts['year']}-${parts['month']}-${parts['day']}`, time: `${parts['hour']}:${parts['minute']}` };
 }
 
 test.describe('US-33 attendance', () => {
-  // The test waits for the class to start: up to two minutes.
-  test.describe.configure({ timeout: 300_000 });
+  // The test waits for the class to start: up to six and a half minutes, so in one browser only.
+  test.describe.configure({ timeout: 600_000 });
+  test.skip(
+    ({ browserName, isMobile }) => browserName !== 'chromium' || isMobile,
+    'waits for a real start: one browser',
+  );
   test.use({ storageState: ADMIN_STATE });
 
   test(
     'once the class has started staff mark who came, and the customer sees it under the past',
     { tag: ['@US-33', '@US-20', '@AC-33.1', '@AC-33.2', '@AC-20.2', '@a11y'] },
     async ({ page, baseURL, browser, expectAccessible }) => {
-      const item = await createClass(baseURL!, { title: uniqueTitle('Raku'), ...startingSoon() });
+      // The customer first: making one takes emails and several requests, and the start must still be ahead.
       const ana = await activeCustomer(baseURL!);
+      const item = await createClass(baseURL!, { title: uniqueTitle('Raku'), ...startingSoon() });
       await asCustomer(baseURL!, ana, '/me/bookings', item.id);
       await page.goto(`/office/classes/${item.id}`);
       await expect(page.getByRole('main')).toContainText('Attendance opens at the start');
@@ -150,7 +165,7 @@ test.describe('US-33 attendance', () => {
             await expect(page.getByRole('heading', { name: /Booked \(1\)/ })).toBeVisible();
             return group.count();
           },
-          { timeout: 200_000, intervals: [10_000] },
+          { timeout: 420_000, intervals: [10_000] },
         )
         .toBe(1);
       await group.getByText('No-show').click();

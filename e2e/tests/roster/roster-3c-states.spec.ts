@@ -24,6 +24,21 @@ const choose = async (page: Page, query = 'car') => {
     .press('Space');
 };
 const ana = () => booked('b1', 'Ana Ruiz', '555-0142');
+const NAMES = [
+  'Ana Ruiz',
+  'Ben Okafor',
+  'Cho Park',
+  'Dee Novak',
+  'Eli Stone',
+  'Fay Wong',
+  'Gus Adler',
+  'Hana Kim',
+  'Ivo Petrov',
+  'Jun Mori',
+  'Kai Ortiz',
+  'Lea Brandt',
+];
+const twelve = () => NAMES.map((name, i) => booked(`b${i + 1}`, name, '555-0142'));
 
 test.describe('US-32 the waitlist', () => {
   test.use({ expectedHttpErrors: [500] });
@@ -81,7 +96,7 @@ test.describe('US-32 the waitlist', () => {
       fail = false;
       await page.getByRole('button', { name: 'Try again' }).press('Enter');
       await expect(page.getByRole('main')).toContainText('Nobody is waiting');
-      await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
+      await expect(page.getByRole('heading', { level: 2, name: /Waitlist/ })).toBeFocused();
     },
   );
 
@@ -160,13 +175,86 @@ test.describe('US-33 attendance', () => {
       await page.evaluate(() => (document.documentElement.style.fontSize = '200%'));
       const group = page.getByRole('radiogroup', { name: 'Attendance for Ana Ruiz' });
       await group.getByRole('radio', { name: 'Attended' }).press('Space');
-      const outcome = page.getByRole('group', { name: /We’re not sure yet/ });
-      await expect(outcome).toContainText('Ana Ruiz still shows as Not marked.');
-      await expect(outcome).toBeFocused();
-      await expect(outcome).toBeInViewport();
+      // Said with the person, under the buttons; the focus stays on what was pressed.
+      const card = page.getByRole('listitem').filter({ has: group });
+      const message = card.getByRole('status').filter({ hasText: 'We’re not sure yet' });
+      await expect(message).toContainText('Ana Ruiz still shows as Not marked.');
+      await expect(group.getByRole('radio', { name: 'Attended' })).toBeFocused();
       await expect(group.getByRole('radio', { name: 'Attended' })).not.toBeChecked();
       await expectAccessible();
       await expectNoSidewaysScroll(page, 'a mark without an answer');
+    },
+  );
+
+  test.describe('nothing moves', () => {
+    test.use({ expectedHttpErrors: [503] });
+    for (const width of [390, 1280]) {
+      test(
+        `nothing moves while marking, also when another person’s message appears, at ${width}px`,
+        { tag: ['@US-33', '@a11y'] },
+        async ({ page, expectAccessible }) => {
+          await page.setViewportSize({ width, height: 844 });
+          const stubs = await stubRoster(page, { started: true, capacity: 12, bookings: twelve() });
+          const held = new Map<string, () => Promise<unknown>>();
+          const save = stubs.mark;
+          stubs.mark = (route, id, value) =>
+            new Promise((resolve) =>
+              held.set(id, async () =>
+                resolve(await (id === 'b2' ? problem(route, 503, 'busy') : save(route, id, value))),
+              ),
+            );
+          await page.goto(ROSTER_PATH);
+          const marks = (name: string) => page.getByRole('radiogroup', { name: `Attendance for ${name}` });
+          /** Where the buttons of the person being marked, and of the one below, are in the window. */
+          const places = async () =>
+            Promise.all(
+              ['Eli Stone', 'Fay Wong'].flatMap((name) =>
+                ['Attended', 'No-show'].map(async (label) => {
+                  const box = await marks(name).getByText(label).boundingBox();
+                  return [Math.round(box!.x), Math.round(box!.y), Math.round(box!.width), Math.round(box!.height)];
+                }),
+              ),
+            );
+          await marks('Ben Okafor').getByText('Attended').click();
+          await marks('Eli Stone').evaluate((element) =>
+            element.scrollIntoView({ block: 'center', behavior: 'instant' }),
+          );
+          const before = await places();
+          await marks('Eli Stone').getByText('Attended').click();
+          await expect(page.getByText('Saving…')).toHaveCount(2);
+          expect(await places(), 'while saving').toEqual(before);
+          await expect.poll(() => held.size).toBe(2);
+          await held.get('b2')!();
+          await expect(page.getByText('The booking system is busy. Ben Okafor')).toBeAttached();
+          expect(await places(), 'as a message appears above').toEqual(before);
+          await expectAccessible();
+          await held.get('b5')!();
+          await expect(page.getByRole('status').filter({ hasText: 'Eli Stone marked Attended.' })).toBeAttached();
+          await expect(page.getByText('Saving…')).toHaveCount(0);
+          expect(await places(), 'once saved').toEqual(before);
+          await expect(marks('Eli Stone').getByRole('radio', { name: 'Attended' })).toBeChecked();
+          // Side by side, in the card and in the table (D4).
+          const [attended, noShow] = await places();
+          expect(noShow[1]).toBe(attended[1]);
+        },
+      );
+    }
+  });
+
+  test(
+    'on a handset the first mark is on the first screen, and the closed actions come after the lists',
+    { tag: ['@US-33', '@a11y'] },
+    async ({ page, expectAccessible }) => {
+      await page.setViewportSize({ width: 390, height: 844 });
+      await stubRoster(page, { started: true, bookings: [ana(), booked('b2', 'Ben Okafor')], waiting: 1 });
+      await page.goto(ROSTER_PATH);
+      await expect(page.getByRole('radiogroup', { name: 'Attendance for Ana Ruiz' })).toBeInViewport({ ratio: 1 });
+      const closed = page.getByRole('button', { name: 'Book for a customer' });
+      await expect(closed).toHaveAttribute('aria-disabled', 'true');
+      const waitlist = page.getByRole('heading', { name: 'Waitlist (1)' });
+      expect((await closed.boundingBox())!.y).toBeGreaterThan((await waitlist.boundingBox())!.y);
+      await expect(closed).toHaveAccessibleDescription(/^Closed because the class has started/);
+      await expectAccessible();
     },
   );
 
@@ -198,7 +286,15 @@ test.describe('US-33 attendance', () => {
         });
         await page.goto(ROSTER_PATH);
         await page.getByRole('radio', { name: 'Attended' }).press('Space');
-        await expect(page.getByRole('group', { name: /Not saved/ })).toContainText(said);
+        // The end of the window is said for the page; an early try with the person.
+        const where =
+          slug === 'attendance-window-closed'
+            ? page.getByRole('group', { name: /Not saved/ })
+            : page
+                .getByRole('row', { name: /Ana Ruiz/ })
+                .getByRole('status')
+                .filter({ hasText: 'Not saved' });
+        await expect(where).toContainText(said);
         await expectAccessible();
       },
     );
@@ -379,6 +475,89 @@ test.describe('US-24 booking for a customer', () => {
       expect(stubs.sent).toEqual([`book ${CARA.id}`]);
     },
   );
+});
+
+test.describe('states a real server can’t be brought into', () => {
+  test.use({ expectedHttpErrors: [409, 422, 500, 503] });
+
+  test(
+    'a busy server and a former customer: said with the person, and nothing to reach them by',
+    { tag: ['@US-33', '@AC-37.2', '@a11y'] },
+    async ({ page, expectAccessible }) => {
+      await stubRoster(page, {
+        started: true,
+        bookings: [ana(), { ...booked('b2', 'Ben Okafor'), customer: null as never }],
+        mark: (route) => problem(route, 503, 'busy'),
+      });
+      await page.goto(ROSTER_PATH);
+      const former = page.getByRole('row', { name: /Former customer/ });
+      await expect(former.getByRole('link')).toHaveCount(0);
+      await former.getByText('Attended').click();
+      await expect(former).toContainText('The booking system is busy. Former customer is still marked Not marked.');
+      await expectAccessible();
+      await expectNoSidewaysScroll(page, 'a busy mark');
+    },
+  );
+
+  test(
+    'a search that fails, and one that is too short, which is said once',
+    { tag: ['@US-24', '@a11y'] },
+    async ({ page, expectAccessible }) => {
+      await stubRoster(page);
+      await page.route('**/api/v1/staff/customers*', (route) => problem(route, 500, 'internal-error'));
+      await page.goto(ROSTER_PATH);
+      await openDialog(page);
+      await dialog(page).getByLabel('Find a customer').fill('ca');
+      await expect(dialog(page).getByRole('status').first()).toHaveText('Type at least 3 letters');
+      // Heard, not shown a second time under the field's own hint.
+      expect((await dialog(page).getByRole('status').first().boundingBox())!.width).toBeLessThanOrEqual(1);
+      await expectAccessible();
+      await dialog(page).getByLabel('Find a customer').fill('car');
+      await expect(dialog(page)).toContainText('We couldn’t search. Try again.');
+      await expectAccessible();
+    },
+  );
+
+  test(
+    'sending, then a class that can no longer be booked',
+    { tag: ['@US-24', '@a11y'] },
+    async ({ page, expectAccessible }) => {
+      const stubs = await stubRoster(page, { bookings: [ana()] });
+      let release = () => {};
+      const held = new Promise<void>((resolve) => (release = resolve));
+      stubs.book = async (route) => {
+        await held;
+        return problem(route, 422, 'class-cancelled');
+      };
+      await page.goto(ROSTER_PATH);
+      await openDialog(page);
+      await choose(page);
+      await dialog(page).getByRole('button', { name: 'Book Cara Diaz' }).press('Enter');
+      await expect(dialog(page).getByRole('button', { name: 'Booking…' })).toBeVisible();
+      await expect(dialog(page).getByRole('progressbar', { name: 'Booking' })).toBeVisible();
+      // The bar never stops moving, and the scan waits for animations to end.
+      await page.evaluate(() => document.getAnimations().forEach((animation) => animation.cancel()));
+      await expectAccessible();
+      release();
+      await expect(dialog(page)).toContainText('Pinch pots has been cancelled, so nobody can be booked');
+      await expect(dialog(page).getByRole('button')).toHaveText(['Close']);
+      await expectAccessible();
+    },
+  );
+
+  test('a waitlist that has closed', { tag: ['@US-24', '@a11y'] }, async ({ page, expectAccessible }) => {
+    await stubRoster(page, {
+      bookings: [ana()],
+      capacity: 1,
+      join: (route) => problem(route, 422, 'waitlist-closed'),
+    });
+    await page.goto(ROSTER_PATH);
+    await openDialog(page);
+    await choose(page);
+    await dialog(page).getByRole('button', { name: 'Add Cara Diaz to the waitlist' }).press('Enter');
+    await expect(dialog(page)).toContainText('Full. The waitlist has closed.');
+    await expectAccessible();
+  });
 });
 
 // Change proposal 2, D2.
