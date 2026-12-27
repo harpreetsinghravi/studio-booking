@@ -183,6 +183,22 @@ class AttendanceApiIT {
         assertThat(answer.status()).as(answer.body()).isEqualTo(status);
     }
 
+    @ParameterizedTest(name = "at {0} status {1}")
+    @CsvSource({"2027-11-09T18:29:59, 200", "2027-11-09T18:30:00, 200", "2027-11-09T18:30:01, 422"})
+    @DisplayName(
+            "AC-33.8 the 7 days are calendar days across the change back from summer time: an hour more than 7 x 24")
+    void should_countCalendarDaysInAutumn(String at, int status) {
+        app.now("2027-11-02T12:00");
+        var autumn = classes.scheduled(mira, "Autumn class", "2027-11-02T18:30", 8);
+        var booking = tx.execute(s -> classes.booking(autumn, ana));
+        app.now(at);
+
+        var answer = app.mark(mira, booking, "ATTENDED");
+
+        assertThat(answer.status()).as(answer.body()).isEqualTo(status);
+        assertThat(marks()).isEqualTo(status == 200 ? 1 : 0);
+    }
+
     @Test
     @DisplayName("AC-33.7 a started class with nobody booked has an empty roster and an open window")
     void should_openAnEmptyRoster() {

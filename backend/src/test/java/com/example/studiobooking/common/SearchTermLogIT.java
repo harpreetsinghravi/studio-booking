@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.classic.spi.ThrowableProxyUtil;
 import ch.qos.logback.core.read.ListAppender;
 import com.example.studiobooking.accounts.Role;
 import com.example.studiobooking.support.ApiSession;
@@ -12,6 +13,7 @@ import com.example.studiobooking.support.HttpIntegrationTest;
 import com.example.studiobooking.support.TestAccounts;
 import com.example.studiobooking.support.TestClasses;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -21,8 +23,10 @@ import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.web.servlet.client.RestTestClient;
 
 /**
- * NFR-16, for staff finding and booking a customer. A search term is a part of somebody's name or address, and it arrives in the query string, which the web and
- * security frameworks write at DEBUG. With their packages at DEBUG, nothing the application logs may hold it.
+ * NFR-16, for staff finding and booking a customer. A search term is a part of somebody's name or address, and it
+ * arrives in the query string; the found name and address leave in the search, booking and waitlist answers and in the
+ * "already booked" and "already on the waitlist" refusals. With the application, web, security, JDBC and Hibernate
+ * packages at DEBUG, no log line (message, thrown exception or MDC) may hold the term, the name or the address.
  */
 @HttpIntegrationTest
 @TestPropertySource(properties = "app.login.ip-limit=100000")
@@ -45,21 +49,22 @@ class SearchTermLogIT {
     TestClasses classes;
 
     @Test
-    @DisplayName("NFR-16 a customer search, found, refused and by an outsider, leaves its term in no log line")
-    void should_notLogTheSearchTerm() {
+    @DisplayName("NFR-16 a search (found, empty, too short, by an outsider) and a booking and a waitlist join for the"
+            + " found customer, each made twice, put no term, name or address in the log")
+    void should_notLogTheSearchTermNameOrAddress() {
         var email = TestAccounts.uniqueEmail("teacher");
         accounts.active(email, "Mira Chen", Role.TEACHER);
         var teacher = new ApiSession(client);
         teacher.login(email, TestAccounts.PASSWORD);
         var visitor = new ApiSession(client).fetchCsrf();
-        var customer = accounts.customer(TestAccounts.uniqueEmail("quillon"), "Quillon Vex", true);
-        var bookings = "/api/v1/staff/classes/"
-                + classes.scheduled(
-                        accounts.active(TestAccounts.uniqueEmail("jo"), "Jo Park", Role.TEACHER),
-                        "Pinch pots",
-                        "2099-01-16T10:00",
-                        4)
-                + "/bookings";
+        var address = TestAccounts.uniqueEmail("quillon");
+        var customer = accounts.customer(address, "Quillon Vex", true);
+        var jo = accounts.active(TestAccounts.uniqueEmail("jo"), "Jo Park", Role.TEACHER);
+        var open = classes.scheduled(jo, "Pinch pots", "2099-01-16T10:00", 4);
+        var full = classes.scheduled(jo, "Wheel basics", "2099-01-17T10:00", 1);
+        classes.book(full, 1);
+        var bookings = "/api/v1/staff/classes/" + open + "/bookings";
+        var waitlist = "/api/v1/staff/classes/" + full + "/waitlist-entries";
         var body = Map.of("customerId", customer.toString());
         var logs = new ListAppender<ILoggingEvent>();
         var root = (Logger) LoggerFactory.getLogger(Logger.ROOT_LOGGER_NAME);
@@ -67,6 +72,16 @@ class SearchTermLogIT {
         logs.start();
         root.addAppender(logs);
         try {
+            var found = teacher.get("/api/v1/staff/customers?q=Quillon");
+            assertThat(found.status()).isEqualTo(200);
+            // Other tests of this context may have left a customer of the same name: ours is among them.
+            assertThat(found.json().get("content"))
+                    .isNotEmpty()
+                    .anyMatch(row -> row.get("email").asString().equals(address));
+            assertThat(teacher.post(bookings, body).status()).isEqualTo(201);
+            assertThat(teacher.post(bookings, body).status()).isEqualTo(409);
+            assertThat(teacher.post(waitlist, body).status()).isEqualTo(201);
+            assertThat(teacher.post(waitlist, body).status()).isEqualTo(409);
             assertThat(teacher.get("/api/v1/staff/customers?q=zyxwvut").status())
                     .isEqualTo(200);
             assertThat(teacher.get("/api/v1/staff/customers?q=qj").status()).isEqualTo(400);
@@ -81,11 +96,13 @@ class SearchTermLogIT {
         assertThat(logs.list)
                 .filteredOn(event -> !event.getLoggerName().startsWith("org.springframework.web.client")
                         && !event.getLoggerName().startsWith("org.springframework.test"))
-                .extracting(event -> event.getLoggerName() + " " + event.getFormattedMessage()
-                        + event.getMDCPropertyMap().values())
-                .noneMatch(line -> line.contains("zyxwvut")
-                        || line.contains("q=qj")
-                        || line.contains("Quillon")
-                        || line.contains("quillon-"));
+                .extracting(event -> (event.getLoggerName() + " " + event.getFormattedMessage()
+                                + event.getMDCPropertyMap().values()
+                                + (event.getThrowableProxy() == null
+                                        ? ""
+                                        : ThrowableProxyUtil.asString(event.getThrowableProxy())))
+                        .toLowerCase(Locale.ROOT))
+                // "quillon" is in the term, the name and the address alike.
+                .noneMatch(line -> line.contains("zyxwvut") || line.contains("q=qj") || line.contains("quillon"));
     }
 }

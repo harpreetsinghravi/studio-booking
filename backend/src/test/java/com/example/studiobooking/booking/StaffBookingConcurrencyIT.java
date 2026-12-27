@@ -2,6 +2,7 @@ package com.example.studiobooking.booking;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.example.studiobooking.accounts.AccountStatus;
 import com.example.studiobooking.accounts.Role;
 import com.example.studiobooking.support.IntegrationTest;
 import com.example.studiobooking.support.LockWaits;
@@ -111,6 +112,38 @@ class StaffBookingConcurrencyIT {
         assertThat(answers.getLast().json().get("existingId").asString())
                 .isEqualTo(answers.getFirst().json().get("id").asString());
         app.assertSeats(pots, 1);
+    }
+
+    @Test
+    @DisplayName("staff deactivated while their booking, waitlist join and mark wait: 403 each, nothing stored")
+    void should_refuseStaffDeactivatedMidRequest() throws Exception {
+        var pots = aClass(4);
+        var full = aClass(1);
+        var started = classes.scheduled(mira, "Raku", "2027-01-03T10:00", 4);
+        var bens = tx.execute(status -> {
+            classes.book(full, 1);
+            return classes.booking(started, ben);
+        });
+
+        var answers = new LockWaits(jdbc, tx)
+                .behind(
+                        () -> accounts.setStatus(mira, AccountStatus.DEACTIVATED),
+                        List.<Supplier<BookingFixture.Answer>>of(
+                                () -> app.bookFor(mira, pots, ana),
+                                () -> app.waitlistFor(mira, full, ana),
+                                () -> app.mark(mira, bens, "ATTENDED")));
+
+        assertThat(answers).extracting(BookingFixture.Answer::status).containsExactly(403, 403, 403);
+        app.assertSeats(pots, 0);
+        assertThat(app.bookingsOf(ana)).isZero();
+        assertThat(count("waitlist_entries")).isZero();
+        assertThat(count("attendance_marks")).isZero();
+        assertThat(count("email_outbox")).isZero();
+    }
+
+    private long count(String table) {
+        return tx.execute(status ->
+                jdbc.sql("select count(*) from " + table).query(Long.class).single());
     }
 
     @Test
