@@ -41,6 +41,9 @@ test.describe('layout', () => {
     await page.goto('/');
     const menu = page.getByRole('button', { name: 'Menu' });
     const mark = page.getByRole('banner').getByRole('link', { name: 'Fig Street Pottery' });
+    // The strip above the header is a pixel taller for some 20 ms, while its fonts arrive one after another.
+    await expect(menu).toBeVisible();
+    await page.evaluate(() => document.fonts.ready.then(() => undefined));
     const closed = (await menu.boundingBox())!;
     await menu.click();
     const links = page.getByRole('navigation', { name: 'Main' });
