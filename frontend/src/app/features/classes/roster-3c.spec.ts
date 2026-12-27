@@ -1,3 +1,4 @@
+import { LiveAnnouncer } from '@angular/cdk/a11y';
 import { BreakpointObserver } from '@angular/cdk/layout';
 import { HttpClient, provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, TestRequest, provideHttpClientTesting } from '@angular/common/http/testing';
@@ -1101,6 +1102,27 @@ describe('SCR-13 and SCR-14 (US-32, US-33, US-24)', () => {
       await type('car');
       await answer(SEARCH, { content: Array.from({ length: 10 }, (_, i) => ({ ...match, id: `u${i}` })) });
       expect(said()).toContain('10 customers found. Only the first 10 are shown: type more to narrow it.');
+    });
+
+    // The announcer has one text for the whole app: with a fast answer "Booking…" is cleared after the result is in it.
+    it.each([
+      ['keeps the result', 201, 0],
+      ['clears "Booking…" where nothing was booked', 503, 1],
+    ])('%s, however fast the answer comes', async (_case, status, cleared) => {
+      await open();
+      await choose();
+      const announcer = TestBed.inject(LiveAnnouncer);
+      let written: () => void = () => undefined;
+      vi.spyOn(announcer, 'announce')
+        .mockResolvedValue()
+        .mockReturnValueOnce(new Promise((resolve) => (written = resolve)));
+      const clear = vi.spyOn(announcer, 'clear');
+      await press();
+      await answer(BOOK, status === 201 ? { id: 'b9' } : problem('busy', status), status);
+      if (status === 201) await vi.waitFor(() => expect(dialog()).toBeNull());
+      written();
+      await settle();
+      expect(clear).toHaveBeenCalledTimes(cleared);
     });
 
     it('says when nobody matches, and offers no account (AC-24.5)', async () => {

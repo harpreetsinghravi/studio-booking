@@ -114,6 +114,7 @@ export class BookForCustomerDialog {
   readonly #router = inject(Router);
   readonly #notifier = inject(Notifier);
   readonly #announcer = inject(LiveAnnouncer);
+  #finished = false;
   readonly #injector = inject(Injector);
   readonly #host = inject<ElementRef<HTMLElement>>(ElementRef);
   readonly #askedBy = this.#auth.user()?.id ?? '';
@@ -262,8 +263,9 @@ export class BookForCustomerDialog {
     } finally {
       this.#inFlight = false;
       this.busy.set(false);
-      // After `announced`: the text is written with a short delay, so clearing sooner could be undone by it.
-      void announced.then(() => this.#announcer.clear());
+      // After `announced`: the text is written with a short delay, so clearing sooner could be undone by it. Once this is
+      // finished the text is the page's: after a fast answer clearing would take the result away.
+      if (!this.#finished) void announced.then(() => this.#announcer.clear());
     }
   }
 
@@ -506,6 +508,7 @@ export class BookForCustomerDialog {
 
   /** The dialog closes first, so that the page takes the focus and says the result. */
   #finish(message: string): void {
+    this.#finished = true;
     if (this.#closed) return this.data.done(message);
     this.#ref.afterClosed().subscribe(() => this.data.done(message));
     this.#ref.close();
