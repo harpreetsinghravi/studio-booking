@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import { problem } from '../../support/booking-stubs';
 import { listItem, listPage } from '../../support/class-list';
 import { cancelledByCustomer, mine, stubMyBookings } from '../../support/my-bookings-stubs';
@@ -532,6 +532,115 @@ test.describe('what is said stays in view at 320px with large text (design N4)',
       await expectAccessible();
     });
   }
+});
+
+test.describe('what the search says is in view with large text (design R1)', () => {
+  test.use({ expectedHttpErrors: [500] });
+  const field = (page: Page) => dialog(page).getByLabel('Find a customer');
+  /** In the window, and not behind the buttons at the foot. */
+  async function expectSeen(page: Page, what: Locator, all = true) {
+    await expect(what).toBeInViewport({ ratio: all ? 1 : 0.2 });
+    const actions = dialog(page).locator('mat-dialog-actions');
+    if ((await actions.evaluate((element) => getComputedStyle(element).position)) !== 'sticky') return;
+    await expect
+      .poll(async () => {
+        const [text, foot] = [(await what.boundingBox())!, (await actions.boundingBox())!];
+        return (all ? text.y + text.height : text.y + 16) - foot.y;
+      })
+      .toBeLessThanOrEqual(1);
+  }
+  async function open(page: Page, height: number, over: Parameters<typeof stubRoster>[1] = {}) {
+    await page.setViewportSize({ width: 320, height });
+    await stubRoster(page, { bookings: [ana()], ...over });
+    await page.goto(ROSTER_PATH);
+    await page.evaluate(() => (document.documentElement.style.fontSize = '200%'));
+    await openDialog(page);
+  }
+
+  // 640: a handset. 400 and 256: with an on-screen keyboard open.
+  for (const height of [640, 400, 256]) {
+    const whole = height === 640;
+    test(`searching, then a failure, at 320x${height}`, { tag: ['@US-24', '@a11y'] }, async ({ page }) => {
+      let release = () => {};
+      const held = new Promise<void>((resolve) => (release = resolve));
+      await open(page, height);
+      await page.route('**/api/v1/staff/customers*', async (route) => {
+        await held;
+        return problem(route, 500, 'internal-error');
+      });
+      await field(page).pressSequentially('car');
+      await expectSeen(page, dialog(page).getByText('Searching…'));
+      await expect(field(page)).toBeInViewport();
+      release();
+      await expectSeen(page, dialog(page).getByText('We couldn’t search. Try again.'), whole);
+      // The field with the focus stays whole, border included.
+      await expect(dialog(page).locator('mat-form-field')).toBeInViewport({ ratio: 1 });
+      await expect(field(page)).toBeFocused();
+      await expect(field(page)).toBeInViewport();
+    });
+
+    test(`nobody found, and a first result, at 320x${height}`, { tag: ['@US-24', '@a11y'] }, async ({ page }) => {
+      await open(page, height);
+      await field(page).pressSequentially('zed');
+      await expectSeen(page, dialog(page).getByText('No customer found.'), whole);
+      await field(page).fill('car');
+      await expectSeen(page, dialog(page).getByText('1 customer found'));
+      // In 256px the field and a result don't both fit: the count says there is one.
+      if (height > 256) await expectSeen(page, dialog(page).getByText('Cara Diaz'), whole);
+      await expect(field(page)).toBeFocused();
+      await expect(field(page)).toBeInViewport();
+    });
+  }
+
+  test('already booked, at 320x640', { tag: ['@US-24', '@a11y'] }, async ({ page }) => {
+    await open(page, 640, { bookings: [{ ...ana(), customer: { ...CARA, phone: null } }] });
+    await field(page).fill('car');
+    await dialog(page)
+      .getByRole('radio', { name: /Cara Diaz/ })
+      .press('Space');
+    await expectSeen(page, dialog(page).getByText('Cara Diaz is already booked for this class'));
+    await expect(dialog(page).getByRole('radio', { name: /Cara Diaz/ })).toBeInViewport();
+  });
+
+  test('nothing moves while typing where there is room', { tag: ['@US-24'] }, async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await stubRoster(page);
+    await page.goto(ROSTER_PATH);
+    await openDialog(page);
+    const before = await field(page).boundingBox();
+    await field(page).pressSequentially('car');
+    await expect(dialog(page)).toContainText('1 customer found');
+    expect(await field(page).boundingBox()).toEqual(before);
+  });
+});
+
+test.describe('an outcome that takes the focus is not cut off by the toolbar (design R2)', () => {
+  test.use({ expectedHttpErrors: [422] });
+  test(
+    'a booking cancelled while marking, at 320px with large text',
+    { tag: ['@US-33', '@a11y'] },
+    async ({ page }) => {
+      await page.setViewportSize({ width: 320, height: 640 });
+      const stubs = await stubRoster(page, { started: true, bookings: [ana(), booked('b2', 'Ben Okafor')] });
+      stubs.mark = (route) => {
+        stubs.bookings = stubs.bookings.filter((each) => each.bookingId !== 'b1');
+        return problem(route, 422, 'booking-not-confirmed');
+      };
+      await page.goto(ROSTER_PATH);
+      await page.evaluate(() => (document.documentElement.style.fontSize = '200%'));
+      // By keyboard: Safari gives a clicked radio no focus, and the box takes it only where the pressed control had it.
+      await page
+        .getByRole('radiogroup', { name: 'Attendance for Ana Ruiz' })
+        .getByRole('radio', { name: 'Attended' })
+        .press('Space');
+      const box = page.getByRole('group', { name: /Not saved/ });
+      await expect(box).toBeFocused();
+      const toolbar = (await page.getByRole('banner').boundingBox())!;
+      await expect
+        .poll(async () => (await box.getByText('Not saved', { exact: true }).boundingBox())!.y)
+        .toBeGreaterThanOrEqual(toolbar.y + toolbar.height);
+    },
+  );
 });
 
 test.describe('states a real server can’t be brought into', () => {
