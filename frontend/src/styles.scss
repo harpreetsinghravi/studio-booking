@@ -152,9 +152,14 @@ a.mat-mdc-list-item.mat-mdc-list-item:focus-visible,
     .mat-mdc-dialog-surface.mat-mdc-dialog-surface {
       max-height: 100dvh;
       border-radius: 0;
-      // What takes the focus is scrolled clear of the buttons at the foot.
-      scroll-padding-bottom: 10rem;
     }
+  }
+}
+
+// What takes the focus in that sheet is scrolled clear of the buttons at its foot, where they stay there.
+@media (max-width: 599.98px) and (min-height: 561px) {
+  .cdk-overlay-pane.sheet-dialog.sheet-dialog .mat-mdc-dialog-surface.mat-mdc-dialog-surface {
+    scroll-padding-bottom: 10rem;
   }
 }
 

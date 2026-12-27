@@ -87,6 +87,7 @@ describe('SCR-13 and SCR-14 (US-32, US-33, US-24)', () => {
   let backend: HttpTestingController;
   let element: HTMLElement;
   let compact = false;
+  let page: { destroy(): void };
   const notifier = { success: vi.fn(), error: vi.fn(), announce: vi.fn(), info: vi.fn() };
 
   async function settle() {
@@ -149,6 +150,7 @@ describe('SCR-13 and SCR-14 (US-32, US-33, US-24)', () => {
     await answer(ME, mira);
     await signedIn;
     const fixture = TestBed.createComponent(RosterPage);
+    page = fixture;
     fixture.componentRef.setInput('id', 'k1');
     element = fixture.nativeElement;
     document.body.append(element);
@@ -397,6 +399,29 @@ describe('SCR-13 and SCR-14 (US-32, US-33, US-24)', () => {
         backend.expectNone(ROSTER);
       }
       expect(radios()).toBe(0);
+    });
+
+    it('does not cancel a read that is on its way, e.g. the one after a booking (N5)', async () => {
+      await render(later());
+      await seen();
+      await answer(ME, mira);
+      const old = await take(ROSTER);
+      // Opening the dialog has the class read again; nothing on the page has changed yet.
+      element.querySelector<HTMLButtonElement>('button.book')?.click();
+      await settle();
+      const newer = matching(ROSTER).find((request) => request !== old) as TestRequest;
+      old.flush(openNow());
+      await settle();
+      expect(newer.cancelled).toBe(false);
+      expect(radios()).toBe(0);
+      await lists(later([ana, ben]));
+    });
+
+    it('stops looking once the page is left (N5)', async () => {
+      await render(later());
+      const timers = vi.getTimerCount();
+      page.destroy();
+      expect(vi.getTimerCount()).toBe(timers - 1);
     });
 
     it('does not take over a read that was asked before the page changed', async () => {

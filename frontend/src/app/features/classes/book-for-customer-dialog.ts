@@ -7,6 +7,7 @@ import {
   Signal,
   ViewContainerRef,
   afterNextRender,
+  afterRenderEffect,
   computed,
   effect,
   inject,
@@ -216,6 +217,15 @@ export class BookForCustomerDialog {
     // From the moment it is closed, not only once it has faded out.
     this.#ref.beforeClosed().subscribe(() => (this.#closed = true));
     inject(DestroyRef).onDestroy(() => (this.#closed = true));
+    // What the search came to is brought into view: with large text it can stand below the window, or behind the
+    // buttons at the foot of the sheet, and the search would seem to do nothing.
+    afterRenderEffect(() => {
+      const said = [this.found(), this.matches(), this.results.error(), this.already()];
+      untracked(() => {
+        // A notice has its own place in view.
+        if (said.some(Boolean) && !this.shownNotice() && !this.blocked() && !this.busy()) this.#revealOutcome();
+      });
+    });
     // Somebody else has signed in: what was typed was the other person's.
     effect(() => {
       const user = this.#auth.user();
@@ -532,6 +542,36 @@ export class BookForCustomerDialog {
     afterNextRender(() => this.#host.nativeElement.querySelector<HTMLElement>(selector)?.focus(options), {
       injector: this.#injector,
     });
+  }
+
+  /**
+   * Scrolls down just far enough to show what the search says, and never so far that what has the focus leaves the
+   * window. Where all of it is in view, nothing moves.
+   */
+  #revealOutcome(): void {
+    const host = this.#host.nativeElement;
+    const sheet = host.closest<HTMLElement>('.mat-mdc-dialog-surface');
+    const target = ['.failed', '.already:not(:empty)', '.result', '.found:not(:empty):not(.visually-hidden)']
+      .map((selector) => host.querySelector<HTMLElement>(selector))
+      .find((element) => element);
+    const held = host.ownerDocument.activeElement;
+    if (!sheet || !target || !(held instanceof HTMLElement) || !host.contains(held)) return;
+    const window_ = host.ownerDocument.defaultView;
+    const actions = host.querySelector<HTMLElement>('mat-dialog-actions');
+    const fixed = actions && window_?.getComputedStyle(actions).position === 'sticky';
+    // An on-screen keyboard can leave less of the window than the sheet takes.
+    const seen = window_?.visualViewport;
+    const bottom = Math.min(
+      sheet.getBoundingClientRect().bottom,
+      fixed ? actions.getBoundingClientRect().top : Infinity,
+      seen ? seen.offsetTop + seen.height : Infinity,
+    );
+    const hidden = target.getBoundingClientRect().bottom - bottom;
+    // The whole bordered box of the field stays, not only the text in it.
+    const box = held.closest('mat-form-field') ?? held;
+    const room = box.getBoundingClientRect().top - sheet.getBoundingClientRect().top;
+    const by = Math.min(hidden, room);
+    if (by > 0) sheet.scrollTop += by;
   }
 
   /** Where the window can't hold the whole dialog, what has to be read is scrolled to (WCAG 1.4.10). */
