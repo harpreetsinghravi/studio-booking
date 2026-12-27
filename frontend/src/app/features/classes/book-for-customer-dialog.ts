@@ -171,12 +171,17 @@ export class BookForCustomerDialog {
     const info = this.info();
     if (!info) return '';
     const left = info.capacity - info.confirmedCount;
-    const seats = !isFull(info)
-      ? `${left}\u00a0${left === 1 ? 'seat' : 'seats'}\u00a0left.`
-      : this.waitlistClosed()
-        ? 'Full. The waitlist has closed.'
-        : `Full. Waitlist closing time: ${formatShortStudioDate(info.promotionCutoff)}.`;
-    return keepTogether(`Class: ${info.title}, ${formatShortStudioDate(info.startAt)}. ${seats}`);
+    // Nothing can be booked any more: no word of seats. A closed waitlist is said once, by the notice where there is one.
+    const seats = this.blocked()
+      ? ''
+      : !isFull(info)
+        ? `${left}\u00a0${left === 1 ? 'seat' : 'seats'}\u00a0left.`
+        : this.waitlistClosed()
+          ? this.notice()
+            ? 'Full.'
+            : 'Full. The waitlist has closed.'
+          : `Full. Waitlist closing time: ${formatShortStudioDate(info.promotionCutoff)}.`;
+    return keepTogether(`Class: ${info.title}, ${formatShortStudioDate(info.startAt)}. ${seats}`.trim());
   });
   /** What the page's lists show of the customer chosen (AC-24.4). */
   protected readonly already = computed(() => {
@@ -460,6 +465,7 @@ export class BookForCustomerDialog {
     this.#focusClose();
     this.blocked.set(said);
     this.notice.set(null);
+    this.#keepInView('.notice');
   }
 
   /** Not done, as far as this try goes. After a lost answer, now or before, it may have been. */
@@ -513,16 +519,17 @@ export class BookForCustomerDialog {
 
   /** What was asked has changed or can't be done: focus goes to the safe button. */
   #focusClose(): void {
-    this.#focus('button.keep');
+    // Without scrolling: the notice is what has to be in view, and the buttons stay at the foot of the sheet.
+    this.#focus('button.keep', { preventScroll: true });
   }
 
   #focusSearch(): void {
     this.#focus('#customer-search');
   }
 
-  #focus(selector: string): void {
+  #focus(selector: string, options?: FocusOptions): void {
     if (this.#closed) return;
-    afterNextRender(() => this.#host.nativeElement.querySelector<HTMLElement>(selector)?.focus(), {
+    afterNextRender(() => this.#host.nativeElement.querySelector<HTMLElement>(selector)?.focus(options), {
       injector: this.#injector,
     });
   }

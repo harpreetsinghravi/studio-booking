@@ -81,3 +81,15 @@ p:empty {
   height: auto;
   min-height: var(--hit);
 }
+
+// The sheet of a handset scrolls as a whole: its buttons stay at its foot, so that what is said and the button with the
+// focus are on screen together, also with large text. Not in a short window, where they would take most of it.
+@media (max-width: 599.98px) and (min-height: 561px) {
+  mat-dialog-actions {
+    position: sticky;
+    bottom: 0;
+    z-index: 1;
+    border-top: 1px solid var(--mat-sys-outline-variant);
+    background: var(--mat-dialog-container-color, var(--mat-sys-surface));
+  }
+}

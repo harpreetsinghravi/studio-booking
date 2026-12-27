@@ -152,6 +152,8 @@ a.mat-mdc-list-item.mat-mdc-list-item:focus-visible,
     .mat-mdc-dialog-surface.mat-mdc-dialog-surface {
       max-height: 100dvh;
       border-radius: 0;
+      // What takes the focus is scrolled clear of the buttons at the foot.
+      scroll-padding-bottom: 10rem;
     }
   }
 }

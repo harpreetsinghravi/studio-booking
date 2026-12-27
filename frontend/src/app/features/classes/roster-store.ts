@@ -211,6 +211,8 @@ export class RosterStore {
         }, PROGRESS_AFTER_MS);
         try {
           await this.#actions.during(() => send(shown, askedBy));
+          // Another member of staff has signed in: the message points to the list, which is read for them.
+          if (state()?.kind === 'switched') roster.reload();
         } finally {
           clearTimeout(progress);
           if (announced) void this.#announcer.announce('', 'polite');

@@ -83,14 +83,23 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--space-1) var(--space-2);
-  .marked {
+}
+
+.mark-state {
+  display: grid;
+  justify-items: end;
+  align-items: center;
+  > * {
+    grid-area: 1 / 1;
+  }
+  .gone {
     visibility: hidden;
   }
 }
 
 // Room for the focus ring between the name and the buttons.
 .card-marks {
-  margin-block: var(--space-2) var(--space-1);
+  margin-block: var(--space-2);
 }
 
 // While marking, every cell hangs from the top: what appears under one person's buttons moves nothing else in the row,
@@ -123,6 +132,13 @@
 
 .mark-note-heading {
   font-weight: 700;
+}
+
+// Its column is as wide as the buttons make it.
+.mark-pointer {
+  contain: inline-size;
+  margin: var(--space-1) 0 0;
+  font-weight: 600;
 }
 
 // Wide enough for the two buttons side by side, where the window has the room.

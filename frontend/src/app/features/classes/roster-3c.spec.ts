@@ -263,8 +263,25 @@ describe('SCR-13 and SCR-14 (US-32, US-33, US-24)', () => {
     const again = async (data: Roster) => {
       vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible');
       document.dispatchEvent(new Event('visibilitychange'));
+      await answer(ME, mira);
       await answer(ROSTER, data);
     };
+
+    it('starts again when 101 fall to 100 between the two pages, and the last is not lost (m6)', async () => {
+      await render();
+      await answer(ROSTER, roster([ana]));
+      const people = (from: number, count: number) =>
+        Array.from({ length: count }, (_, i) => waiting(`w${from + i}`, i + 1, `Guest ${from + i}`));
+      const page = (content: RosterWaitlistEntry[], number: number, total: number) => ({
+        content,
+        page: { number, size: 100, totalElements: total, totalPages: Math.ceil(total / 100) },
+      });
+      await answer(WAITLIST, page(people(1, 100), 0, 101));
+      await answer(WAITLIST, page([], 1, 100));
+      await answer(WAITLIST, page(people(2, 100), 0, 100));
+      expect(waitlist().querySelector('h2')?.textContent).toBe('Waitlist (100)');
+      expect(waitlist().textContent).toContain('Guest 101');
+    });
 
     it('is read again when the class’s numbers change (m7)', async () => {
       await render(roster([ana]));
@@ -284,51 +301,150 @@ describe('SCR-13 and SCR-14 (US-32, US-33, US-24)', () => {
   });
 
   describe('the class starting while the page is open (m5)', () => {
-    const soon = (): Roster => ({
-      ...roster([ana]),
-      attendanceWindow: {
-        opensAt: new Date(Date.now() + 100).toISOString(),
-        closesAt: new Date(Date.now() + 3_600_000).toISOString(),
-        open: false,
-      },
-    });
-
-    it('is asked of the server when this device thinks it is time, and the server’s answer counts', async () => {
-      await render(soon());
-      backend.expectNone(ROSTER);
-      await new Promise((resolve) => setTimeout(resolve, 1300));
-      // Not started, says the server, whatever this device thinks.
-      await answer(ROSTER, roster([ana]));
-      expect(element.querySelectorAll('input[type="radio"]')).toHaveLength(0);
-    });
-
-    it('is asked when the tab is seen again, and a failed read changes nothing', async () => {
-      await render(roster([ana]));
-      const seen = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
-      document.dispatchEvent(new Event('visibilitychange'));
+    const later = (bookings = [ana]) => roster(bookings);
+    const openNow = (bookings = [ana]) => roster(bookings, {}, true);
+    const radios = () => element.querySelectorAll('input[type="radio"]').length;
+    /** The page is looked at: by the clock (fake), or by the tab coming back. */
+    const tick = async (ms = 30_000) => {
+      await vi.advanceTimersByTimeAsync(ms);
       await settle();
-      backend.expectNone(ROSTER);
-      seen.mockReturnValue('visible');
-      document.dispatchEvent(new Event('visibilitychange'));
-      await lose(ROSTER);
-      expect(text()).toContain('Ana Ruiz');
-      document.dispatchEvent(new Event('visibilitychange'));
-      await answer(ROSTER, roster([ana], {}, true));
-      expect(element.querySelectorAll('input[type="radio"]')).toHaveLength(2);
-    });
-
-    it('does not take over a read that was asked before a mark was saved', async () => {
-      await render(roster([ana], {}, true));
+    };
+    const seen = async () => {
       vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible');
       document.dispatchEvent(new Event('visibilitychange'));
-      const old = await take(ROSTER);
-      radio('Ana Ruiz', 'ATTENDED').click();
       await settle();
+    };
+    const at = (time: string) => vi.setSystemTime(new Date(time));
+
+    beforeEach(() => vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] }));
+    afterEach(() => vi.useRealTimers());
+
+    it('asks nothing before this device thinks it is time', async () => {
+      at('2027-01-16T14:00:00Z');
+      await render(later());
+      await tick();
+      backend.expectNone(ME);
+      backend.expectNone(ROSTER);
+    });
+
+    it('asks who is signed in, then for the roster, every 30 seconds and no sooner, until the server says it has started', async () => {
+      at('2027-01-16T16:00:00Z');
+      await render(later());
+      backend.expectNone(ME);
+      await tick();
+      backend.expectNone(ROSTER);
       await answer(ME, mira);
-      await answer(MARK, {});
-      old.flush(roster([ana], {}, true));
+      await answer(ROSTER, later());
+      // A fast clock: the server says it hasn't started. Nothing more until the next tick.
+      backend.expectNone(ME);
+      await tick(29_000);
+      backend.expectNone(ME);
+      await tick(1_000);
+      await answer(ME, mira);
+      await answer(ROSTER, openNow());
+      expect(radios()).toBe(2);
+      // Started: nothing is left to notice.
+      await tick();
+      await seen();
+      backend.expectNone(ME);
+      backend.expectNone(ROSTER);
+    });
+
+    it('asks when the tab is seen again, whatever this device’s clock says, and a failed read changes nothing', async () => {
+      at('2027-01-10T00:00:00Z');
+      await render(later());
+      const visibility = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
+      document.dispatchEvent(new Event('visibilitychange'));
       await settle();
-      expect(radio('Ana Ruiz', 'ATTENDED').checked).toBe(true);
+      backend.expectNone(ME);
+      visibility.mockRestore();
+      await seen();
+      await answer(ME, mira);
+      await lose(ROSTER);
+      expect(text()).toContain('Ana Ruiz');
+      await seen();
+      await answer(ME, mira);
+      await answer(ROSTER, openNow());
+      expect(radios()).toBe(2);
+    });
+
+    it('asks for no roster where the session has ended, and goes to one page only', async () => {
+      await render(later());
+      await seen();
+      await answer(ME, problem('unauthenticated', 401), 401);
+      backend.expectNone(ROSTER);
+      expect(TestBed.inject(Router).navigate).toHaveBeenCalledExactlyOnceWith(['/signed-out'], expect.anything());
+    });
+
+    it.each([
+      ['before the roster is asked for', false],
+      ['while the roster is on its way', true],
+    ])('takes over nothing when another account has signed in %s', async (_when, during) => {
+      await render(later());
+      await seen();
+      if (during) {
+        await answer(ME, mira);
+        const request = await take(ROSTER);
+        const read = TestBed.inject(AuthStore).refresh();
+        await answer(ME, jo);
+        await read;
+        for (const waitingRead of matching(WAITLIST)) waitingRead.flush(pageOf([]));
+        request.flush(openNow());
+        await settle();
+      } else {
+        await answer(ME, jo);
+        for (const waitingRead of matching(WAITLIST)) waitingRead.flush(pageOf([]));
+        backend.expectNone(ROSTER);
+      }
+      expect(radios()).toBe(0);
+    });
+
+    it('does not take over a read that was asked before the page changed', async () => {
+      await render(later());
+      await seen();
+      await answer(ME, mira);
+      const old = await take(ROSTER);
+      element.querySelector<HTMLButtonElement>('button.book')?.click();
+      await lists(later([ana, ben]));
+      old.flush(openNow());
+      await settle();
+      expect(radios()).toBe(0);
+      expect(text()).toContain('Booked (2)');
+    });
+
+    /** The focus is where it is when the roster arrives. */
+    async function arrive(data: Roster) {
+      await seen();
+      await answer(ME, mira);
+      await answer(ROSTER, data);
+    }
+
+    it('moves no focus where nothing on the page had it (N1)', async () => {
+      await render(later());
+      const heading = element.querySelector('h1') as HTMLElement;
+      const focus = vi.spyOn(heading, 'focus');
+      await arrive(openNow());
+      expect(focus).not.toHaveBeenCalled();
+      expect(document.activeElement).toBe(document.body);
+    });
+
+    it('leaves the focus on a control that stays', async () => {
+      await render(later());
+      const link = element.querySelector<HTMLAnchorElement>('a[href="mailto:b1@example.com"]') as HTMLAnchorElement;
+      link.focus();
+      const focus = vi.spyOn(element.querySelector('h1') as HTMLElement, 'focus');
+      await arrive(openNow());
+      expect(document.activeElement).toBe(link);
+      expect(focus).not.toHaveBeenCalled();
+    });
+
+    it('where the focused button has gone, gives the focus to that person, without scrolling', async () => {
+      await render(later());
+      const button = element.querySelector<HTMLButtonElement>('button.cancel-button') as HTMLButtonElement;
+      button.focus();
+      await arrive(openNow());
+      expect(button.isConnected).toBe(false);
+      expect(document.activeElement?.textContent).toBe('Ana Ruiz');
     });
   });
 
@@ -370,6 +486,30 @@ describe('SCR-13 and SCR-14 (US-32, US-33, US-24)', () => {
       expect(status()).toBe('');
       expect(outcome()).toContain('You’re now signed in as Jo Park.');
       expect(outcome()).toContain('We couldn’t confirm whether Ana Ruiz’s mark was saved.');
+    });
+  });
+
+  describe('US-23 cancelling after another account has signed in (2c)', () => {
+    it('reads the roster again, as the message points to it', async () => {
+      await render(roster([ana]));
+      element.querySelector<HTMLButtonElement>('button.cancel-button')?.click();
+      await settle();
+      await new Promise((resolve) => setTimeout(resolve, 700));
+      [...document.querySelectorAll<HTMLButtonElement>('mat-dialog-container button')]
+        .find((button) => button.textContent?.trim() === 'Cancel booking')
+        ?.click();
+      await settle();
+      await answer(ME, mira);
+      await answer(ROSTER, roster([ana]));
+      const request = await take('/api/v1/staff/bookings/b1/cancel');
+      const read = TestBed.inject(AuthStore).refresh();
+      await answer(ME, jo);
+      await read;
+      for (const waitingRead of matching(WAITLIST)) waitingRead.flush(pageOf([]));
+      request.flush({ id: 'b1' });
+      await settle();
+      await answer(ROSTER, roster([]));
+      expect(text()).toContain('Booked (0)');
     });
   });
 
@@ -577,15 +717,44 @@ describe('SCR-13 and SCR-14 (US-32, US-33, US-24)', () => {
     });
 
     it('drops what was said once a later read shows the mark that was pressed', async () => {
-      await press();
+      await press(roster([ana, ben], {}, true));
       await lose(MARK);
-      await answer(ROSTER, roster([ana], {}, true));
+      await answer(ROSTER, roster([ana, ben], {}, true));
       expect(note()).toContain('We’re not sure yet');
-      vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible');
-      document.dispatchEvent(new Event('visibilitychange'));
+      // A refused mark of somebody else has the roster read again.
+      radio('Ben Cole', 'ATTENDED').click();
+      await settle();
+      await answer(ME, mira);
+      await answer(MARK_BEN, problem('booking-not-confirmed', 422), 422);
       await answer(ROSTER, roster([{ ...ana, attendance: 'ATTENDED' }], {}, true));
       expect(note()).toBeUndefined();
       expect(TestBed.inject(LostAnswers).has('s1', 'mark b1 ATTENDED')).toBe(false);
+    });
+
+    const pointer = (id = 'b1') => element.querySelector(`[data-booking="${id}"] .mark-pointer`)?.textContent?.trim();
+
+    it('points from the pressed buttons to what is said above the list (design N1)', async () => {
+      await press(roster([ana, ben], {}, true));
+      await answer(MARK, problem('attendance-window-closed', 422), 422);
+      await answer(ROSTER, roster([ana, ben], { started: true }));
+      expect(pointer()).toBe('Not saved. See the message above the list.');
+      expect(pointer('b2')).toBeUndefined();
+    });
+
+    it('does not say "Not saved" by the buttons where the colleague can’t be sure', async () => {
+      await render(roster([ana], {}, true));
+      radio('Ana Ruiz', 'ATTENDED').click();
+      await settle();
+      await answer(ME, mira);
+      const request = await take(MARK);
+      const read = TestBed.inject(AuthStore).refresh();
+      await answer(ME, jo);
+      await read;
+      for (const waitingRead of matching(WAITLIST)) waitingRead.flush(pageOf([]));
+      request.flush({ bookingId: 'b1', value: 'ATTENDED' });
+      await settle();
+      expect(pointer()).toBe('Not sure it was saved. See the message above the list.');
+      await lists(roster([ana], {}, true));
     });
 
     it('reads the roster again for the colleague who has signed in (m3)', async () => {
@@ -645,9 +814,14 @@ describe('SCR-13 and SCR-14 (US-32, US-33, US-24)', () => {
       compact = true;
       await render(roster([ana, { ...ben, attendance: 'NO_SHOW' }], {}, true));
       const chip = (id: string) => element.querySelector(`[data-booking="${id}"] .name-line app-status-chip`);
-      expect(chip('b1')?.classList).not.toContain('marked');
-      expect(chip('b2')?.classList).toContain('marked');
-      expect(element.querySelector('[data-booking="b1"] .saving')).not.toBeNull();
+      expect(chip('b1')?.classList).not.toContain('gone');
+      expect(chip('b2')?.classList).toContain('gone');
+      // "Saving…" takes the chip's place, so that no line of its own is needed.
+      radio('Ana Ruiz', 'ATTENDED').click();
+      await settle();
+      expect(chip('b1')?.classList).toContain('gone');
+      expect(element.querySelector('[data-booking="b1"] .mark-state .saving')?.textContent).toBe('Saving…');
+      expect(element.querySelector('app-attendance-mark')?.textContent).not.toContain('Saving…');
       TestBed.resetTestingModule();
       document.body.replaceChildren();
       await render(roster([ana], { started: true }));
@@ -807,7 +981,10 @@ describe('SCR-13 and SCR-14 (US-32, US-33, US-24)', () => {
     });
 
     it('says when the chosen customer already waits for a full class', async () => {
-      await open(roster([ana], full), [waiting('w1', 2, 'Cara Diaz', { customer: { ...match, phone: null } })]);
+      await open(roster([ana], full), [
+        waiting('w0', 1, 'Jo Mbeki'),
+        waiting('w1', 2, 'Cara Diaz', { customer: { ...match, phone: null } }),
+      ]);
       await choose();
       expect(said()).toContain('Cara Diaz is number 2 on the waitlist for this class.');
       expect(primary()).toBeNull();
@@ -865,7 +1042,9 @@ describe('SCR-13 and SCR-14 (US-32, US-33, US-24)', () => {
       await answer(JOIN, problem('waitlist-closed', 422), 422);
       await lists(roster([ana], full));
       expect(said()).toContain('The waitlist for this class has closed.');
-      expect(said()).toContain('Full. The waitlist has closed.');
+      // Said once, by the notice (design N5).
+      expect(said().match(/has closed/g)).toHaveLength(1);
+      expect(said()).toContain('10:00 AM EST. Full.');
       expect(primary()).toBeNull();
     });
 
@@ -976,6 +1155,16 @@ describe('SCR-13 and SCR-14 (US-32, US-33, US-24)', () => {
       await vi.waitFor(() => expect(dialog()).toBeNull());
       await lists(roster([ana], full), [entry]);
       expect(status()).toBe('Cara Diaz is number 1 on the waitlist. No answer came back at first, so we checked.');
+    });
+
+    it('says nothing of seats once nothing can be booked (design N5)', async () => {
+      await open();
+      await choose();
+      await press();
+      await answer(BOOK, problem('class-cancelled', 422), 422);
+      await lists(roster([ana]));
+      expect(said()).toContain('Pinch pots has been cancelled');
+      expect(said()).not.toContain('seats left');
     });
 
     it('names what it is doing, and says the short-search hint only once (D10, D12)', async () => {

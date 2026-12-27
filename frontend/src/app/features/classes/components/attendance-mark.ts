@@ -20,18 +20,22 @@ import { AppIcon } from '../../../shared/ui/icon/app-icon';
             [name]="'attendance-' + bookingId()"
             [value]="option.value"
             [checked]="value() === option.value"
+            [attr.aria-label]="option.label"
             [attr.aria-disabled]="busy() ? 'true' : null"
             (click)="press($event, option.value)"
           />
           <span class="segment">
             <mat-icon class="tick" aria-hidden="true" [appIcon]="'check'" />
-            {{ option.label }}
+            <!-- Both take the same room, so that the button is as wide while it saves. -->
+            <span class="words" [class.room]="savingInButton()">
+              @let saving = savingInButton() && busy() && value() === option.value;
+              <span [class.gone]="saving">{{ option.label }}</span>
+              <span class="saving" [class.gone]="!saving" aria-hidden="true">{{ saving ? 'Saving…' : '' }}</span>
+            </span>
           </span>
         </label>
       }
     </div>
-    <!-- Its line is always there, so that nothing moves while a mark is saved. -->
-    <p class="saving">{{ busy() ? 'Saving…' : '' }}</p>
   `,
   styles: `
     :host {
@@ -80,10 +84,21 @@ import { AppIcon } from '../../../shared/ui/icon/app-icon';
       outline: var(--focus-width) solid var(--c-focus);
       outline-offset: 2px;
     }
-    .saving {
-      min-height: 1.5rem;
-      margin: var(--space-1) 0 0;
-      line-height: 1.5rem;
+    .words {
+      display: grid;
+      justify-items: center;
+      > *,
+      &::after {
+        grid-area: 1 / 1;
+      }
+    }
+    .gone {
+      visibility: hidden;
+    }
+    // Room for the longer of the two words, without a second text on the page.
+    .room::after {
+      content: 'Saving…';
+      visibility: hidden;
     }
   `,
 })
@@ -93,6 +108,8 @@ export class AttendanceMarkControl {
   readonly name = input.required<string>();
   readonly value = input.required<AttendanceValue | null>();
   readonly busy = input(false);
+  /** The table says "Saving…" in the pressed button; a card says it beside the name. */
+  readonly savingInButton = input(false);
   readonly choose = output<AttendanceValue>();
 
   protected readonly options = [

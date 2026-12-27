@@ -205,12 +205,16 @@
               <h3 class="who" tabindex="-1">{{ row.name }}</h3>
               <!-- Its place is kept once marked, so that the buttons don't move. -->
               @if (v.attendance?.state === 'open') {
-                <app-status-chip
-                  label="Not marked"
-                  tone="neutral"
-                  icon="radio_button_unchecked"
-                  [class.marked]="row.mark"
-                />
+                <!-- One place for both, kept when neither shows, so that the buttons don't move. -->
+                <div class="mark-state">
+                  <app-status-chip
+                    label="Not marked"
+                    tone="neutral"
+                    icon="radio_button_unchecked"
+                    [class.gone]="row.mark || attendance.saving().has(row.id)"
+                  />
+                  <span class="saving">{{ attendance.saving().has(row.id) ? 'Saving…' : '' }}</span>
+                </div>
               }
             </div>
             @if (v.attendance; as attendance) {
@@ -350,7 +354,7 @@
 <ng-template #attendanceCell let-row let-window="window">
   @switch (window.state) {
     @case ('early') {
-      <p class="opens">{{ window.opens }}</p>
+      <p class="opens">{{ isCompact() ? window.opensOnCard : window.opens }}</p>
     }
     @case ('open') {
       <app-attendance-mark
@@ -358,6 +362,7 @@
         [name]="row.name"
         [value]="attendance.saving().get(row.id) ?? row.mark"
         [busy]="attendance.saving().has(row.id)"
+        [savingInButton]="!isCompact()"
         (choose)="mark(row, $event)"
       />
     }
@@ -380,6 +385,10 @@
       </div>
     }
   </div>
+  <!-- Not announced: the message above the list is. -->
+  @if (markPointers().get(row.id); as pointer) {
+    <p class="mark-pointer">{{ pointer }}</p>
+  }
 </ng-template>
 
 <ng-template #cancelButton let-row let-named="named">

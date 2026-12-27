@@ -24,7 +24,7 @@ import { MatDialog, MatDialogRef } from '@angular/material/dialog';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { Router, RouterLink } from '@angular/router';
 import { map } from 'rxjs';
-import type { AttendanceValue, AttendanceWindow, RosterBooking } from '../../api/types.gen';
+import type { AttendanceValue, AttendanceWindow, Roster, RosterBooking } from '../../api/types.gen';
 import { AuthStore } from '../../core/auth/auth-store';
 import { toProblem } from '../../core/http/api-error';
 import { AppTitleStrategy } from '../../core/layout/app-title-strategy';
@@ -78,10 +78,8 @@ interface MarkNote {
   readonly lines: readonly string[];
 }
 
-/** A device's clock that is ahead asks too early: it then asks again, no sooner than this. */
-const ASK_AGAIN_MS = 60_000;
-/** The longest a timer can wait. */
-const LONGEST_MS = 2_147_000_000;
+/** How often a class that hasn't started is looked at, once this device's clock says it is time. */
+const LOOK_EVERY_MS = 30_000;
 
 /**
  * SCR-13: who is booked (US-22, US-23) and who waits (US-32), attendance after the start (US-33), booking for a customer
@@ -105,7 +103,7 @@ const LONGEST_MS = 2_147_000_000;
     RosterWaitlist,
   ],
   providers: [RosterStore, WaitlistStore, AttendanceStore, StaffBookingStore],
-  host: { '(document:visibilitychange)': 'readWhenSeen()' },
+  host: { '(document:visibilitychange)': 'noticeStart()' },
   templateUrl: './roster-page.html',
   styleUrls: ['./roster-page.scss', './roster-lists.scss'],
 })
@@ -241,6 +239,16 @@ export class RosterPage {
     }
     return notes;
   });
+  /** Under the buttons that were pressed, where what happened is said above the lists (it may be off screen). */
+  protected readonly markPointers = computed(() => {
+    const page = this.attendance.page();
+    const pointers = new Map<string, string>();
+    for (const { bookingId, unsure } of page?.pressed ?? []) {
+      const said = unsure ? 'Not sure it was saved.' : 'Not saved.';
+      pointers.set(bookingId, `${said} See the message above the list.`);
+    }
+    return pointers;
+  });
   /** Said above the lists: what holds for the page, and what is said of somebody no longer listed. */
   protected readonly markBox = computed<MarkNote | null>(() => {
     const page = this.attendance.page();
@@ -284,25 +292,12 @@ export class RosterPage {
       this.#rereading = false;
       untracked(() => afterNextRender(() => this.#keepFocus(), { injector: this.#injector }));
     });
-    // The class starting, or the window ending, is the server's to say; this device's clock only says when to ask.
-    effect((onCleanup) => {
-      const data = this.data();
-      if (!data || data.classInfo.status === 'CANCELLED') return;
-      const { open, opensAt, closesAt } = data.attendanceWindow;
-      const next = !data.classInfo.started ? opensAt : open ? closesAt : null;
-      if (!next) return;
-      const until = Date.parse(next) - Date.now();
-      const wait = until > 0 ? until + 1000 : ASK_AGAIN_MS;
-      if (wait > LONGEST_MS) return;
-      let timer: ReturnType<typeof setTimeout>;
-      const ask = (): void => {
-        void this.#readQuietly();
-        // Where the answer changes nothing, or none comes: asked again. A new answer sets this up afresh.
-        timer = setTimeout(ask, ASK_AGAIN_MS);
-      };
-      timer = setTimeout(ask, wait);
-      onCleanup(() => clearTimeout(timer));
-    });
+    // Whether the class has started is the server's to say; this device's clock only says when to ask.
+    const looking = setInterval(() => {
+      const opensAt = this.data()?.attendanceWindow.opensAt;
+      if (opensAt && Date.now() >= Date.parse(opensAt)) void this.noticeStart();
+    }, LOOK_EVERY_MS);
+    inject(DestroyRef).onDestroy(() => clearInterval(looking));
     // Somebody else has signed in, found by a read of this page's own: a customer sees no roster.
     effect(() => {
       const user = this.auth.user();
@@ -315,30 +310,46 @@ export class RosterPage {
     });
   }
 
-  /** A tab left open may be behind: the class has started, or colleagues have marked. */
-  protected readWhenSeen(): void {
-    if (this.#document.visibilityState === 'visible') void this.#readQuietly();
-  }
-
   /**
-   * The roster as it is now, taken over only if nothing has happened here meanwhile. A read that fails changes nothing:
-   * what is on the page stays.
+   * A page left open may not know that its class has started. Asked only of a class that hasn't, and only while the page
+   * is seen. Who is signed in is settled first, so that an ended session leads to one page only. A read that fails
+   * changes nothing.
    */
-  async #readQuietly(): Promise<void> {
+  protected async noticeStart(): Promise<void> {
     const before = this.data();
     const user = this.auth.user()?.id;
-    const busy = () => this.attendance.saving().size > 0 || !!this.busyId() || this.store.roster.isLoading();
-    if (!before || !this.auth.isStaff() || busy()) return;
-    try {
-      const data = await this.store.peek(before.classInfo.id);
-      if (this.#left || this.data() !== before || this.auth.user()?.id !== user || busy()) return;
-      this.#rereading = true;
-      this.store.roster.set(data);
-      this.#rereading = false;
-      afterNextRender(() => this.#keepFocus(), { injector: this.#injector });
-    } catch {
-      // Asked again the next time there is a reason to.
+    if (!before || before.classInfo.started || before.classInfo.status === 'CANCELLED') return;
+    if (this.#document.visibilityState !== 'visible' || !this.auth.isStaff()) return;
+    const answered = await this.auth.refresh();
+    if (this.#left || !answered) return;
+    if (!this.auth.user()) {
+      await this.#router.navigate(['/signed-out'], { queryParams: { return: this.#router.url } });
+      return;
     }
+    if (this.auth.user()?.id !== user) return;
+    let data: Roster;
+    try {
+      data = await this.store.peek(before.classInfo.id);
+    } catch {
+      return;
+    }
+    // Not over something newer: a read or a change of this page's since, or one on its way.
+    if (this.#left || this.data() !== before || this.store.roster.isLoading() || this.auth.user()?.id !== user) return;
+    const held = this.#document.activeElement;
+    const inside = held instanceof HTMLElement && this.#host.nativeElement.contains(held) ? held : null;
+    const row = inside?.closest('[data-booking]')?.getAttribute('data-booking');
+    this.store.roster.set(data);
+    if (!inside) return;
+    // Focus is moved only where the control that had it has gone, and nothing is scrolled.
+    afterNextRender(
+      () => {
+        if (inside.isConnected || this.#document.activeElement !== this.#document.body) return;
+        const host = this.#host.nativeElement;
+        const name = row && host.querySelector<HTMLElement>(`[data-booking="${row}"] .who`);
+        (name || host.querySelector<HTMLElement>('h1'))?.focus({ preventScroll: true });
+      },
+      { injector: this.#injector },
+    );
   }
 
   /**
@@ -351,7 +362,9 @@ export class RosterPage {
     const find = () =>
       this.#host.nativeElement.querySelector<HTMLElement>(`[data-booking="${at}"] app-attendance-mark`);
     const placeOf = (element: HTMLElement) => element.getBoundingClientRect().top + this.#scroller(element).scrollTop;
-    const anchor = at && !this.#holding ? find() : null;
+    const found = at && !this.#holding ? find() : null;
+    // Buttons that are off screen are not held: the person is reading something else.
+    const anchor = found && this.#onScreen(found) ? found : null;
     const before = anchor ? placeOf(anchor) : null;
     change();
     if (before === null) return;
@@ -367,6 +380,11 @@ export class RosterPage {
       },
       { injector: this.#injector },
     );
+  }
+
+  #onScreen(element: HTMLElement): boolean {
+    const { top, bottom } = element.getBoundingClientRect();
+    return bottom > 0 && top < this.#document.documentElement.clientHeight;
   }
 
   /** The nearest ancestor that scrolls: the back office's content, or the document. */
@@ -620,6 +638,7 @@ function attendanceView(cancelled: boolean, started: boolean, window: Attendance
     return {
       state: 'open' as const,
       opens: '',
+      opensOnCard: '',
       note: `Attendance is open until ${closes}. Until then, teachers and admins can change a mark.`,
     };
   }
@@ -627,12 +646,15 @@ function attendanceView(cancelled: boolean, started: boolean, window: Attendance
     return {
       state: 'early' as const,
       opens: keepTogether(`Opens at ${opens.clock} ${opens.zone}`),
+      // On a card no column heading says what opens.
+      opensOnCard: keepTogether(`Attendance opens at ${opens.clock} ${opens.zone}`),
       note: `Attendance opens at the start and stays open until ${closes}.`,
     };
   }
   return {
     state: 'ended' as const,
     opens: '',
+    opensOnCard: '',
     note: `The 7-day window to change attendance ended on ${closes}.`,
   };
 }
@@ -686,19 +708,19 @@ function pageWords(state: PageProblem): MarkNote {
       tone: 'error',
       lines: [
         `The 7-day window to change attendance${until}`,
-        ...state.unsure.map((name) => `We’re not sure whether an earlier mark for ${name} was saved.`),
+        ...state.pressed
+          .filter((press) => press.unsure)
+          .map(({ name }) => `We’re not sure whether an earlier mark for ${name} was saved.`),
       ],
     };
   }
   // Who is signed in now comes before these lines, in the template.
+  const unsure = state.pressed.filter((press) => press.unsure);
   return {
     heading: 'A different account is signed in',
     tone: 'warn',
-    lines: state.unsure.length
-      ? [
-          ...state.unsure.map((name) => `We couldn’t confirm whether ${name}’s mark was saved.`),
-          'Check the list below.',
-        ]
+    lines: unsure.length
+      ? [...unsure.map(({ name }) => `We couldn’t confirm whether ${name}’s mark was saved.`), 'Check the list below.']
       : ['Nothing was changed.'],
   };
 }

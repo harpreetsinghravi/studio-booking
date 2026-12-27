@@ -29,8 +29,15 @@ export type MarkState = MarkProblem & { readonly bookingId: string; readonly nam
 
 /** What holds for the whole page: another account, or the end of the window (AC-33.5). */
 export type PageProblem =
-  | { readonly kind: 'ended'; readonly until: string | null; readonly unsure: readonly string[] }
-  | { readonly kind: 'switched'; readonly unsure: readonly string[] };
+  | { readonly kind: 'ended'; readonly until: string | null; readonly pressed: readonly Press[] }
+  | { readonly kind: 'switched'; readonly pressed: readonly Press[] };
+
+/** A press the page-wide message is about. `unsure`: it, or an earlier one, may have been saved. */
+export interface Press {
+  readonly bookingId: string;
+  readonly name: string;
+  readonly unsure: boolean;
+}
 
 /** A mark that is saved. `checked`: no answer came back at first, and reading the roster showed it. */
 export interface MarkSaved {
@@ -145,8 +152,8 @@ export class AttendanceStore {
         roster.reload();
         roster.hold(() =>
           page.update((now) => {
-            const names = now?.kind === 'switched' ? now.unsure : [];
-            return { kind: 'switched', unsure: inDoubt ? [...names, name] : names };
+            const earlier = now?.kind === 'switched' ? now.pressed : [];
+            return { kind: 'switched', pressed: [...earlier, { bookingId, name, unsure: inDoubt }] };
           }),
         );
       };
@@ -211,8 +218,8 @@ export class AttendanceStore {
           const until = error.problem?.markableUntil ?? null;
           roster.hold(() =>
             page.update((state) => {
-              const names = state?.kind === 'ended' ? state.unsure : [];
-              return { kind: 'ended', until, unsure: lost ? [...names, name] : names };
+              const earlier = state?.kind === 'ended' ? state.pressed : [];
+              return { kind: 'ended', until, pressed: [...earlier, { bookingId, name, unsure: lost }] };
             }),
           );
         } else if (slug === 'booking-not-confirmed' || error.status === 404) {

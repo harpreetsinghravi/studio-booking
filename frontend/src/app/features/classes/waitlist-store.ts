@@ -34,7 +34,8 @@ export class WaitlistStore {
       pages = data.page.totalPages;
     }
     const inOrder = () => entries.every((entry, index) => entry.position === index + 1);
-    return { entries, whole: pages <= 1 || (totals.size === 1 && inOrder()) };
+    // Also where one page is left: somebody who has left since the first page empties the second.
+    return { entries, whole: totals.size === 1 && inOrder() };
   }
 
   /**
