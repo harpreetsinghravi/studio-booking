@@ -5,6 +5,8 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.data.domain.Limit;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -25,6 +27,9 @@ interface WaitlistEntryRepository extends JpaRepository<WaitlistEntry, UUID> {
 
     /** The longest waiting first, served by ix_waitlist_entries_class_status_queue. */
     List<WaitlistEntry> findByClassIdAndStatusOrderByQueueNo(UUID classId, WaitlistStatus status, Limit limit);
+
+    /** The whole queue of one state, a page at a time, served by the same index. */
+    Page<WaitlistEntry> findByClassIdAndStatusOrderByQueueNo(UUID classId, WaitlistStatus status, Pageable page);
 
     /** Which class to lock before the caller's own entry is read (see BookingRepository#classIdOf). */
     @Query("select w.classId from WaitlistEntry w where w.id = :id and w.customerId = :customerId")

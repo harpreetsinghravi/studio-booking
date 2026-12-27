@@ -1,7 +1,7 @@
 package com.example.studiobooking.booking;
 
-/** Who put the customer on the waitlist. */
-enum WaitlistSource {
+/** Contract: who put the customer on the waitlist. */
+public enum WaitlistSource {
     SELF,
     STAFF
 }

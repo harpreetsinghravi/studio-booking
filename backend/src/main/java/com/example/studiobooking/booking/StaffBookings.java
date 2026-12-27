@@ -5,13 +5,17 @@ import com.example.studiobooking.accounts.CustomerContact;
 import com.example.studiobooking.accounts.TeachingStaff;
 import com.example.studiobooking.classes.ClassCatalogue;
 import com.example.studiobooking.classes.ClassLocks;
+import com.example.studiobooking.classes.ClassSeatSnapshot;
 import com.example.studiobooking.common.error.BusinessRuleException;
 import com.example.studiobooking.common.persistence.TransactionRetry;
 import com.example.studiobooking.common.security.CurrentActor;
+import com.example.studiobooking.common.security.SecurityLog;
 import com.example.studiobooking.notifications.EmailTemplate;
 import com.example.studiobooking.notifications.Notifications;
 import java.time.Clock;
 import java.util.Map;
+import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
@@ -35,6 +39,8 @@ public class StaffBookings {
     private final Notifications notifications;
     private final TransactionRetry retry;
     private final SeatAllocator allocator;
+    private final SeatRequests requests;
+    private final WaitlistEntryRepository entries;
     private final Clock clock;
 
     StaffBookings(
@@ -46,6 +52,8 @@ public class StaffBookings {
             Notifications notifications,
             TransactionRetry retry,
             SeatAllocator allocator,
+            SeatRequests requests,
+            WaitlistEntryRepository entries,
             Clock clock) {
         this.bookings = bookings;
         this.locks = locks;
@@ -55,7 +63,65 @@ public class StaffBookings {
         this.notifications = notifications;
         this.retry = retry;
         this.allocator = allocator;
+        this.requests = requests;
+        this.entries = entries;
         this.clock = clock;
+    }
+
+    /**
+     * Books a seat for a customer (FR-72): the class lock and the rules of their own booking, without their limits
+     * (NFR-12), and the same confirmation (RULE-16). Who did it is stored and goes to the security log, by id.
+     */
+    public StaffBooking book(UUID classId, UUID customerId) {
+        var actor = CurrentActor.id();
+        return retry.execute(() -> bookLocked(classId, customerId, actor, true))
+                .orElseGet(() -> retry.execute(() -> bookLocked(classId, customerId, actor, false))
+                        .orElseThrow());
+    }
+
+    /** Adds a customer to the waitlist of a full class (FR-72), by the rules of joining. */
+    public RosterWaitlistEntry addToWaitlist(UUID classId, UUID customerId) {
+        var actor = CurrentActor.id();
+        return retry.execute(() -> joinLocked(classId, customerId, actor));
+    }
+
+    private Optional<StaffBooking> bookLocked(UUID classId, UUID customerId, UUID actor, boolean serveWaitlistFirst) {
+        var seats = lockClassThenCaller(classId, actor);
+        var now = clock.instant();
+        return requests.book(seats, now, requester(customerId, actor), serveWaitlistFirst)
+                .map(booked -> {
+                    SecurityLog.changed("booked-for-customer", actor, customerId);
+                    return BookingViews.staff(booked.booking(), booked.customer());
+                });
+    }
+
+    private RosterWaitlistEntry joinLocked(UUID classId, UUID customerId, UUID actor) {
+        var seats = lockClassThenCaller(classId, actor);
+        var now = clock.instant();
+        var saved = requests.join(seats, now, requester(customerId, actor));
+        var id = Objects.requireNonNull(saved.getId());
+        // The position is counted by the database: the queue number is not loaded back after the insert.
+        var placed = entries.placedOfOwn(id, customerId).orElseThrow();
+        SecurityLog.changed("waitlisted-for-customer", actor, customerId);
+        return new RosterWaitlistEntry(
+                id,
+                Objects.requireNonNull(placed.position()),
+                contactOf(customerId),
+                saved.getJoinedAt(),
+                saved.getSource());
+    }
+
+    private ClassSeatSnapshot lockClassThenCaller(UUID classId, UUID actor) {
+        var seats = locks.lockForSeatChange(classId);
+        if (!staff.lockCaller(actor)) {
+            throw new AccessDeniedException("The caller is no longer staff");
+        }
+        return seats;
+    }
+
+    private Requester.Staff requester(UUID customerId, UUID actor) {
+        var contact = contactOf(customerId);
+        return new Requester.Staff(customerId, contact == null ? "" : contact.name(), actor);
     }
 
     /**
@@ -69,10 +135,7 @@ public class StaffBookings {
 
     private StaffBooking cancelLocked(UUID bookingId, UUID actor) {
         var classId = bookings.classIdOf(bookingId).orElseThrow(BookingIds::notFound);
-        var seats = locks.lockForSeatChange(classId);
-        if (!staff.lockCaller(actor)) {
-            throw new AccessDeniedException("The caller is no longer staff");
-        }
+        var seats = lockClassThenCaller(classId, actor);
         var now = clock.instant();
         var booking = bookings.findById(bookingId).orElseThrow(BookingIds::notFound);
         var contact = contactOf(booking.getCustomerId());

@@ -24,7 +24,7 @@ final class BookingViews {
 
     private BookingViews() {}
 
-    static MyBooking mine(Booking booking, ClassRef classInfo, Instant now) {
+    static MyBooking mine(Booking booking, ClassRef classInfo, Instant now, @Nullable AttendanceValue attendance) {
         return new MyBooking(
                 Objects.requireNonNull(booking.getId()),
                 classInfo,
@@ -35,7 +35,8 @@ final class BookingViews {
                 // Cancelling at exactly the cancel-by time is allowed (RULE-04).
                 booking.getStatus() == BookingStatus.CONFIRMED && !now.isAfter(booking.getCancelBy()),
                 booking.getCancelledAt(),
-                null);
+                // Only a booking that was held can say whether its holder came.
+                booking.getStatus() == BookingStatus.CONFIRMED ? attendance : null);
     }
 
     static MyWaitlistEntry waiting(

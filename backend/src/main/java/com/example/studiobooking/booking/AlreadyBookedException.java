@@ -9,8 +9,8 @@ class AlreadyBookedException extends ConflictException {
 
     private final UUID existingId;
 
-    AlreadyBookedException(UUID existingId) {
-        super("already-booked", "You’re already booked for this class.");
+    AlreadyBookedException(String detail, UUID existingId) {
+        super("already-booked", detail);
         this.existingId = existingId;
     }
 
