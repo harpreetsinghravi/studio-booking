@@ -60,6 +60,14 @@ spring:
   mvc:
     problemdetails:
       enabled: true
+    # No operation takes a form or a file. Spring's form filter (PUT, PATCH, DELETE) and the multipart parser log what
+    # they can't decode, values included (NFR-16).
+    formcontent:
+      filter:
+        enabled: false
+  servlet:
+    multipart:
+      enabled: false
   jackson:
     deserialization:
       # Reject unknown request properties: catches client typos (the generated client never sends extras).

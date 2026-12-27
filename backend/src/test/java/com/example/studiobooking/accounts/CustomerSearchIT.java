@@ -140,6 +140,38 @@ class CustomerSearchIT {
         assertThat(names("' or 1=1 --")).isEmpty();
     }
 
+    @ParameterizedTest(name = "[{0}]")
+    @ValueSource(strings = {"o'ne", "o\u2019ne", "o\u2018ne", "O\u2019NE"})
+    @DisplayName("FR-71 the three apostrophes are one, in the term and in the stored name")
+    void should_treatApostrophesAlike(String q) throws Exception {
+        accounts.customer("a@example.com", "Ann O'Neil", true);
+        accounts.customer("b@example.com", "Bea O\u2019Neil", true);
+        accounts.customer("c@example.com", "Cat O\u2018Neil", true);
+        accounts.customer("d@example.com", "Dee Oxneil", true);
+
+        assertThat(names(q)).containsExactly("Ann O'Neil", "Bea O\u2019Neil", "Cat O\u2018Neil");
+    }
+
+    @Test
+    @DisplayName("FR-71 an apostrophe in an address too, and with wildcards beside it")
+    void should_findApostrophesInAddresses() throws Exception {
+        accounts.customer("d'arcy@example.com", "Dan Smith", true);
+        accounts.customer("e@example.com", "Ed D\u2019Arcy_1", true);
+
+        assertThat(names("d\u2019arc")).containsExactlyInAnyOrder("Dan Smith", "Ed D\u2019Arcy_1");
+        assertThat(names("d'arcy_")).containsExactly("Ed D\u2019Arcy_1");
+        assertThat(names("d%arc")).isEmpty();
+    }
+
+    @Test
+    @DisplayName("FR-71 a decomposed term finds the composed name; accents stay exact")
+    void should_composeTheTerm() throws Exception {
+        accounts.customer("f@example.com", "Finn M\u00fcller", true);
+
+        assertThat(names("mu\u0308ller")).containsExactly("Finn M\u00fcller");
+        assertThat(names("muller")).isEmpty();
+    }
+
     @Test
     @DisplayName("FR-71 the query is served by the two partial trigram indexes")
     void should_useTheTrigramIndexes() throws Exception {
@@ -156,15 +188,19 @@ class CustomerSearchIT {
             statement.execute("vacuum analyze accounts");
         }
 
-        var plan = tx.execute(status -> String.join(
-                "\n",
-                jdbc.sql("explain " + CustomerSearch.QUERY)
-                        .param("pattern", "%ruiz%")
-                        .param("limit", CustomerSearch.LIMIT)
-                        .query(String.class)
-                        .list()));
+        // A plain term, and one with an apostrophe.
+        for (var term : List.of("ruiz", "o_neil")) {
+            var plan = tx.execute(status -> String.join(
+                    "\n",
+                    jdbc.sql("explain " + CustomerSearch.QUERY)
+                            .param("loose", "%" + term + "%")
+                            .param("exact", "%" + term.replace('_', '\'') + "%")
+                            .param("limit", CustomerSearch.LIMIT)
+                            .query(String.class)
+                            .list()));
 
-        System.out.println("CUSTOMER SEARCH PLAN\n" + plan);
-        assertThat(plan).contains("ix_accounts_customer_name_trgm", "ix_accounts_customer_email_trgm");
+            System.out.println("CUSTOMER SEARCH PLAN " + term + "\n" + plan);
+            assertThat(plan).contains("ix_accounts_customer_name_trgm", "ix_accounts_customer_email_trgm");
+        }
     }
 }

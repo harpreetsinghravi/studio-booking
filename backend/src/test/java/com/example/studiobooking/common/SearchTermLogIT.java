@@ -12,13 +12,21 @@ import com.example.studiobooking.support.ApiSession;
 import com.example.studiobooking.support.HttpIntegrationTest;
 import com.example.studiobooking.support.TestAccounts;
 import com.example.studiobooking.support.TestClasses;
+import java.io.IOException;
+import java.net.Socket;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.web.servlet.client.RestTestClient;
 
@@ -48,6 +56,9 @@ class SearchTermLogIT {
     @Autowired
     TestClasses classes;
 
+    @LocalServerPort
+    int port;
+
     @Test
     @DisplayName("NFR-16 a search (found, empty, too short, by an outsider) and a booking and a waitlist join for the"
             + " found customer, each made twice, put no term, name or address in the log")
@@ -67,10 +78,7 @@ class SearchTermLogIT {
         var waitlist = "/api/v1/staff/classes/" + full + "/waitlist-entries";
         var body = Map.of("customerId", customer.toString());
         var logs = new ListAppender<ILoggingEvent>();
-        var root = (Logger) LoggerFactory.getLogger(Logger.ROOT_LOGGER_NAME);
-        TALKATIVE.forEach(name -> ((Logger) LoggerFactory.getLogger(name)).setLevel(Level.DEBUG));
-        logs.start();
-        root.addAppender(logs);
+        capture(logs);
         try {
             var found = teacher.get("/api/v1/staff/customers?q=Quillon");
             assertThat(found.status()).isEqualTo(200);
@@ -88,11 +96,111 @@ class SearchTermLogIT {
             assertThat(visitor.get("/api/v1/staff/customers?q=zyxwvut").status())
                     .isEqualTo(401);
         } finally {
-            root.detachAppender(logs);
-            TALKATIVE.forEach(name -> ((Logger) LoggerFactory.getLogger(name)).setLevel(null));
+            release(logs);
         }
 
-        assertThat(logs.list).isNotEmpty();
+        assertNowhere(logs, "zyxwvut", "q=qj", "quillon");
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @ValueSource(strings = {"Quillon%ZZ", "Quillon%2", "Quillon%C3%28"})
+    @DisplayName("NFR-16 a query that can't be decoded answers 400 bad-request, signed in or not, on any method, and"
+            + " puts nothing of it in the log")
+    void should_refuseAnUndecodableQuery(String term) throws Exception {
+        var email = TestAccounts.uniqueEmail("teacher");
+        accounts.active(email, "Mira Chen", Role.TEACHER);
+        var teacher = new ApiSession(client);
+        teacher.login(email, TestAccounts.PASSWORD);
+        var signedIn = "SESSION=" + teacher.cookie("SESSION") + "; XSRF-TOKEN=" + teacher.cookie("XSRF-TOKEN");
+        var logs = new ListAppender<ILoggingEvent>();
+        var answers = new ArrayList<String>();
+        capture(logs);
+        try {
+            answers.add(raw("GET", "/api/v1/staff/customers?q=" + term, signedIn, null, ""));
+            answers.add(raw("GET", "/api/v1/staff/customers?q=" + term, null, null, ""));
+            answers.add(raw("GET", "/api/v1/classes?page=" + term, null, null, ""));
+            // No CSRF header: the CSRF filter reads the parameters.
+            answers.add(raw("POST", "/api/v1/auth/login?" + term + "=1", null, "application/json", "{}"));
+            answers.add(raw("DELETE", "/api/v1/staff/classes/x?q=" + term, signedIn, null, ""));
+        } finally {
+            release(logs);
+        }
+
+        assertThat(answers).allSatisfy(SearchTermLogIT::assertBadRequest);
+        assertNowhere(logs, "quillon");
+    }
+
+    @Test
+    @DisplayName("NFR-16 a form body that can't be decoded is refused and puts nothing of it in the log")
+    void should_refuseAnUndecodableFormBody() throws Exception {
+        var form = "application/x-www-form-urlencoded";
+        var logs = new ListAppender<ILoggingEvent>();
+        var answers = new ArrayList<String>();
+        capture(logs);
+        try {
+            answers.add(raw("POST", "/api/v1/auth/login", null, form, "email=Quillon%ZZ"));
+            for (var method : List.of("PUT", "PATCH", "DELETE")) {
+                answers.add(raw(method, "/api/v1/auth/login", null, form, "email=Quillon%ZZ"));
+            }
+            answers.add(raw(
+                    "POST",
+                    "/api/v1/auth/login",
+                    null,
+                    "multipart/form-data; boundary=b",
+                    "--b\r\nContent-Disposition: form-data; name=\"Quillon\r\n"));
+        } finally {
+            release(logs);
+        }
+
+        // A POST body is read by the CSRF check (400); nobody reads another method's form body, so CSRF refuses it.
+        assertBadRequest(answers.getFirst());
+        assertThat(answers.subList(1, answers.size()))
+                .allSatisfy(answer -> assertThat(answer).startsWith("HTTP/1.1 403"));
+        assertNowhere(logs, "quillon");
+    }
+
+    private static void assertBadRequest(String answer) {
+        assertThat(answer)
+                .startsWith("HTTP/1.1 400")
+                .contains("application/problem+json", "/bad-request\"", "correlationId", "Cache-Control: no-cache")
+                .doesNotContain("Quillon");
+    }
+
+    /** A request as typed: no client library would send a percent sign that starts no escape. */
+    private String raw(String method, String target, String cookies, String contentType, String body)
+            throws IOException {
+        var bytes = body.getBytes(StandardCharsets.UTF_8);
+        var head = new StringBuilder(method + " " + target + " HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n");
+        if (cookies != null) {
+            head.append("Cookie: ").append(cookies).append("\r\n");
+        }
+        if (contentType != null) {
+            head.append("Content-Type: ").append(contentType).append("\r\n");
+            head.append("Content-Length: ").append(bytes.length).append("\r\n");
+        }
+        try (var socket = new Socket("localhost", port)) {
+            socket.setSoTimeout(10_000);
+            var out = socket.getOutputStream();
+            out.write(head.append("\r\n").toString().getBytes(StandardCharsets.US_ASCII));
+            out.write(bytes);
+            out.flush();
+            return new String(socket.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
+        }
+    }
+
+    private static void capture(ListAppender<ILoggingEvent> logs) {
+        TALKATIVE.forEach(name -> ((Logger) LoggerFactory.getLogger(name)).setLevel(Level.DEBUG));
+        logs.start();
+        ((Logger) LoggerFactory.getLogger(Logger.ROOT_LOGGER_NAME)).addAppender(logs);
+    }
+
+    private static void release(ListAppender<ILoggingEvent> logs) {
+        ((Logger) LoggerFactory.getLogger(Logger.ROOT_LOGGER_NAME)).detachAppender(logs);
+        TALKATIVE.forEach(name -> ((Logger) LoggerFactory.getLogger(name)).setLevel(null));
+    }
+
+    /** Message, stack trace and MDC of everything but the test's own client. */
+    private static void assertNowhere(ListAppender<ILoggingEvent> logs, String... values) {
         assertThat(logs.list)
                 .filteredOn(event -> !event.getLoggerName().startsWith("org.springframework.web.client")
                         && !event.getLoggerName().startsWith("org.springframework.test"))
@@ -103,6 +211,6 @@ class SearchTermLogIT {
                                         : ThrowableProxyUtil.asString(event.getThrowableProxy())))
                         .toLowerCase(Locale.ROOT))
                 // "quillon" is in the term, the name and the address alike.
-                .noneMatch(line -> line.contains("zyxwvut") || line.contains("q=qj") || line.contains("quillon"));
+                .noneMatch(line -> Stream.of(values).anyMatch(line::contains));
     }
 }
