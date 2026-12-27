@@ -21,12 +21,16 @@ public class CustomerSearch {
 
     /**
      * Role and status are literals so that the partial trigram indexes (ix_accounts_customer_name_trgm and
-     * ix_accounts_customer_email_trgm) can serve the two {@code like}s. Addresses are stored in lower case.
+     * ix_accounts_customer_email_trgm) can serve the two {@code like}s. Addresses are stored in lower case. The
+     * matches are found first, then ordered: with the order in the same step PostgreSQL walks every customer by name
+     * (ix_accounts_role_status_name) hoping to meet 10 matches soon, which for a rare term means reading them all.
      */
     static final String QUERY = """
-            select id, name, email from accounts
-            where role = 'CUSTOMER' and status = 'ACTIVE'
-              and (lower(name) like lower(:pattern) or email like lower(:pattern))
+            with matches as materialized (
+                select id, name, email from accounts
+                where role = 'CUSTOMER' and status = 'ACTIVE'
+                  and (lower(name) like lower(:pattern) or email like lower(:pattern)))
+            select id, name, email from matches
             order by name, id
             limit :limit""";
 

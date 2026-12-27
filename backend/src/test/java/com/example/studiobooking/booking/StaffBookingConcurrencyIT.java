@@ -86,6 +86,19 @@ class StaffBookingConcurrencyIT {
     }
 
     @Test
+    @DisplayName("the customer first in the queue: staff are told by the rules that the class is full")
+    void should_tellStaffTheClassIsFull() throws Exception {
+        var pots = aClass(1);
+
+        var answers = behindTheClass(pots, List.of(() -> app.book(ben, pots), () -> app.bookFor(mira, pots, ana)));
+
+        assertThat(answers).extracting(BookingFixture.Answer::status).containsExactly(201, 409);
+        assertThat(answers.getLast().type()).isEqualTo("class-full");
+        assertThat(answers.getLast().json().get("waitlistOpen").asBoolean()).isTrue();
+        app.assertSeats(pots, 1);
+    }
+
+    @Test
     @DisplayName("two members of staff booking the same customer: one booking, the second is told of it")
     void should_bookACustomerOnce() throws Exception {
         var pots = aClass(4);
