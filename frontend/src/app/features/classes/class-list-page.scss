@@ -30,6 +30,35 @@
   }
 }
 
+// SCR-11: one native select, labelled above it; it stays above the cards of a narrow window.
+.filter {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-3);
+  margin-bottom: var(--space-4);
+  label {
+    flex-basis: 100%;
+    font: 600 0.875rem/1.25rem var(--font-body);
+  }
+  select {
+    box-sizing: border-box;
+    width: 20rem;
+    max-width: 100%;
+    min-height: var(--hit);
+    padding: var(--space-1) var(--space-2);
+    border: 1px solid var(--c-border-input);
+    border-radius: var(--radius-m);
+    background: var(--c-surface);
+    color: var(--c-ink);
+    font: inherit;
+  }
+}
+
+.filter-note {
+  margin: 0;
+}
+
 .outcome {
   margin: 0 0 var(--space-4);
   padding: var(--space-3) var(--space-4);

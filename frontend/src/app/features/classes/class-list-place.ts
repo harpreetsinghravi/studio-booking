@@ -4,6 +4,7 @@ import { AuthStore } from '../../core/auth/auth-store';
 export interface ListParams {
   readonly period?: string;
   readonly page?: string;
+  readonly teacher?: string;
 }
 
 /**

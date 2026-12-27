@@ -142,6 +142,20 @@ a.mat-mdc-list-item.mat-mdc-list-item:focus-visible,
   inset: 0 0 auto;
 }
 
+// SCR-14: a full-screen sheet on a handset.
+@media (max-width: 599.98px) {
+  .cdk-overlay-pane.sheet-dialog.sheet-dialog {
+    width: 100vw !important;
+    max-width: 100vw !important;
+    height: 100dvh;
+
+    .mat-mdc-dialog-surface.mat-mdc-dialog-surface {
+      max-height: 100dvh;
+      border-radius: 0;
+    }
+  }
+}
+
 // Handsets: dialog actions stack in DOM order (safe choice first) at full width, 44px, 12px apart; the secondary
 // action is outlined so that it reads as a button of its own.
 @media (max-width: 599.98px) {

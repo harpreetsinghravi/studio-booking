@@ -1,0 +1,81 @@
+<h2 mat-dialog-title>Book for a customer</h2>
+<mat-dialog-content>
+  <p class="class-line">{{ classLine() }}</p>
+  <!-- There before it has anything to say, so that what arrives is said. -->
+  <div role="alert">
+    @if (blocked(); as text) {
+      <p class="notice">{{ text }}</p>
+    } @else if (notice(); as said) {
+      <div class="notice" [class.unsure]="said.unsure">
+        @if (said.unsure) {
+          <p class="notice-heading">We’re not sure yet</p>
+        }
+        <p>{{ said.text }}</p>
+      </div>
+    }
+  </div>
+
+  @if (!blocked()) {
+    <app-field label="Find a customer" controlId="customer-search" hint="Type at least 3 letters of a name or email.">
+      <mat-form-field>
+        <input
+          matInput
+          id="customer-search"
+          cdkFocusInitial
+          autocomplete="off"
+          aria-describedby="customer-search-hint"
+          [formField]="searchForm.q"
+        />
+      </mat-form-field>
+    </app-field>
+    <p class="found" role="status">{{ found() }}</p>
+    @if (results.error()) {
+      <div class="failed" role="alert">
+        <p>We couldn’t search. Try again.</p>
+        <button matButton="outlined" type="button" (click)="searchAgain()">Try again</button>
+      </div>
+    }
+    @if (matches().length) {
+      <fieldset class="results">
+        <legend>Results</legend>
+        @for (match of matches(); track match.id) {
+          <label class="result">
+            <input
+              type="radio"
+              name="customer"
+              [value]="match.id"
+              [checked]="chosen()?.id === match.id"
+              [disabled]="busy()"
+              (change)="choose(match)"
+            />
+            <span class="who">
+              <span class="name">{{ match.name }}</span>
+              <app-email-text [email]="match.email" />
+            </span>
+          </label>
+        }
+      </fieldset>
+    }
+    <p class="already" role="status">{{ already()?.text }}</p>
+  }
+  @if (busy()) {
+    <mat-progress-bar class="dialog-progress" mode="indeterminate" aria-label="Booking" />
+  }
+</mat-dialog-content>
+<mat-dialog-actions align="end">
+  <button [matButton]="askedAgain() ? 'filled' : 'text'" type="button" class="keep" mat-dialog-close>
+    {{ busy() || blocked() ? 'Close' : 'Cancel' }}
+  </button>
+  @if (primary(); as button) {
+    <button
+      [matButton]="askedAgain() ? 'outlined' : 'filled'"
+      type="button"
+      class="primary"
+      [disabled]="busy()"
+      disabledInteractive
+      (click)="send()"
+    >
+      {{ button.label }}
+    </button>
+  }
+</mat-dialog-actions>

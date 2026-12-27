@@ -77,6 +77,16 @@ describe('RosterPage (SCR-13; US-22, US-23)', () => {
   const answer = async (url: string, body: object, status = 200) => {
     (await take(url)).flush(body, { status, statusText: 'x' });
     await settle();
+    await waitlist();
+  };
+  /** The waitlist follows the roster; it is empty here (roster-page-3c.spec.ts has the rest). */
+  const waitlist = async () => {
+    const asked = backend.match((request) => request.url.startsWith('/api/v1/staff/classes/k1/waitlist'));
+    for (const request of asked) {
+      if (!request.cancelled)
+        request.flush({ content: [], page: { number: 0, size: 100, totalElements: 0, totalPages: 0 } });
+    }
+    if (asked.length) await settle();
   };
 
   async function render() {
@@ -199,8 +209,9 @@ describe('RosterPage (SCR-13; US-22, US-23)', () => {
     expect(closed.map((button) => [button.textContent?.trim(), button.getAttribute('aria-disabled')])).toEqual([
       ['Edit class', 'true'],
       ['Cancel class', 'true'],
+      ['Book for a customer', 'true'],
     ]);
-    expect(text()).toContain('it can’t be edited or cancelled');
+    expect(text()).toContain('it can’t be edited, cancelled or booked into');
   });
 
   it('answers "not found" for an unknown class', async () => {

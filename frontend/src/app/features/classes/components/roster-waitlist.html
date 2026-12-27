@@ -1,0 +1,81 @@
+<h2 id="waitlist-heading">{{ heading() }}</h2>
+@if (failed() && !entries()) {
+  <app-error-state heading="We couldn’t load the waitlist" message="Try again." (retry)="retry.emit()" />
+} @else if (!entries()) {
+  <p role="status">Loading the waitlist…</p>
+  <div class="skeleton" aria-hidden="true"><span></span><span></span></div>
+} @else {
+  @if (failed()) {
+    <p role="status">The waitlist couldn’t be read again, so it may be out of date. Reload the page to check.</p>
+  }
+  @if (rows().length === 0) {
+    <p class="empty">{{ cancelled() ? 'Nobody was waiting when the class was cancelled' : 'Nobody is waiting' }}</p>
+  } @else if (compact()) {
+    <ol class="cards" aria-labelledby="waitlist-heading">
+      @for (row of rows(); track row.id) {
+        <li class="card">
+          <h3>{{ row.position }}. {{ row.name }}</h3>
+          @if (row.email) {
+            <p>
+              <a [href]="'mailto:' + row.email"><app-email-text [email]="row.email" /></a>
+            </p>
+          }
+          @if (row.phone) {
+            <p>
+              <a class="nowrap" [href]="telHref(row.phone)">{{ row.phone }}</a>
+            </p>
+          } @else if (row.email) {
+            <p>No phone number</p>
+          }
+          <p class="label">Joined</p>
+          <p>{{ row.joined }}</p>
+        </li>
+      }
+    </ol>
+  } @else {
+    <div
+      class="scroll"
+      role="region"
+      [attr.aria-label]="cancelled() ? 'Waiting when the class was cancelled' : 'Waiting customers'"
+      tabindex="0"
+    >
+      <table class="table waiting">
+        <caption class="visually-hidden">
+          {{
+            cancelled() ? 'Customers waiting when the class was cancelled' : 'Customers on the waitlist, in order'
+          }}
+        </caption>
+        <thead>
+          <tr>
+            <th scope="col">Position</th>
+            <th scope="col">Customer</th>
+            <th scope="col">Email</th>
+            <th scope="col">Phone</th>
+            <th scope="col">Joined</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (row of rows(); track row.id) {
+            <tr>
+              <td>{{ row.position }}</td>
+              <th scope="row">{{ row.name }}</th>
+              <td>
+                @if (row.email) {
+                  <a [href]="'mailto:' + row.email"><app-email-text [email]="row.email" /></a>
+                }
+              </td>
+              <td>
+                @if (row.phone) {
+                  <a class="nowrap" [href]="telHref(row.phone)">{{ row.phone }}</a>
+                } @else {
+                  <span aria-hidden="true">–</span><span class="visually-hidden">No phone number</span>
+                }
+              </td>
+              <td>{{ row.joined }}</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  }
+}

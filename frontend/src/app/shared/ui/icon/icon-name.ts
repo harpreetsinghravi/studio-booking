@@ -3,7 +3,6 @@
 // prettier-ignore
 export type IconName =
   | 'add'
-  | 'block'
   | 'calendar_month'
   | 'calendar_today'
   | 'check'
@@ -15,7 +14,6 @@ export type IconName =
   | 'group'
   | 'help'
   | 'history'
-  | 'info'
   | 'menu'
   | 'more_vert'
   | 'person_add'
@@ -23,5 +21,4 @@ export type IconName =
   | 'remove'
   | 'schedule'
   | 'visibility'
-  | 'visibility_off'
-  | 'warning';
+  | 'visibility_off';

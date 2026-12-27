@@ -20,10 +20,16 @@
             <button matButton="outlined" type="button" disabled disabledInteractive aria-describedby="closed-reason">
               Cancel class
             </button>
+            <button matButton="outlined" type="button" disabled disabledInteractive aria-describedby="closed-reason">
+              Book for a customer
+            </button>
           } @else {
             <a matButton="outlined" [routerLink]="['/office/classes', v.id, 'edit']">Edit class</a>
             <button matButton="outlined" type="button" class="cancel-class" (click)="cancelClass($event)">
               Cancel class
+            </button>
+            <button matButton="filled" type="button" class="book" (click)="bookForCustomer()">
+              Book for a customer
             </button>
           }
         }
@@ -31,11 +37,18 @@
     </ng-container>
   </app-page-header>
 
+  <!-- There before anything is saved, so that what arrives in it is said. -->
+  <p class="saved" role="status">{{ savedText() }}</p>
+
   @if (classCancelled()?.deleted ? null : view(); as v) {
     @if (v.started && !v.cancelled) {
       <p class="reason" id="closed-reason">
-        Closed because the class has started: it can’t be edited or cancelled, and bookings can’t be cancelled.
+        Closed because the class has started: it can’t be edited, cancelled or booked into, and bookings can’t be
+        cancelled.
       </p>
+    }
+    @if (v.attendance; as attendance) {
+      <p class="attendance-note">{{ attendance.note }}</p>
     }
     <app-status-chip
       [label]="v.status.label"
@@ -75,6 +88,21 @@
   @if (classCancelled(); as done) {
     <app-outcome [heading]="done.deleted ? 'Class deleted' : 'Class cancelled'" [tone]="done.deleted ? 'warn' : 'ok'">
       <p>{{ done.message }}</p>
+    </app-outcome>
+  } @else if (switchedNotice(); as notice) {
+    <app-outcome heading="A different account is signed in" tone="warn">
+      <p>{{ notice }}</p>
+    </app-outcome>
+  } @else if (markSaid(); as mark) {
+    <app-outcome [heading]="mark.heading" [tone]="mark.tone">
+      <div #outcomeText>
+        @if (mark.state.kind === 'switched') {
+          <p>You’re now signed in as {{ auth.user()?.name }}.</p>
+        }
+        @for (line of mark.lines; track line) {
+          <p>{{ line }}</p>
+        }
+      </div>
     </app-outcome>
   } @else if (said(); as said) {
     <app-outcome [heading]="said.heading" [tone]="said.tone">
@@ -174,11 +202,17 @@
           No one has booked yet
         }
       </p>
+      @if (!v.cancelled && !v.started) {
+        <button matButton="outlined" type="button" (click)="bookForCustomer()">Book for a customer</button>
+      }
     } @else if (isCompact()) {
       <ul class="cards" aria-labelledby="booked-heading">
         @for (row of rows(); track row.id) {
           <li class="card" [attr.data-booking]="row.id">
             <h3>{{ row.name }}</h3>
+            @if (v.attendance && v.attendance.state !== 'early' && !row.mark) {
+              <app-status-chip label="Not marked" tone="neutral" icon="radio_button_unchecked" />
+            }
             @if (row.email) {
               <p>
                 <a [href]="'mailto:' + row.email"><app-email-text [email]="row.email" /></a>
@@ -193,6 +227,10 @@
             }
             <p class="label">Booked</p>
             <p>{{ row.booked }}</p>
+            @if (v.attendance; as attendance) {
+              <p class="label">Attendance</p>
+              <ng-container *ngTemplateOutlet="attendanceCell; context: { $implicit: row, window: attendance }" />
+            }
             @if (row.cancellable) {
               <details [open]="busyId() === row.id">
                 <summary>
@@ -223,6 +261,9 @@
               <th scope="col">Email</th>
               <th scope="col">Phone</th>
               <th scope="col">Booked</th>
+              @if (v.attendance) {
+                <th scope="col">Attendance</th>
+              }
               @if (!v.started && !v.cancelled) {
                 <th scope="col"><span class="visually-hidden">Actions</span></th>
               }
@@ -245,6 +286,11 @@
                   }
                 </td>
                 <td>{{ row.booked }}</td>
+                @if (v.attendance; as attendance) {
+                  <td>
+                    <ng-container *ngTemplateOutlet="attendanceCell; context: { $implicit: row, window: attendance }" />
+                  </td>
+                }
                 @if (!v.started && !v.cancelled) {
                   <td>
                     @if (row.cancellable) {
@@ -258,8 +304,39 @@
         </table>
       </div>
     }
+    <app-roster-waitlist
+      [entries]="waitlist.entries()"
+      [failed]="!!waitlist.error()"
+      [cancelled]="v.cancelled"
+      [compact]="isCompact()"
+      (retry)="retryWaitlist()"
+    />
   }
 }
+
+<ng-template #attendanceCell let-row let-window="window">
+  @switch (window.state) {
+    @case ('early') {
+      <p class="opens">{{ window.opens }}</p>
+    }
+    @case ('open') {
+      <app-attendance-mark
+        [bookingId]="row.id"
+        [name]="row.name"
+        [value]="attendance.saving().get(row.id) ?? row.mark"
+        [busy]="attendance.saving().has(row.id)"
+        (choose)="mark(row, $event)"
+      />
+    }
+    @default {
+      <app-status-chip
+        [label]="markWord(row.mark)"
+        tone="neutral"
+        [icon]="row.mark === 'ATTENDED' ? 'check' : row.mark === 'NO_SHOW' ? 'remove' : 'radio_button_unchecked'"
+      />
+    }
+  }
+</ng-template>
 
 <ng-template #cancelButton let-row let-named="named">
   <button

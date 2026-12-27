@@ -1,0 +1,217 @@
+import { LiveAnnouncer } from '@angular/cdk/a11y';
+import { DestroyRef, Service, Signal, computed, inject, linkedSignal, signal } from '@angular/core';
+import { Router } from '@angular/router';
+import { getRoster, markAttendance } from '../../api/sdk.gen';
+import type { AttendanceValue, Roster } from '../../api/types.gen';
+import { ActionsUnderWay } from '../../core/auth/actions-under-way';
+import { ApiError, unwrap } from '../../core/http/api-error';
+import { LostAnswers } from '../../core/http/lost-answers';
+import { isBusy, isOutcomeUnknown } from '../../core/http/outcome';
+import type { StaffSession } from './staff-session';
+
+/** A mark that was not saved, as far as can be told. */
+export type MarkProblem =
+  /** Refused: the window hasn't opened (AC-33.3), or has ended (AC-33.5). */
+  | { readonly kind: 'not-open'; readonly from: string | null; readonly unsure: boolean }
+  | { readonly kind: 'ended'; readonly until: string | null; readonly unsure: boolean }
+  /** The booking is no longer there to be marked. */
+  | { readonly kind: 'gone' }
+  /** `shown`: the mark as it was before the press. `unknown` and `unread`: it may have been saved. */
+  | {
+      readonly kind: 'failed';
+      readonly problem: 'failed' | 'busy' | 'unknown' | 'unread';
+      readonly noAnswer: boolean;
+      readonly shown: AttendanceValue | null;
+    }
+  | { readonly kind: 'switched'; readonly unsure: boolean };
+
+export type MarkState = MarkProblem & { readonly bookingId: string; readonly name: string };
+
+/** A mark that is saved. `checked`: no answer came back at first, and reading the roster showed it. */
+export interface MarkSaved {
+  readonly bookingId: string;
+  readonly name: string;
+  readonly value: AttendanceValue;
+  readonly checked: boolean;
+}
+
+/** The page's roster, as far as marking needs it. */
+export interface MarkedRoster {
+  set(roster: Roster): void;
+  update(change: (roster: Roster | undefined) => Roster | undefined): void;
+  reload(): boolean;
+}
+
+const PROGRESS_AFTER_MS = 500;
+
+const markChange = (bookingId: string, value: AttendanceValue): string => `mark ${bookingId} ${value}`;
+
+/** Attendance marks of one class (SCR-13; US-33). Provided by the page. */
+@Service({ autoProvided: false })
+export class AttendanceStore {
+  readonly #router = inject(Router);
+  readonly #announcer = inject(LiveAnnouncer);
+  readonly #destroyRef = inject(DestroyRef);
+  readonly #lostAnswers = inject(LostAnswers);
+  readonly #actions = inject(ActionsUnderWay);
+
+  /** Call from an injection context. */
+  open(classId: Signal<string>, session: StaffSession, roster: MarkedRoster) {
+    const place = computed(() => ({ id: classId(), user: session.user()?.id ?? null, staff: session.isStaff() }));
+    /** The marks on their way, by booking. */
+    const saving = signal<ReadonlyMap<string, AttendanceValue>>(new Map());
+    const problem = linkedSignal<{ id: string; user: string | null; staff: boolean }, MarkState | null>({
+      source: place,
+      computation: (now, previous) => {
+        const before = previous?.source;
+        const value = previous?.value ?? null;
+        if (!before || before.id !== now.id || !now.staff) return null;
+        return before.user === now.user || value?.kind === 'switched' ? value : null;
+      },
+    });
+    const saved = linkedSignal<{ id: string; user: string | null; staff: boolean }, MarkSaved | null>({
+      source: place,
+      computation: () => null,
+    });
+
+    const unsure = (userId: string, bookingId: string): boolean =>
+      this.#lostAnswers.has(userId, markChange(bookingId, 'ATTENDED')) ||
+      this.#lostAnswers.has(userId, markChange(bookingId, 'NO_SHOW'));
+    const settle = (userId: string, bookingId: string): void => {
+      this.#lostAnswers.set(userId, markChange(bookingId, 'ATTENDED'), false);
+      this.#lostAnswers.set(userId, markChange(bookingId, 'NO_SHOW'), false);
+    };
+
+    const send = async (bookingId: string, name: string, value: AttendanceValue, shown: AttendanceValue | null) => {
+      const user = session.user();
+      if (!user) return;
+      const id = classId();
+      const lost = unsure(user.id, bookingId);
+      const left = () => this.#destroyRef.destroyed || classId() !== id;
+      const gone = () => left() || session.user()?.id !== user.id;
+      const tell = (state: MarkProblem) => problem.set(session.isStaff() ? { ...state, bookingId, name } : null);
+      const failed = (kind: 'failed' | 'busy' | 'unknown' | 'unread', noAnswer = false) =>
+        tell({ kind: 'failed', problem: kind, noAnswer, shown });
+      const done = (checked: boolean) => {
+        if (problem()?.bookingId === bookingId) problem.set(null);
+        saved.set({ bookingId, name, value, checked });
+      };
+
+      const answered = await session.refresh();
+      if (left()) return;
+      const now = session.user();
+      if (answered && !now) {
+        await this.#router.navigate(['/signed-out'], { queryParams: { return: this.#router.url } });
+        return;
+      }
+      if (now?.id !== user.id) return tell({ kind: 'switched', unsure: lost });
+      if (!answered) return failed(lost ? 'unread' : 'failed');
+
+      /** This request did nothing; an earlier one without an answer still may have. */
+      const refused = (kind: 'failed' | 'busy') => failed(lost ? 'unknown' : kind);
+      // Unanswered until answered: the page can be left meanwhile.
+      this.#lostAnswers.set(user.id, markChange(bookingId, value), true);
+      /** What was in doubt before this request is all that is left once it is refused. */
+      const refusedNow = () => {
+        if (!lost) settle(user.id, bookingId);
+      };
+      try {
+        await unwrap(markAttendance({ path: { bookingId }, body: { value } }));
+        settle(user.id, bookingId);
+        if (gone()) return tellSwitched();
+        roster.update((data) => data && withMark(data, bookingId, value));
+        done(false);
+      } catch (error) {
+        if (error instanceof ApiError && (isBusy(error) || !isOutcomeUnknown(error))) refusedNow();
+        if (gone()) return tellSwitched();
+        if (!(error instanceof ApiError)) throw error;
+        if (isBusy(error)) return refused('busy');
+        if (isOutcomeUnknown(error)) {
+          const noAnswer = error.status === 0;
+          let found: Roster;
+          try {
+            found = (await unwrap(getRoster({ path: { classId: id } }))).data;
+          } catch {
+            if (gone()) return tellSwitched();
+            return failed('unread', noAnswer);
+          }
+          if (gone()) return tellSwitched();
+          roster.set(found);
+          const booking = found.bookings.find((each) => each.bookingId === bookingId);
+          if (booking?.attendance !== value) return failed('unknown', noAnswer);
+          settle(user.id, bookingId);
+          return done(true);
+        }
+        // The session ended: the signed-out page takes over (error interceptor).
+        if (error.status === 401) return;
+        const slug = error.problem?.type.split('/').pop();
+        if (slug === 'attendance-window-not-open') {
+          tell({ kind: 'not-open', from: error.problem?.markableFrom ?? null, unsure: lost });
+        } else if (slug === 'attendance-window-closed') {
+          tell({ kind: 'ended', until: error.problem?.markableUntil ?? null, unsure: lost });
+        } else if (slug === 'booking-not-confirmed' || error.status === 404) {
+          settle(user.id, bookingId);
+          tell({ kind: 'gone' });
+        } else if (error.status === 403 && !error.isCsrfRefusal) {
+          return;
+        } else {
+          if (error.isCsrfRefusal) await session.refreshCsrfToken();
+          if (!gone()) refused('failed');
+          return;
+        }
+        roster.reload();
+      }
+
+      /** Another member of staff has signed in while this was on its way: what became of it isn't theirs to know. */
+      function tellSwitched(): void {
+        if (!left() && session.isStaff()) problem.set({ kind: 'switched', unsure: true, bookingId, name });
+      }
+    };
+
+    return {
+      saving: saving.asReadonly(),
+      problem: problem.asReadonly(),
+      saved: saved.asReadonly(),
+      /** Another action has something to say: what was said of a mark goes. */
+      clear: (): void => {
+        problem.set(null);
+        saved.set(null);
+      },
+      mark: async (bookingId: string, name: string, value: AttendanceValue, shown: AttendanceValue | null) => {
+        if (saving().has(bookingId)) return;
+        // The mark that is shown already: sent again only where it isn't known whether another one is on its way.
+        if (value === shown && !unsure(session.user()?.id ?? '', bookingId)) return;
+        // Set at once: the control shows what was pressed, and a second press is not taken.
+        saving.update((map) => new Map(map).set(bookingId, value));
+        saved.set(null);
+        if (problem()?.bookingId === bookingId) problem.set(null);
+        let announced = false;
+        const progress = setTimeout(() => {
+          if (this.#destroyRef.destroyed || !saving().has(bookingId)) return;
+          announced = true;
+          void this.#announcer.announce('Saving the mark…', 'polite');
+        }, PROGRESS_AFTER_MS);
+        try {
+          await this.#actions.during(() => send(bookingId, name, value, shown));
+        } finally {
+          clearTimeout(progress);
+          if (announced) void this.#announcer.announce('', 'polite');
+          saving.update((map) => {
+            const next = new Map(map);
+            next.delete(bookingId);
+            return next;
+          });
+        }
+      },
+    };
+  }
+}
+
+function withMark(data: Roster, bookingId: string, value: AttendanceValue): Roster {
+  return {
+    ...data,
+    bookings: data.bookings.map((booking) =>
+      booking.bookingId === bookingId ? { ...booking, attendance: value } : booking,
+    ),
+  };
+}

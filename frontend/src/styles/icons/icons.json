@@ -1,10 +1,9 @@
 {
   "source": "material-symbols@0.51.0",
-  "sha256": "cdf7af8f76a839e031b70449f57275fb579ba6e3e01657a15422d80eb35b5b0a",
-  "inputs": "a21d45e4db8d84637fb06a5b82803a79c7bbdf293a89212d345ba8f0801e6be0",
+  "sha256": "f8a6c93c864d0940bce1f204cb3420984a6ea2dc84aca2f7b1e00c3b4c1d5c22",
+  "inputs": "b0daf8b61168988d4b95644093106eac868a0a773c8ae7233279b2cffa002952",
   "icons": [
     "add",
-    "block",
     "calendar_month",
     "calendar_today",
     "check",
@@ -16,7 +15,6 @@
     "group",
     "help",
     "history",
-    "info",
     "menu",
     "more_vert",
     "person_add",
@@ -24,7 +22,6 @@
     "remove",
     "schedule",
     "visibility",
-    "visibility_off",
-    "warning"
+    "visibility_off"
   ]
 }

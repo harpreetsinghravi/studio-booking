@@ -120,6 +120,9 @@ describe('errorInterceptor', () => {
     ['POST', '/api/v1/admin/staff-accounts/a2/deactivate'],
     ['POST', '/api/v1/me/bookings/b1/cancel'],
     ['POST', '/api/v1/staff/bookings/b1/cancel'],
+    ['PUT', '/api/v1/staff/bookings/b1/attendance'],
+    ['POST', '/api/v1/staff/classes/k1/bookings'],
+    ['POST', '/api/v1/staff/classes/k1/waitlist-entries'],
   ])('leaves the message to the caller for %s %s, so there is only one', async (method, url) => {
     const request = firstValueFrom(http.request(method, url, { body: {} }));
     backend.expectOne(url).flush(null, { status: 503, statusText: 'x' });

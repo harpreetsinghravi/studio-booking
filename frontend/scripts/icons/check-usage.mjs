@@ -75,8 +75,10 @@ function checkTypeScript(context) {
       if (type.flags & (ts.TypeFlags.Any | ts.TypeFlags.Unknown | ts.TypeFlags.String)) {
         report(file, `"${what}" is not typed as IconName`);
       } else if (type.isUnion()) type.types.forEach((part) => judge(part, what, depth));
-      else if (type.isStringLiteral()) name(file, type.value);
-      else if (type.flags & ts.TypeFlags.TemplateLiteral) report(file, `"${what}" is a built string`);
+      // A type says what may be there, not what is: it doesn't make a name "written".
+      else if (type.isStringLiteral()) {
+        if (!known.has(type.value)) name(file, type.value);
+      } else if (type.flags & ts.TypeFlags.TemplateLiteral) report(file, `"${what}" is a built string`);
       else if (checker.isArrayLikeType(type)) {
         for (const part of checker.getTypeArguments(type)) judge(part, what, depth + 1);
       } else if (type.getCallSignatures().length > 0) {
@@ -164,7 +166,7 @@ function isValue(node) {
 }
 
 function checkTemplate(context, file, template) {
-  const { report, name } = context;
+  const { report, name, known, written } = context;
   const parsed = compiler.parseTemplate(template, file);
   for (const error of parsed.errors ?? []) report(file, error.msg);
 
@@ -232,4 +234,22 @@ function checkTemplate(context, file, template) {
     }
   }
   compiler.tmplAstVisitAll(new Visitor(), parsed.nodes);
+
+  // The compiler has judged the names; whether one is used is told by its standing anywhere in the template:
+  // `iconFor('home')`, `@let glyph = 'home'`, `@for (i of ['home']; ...)`, `{ a: 'home' }[k]`.
+  class Written extends compiler.CombinedRecursiveAstVisitor {
+    visitLiteralPrimitive(literal) {
+      if (known.has(literal.value)) written.add(literal.value);
+    }
+
+    visitBinary(node) {
+      // A comparison draws nothing.
+      const sides = [node.left, node.right];
+      const drawn = /^[!=]==?$/.test(node.operation)
+        ? sides.filter((s) => !(s instanceof compiler.LiteralPrimitive))
+        : sides;
+      drawn.forEach((side) => this.visit(side));
+    }
+  }
+  compiler.tmplAstVisitAll(new Written(), parsed.nodes);
 }

@@ -33,7 +33,7 @@ import { ErrorState } from '../../shared/ui/error-state/error-state';
 import { PageHeader } from '../../shared/ui/page-header/page-header';
 import { SlowNotice } from '../../shared/ui/slow-notice/slow-notice';
 import { StatusChip } from '../../shared/ui/status-chip/status-chip';
-import { formatDuration } from '../../shared/util/class-format';
+import { formatDuration, formatPrice } from '../../shared/util/class-format';
 import { formatStudioDay, keepTogether, studioParts } from '../../shared/util/studio-date';
 import { keepRowFocus } from '../../shared/util/keep-row-focus';
 import { openCancelClass } from './cancel-class-dialog';
@@ -43,6 +43,8 @@ import { ClassStatusChip, classStatus } from './class-status';
 
 /** Far beyond any studio's list; a larger number in the address is not a page. */
 const MAX_PAGE = 100_000;
+/** The shape of an account's id; anything else in the address is no teacher, and isn't sent. */
+const ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 import { DeleteClassClosed, DeleteClassData, DeleteClassDialog } from './delete-class-dialog';
 import { AppIcon } from '../../shared/ui/icon/app-icon';
 
@@ -50,6 +52,7 @@ interface ClassRow {
   readonly id: string;
   readonly title: string;
   readonly length: string;
+  readonly price: string | null;
   readonly teacher: string;
   /** "Tomorrow, 6:30 PM EST", or the full date and time. */
   readonly starts: string;
@@ -103,6 +106,13 @@ export class ClassListPage {
   readonly period = input<string>();
   /** `?page=2`: the second page, so that Back and the form return to it (E-02). */
   readonly page = input<string>();
+  /** `?teacher=`: only this teacher's classes. */
+  readonly teacher = input<string>();
+
+  protected readonly teacherId = computed(() => {
+    const id = this.teacher();
+    return id && ID.test(id) ? id : undefined;
+  });
 
   protected readonly current = computed<ClassPeriod>(() => (this.period() === 'recent' ? 'RECENT' : 'UPCOMING'));
   /** The page asked for, from 0. Anything that is not a page number is the first one. */
@@ -111,12 +121,29 @@ export class ClassListPage {
     return Number.isInteger(number) && number > 1 && number <= MAX_PAGE ? number - 1 : 0;
   });
   /** What the last delete did. Forgotten when another tab or page is chosen. */
-  protected readonly outcome = linkedSignal<ClassPeriod, string | null>({
-    source: () => this.current(),
+  protected readonly outcome = linkedSignal<string, string | null>({
+    source: () => `${this.current()} ${this.teacherId() ?? ''}`,
     computation: () => null,
   });
-  protected readonly classes = this.#store.list(computed(() => ({ period: this.current(), page: this.pageIndex() })));
-  protected readonly other = this.#store.count(computed(() => (this.current() === 'RECENT' ? 'UPCOMING' : 'RECENT')));
+  protected readonly classes = this.#store.list(
+    computed(() => ({ period: this.current(), page: this.pageIndex(), teacherId: this.teacherId() })),
+  );
+  protected readonly other = this.#store.count(
+    computed(() => ({
+      period: this.current() === 'RECENT' ? ('UPCOMING' as const) : ('RECENT' as const),
+      teacherId: this.teacherId(),
+    })),
+  );
+  protected readonly teachers = this.#store.teachers();
+  protected readonly teacherOptions = computed(() =>
+    this.teachers.hasValue() ? this.teachers.value().content.map(({ id, name }) => ({ id, name })) : [],
+  );
+  /** The chosen teacher's name; `null` for none chosen, and for one who isn't on the list (any more). */
+  protected readonly teacherName = computed(
+    () => this.teacherOptions().find((option) => option.id === this.teacherId())?.name ?? null,
+  );
+  /** A chosen teacher who isn't an option still shows in the select, without a name. */
+  protected readonly unlisted = computed(() => !!this.teacherId() && !this.teacherName());
 
   protected readonly pageSize = PAGE_SIZE;
   protected readonly columns = ['title', 'starts', 'teacher', 'booked', 'waiting', 'status', 'actions'];
@@ -136,15 +163,16 @@ export class ClassListPage {
   protected readonly tabs = computed(() => {
     const recent = this.current() === 'RECENT';
     const count = (label: string, total: number | null) => (total === null ? label : `${label} (${total})`);
+    const teacher = this.teacherId();
     return [
       {
         label: count('Upcoming', recent ? this.#otherTotal() : this.#total()),
-        query: {},
+        query: { teacher },
         current: !recent,
       },
       {
         label: count('Last 30 days', recent ? this.#total() : this.#otherTotal()),
-        query: { period: 'recent' },
+        query: { period: 'recent', teacher },
         current: recent,
       },
     ];
@@ -154,6 +182,12 @@ export class ClassListPage {
   /** "No classes yet" only when neither tab has any (AC-11.3). */
   protected readonly emptyHeading = computed(() => {
     if (this.#total() !== 0) return null;
+    if (this.teacherId()) {
+      const who = this.teacherName() ?? 'This teacher';
+      return this.current() === 'RECENT'
+        ? `${who} has no classes in the last 30 days.`
+        : `${who} has no upcoming classes.`;
+    }
     if (this.#otherTotal() === 0) return 'No classes yet';
     return this.current() === 'RECENT' ? 'No classes in the last 30 days' : 'No upcoming classes';
   });
@@ -172,16 +206,18 @@ export class ClassListPage {
   constructor() {
     keepRowFocus(this.rows);
     inject(DestroyRef).onDestroy(() => (this.#left = true));
-    // A pager press belongs to the tab it was made on.
+    // A pager press belongs to the tab and the teacher it was made on.
     effect(() => {
       this.current();
+      this.teacherId();
       this.#pagedTo = null;
     });
     // Where the form goes back to.
     effect(() => {
       const period = this.period();
       const page = this.pageIndex();
-      untracked(() => this.#place.remember({ period, page: page > 0 ? String(page + 1) : undefined }));
+      const teacher = this.teacherId();
+      untracked(() => this.#place.remember({ period, page: page > 0 ? String(page + 1) : undefined, teacher }));
     });
     // The pager goes while its page loads and focus with it (A-01): the first class of the new page takes it.
     effect(() => {
@@ -215,7 +251,7 @@ export class ClassListPage {
       const total = this.#total();
       if (total === null || this.classes.isLoading()) return;
       const text = `${total} ${total === 1 ? 'class' : 'classes'}`;
-      const key = `${this.current()} ${text}`;
+      const key = `${this.current()} ${this.teacherId() ?? ''} ${text}`;
       if (key !== this.#announced) {
         this.#announced = key;
         untracked(() => this.#notifier.announce(text));
@@ -229,6 +265,22 @@ export class ClassListPage {
         untracked(() => this.#showPage(Math.max(0, page.totalPages - 1), true));
       }
     });
+  }
+
+  /** A teacher starts at the first page; focus stays on the select. */
+  protected chooseTeacher(id: string): void {
+    void this.#router.navigate([], {
+      relativeTo: this.#route,
+      queryParams: { teacher: id || null, page: null },
+      queryParamsHandling: 'merge',
+      info: KEEPS_FOCUS,
+    });
+  }
+
+  /** The button goes with the empty list: the select takes the focus. */
+  protected showAll(): void {
+    this.#host.nativeElement.querySelector<HTMLElement>('#class-teacher')?.focus();
+    this.chooseTeacher('');
   }
 
   protected changePage(event: PageEvent): void {
@@ -394,6 +446,7 @@ function toRow(item: StaffClassListItem, now: number): ClassRow {
     id: item.id,
     title: item.title,
     length: keepTogether(formatDuration(item.durationMinutes)),
+    price: item.priceUsd ? formatPrice(item.priceUsd) : null,
     teacher: item.teacherName,
     starts: keepTogether(`${near ? near[0] : day}, ${clock}`),
     date: near ? keepTogether(day) : null,

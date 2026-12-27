@@ -7,6 +7,7 @@ import {
   DestroyRef,
   ElementRef,
   Injector,
+  ViewContainerRef,
   afterNextRender,
   computed,
   effect,
@@ -22,7 +23,7 @@ import { MatDialog, MatDialogRef } from '@angular/material/dialog';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { Router, RouterLink } from '@angular/router';
 import { map } from 'rxjs';
-import type { RosterBooking } from '../../api/types.gen';
+import type { AttendanceValue, AttendanceWindow, RosterBooking } from '../../api/types.gen';
 import { AuthStore } from '../../core/auth/auth-store';
 import { toProblem } from '../../core/http/api-error';
 import { AppTitleStrategy } from '../../core/layout/app-title-strategy';
@@ -38,6 +39,7 @@ import { SystemMessage } from '../../shared/ui/system-message/system-message';
 import { formatPrice } from '../../shared/util/class-format';
 import {
   formatShortStudioDate,
+  formatStudioDate,
   formatStudioDay,
   formatTimeRange,
   keepTogether,
@@ -45,10 +47,17 @@ import {
 } from '../../shared/util/studio-date';
 import { telHref } from '../../shared/util/tel-href';
 import { keepRowFocus } from '../../shared/util/keep-row-focus';
+import { AttendanceStore, MarkState } from './attendance-store';
+import { attendanceWord } from './attendance-words';
+import { BookForCustomerDialog, KnownCustomers, openBookForCustomer } from './book-for-customer-dialog';
 import { CancelClassClosed, openCancelClass } from './cancel-class-dialog';
 import { ClassListPlace } from './class-list-place';
 import { classStatus } from './class-status';
+import { AttendanceMarkControl } from './components/attendance-mark';
+import { RosterWaitlist } from './components/roster-waitlist';
 import { RosterStore, ShownBooking, StaffCancelState } from './roster-store';
+import { StaffBookingStore } from './staff-booking-store';
+import { WaitlistStore } from './waitlist-store';
 
 interface Row {
   readonly id: string;
@@ -58,9 +67,13 @@ interface Row {
   readonly phone: string | null;
   readonly booked: string;
   readonly cancellable: boolean;
+  readonly mark: AttendanceValue | null;
 }
 
-/** SCR-13, the bookings section (US-22, US-23) and cancelling the class (US-31). Waitlist and attendance come in 3c. */
+/**
+ * SCR-13: who is booked (US-22, US-23) and who waits (US-32), attendance after the start (US-33), booking for a customer
+ * (US-24) and cancelling the class (US-31).
+ */
 @Component({
   selector: 'app-roster-page',
   imports: [
@@ -75,10 +88,12 @@ interface Row {
     SlowNotice,
     StatusChip,
     SystemMessage,
+    AttendanceMarkControl,
+    RosterWaitlist,
   ],
-  providers: [RosterStore],
+  providers: [RosterStore, WaitlistStore, AttendanceStore, StaffBookingStore],
   templateUrl: './roster-page.html',
-  styleUrl: './roster-page.scss',
+  styleUrls: ['./roster-page.scss', './roster-lists.scss'],
 })
 export class RosterPage {
   /** From the route (withComponentInputBinding). */
@@ -93,6 +108,7 @@ export class RosterPage {
   readonly #document = inject(DOCUMENT);
   readonly #host = inject<ElementRef<HTMLElement>>(ElementRef);
   readonly #title = inject(AppTitleStrategy);
+  readonly #viewContainer = inject(ViewContainerRef);
   /** The tab and page of the list that was left. */
   protected readonly listParams = inject(ClassListPlace).params();
   protected readonly telHref = telHref;
@@ -105,10 +121,36 @@ export class RosterPage {
       .pipe(map((state) => state.matches)),
     { initialValue: false },
   );
+  /** Read again whenever the roster's numbers change: somebody moved up, joined, or the class was cancelled. */
+  readonly #waitlistStore = inject(WaitlistStore);
+  protected readonly waitlist = this.#waitlistStore.open(
+    this.id,
+    this.auth,
+    computed(() => {
+      const info = this.store.roster.hasValue() ? this.store.roster.value().classInfo : null;
+      return info ? `${info.status} ${info.confirmedCount} ${info.waitingCount}` : undefined;
+    }),
+  );
+  protected readonly attendance = inject(AttendanceStore).open(this.id, this.auth, {
+    set: (roster) => this.store.roster.set(roster),
+    update: (change) => this.store.roster.update(change),
+    reload: () => this.store.roster.reload(),
+  });
+  protected readonly markWord = attendanceWord;
   private readonly outcome = viewChild(Outcome);
   private readonly outcomeText = viewChild<ElementRef<HTMLElement>>('outcomeText');
   #question: { readonly ref: MatDialogRef<ConfirmDialog, boolean>; readonly askedBy: string } | null = null;
   #cancelDialog: MatDialogRef<unknown, CancelClassClosed> | null = null;
+  #bookDialog: MatDialogRef<BookForCustomerDialog> | null = null;
+  /** What booking for a customer did, or that another account has taken over; another class or person forgets it. */
+  protected readonly booked = linkedSignal<string, string | null>({
+    source: () => `${this.id()} ${this.auth.user()?.id ?? ''}`,
+    computation: () => null,
+  });
+  protected readonly switchedNotice = linkedSignal<string, string | null>({
+    source: () => this.id(),
+    computation: () => null,
+  });
   /** A cancellation has the class read again, maybe after its question was closed: that can take its button away. */
   #rereading = false;
   #left = false;
@@ -144,6 +186,7 @@ export class RosterPage {
       status: classStatus(item),
       cancelled,
       started: item.started,
+      attendance: attendanceView(cancelled, item.started, data.attendanceWindow),
     };
   });
   protected readonly rows = computed<readonly Row[]>(() => {
@@ -152,6 +195,27 @@ export class RosterPage {
     if (!data || !view) return [];
     const open = !view.started && !view.cancelled;
     return [...data.bookings].sort(byCustomerName).map((booking) => toRow(booking, open));
+  });
+
+  /** What the live region says: the last mark saved, or the last booking made for a customer. */
+  protected readonly savedText = computed(() => {
+    const mark = this.attendance.saved();
+    if (!mark) return this.booked() ?? '';
+    const said = `${mark.name} marked ${attendanceWord(mark.value)}.`;
+    return mark.checked ? `${said} No answer came back at first, so we checked.` : said;
+  });
+  protected readonly markSaid = computed(() => {
+    const state = this.attendance.problem();
+    return state ? { ...markWords(state), state } : null;
+  });
+  /** Who the lists show, for SCR-14 (AC-24.4). */
+  readonly #known = computed<KnownCustomers>(() => {
+    const bookings = this.data()?.bookings ?? [];
+    const waiting = this.waitlist.entries() ?? [];
+    return {
+      booked: new Set(bookings.flatMap((booking) => (booking.customer ? [booking.customer.id] : []))),
+      waiting: new Map(waiting.flatMap((entry) => (entry.customer ? [[entry.customer.id, entry.position]] : []))),
+    };
   });
 
   protected readonly said = computed(() => {
@@ -182,15 +246,97 @@ export class RosterPage {
       const user = this.auth.user();
       untracked(() => {
         if (this.#question && user?.id !== this.#question.askedBy) this.#question.ref.close(false);
+        // The dialog closes itself; a mark's outcome names a customer, whom a customer must not see.
+        if (user?.role === 'CUSTOMER') this.attendance.clear();
         if (user && user.role === 'CUSTOMER') void this.#router.navigateByUrl(this.auth.homeUrl());
       });
     });
   }
 
+  /** US-24: SCR-14. The lists are read again as it opens. */
+  protected bookForCustomer(): void {
+    const view = this.view();
+    if (!view || view.started || view.cancelled || this.#bookDialog || this.#question || this.busyId()) return;
+    const id = view.id;
+    const here = () => !this.#left && this.id() === id;
+    this.#forgetOutcomes();
+    this.store.roster.reload();
+    this.waitlist.reload();
+    const ref = openBookForCustomer(
+      this.#dialog,
+      {
+        classId: id,
+        classInfo: computed(() => this.data()?.classInfo),
+        known: this.#known,
+        readWaiting: (classId) => this.#waitlistStore.readAll(classId),
+        done: (message) => {
+          if (!here()) return this.#notifier.success(message);
+          this.booked.set(message);
+          this.store.roster.reload();
+          this.waitlist.reload();
+          this.#rereading = true;
+        },
+        switched: (message) => {
+          if (!here()) return;
+          this.switchedNotice.set(message);
+          afterNextRender(() => this.outcome()?.focus(), { injector: this.#injector });
+        },
+        stale: () => {
+          if (!here()) return;
+          this.store.roster.reload();
+          this.waitlist.reload();
+        },
+      },
+      this.#viewContainer,
+    );
+    this.#bookDialog = ref;
+    ref.afterClosed().subscribe(() => {
+      this.#bookDialog = null;
+      // Unless the outcome of another account has taken it.
+      if (this.#left || this.switchedNotice()) return;
+      this.#host.nativeElement.querySelector<HTMLElement>('.book')?.focus();
+      this.#keepFocus();
+    });
+  }
+
+  /** US-33: saved at once; a failure is said in the box above the lists. */
+  protected async mark(row: Row, value: AttendanceValue): Promise<void> {
+    if (!this.attendance.saving().has(row.id)) {
+      this.booked.set(null);
+      this.switchedNotice.set(null);
+      this.classCancelled.set(null);
+      this.store.clear();
+    }
+    await this.attendance.mark(row.id, row.name, value, row.mark);
+    if (this.#left) return;
+    const state = this.attendance.problem();
+    if (state?.bookingId !== row.id) return;
+    afterNextRender(() => this.#tellMark(state), { injector: this.#injector });
+  }
+
+  #tellMark(state: MarkState): void {
+    const outcome = this.outcome();
+    if (!outcome) return;
+    const active = this.#document.activeElement;
+    if (active === this.#document.body || active?.closest(`[data-booking="${state.bookingId}"]`)) {
+      return outcome.focus();
+    }
+    const text = this.outcomeText()?.nativeElement.textContent ?? '';
+    void this.#announcer.announce(`${markWords(state).heading}. ${text.replace(/\s+/g, ' ').trim()}`, 'polite');
+  }
+
+  #forgetOutcomes(): void {
+    this.booked.set(null);
+    this.switchedNotice.set(null);
+    this.classCancelled.set(null);
+    this.store.clear();
+    this.attendance.clear();
+  }
+
   /** AC-31.1: the dialog reads the class, asks, and sends (also used by the class list). */
   protected cancelClass(opener: Event): void {
     const view = this.view();
-    if (!view || this.#question || this.#cancelDialog || this.busyId()) return;
+    if (!view || this.#question || this.#cancelDialog || this.#bookDialog || this.busyId()) return;
     const id = view.id;
     const button = (opener.currentTarget as HTMLElement | null) ?? null;
     const ref = openCancelClass(this.#dialog, {
@@ -217,7 +363,7 @@ export class RosterPage {
       this.#notifier.success(message);
       return;
     }
-    this.store.clear();
+    this.#forgetOutcomes();
     this.classCancelled.set({ message, deleted });
     // Cancelled at once (D4): no "Scheduled" and no actions beside the result while the roster is read again.
     if (this.store.roster.hasValue() && !deleted) {
@@ -244,7 +390,7 @@ export class RosterPage {
     const askedBy = this.auth.user()?.id;
     const view = this.view();
     if (!askedBy || !view || this.#question || this.busyId()) return;
-    this.classCancelled.set(null);
+    this.#forgetOutcomes();
     const first = row.name.split(' ')[0];
     const ref = this.#dialog.open<ConfirmDialog, ConfirmDialogData, boolean>(ConfirmDialog, {
       data: {
@@ -292,6 +438,11 @@ export class RosterPage {
     this.#host.nativeElement.querySelector<HTMLElement>('h1')?.focus();
   }
 
+  protected retryWaitlist(): void {
+    this.#host.nativeElement.querySelector<HTMLElement>('h1')?.focus();
+    this.waitlist.reload();
+  }
+
   protected retry(): void {
     this.#host.nativeElement.querySelector<HTMLElement>('h1')?.focus();
     this.store.roster.reload();
@@ -324,7 +475,94 @@ function toRow(booking: RosterBooking, open: boolean): Row {
     phone: booking.customer?.phone ?? null,
     booked: keepTogether(`${at.weekday} ${at.day} ${at.month}, ${at.clock}`),
     cancellable: open && booking.customer !== null,
+    mark: booking.attendance,
   };
+}
+
+/** What the attendance column holds, by what the server says of the window (RULE-12; this device's clock isn't asked). */
+function attendanceView(cancelled: boolean, started: boolean, window: AttendanceWindow) {
+  if (cancelled) return null;
+  const closes = keepTogether(formatShortStudioDate(window.closesAt));
+  const opens = studioParts(window.opensAt);
+  if (window.open) {
+    return {
+      state: 'open' as const,
+      opens: '',
+      note: `Attendance is open until ${closes}. Until then, teachers and admins can change a mark.`,
+    };
+  }
+  if (!started) {
+    return {
+      state: 'early' as const,
+      opens: keepTogether(`Opens at ${opens.clock} ${opens.zone}`),
+      note: `Attendance opens at the start and stays open until ${closes}.`,
+    };
+  }
+  return {
+    state: 'ended' as const,
+    opens: '',
+    note: `The 7-day window to change attendance ended on ${closes}.`,
+  };
+}
+
+function markWords(state: MarkState): {
+  readonly heading: string;
+  readonly tone: OutcomeTone;
+  readonly lines: readonly string[];
+} {
+  const { name } = state;
+  const earlier = `We’re not sure whether an earlier mark for ${name} was saved.`;
+  switch (state.kind) {
+    case 'not-open': {
+      const from = state.from ? studioParts(state.from) : null;
+      const said = from ? `You can mark attendance from ${from.clock} ${from.zone}` : 'You can’t mark attendance yet.';
+      return { heading: 'Not saved', tone: 'error', lines: state.unsure ? [said, earlier] : [said] };
+    }
+    case 'ended': {
+      const until = state.until ? ` ended on ${formatStudioDate(state.until)}.` : ' has ended.';
+      const said = `The 7-day window to change attendance${until}`;
+      return { heading: 'Not saved', tone: 'error', lines: state.unsure ? [said, earlier] : [said] };
+    }
+    case 'gone':
+      return {
+        heading: 'Not saved',
+        tone: 'error',
+        lines: [`${name}’s booking has been cancelled, so there is nothing to mark.`],
+      };
+    case 'switched':
+      // Who is signed in now comes before this line, in the template.
+      return {
+        heading: 'A different account is signed in',
+        tone: 'warn',
+        lines: [
+          state.unsure
+            ? `We couldn’t confirm whether ${name}’s mark was saved. Check the list below.`
+            : 'Nothing was changed.',
+        ],
+      };
+    case 'failed': {
+      const still = `${name} is still marked ${attendanceWord(state.shown)}.`;
+      if (state.problem === 'failed') {
+        return { heading: 'That didn’t save', tone: 'error', lines: [`${still} Try again.`] };
+      }
+      if (state.problem === 'busy') {
+        return {
+          heading: 'That didn’t save',
+          tone: 'error',
+          lines: [`The booking system is busy. ${still}`, 'Try again in a moment.'],
+        };
+      }
+      const lost = state.noAnswer ? 'We lost the connection while saving.' : 'Something went wrong while saving.';
+      return {
+        heading: 'We’re not sure yet',
+        tone: 'warn',
+        lines:
+          state.problem === 'unknown'
+            ? [lost, `${name} still shows as ${attendanceWord(state.shown)}. Choose the mark again to send it.`]
+            : [`We couldn’t confirm whether ${name}’s mark was saved. Choose the mark again to send it.`],
+      };
+    }
+  }
 }
 
 function words(state: StaffCancelState): { readonly heading: string; readonly tone: OutcomeTone } {

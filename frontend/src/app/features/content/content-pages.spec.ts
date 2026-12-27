@@ -119,7 +119,7 @@ describe('content pages (SCR-10)', () => {
     const { element } = await render(AccessibilityPage);
     const part = (id: string) =>
       element.querySelector(`#${id}`)?.parentElement?.textContent?.replace(/\s+/g, ' ') ?? '';
-    expect(part('checked')).toContain('Last checked on 25 December 2026');
+    expect(part('checked')).toContain('Last checked on 26 December 2026');
     for (const read of [
       'asking for a new link after one expired',
       'booking a seat',
@@ -133,6 +133,8 @@ describe('content pages (SCR-10)', () => {
       'cancelling a booking from a class’s page',
       'a place on a waitlist in My bookings, and leaving it there',
       'creating, editing, copying and cancelling a class',
+      'showing one teacher’s classes',
+      'the waitlist, marking who attended and booking for a customer',
     ]) {
       expect(part('limits')).toContain(unread);
     }
@@ -152,7 +154,21 @@ describe('content pages (SCR-10)', () => {
     const { element } = await render(PrivacyPage);
     const text = element.textContent?.replace(/\s+/g, ' ');
     expect(text).toContain('Bookings and waitlist places are also counted, to prevent misuse.');
-    expect(text).toContain('once a class has been cancelled, of those who were booked when it was cancelled.');
+    expect(text).toContain(
+      'once a class has been cancelled, of those who were booked or waiting when it was cancelled.',
+    );
+  });
+
+  // 3c: the roster shows who waits, staff mark attendance and can book for a customer (US-32, US-33, US-24).
+  it('names those waiting, attendance marks and booking by staff, and stays a draft', async () => {
+    const { element } = await render(PrivacyPage);
+    const text = element.textContent?.replace(/\s+/g, ' ') ?? '';
+    expect(text).toContain('people booked on it and of those on its waitlist');
+    expect(text).toContain('whether staff marked you as attended or as a no-show');
+    expect(text).not.toContain('Attendance marks aren’t kept yet');
+    expect(text).toContain('Staff can also book a class or a waitlist place for you');
+    expect(text).toContain('staff can find your account by your name or email address');
+    expect(text).toContain('draft awaiting legal review');
   });
 
   it('gives the studio’s contacts for reporting a barrier, with the reply time', async () => {

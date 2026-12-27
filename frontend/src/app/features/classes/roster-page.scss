@@ -1,5 +1,5 @@
-// SCR-13 (prototype/office/roster.html): a summary, then the booked customers as a table, or cards below 68.75em (1100px), where the
-// table beside the navigation would cut names or the row's button.
+// SCR-13 (prototype/office/roster.html): a summary, then the booked customers and the waitlist as tables, or cards below
+// 68.75em (1100px), where a table beside the navigation would cut names or the row's controls.
 :host {
   display: block;
 }
@@ -17,8 +17,9 @@
   }
 }
 
-.reason {
-  margin: calc(-1 * var(--space-3)) 0 var(--space-4);
+.reason,
+.attendance-note {
+  margin: 0 0 var(--space-3);
   color: var(--mat-sys-on-surface-variant);
 }
 
@@ -41,110 +42,6 @@
   }
 }
 
-h2 {
-  margin: var(--space-5) 0 var(--space-3);
-  font: var(--mat-sys-title-medium);
-}
-
-.scroll {
-  position: relative;
-  overflow-x: auto;
-  border: 1px solid var(--mat-sys-outline-variant);
-  border-radius: 12px;
-  &:focus-visible {
-    outline: var(--focus-width) solid var(--c-focus);
-    outline-offset: 2px;
-  }
-}
-
-.table {
-  width: 100%;
-  border-collapse: collapse;
-  text-align: left;
-  th,
-  td {
-    // Narrow enough for five columns beside the navigation at 1100px.
-    padding: var(--space-2);
-    border-bottom: 1px solid var(--mat-sys-outline-variant);
-    text-align: left;
-    vertical-align: middle;
-    overflow-wrap: anywhere;
-  }
-  thead th {
-    background: var(--mat-sys-surface-container);
-    font-weight: 700;
-    white-space: nowrap;
-    // Room for whole words; the table scrolls sideways before it splits them. Customer, email, phone, booked.
-    // Long surnames too: "Featherstonehaugh" in bold.
-    &:nth-child(1) {
-      min-width: 11rem;
-    }
-    &:nth-child(2) {
-      min-width: 9.5rem;
-    }
-    &:nth-child(3),
-    &:nth-child(4) {
-      min-width: 7.5rem;
-    }
-  }
-  tr > :first-child {
-    padding-inline-start: var(--space-3);
-  }
-  tbody tr:last-child > * {
-    border-bottom: 0;
-  }
-}
-
-.cards {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: var(--space-3);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.card {
-  min-width: 0;
-  padding: var(--space-3) var(--space-4);
-  border: 1px solid var(--mat-sys-outline-variant);
-  border-radius: 12px;
-  overflow-wrap: anywhere;
-  h3 {
-    margin: 0 0 var(--space-1);
-    font: var(--mat-sys-title-medium);
-  }
-  p {
-    margin: 0;
-  }
-  p a {
-    display: inline-block;
-    min-height: 24px;
-  }
-  // Room for the focus ring, which must not lie over the text above or the button below (WCAG 2.4.11).
-  summary {
-    margin-block: var(--space-2);
-    min-height: var(--hit);
-    display: flex;
-    align-items: center;
-    gap: var(--space-2);
-    font-weight: 600;
-    cursor: pointer;
-    &::before {
-      content: '▸' / '';
-    }
-  }
-  details[open] summary::before {
-    content: '▾' / '';
-  }
-}
-
-.label {
-  margin-top: var(--space-2);
-  color: var(--mat-sys-on-surface-variant);
-  font: var(--mat-sys-label-medium);
-}
-
 .cancel-class {
   --mat-button-outlined-label-text-color: var(--mat-sys-error);
 }
@@ -154,6 +51,10 @@ h2 {
   min-height: var(--hit);
   padding-block: var(--space-2);
   --mat-button-outlined-label-text-color: var(--mat-sys-error);
+}
+
+.opens {
+  margin: 0;
 }
 
 .card .cancel-button {
@@ -166,10 +67,16 @@ h2 {
   overflow-wrap: normal;
 }
 
-.skeleton span {
-  display: block;
-  height: 3.5rem;
-  margin-bottom: var(--space-2);
-  border-radius: var(--radius-m);
-  background: var(--c-surface-2);
+// The result of a mark or a booking for a customer. Always there, so that what arrives in it is said.
+.saved {
+  margin: 0 0 var(--space-3);
+  font-weight: 600;
+  &:empty {
+    margin: 0;
+  }
+}
+
+.book {
+  height: auto;
+  min-height: var(--hit);
 }

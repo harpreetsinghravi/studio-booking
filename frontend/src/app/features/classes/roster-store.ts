@@ -3,11 +3,12 @@ import { DestroyRef, Service, Signal, computed, inject, linkedSignal } from '@an
 import { Router } from '@angular/router';
 import { getRosterResource } from '../../api/@angular/common.gen';
 import { cancelBookingForCustomer, getRoster } from '../../api/sdk.gen';
-import type { CurrentUser, Roster, RosterBooking } from '../../api/types.gen';
+import type { Roster, RosterBooking } from '../../api/types.gen';
 import { ActionsUnderWay } from '../../core/auth/actions-under-way';
 import { ApiError, unwrap } from '../../core/http/api-error';
 import { LostAnswers } from '../../core/http/lost-answers';
 import { isBusy, isOutcomeUnknown } from '../../core/http/outcome';
+import type { StaffSession } from './staff-session';
 
 /** Where the staff's cancelling of one customer's booking stands (US-23). */
 export type StaffCancelOutcome =
@@ -35,14 +36,6 @@ export interface ShownBooking {
   readonly name: string;
   readonly title: string;
   readonly startAt: string;
-}
-
-/** Who is signed in. The page hands this over (the auth store): stores don't import each other. */
-export interface StaffSession {
-  readonly user: Signal<CurrentUser | null>;
-  readonly isStaff: Signal<boolean>;
-  refresh(): Promise<boolean>;
-  refreshCsrfToken(): Promise<void>;
 }
 
 const PROGRESS_AFTER_MS = 500;
