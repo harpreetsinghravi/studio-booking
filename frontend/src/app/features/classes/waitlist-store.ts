@@ -6,19 +6,35 @@ import type { StaffSession } from './staff-session';
 
 /** The largest page the API gives. */
 const PAGE_SIZE = 100;
+/** How often a list that changed between its pages is read from the start again. */
+const TRIES = 3;
 
 /** The waitlist of one class (SCR-13; US-32). Provided by the page. */
 @Service({ autoProvided: false })
 export class WaitlistStore {
-  /** Every waiting entry, in position order: SCR-13 shows them all, without a pager. */
+  /**
+   * Every waiting entry, in position order: SCR-13 shows them all, without a pager. Somebody who leaves or joins between
+   * two pages shifts the others, and one person could then be on neither: read from the start again when the pages don't
+   * fit together, a few times at most.
+   */
   async readAll(classId: string): Promise<readonly RosterWaitlistEntry[]> {
+    let read = await this.#readPages(classId);
+    for (let again = 1; again < TRIES && !read.whole; again++) read = await this.#readPages(classId);
+    return read.entries;
+  }
+
+  async #readPages(classId: string): Promise<{ entries: RosterWaitlistEntry[]; whole: boolean }> {
     const entries: RosterWaitlistEntry[] = [];
-    for (let page = 0, pages = 1; page < pages; page++) {
+    const totals = new Set<number>();
+    let pages = 1;
+    for (let page = 0; page < pages; page++) {
       const { data } = await unwrap(getClassWaitlist({ path: { classId }, query: { page, size: PAGE_SIZE } }));
       entries.push(...data.content);
+      totals.add(data.page.totalElements);
       pages = data.page.totalPages;
     }
-    return entries;
+    const inOrder = () => entries.every((entry, index) => entry.position === index + 1);
+    return { entries, whole: pages <= 1 || (totals.size === 1 && inOrder()) };
   }
 
   /**

@@ -2,6 +2,7 @@ import { LiveAnnouncer } from '@angular/cdk/a11y';
 import { BreakpointObserver } from '@angular/cdk/layout';
 import { NgTemplateOutlet } from '@angular/common';
 import {
+  ChangeDetectorRef,
   Component,
   DOCUMENT,
   DestroyRef,
@@ -47,7 +48,7 @@ import {
 } from '../../shared/util/studio-date';
 import { telHref } from '../../shared/util/tel-href';
 import { keepRowFocus } from '../../shared/util/keep-row-focus';
-import { AttendanceStore, MarkState } from './attendance-store';
+import { AttendanceStore, MarkState, PageProblem } from './attendance-store';
 import { attendanceWord } from './attendance-words';
 import { BookForCustomerDialog, KnownCustomers, openBookForCustomer } from './book-for-customer-dialog';
 import { CancelClassClosed, openCancelClass } from './cancel-class-dialog';
@@ -69,6 +70,18 @@ interface Row {
   readonly cancellable: boolean;
   readonly mark: AttendanceValue | null;
 }
+
+/** What is said of one person's mark, under their buttons. */
+interface MarkNote {
+  readonly heading: string;
+  readonly tone: OutcomeTone;
+  readonly lines: readonly string[];
+}
+
+/** A device's clock that is ahead asks too early: it then asks again, no sooner than this. */
+const ASK_AGAIN_MS = 60_000;
+/** The longest a timer can wait. */
+const LONGEST_MS = 2_147_000_000;
 
 /**
  * SCR-13: who is booked (US-22, US-23) and who waits (US-32), attendance after the start (US-33), booking for a customer
@@ -92,6 +105,7 @@ interface Row {
     RosterWaitlist,
   ],
   providers: [RosterStore, WaitlistStore, AttendanceStore, StaffBookingStore],
+  host: { '(document:visibilitychange)': 'readWhenSeen()' },
   templateUrl: './roster-page.html',
   styleUrls: ['./roster-page.scss', './roster-lists.scss'],
 })
@@ -132,9 +146,13 @@ export class RosterPage {
     }),
   );
   protected readonly attendance = inject(AttendanceStore).open(this.id, this.auth, {
-    set: (roster) => this.store.roster.set(roster),
+    current: computed(() => (this.store.roster.hasValue() ? this.store.roster.value() : null)),
     update: (change) => this.store.roster.update(change),
-    reload: () => this.store.roster.reload(),
+    reload: () => {
+      this.#rereading = true;
+      this.store.roster.reload();
+    },
+    hold: (change) => this.#holdStill(change),
   });
   protected readonly markWord = attendanceWord;
   private readonly outcome = viewChild(Outcome);
@@ -151,8 +169,15 @@ export class RosterPage {
     source: () => this.id(),
     computation: () => null,
   });
-  /** A cancellation has the class read again, maybe after its question was closed: that can take its button away. */
+  /** The class is being read again after an action: that can take away the control that has the focus. */
   #rereading = false;
+  /** The booking last marked, so that its buttons stay where they are and the focus stays with it. */
+  #marked: string | null = null;
+  /** The box about marks that was last said, so that it isn't said again. */
+  #markBoxSaid = '';
+  /** A correction of the scroll position is on its way: one covers all the changes of that render. */
+  #holding = false;
+  readonly #changes = inject(ChangeDetectorRef);
   #left = false;
   /** How cancelling the class ended; another class on the page forgets it. */
   protected readonly classCancelled = linkedSignal<string, { message: string; deleted: boolean } | null>({
@@ -197,17 +222,35 @@ export class RosterPage {
     return [...data.bookings].sort(byCustomerName).map((booking) => toRow(booking, open));
   });
 
-  /** What the live region says: the last mark saved, or the last booking made for a customer. */
-  protected readonly savedText = computed(() => {
+  /** Said, not shown: the buttons show the mark, and a line above the list would move them. */
+  protected readonly markSaved = computed(() => {
     const mark = this.attendance.saved();
-    if (!mark) return this.booked() ?? '';
+    if (!mark) return '';
     const said = `${mark.name} marked ${attendanceWord(mark.value)}.`;
     return mark.checked ? `${said} No answer came back at first, so we checked.` : said;
   });
-  protected readonly markSaid = computed(() => {
-    const state = this.attendance.problem();
-    return state ? { ...markWords(state), state } : null;
+  /** By booking: what is said with that person. */
+  protected readonly markNotes = computed(() => {
+    const open = this.view()?.attendance?.state === 'open';
+    const rows = new Map(this.rows().map((row) => [row.id, row]));
+    const notes = new Map<string, MarkNote>();
+    for (const state of this.attendance.problems().values()) {
+      const row = rows.get(state.bookingId);
+      const note = row && markWords(state, row.mark, open);
+      if (note) notes.set(state.bookingId, note);
+    }
+    return notes;
   });
+  /** Said above the lists: what holds for the page, and what is said of somebody no longer listed. */
+  protected readonly markBox = computed<MarkNote | null>(() => {
+    const page = this.attendance.page();
+    if (page) return pageWords(page);
+    const listed = new Set(this.rows().map((row) => row.id));
+    const gone = [...this.attendance.problems().values()].filter((state) => !listed.has(state.bookingId));
+    const notes = gone.flatMap((state) => markWords(state, null, false) ?? []);
+    return notes.length ? { ...notes[0], lines: notes.flatMap((note) => note.lines) } : null;
+  });
+  protected readonly markSwitched = computed(() => this.attendance.page()?.kind === 'switched');
   /** Who the lists show, for SCR-14 (AC-24.4). */
   readonly #known = computed<KnownCustomers>(() => {
     const bookings = this.data()?.bookings ?? [];
@@ -241,6 +284,25 @@ export class RosterPage {
       this.#rereading = false;
       untracked(() => afterNextRender(() => this.#keepFocus(), { injector: this.#injector }));
     });
+    // The class starting, or the window ending, is the server's to say; this device's clock only says when to ask.
+    effect((onCleanup) => {
+      const data = this.data();
+      if (!data || data.classInfo.status === 'CANCELLED') return;
+      const { open, opensAt, closesAt } = data.attendanceWindow;
+      const next = !data.classInfo.started ? opensAt : open ? closesAt : null;
+      if (!next) return;
+      const until = Date.parse(next) - Date.now();
+      const wait = until > 0 ? until + 1000 : ASK_AGAIN_MS;
+      if (wait > LONGEST_MS) return;
+      let timer: ReturnType<typeof setTimeout>;
+      const ask = (): void => {
+        void this.#readQuietly();
+        // Where the answer changes nothing, or none comes: asked again. A new answer sets this up afresh.
+        timer = setTimeout(ask, ASK_AGAIN_MS);
+      };
+      timer = setTimeout(ask, wait);
+      onCleanup(() => clearTimeout(timer));
+    });
     // Somebody else has signed in, found by a read of this page's own: a customer sees no roster.
     effect(() => {
       const user = this.auth.user();
@@ -251,6 +313,69 @@ export class RosterPage {
         if (user && user.role === 'CUSTOMER') void this.#router.navigateByUrl(this.auth.homeUrl());
       });
     });
+  }
+
+  /** A tab left open may be behind: the class has started, or colleagues have marked. */
+  protected readWhenSeen(): void {
+    if (this.#document.visibilityState === 'visible') void this.#readQuietly();
+  }
+
+  /**
+   * The roster as it is now, taken over only if nothing has happened here meanwhile. A read that fails changes nothing:
+   * what is on the page stays.
+   */
+  async #readQuietly(): Promise<void> {
+    const before = this.data();
+    const user = this.auth.user()?.id;
+    const busy = () => this.attendance.saving().size > 0 || !!this.busyId() || this.store.roster.isLoading();
+    if (!before || !this.auth.isStaff() || busy()) return;
+    try {
+      const data = await this.store.peek(before.classInfo.id);
+      if (this.#left || this.data() !== before || this.auth.user()?.id !== user || busy()) return;
+      this.#rereading = true;
+      this.store.roster.set(data);
+      this.#rereading = false;
+      afterNextRender(() => this.#keepFocus(), { injector: this.#injector });
+    } catch {
+      // Asked again the next time there is a reason to.
+    }
+  }
+
+  /**
+   * Keeps the buttons the person is at where they are on screen while text comes or goes above them: in every browser,
+   * with the browser's own scroll anchoring off for this page. What is measured is their place in the page, so that the
+   * person's own scrolling is never undone.
+   */
+  #holdStill(change: () => void): void {
+    const at = this.#document.activeElement?.closest('[data-booking]')?.getAttribute('data-booking') ?? this.#marked;
+    const find = () =>
+      this.#host.nativeElement.querySelector<HTMLElement>(`[data-booking="${at}"] app-attendance-mark`);
+    const placeOf = (element: HTMLElement) => element.getBoundingClientRect().top + this.#scroller(element).scrollTop;
+    const anchor = at && !this.#holding ? find() : null;
+    const before = anchor ? placeOf(anchor) : null;
+    change();
+    if (before === null) return;
+    this.#holding = true;
+    // A render follows also where the change changed nothing, so that the measurement doesn't stay pending.
+    this.#changes.markForCheck();
+    afterNextRender(
+      () => {
+        this.#holding = false;
+        const now = find();
+        const moved = now ? placeOf(now) - before : 0;
+        if (now && moved) this.#scroller(now).scrollTop += moved;
+      },
+      { injector: this.#injector },
+    );
+  }
+
+  /** The nearest ancestor that scrolls: the back office's content, or the document. */
+  #scroller(element: HTMLElement): Element {
+    for (let at = element.parentElement; at && at !== this.#document.body; at = at.parentElement) {
+      const overflow = this.#document.defaultView?.getComputedStyle(at).overflowY;
+      if ((overflow === 'auto' || overflow === 'scroll') && at.scrollHeight > at.clientHeight) return at;
+    }
+    return this.#document.scrollingElement ?? this.#document.documentElement;
   }
 
   /** US-24: SCR-14. The lists are read again as it opens. */
@@ -279,6 +404,9 @@ export class RosterPage {
         switched: (message) => {
           if (!here()) return;
           this.switchedNotice.set(message);
+          // The message points to the list: it is read again for the person who is here now.
+          this.store.roster.reload();
+          this.waitlist.reload();
           afterNextRender(() => this.outcome()?.focus(), { injector: this.#injector });
         },
         stale: () => {
@@ -299,30 +427,31 @@ export class RosterPage {
     });
   }
 
-  /** US-33: saved at once; a failure is said in the box above the lists. */
+  /** US-33: saved at once. A failure is said with the person, or above the lists where it holds for the page. */
   protected async mark(row: Row, value: AttendanceValue): Promise<void> {
+    this.#marked = row.id;
     if (!this.attendance.saving().has(row.id)) {
-      this.booked.set(null);
-      this.switchedNotice.set(null);
-      this.classCancelled.set(null);
-      this.store.clear();
+      this.#holdStill(() => {
+        this.booked.set(null);
+        this.switchedNotice.set(null);
+        this.classCancelled.set(null);
+        this.store.clear();
+      });
     }
     await this.attendance.mark(row.id, row.name, value, row.mark);
     if (this.#left) return;
-    const state = this.attendance.problem();
-    if (state?.bookingId !== row.id) return;
-    afterNextRender(() => this.#tellMark(state), { injector: this.#injector });
+    afterNextRender(() => this.#tellMarkBox(), { injector: this.#injector });
   }
 
-  #tellMark(state: MarkState): void {
-    const outcome = this.outcome();
-    if (!outcome) return;
-    const active = this.#document.activeElement;
-    if (active === this.#document.body || active?.closest(`[data-booking="${state.bookingId}"]`)) {
-      return outcome.focus();
-    }
-    const text = this.outcomeText()?.nativeElement.textContent ?? '';
-    void this.#announcer.announce(`${markWords(state).heading}. ${text.replace(/\s+/g, ' ').trim()}`, 'polite');
+  /** The box above the lists is announced; it takes the focus only where the control that had it has gone. */
+  #tellMarkBox(): void {
+    const box = this.markBox();
+    const text = box ? `${box.heading}. ${box.lines.join(' ')}` : '';
+    const said = this.#markBoxSaid;
+    this.#markBoxSaid = text;
+    if (!text || text === said) return;
+    if (this.#document.activeElement === this.#document.body) return this.outcome()?.focus();
+    void this.#announcer.announce(text, 'polite');
   }
 
   #forgetOutcomes(): void {
@@ -330,7 +459,7 @@ export class RosterPage {
     this.switchedNotice.set(null);
     this.classCancelled.set(null);
     this.store.clear();
-    this.attendance.clear();
+    this.attendance.clearPage();
   }
 
   /** AC-31.1: the dialog reads the class, asks, and sends (also used by the class list). */
@@ -432,15 +561,18 @@ export class RosterPage {
     void this.#announcer.announce(`${words(state).heading}. ${text.replace(/\s+/g, ' ').trim()}`, 'polite');
   }
 
-  /** The button that opened a question can go, e.g. once the class has started: the heading then has the focus (Q1). */
+  /**
+   * The control that had the focus can go, e.g. once the class has started or the window has ended. The person marked
+   * last then has it, where they are; else the heading (Q1).
+   */
   #keepFocus(): void {
     if (this.#left || this.#document.activeElement !== this.#document.body) return;
-    this.#host.nativeElement.querySelector<HTMLElement>('h1')?.focus();
-  }
-
-  protected retryWaitlist(): void {
-    this.#host.nativeElement.querySelector<HTMLElement>('h1')?.focus();
-    this.waitlist.reload();
+    const host = this.#host.nativeElement;
+    const row = this.#marked && host.querySelector<HTMLElement>(`[data-booking="${this.#marked}"] .who`);
+    if (row) return row.focus({ preventScroll: true });
+    const box = this.markBox() && this.outcome();
+    if (box) return box.focus();
+    host.querySelector<HTMLElement>('h1')?.focus();
   }
 
   protected retry(): void {
@@ -505,11 +637,8 @@ function attendanceView(cancelled: boolean, started: boolean, window: Attendance
   };
 }
 
-function markWords(state: MarkState): {
-  readonly heading: string;
-  readonly tone: OutcomeTone;
-  readonly lines: readonly string[];
-} {
+/** `mark`: what the list shows for them now. `open`: the mark can still be chosen. */
+function markWords(state: MarkState, mark: AttendanceValue | null, open: boolean): MarkNote | null {
   const { name } = state;
   const earlier = `We’re not sure whether an earlier mark for ${name} was saved.`;
   switch (state.kind) {
@@ -518,51 +647,60 @@ function markWords(state: MarkState): {
       const said = from ? `You can mark attendance from ${from.clock} ${from.zone}` : 'You can’t mark attendance yet.';
       return { heading: 'Not saved', tone: 'error', lines: state.unsure ? [said, earlier] : [said] };
     }
-    case 'ended': {
-      const until = state.until ? ` ended on ${formatStudioDate(state.until)}.` : ' has ended.';
-      const said = `The 7-day window to change attendance${until}`;
-      return { heading: 'Not saved', tone: 'error', lines: state.unsure ? [said, earlier] : [said] };
-    }
     case 'gone':
       return {
         heading: 'Not saved',
         tone: 'error',
         lines: [`${name}’s booking has been cancelled, so there is nothing to mark.`],
       };
-    case 'switched':
-      // Who is signed in now comes before this line, in the template.
-      return {
-        heading: 'A different account is signed in',
-        tone: 'warn',
-        lines: [
-          state.unsure
-            ? `We couldn’t confirm whether ${name}’s mark was saved. Check the list below.`
-            : 'Nothing was changed.',
-        ],
-      };
     case 'failed': {
-      const still = `${name} is still marked ${attendanceWord(state.shown)}.`;
-      if (state.problem === 'failed') {
-        return { heading: 'That didn’t save', tone: 'error', lines: [`${still} Try again.`] };
-      }
-      if (state.problem === 'busy') {
-        return {
-          heading: 'That didn’t save',
-          tone: 'error',
-          lines: [`The booking system is busy. ${still}`, 'Try again in a moment.'],
-        };
+      const still = `${name} is still marked ${attendanceWord(mark)}.`;
+      if (state.problem === 'failed' || state.problem === 'busy') {
+        // Once the marks can only be read, there is nothing to try again.
+        if (!open) return null;
+        const lines =
+          state.problem === 'failed'
+            ? [`${still} Try again.`]
+            : [`The booking system is busy. ${still}`, 'Try again in a moment.'];
+        return { heading: 'That didn’t save', tone: 'error', lines };
       }
       const lost = state.noAnswer ? 'We lost the connection while saving.' : 'Something went wrong while saving.';
+      const again = open ? ' Choose the mark again to send it.' : '';
       return {
         heading: 'We’re not sure yet',
         tone: 'warn',
         lines:
           state.problem === 'unknown'
-            ? [lost, `${name} still shows as ${attendanceWord(state.shown)}. Choose the mark again to send it.`]
-            : [`We couldn’t confirm whether ${name}’s mark was saved. Choose the mark again to send it.`],
+            ? [lost, `${name} still shows as ${attendanceWord(mark)}.${again}`]
+            : [`We couldn’t confirm whether ${name}’s mark was saved.${again}`],
       };
     }
   }
+}
+
+function pageWords(state: PageProblem): MarkNote {
+  if (state.kind === 'ended') {
+    const until = state.until ? ` ended on ${formatStudioDate(state.until)}.` : ' has ended.';
+    return {
+      heading: 'Not saved',
+      tone: 'error',
+      lines: [
+        `The 7-day window to change attendance${until}`,
+        ...state.unsure.map((name) => `We’re not sure whether an earlier mark for ${name} was saved.`),
+      ],
+    };
+  }
+  // Who is signed in now comes before these lines, in the template.
+  return {
+    heading: 'A different account is signed in',
+    tone: 'warn',
+    lines: state.unsure.length
+      ? [
+          ...state.unsure.map((name) => `We couldn’t confirm whether ${name}’s mark was saved.`),
+          'Check the list below.',
+        ]
+      : ['Nothing was changed.'],
+  };
 }
 
 function words(state: StaffCancelState): { readonly heading: string; readonly tone: OutcomeTone } {

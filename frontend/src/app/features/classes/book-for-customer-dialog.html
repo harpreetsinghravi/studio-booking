@@ -6,7 +6,7 @@
     @if (blocked(); as text) {
       <p class="notice">{{ text }}</p>
     } @else if (shownNotice(); as said) {
-      <div class="notice" [class.unsure]="said.unsure">
+      <div class="notice" [class.unsure]="said.unsure || said.warn">
         @if (said.unsure) {
           <p class="notice-heading">We’re not sure yet</p>
         }
@@ -28,7 +28,7 @@
         />
       </mat-form-field>
     </app-field>
-    <p class="found" role="status">{{ found() }}</p>
+    <p class="found" role="status" [class.visually-hidden]="tooShort()">{{ found() }}</p>
     @if (results.error()) {
       <div class="failed" role="alert">
         <p>We couldn’t search. Try again.</p>
@@ -59,22 +59,19 @@
     <p class="already" role="status">{{ already()?.text }}</p>
   }
   @if (busy()) {
-    <mat-progress-bar class="dialog-progress" mode="indeterminate" aria-label="Booking" />
+    <mat-progress-bar
+      class="dialog-progress"
+      mode="indeterminate"
+      [attr.aria-label]="action() === 'wait' ? 'Adding to the waitlist' : 'Booking'"
+    />
   }
 </mat-dialog-content>
 <mat-dialog-actions align="end">
-  <button [matButton]="askedAgain() ? 'filled' : 'text'" type="button" class="keep" mat-dialog-close>
+  <button matButton="text" type="button" class="keep" mat-dialog-close>
     {{ busy() || blocked() ? 'Close' : 'Cancel' }}
   </button>
   @if (primary(); as button) {
-    <button
-      [matButton]="askedAgain() ? 'outlined' : 'filled'"
-      type="button"
-      class="primary"
-      [disabled]="busy()"
-      disabledInteractive
-      (click)="send()"
-    >
+    <button matButton="filled" type="button" class="primary" [disabled]="busy()" disabledInteractive (click)="send()">
       {{ button.label }}
     </button>
   }

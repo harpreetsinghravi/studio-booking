@@ -2,7 +2,7 @@ import { Service, Signal, computed, inject } from '@angular/core';
 import { searchCustomersResource } from '../../api/@angular/common.gen';
 import { addToWaitlistForCustomer, bookForCustomer, getRoster } from '../../api/sdk.gen';
 import type { Roster } from '../../api/types.gen';
-import { unwrap } from '../../core/http/api-error';
+import { ApiError, unwrap } from '../../core/http/api-error';
 import { LostAnswers } from '../../core/http/lost-answers';
 import { textLength } from '../../shared/util/text-length';
 
@@ -38,6 +38,8 @@ export class StaffBookingStore {
   /** Returns the place on the waitlist. */
   async wait(classId: string, customerId: string): Promise<number> {
     const { data } = await unwrap(addToWaitlistForCustomer({ path: { classId }, body: { customerId } }));
+    // A success without a place in it can't be read: the list says what happened.
+    if (typeof data?.position !== 'number') throw new ApiError(201, null);
     return data.position;
   }
 

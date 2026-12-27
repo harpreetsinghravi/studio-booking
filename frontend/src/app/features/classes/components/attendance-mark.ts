@@ -30,9 +30,8 @@ import { AppIcon } from '../../../shared/ui/icon/app-icon';
         </label>
       }
     </div>
-    @if (busy()) {
-      <p class="saving">Saving…</p>
-    }
+    <!-- Its line is always there, so that nothing moves while a mark is saved. -->
+    <p class="saving">{{ busy() ? 'Saving…' : '' }}</p>
   `,
   styles: `
     :host {
@@ -41,7 +40,7 @@ import { AppIcon } from '../../../shared/ui/icon/app-icon';
     .marks {
       display: flex;
       flex-wrap: wrap;
-      gap: var(--space-1);
+      gap: var(--space-2);
     }
     .option {
       position: relative;
@@ -68,8 +67,10 @@ import { AppIcon } from '../../../shared/ui/icon/app-icon';
       font-size: 1.125rem;
       visibility: hidden;
     }
+    // The heavier border is drawn inside: a wider one would move the buttons by a pixel.
     input:checked + .segment {
-      border: 2px solid var(--c-ink);
+      border-color: var(--c-ink);
+      box-shadow: inset 0 0 0 1px var(--c-ink);
       background: var(--c-surface-2);
       .tick {
         visibility: visible;
@@ -80,7 +81,9 @@ import { AppIcon } from '../../../shared/ui/icon/app-icon';
       outline-offset: 2px;
     }
     .saving {
+      min-height: 1.5rem;
       margin: var(--space-1) 0 0;
+      line-height: 1.5rem;
     }
   `,
 })

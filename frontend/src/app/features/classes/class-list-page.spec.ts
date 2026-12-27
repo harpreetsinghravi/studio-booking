@@ -458,6 +458,14 @@ describe('ClassListPage (SCR-11)', () => {
       expect(document.activeElement).toBe(select(page.root));
     });
 
+    it('keeps a teacher who isn’t offered in the filter, and says so', async () => {
+      const GONE = '22222222-2222-4222-8222-222222222222';
+      const page = await setup({ url: `/office/classes?teacher=${GONE}` });
+      await offer(page);
+      expect(select(page.root).value).toBe(GONE);
+      expect(select(page.root).selectedOptions[0].textContent?.trim()).toBe('A teacher not on this list');
+    });
+
     it('sends no teacher for an address that names none', async () => {
       const page = await setup({ url: '/office/classes?teacher=Mira' });
       expect(queryOf((await page.list('UPCOMING')).request.urlWithParams).has('teacherId')).toBe(false);

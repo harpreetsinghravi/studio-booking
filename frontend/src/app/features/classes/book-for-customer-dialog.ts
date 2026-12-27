@@ -60,6 +60,8 @@ type ClassNow = Roster & { readonly waiting: readonly RosterWaitlistEntry[] };
 interface Notice {
   readonly text: string;
   readonly unsure: boolean;
+  /** What was asked has changed: nothing has gone wrong. */
+  readonly warn?: boolean;
 }
 
 /** At most this many come back (searchCustomers). */
@@ -142,21 +144,27 @@ export class BookForCustomerDialog {
     const more = count === MOST ? `. Only the first ${MOST} are shown: type more to narrow it.` : '';
     return `${count} customers found${more}`;
   });
+  /** The field's own hint says it already: then it is only announced (D12). */
+  protected readonly tooShort = computed(() => textLength(this.model().q.trim()) < MIN_QUERY);
   /** Gone with the search it was chosen from. */
   protected readonly chosen = linkedSignal<string, CustomerMatch | null>({
     source: () => this.model().q.trim(),
     computation: () => null,
   });
 
-  /** The class as last read, here or by the page. */
-  protected readonly info = linkedSignal(() => this.data.classInfo());
+  /**
+   * The class as last read, here or by the page. A read of the page's that fails leaves what was read before: the button
+   * must go on doing something.
+   */
+  protected readonly info = linkedSignal<Roster['classInfo'] | undefined, Roster['classInfo'] | undefined>({
+    source: () => this.data.classInfo(),
+    computation: (now, previous) => now ?? previous?.value,
+  });
   /** The server has said that the waitlist is closed; this device's clock isn't asked (ADR-003). */
   protected readonly waitlistClosed = signal(false);
   /** `blocked`: nothing left to do but close. */
   protected readonly blocked = signal<string | null>(null);
   protected readonly notice = signal<Notice | null>(null);
-  /** The button now does something else than it did when it was pressed: the safe answer is the prominent one. */
-  protected readonly askedAgain = signal(false);
 
   protected readonly action = computed<StaffChange>(() => (isFull(this.info()) ? 'wait' : 'book'));
   protected readonly classLine = computed(() => {
@@ -164,7 +172,7 @@ export class BookForCustomerDialog {
     if (!info) return '';
     const left = info.capacity - info.confirmedCount;
     const seats = !isFull(info)
-      ? `${left} ${left === 1 ? 'seat' : 'seats'} left.`
+      ? `${left}\u00a0${left === 1 ? 'seat' : 'seats'}\u00a0left.`
       : this.waitlistClosed()
         ? 'Full. The waitlist has closed.'
         : `Full. Waitlist closing time: ${formatShortStudioDate(info.promotionCutoff)}.`;
@@ -191,7 +199,7 @@ export class BookForCustomerDialog {
   });
   protected readonly primary = computed(() => {
     const chosen = this.chosen();
-    if (!chosen || this.blocked() || this.already()?.stops) return null;
+    if (!chosen || !this.info() || this.blocked() || this.already()?.stops) return null;
     if (this.action() === 'book') {
       return { label: this.busy() ? 'Booking…' : `Book ${chosen.name}` };
     }
@@ -217,7 +225,6 @@ export class BookForCustomerDialog {
     if (this.busy()) return;
     this.chosen.set(match);
     this.notice.set(null);
-    this.askedAgain.set(false);
   }
 
   protected searchAgain(): void {
@@ -287,7 +294,7 @@ export class BookForCustomerDialog {
         await this.#store.book(classId, chosen.id);
         this.#settle(action, chosen);
         if (this.#switched()) return;
-        this.#finish(`${chosen.name} is booked. They were emailed.`);
+        this.#finish(booked(chosen));
       } else {
         const position = await this.#store.wait(classId, chosen.id);
         this.#settle(action, chosen);
@@ -384,7 +391,7 @@ export class BookForCustomerDialog {
     if (booking) {
       if (booking.source === 'STAFF' && lost('book')) {
         this.#settle('book', chosen);
-        this.#finish(`${chosen.name} is booked. They were emailed.${checked}`);
+        this.#finish(`${booked(chosen)}${checked}`);
       } else {
         this.#refused(`${chosen.name} is already booked for this class`);
       }
@@ -438,9 +445,8 @@ export class BookForCustomerDialog {
 
   #askAgain(text: string): void {
     this.data.stale();
-    this.askedAgain.set(true);
     this.guard.arm();
-    this.#say({ text, unsure: false });
+    this.#say({ text, unsure: false, warn: true });
     this.#focusClose();
   }
 
@@ -531,6 +537,8 @@ export class BookForCustomerDialog {
 
 const isFull = (info: Roster['classInfo'] | undefined): boolean => !!info && info.confirmedCount >= info.capacity;
 
+// Sent, not delivered: what became of the email isn't known here.
+const booked = (customer: CustomerMatch): string => `${customer.name} is booked. We’re sending them an email.`;
 const firstName = (customer: CustomerMatch): string => customer.name.split(' ')[0];
 const filledUp = (customer: CustomerMatch): string =>
   `This class has just filled up. Add ${firstName(customer)} to the waitlist instead?`;

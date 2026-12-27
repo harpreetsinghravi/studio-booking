@@ -1,6 +1,6 @@
-<h2 id="waitlist-heading">{{ heading() }}</h2>
+<h2 #title id="waitlist-heading" class="who" tabindex="-1">{{ heading() }}</h2>
 @if (failed() && !entries()) {
-  <app-error-state heading="We couldn’t load the waitlist" message="Try again." (retry)="retry.emit()" />
+  <app-error-state heading="We couldn’t load the waitlist" message="Try again." (retry)="loadAgain()" />
 } @else if (!entries()) {
   <p role="status">Loading the waitlist…</p>
   <div class="skeleton" aria-hidden="true"><span></span><span></span></div>

@@ -85,6 +85,13 @@ h2 {
   list-style: none;
 }
 
+.who {
+  &:focus-visible {
+    outline: var(--focus-width) solid var(--c-focus);
+    outline-offset: 2px;
+  }
+}
+
 .card {
   min-width: 0;
   padding: var(--space-3) var(--space-4);

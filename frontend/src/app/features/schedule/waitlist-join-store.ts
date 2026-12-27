@@ -137,6 +137,8 @@ export class WaitlistJoinStore {
       try {
         // The account the page was showing when the button was pressed, never whoever is signed in by now (ADR-009).
         const { data } = await unwrap(joinWaitlist({ body: { classId: id }, headers: { 'X-Account-Id': user.id } }));
+        // A success without the place in it can't be read: the person's own state says what happened.
+        if (!data) throw new ApiError(201, null);
         remember(false);
         if (gone()) return;
         own.set({ classId: id, booking: null, waitlistEntry: data });

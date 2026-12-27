@@ -194,6 +194,8 @@ export class RosterStore {
 
     return {
       roster,
+      /** The roster as it is now; the page decides whether to take it over. */
+      peek: async (id: string): Promise<Roster> => (await unwrap(getRoster({ path: { classId: id } }))).data,
       state: state.asReadonly(),
       /** What was said about a booking no longer holds, e.g. the whole class has been cancelled since. */
       clear: (): void => {

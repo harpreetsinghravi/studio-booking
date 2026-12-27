@@ -2,6 +2,8 @@
 // 68.75em (1100px), where a table beside the navigation would cut names or the row's controls.
 :host {
   display: block;
+  // The page keeps the buttons in place itself, in every browser (see the component).
+  overflow-anchor: none;
 }
 
 .crumb {
@@ -61,6 +63,82 @@
 
 .card .cancel-button {
   width: 100%;
+}
+
+.closed-actions {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: var(--space-5) 0 var(--space-2);
+}
+
+// Closed for good, and looks it: a muted fill inside the 3:1 border.
+.closed-action.mat-mdc-button-disabled {
+  background: var(--c-surface-2);
+}
+
+.name-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-1) var(--space-2);
+  .marked {
+    visibility: hidden;
+  }
+}
+
+// Room for the focus ring between the name and the buttons.
+.card-marks {
+  margin-block: var(--space-2) var(--space-1);
+}
+
+// While marking, every cell hangs from the top: what appears under one person's buttons moves nothing else in the row,
+// and the text sits level with the button labels.
+.table.marking tbody > tr > * {
+  vertical-align: top;
+}
+.table.marking tbody > tr > :not(:last-child) {
+  padding-top: calc(var(--space-2) + 0.625rem);
+}
+
+// What is said takes the room the buttons have, and never widens their column.
+.mark-status {
+  contain: inline-size;
+}
+
+.mark-note {
+  margin-top: var(--space-1);
+  padding: var(--space-2);
+  border-left: 6px solid var(--mat-sys-error);
+  font-weight: 400;
+  p {
+    margin: 0;
+  }
+  &.warn {
+    border-color: var(--c-warn);
+    background: var(--c-warn-bg);
+  }
+}
+
+.mark-note-heading {
+  font-weight: 700;
+}
+
+// Wide enough for the two buttons side by side, where the window has the room.
+@media (min-width: 78em) {
+  .table app-attendance-mark {
+    min-width: 15rem;
+  }
+}
+
+@media (max-width: 68.74em) {
+  // Two columns, one where large text leaves no room for two.
+  .summary {
+    grid-template-columns: repeat(auto-fill, minmax(min(max(8rem, 40%), 100%), 1fr));
+    gap: var(--space-2) var(--space-3);
+    padding: var(--space-3);
+  }
 }
 
 // At 1100px there is room for the names or for the label on one line: the label takes a second line, never splitting a

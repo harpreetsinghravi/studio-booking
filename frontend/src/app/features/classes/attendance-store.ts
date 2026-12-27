@@ -1,5 +1,5 @@
 import { LiveAnnouncer } from '@angular/cdk/a11y';
-import { DestroyRef, Service, Signal, computed, inject, linkedSignal, signal } from '@angular/core';
+import { DestroyRef, Service, Signal, computed, effect, inject, linkedSignal, signal, untracked } from '@angular/core';
 import { Router } from '@angular/router';
 import { getRoster, markAttendance } from '../../api/sdk.gen';
 import type { AttendanceValue, Roster } from '../../api/types.gen';
@@ -9,23 +9,28 @@ import { LostAnswers } from '../../core/http/lost-answers';
 import { isBusy, isOutcomeUnknown } from '../../core/http/outcome';
 import type { StaffSession } from './staff-session';
 
-/** A mark that was not saved, as far as can be told. */
+/** A mark of one booking that was not saved, as far as can be told. Shown with that person. */
 export type MarkProblem =
-  /** Refused: the window hasn't opened (AC-33.3), or has ended (AC-33.5). */
+  /** Refused: the window hasn't opened (AC-33.3). */
   | { readonly kind: 'not-open'; readonly from: string | null; readonly unsure: boolean }
-  | { readonly kind: 'ended'; readonly until: string | null; readonly unsure: boolean }
   /** The booking is no longer there to be marked. */
   | { readonly kind: 'gone' }
-  /** `shown`: the mark as it was before the press. `unknown` and `unread`: it may have been saved. */
+  /** `unknown` and `unread`: it may have been saved. */
   | {
       readonly kind: 'failed';
       readonly problem: 'failed' | 'busy' | 'unknown' | 'unread';
       readonly noAnswer: boolean;
-      readonly shown: AttendanceValue | null;
-    }
-  | { readonly kind: 'switched'; readonly unsure: boolean };
+      /** What was pressed, and what was shown then: a read that shows `wanted` settles it. */
+      readonly wanted: AttendanceValue;
+      readonly before: AttendanceValue | null;
+    };
 
 export type MarkState = MarkProblem & { readonly bookingId: string; readonly name: string };
+
+/** What holds for the whole page: another account, or the end of the window (AC-33.5). */
+export type PageProblem =
+  | { readonly kind: 'ended'; readonly until: string | null; readonly unsure: readonly string[] }
+  | { readonly kind: 'switched'; readonly unsure: readonly string[] };
 
 /** A mark that is saved. `checked`: no answer came back at first, and reading the roster showed it. */
 export interface MarkSaved {
@@ -37,14 +42,22 @@ export interface MarkSaved {
 
 /** The page's roster, as far as marking needs it. */
 export interface MarkedRoster {
-  set(roster: Roster): void;
+  readonly current: Signal<Roster | null>;
   update(change: (roster: Roster | undefined) => Roster | undefined): void;
-  reload(): boolean;
+  reload(): void;
+  /** Make a change that adds or removes text, without moving the controls the person is at. */
+  hold(change: () => void): void;
 }
 
 const PROGRESS_AFTER_MS = 500;
 
 const markChange = (bookingId: string, value: AttendanceValue): string => `mark ${bookingId} ${value}`;
+
+interface Place {
+  readonly id: string;
+  readonly user: string | null;
+  readonly staff: boolean;
+}
 
 /** Attendance marks of one class (SCR-13; US-33). Provided by the page. */
 @Service({ autoProvided: false })
@@ -57,10 +70,22 @@ export class AttendanceStore {
 
   /** Call from an injection context. */
   open(classId: Signal<string>, session: StaffSession, roster: MarkedRoster) {
-    const place = computed(() => ({ id: classId(), user: session.user()?.id ?? null, staff: session.isStaff() }));
+    const place = computed<Place>(() => ({
+      id: classId(),
+      user: session.user()?.id ?? null,
+      staff: session.isStaff(),
+    }));
     /** The marks on their way, by booking. */
     const saving = signal<ReadonlyMap<string, AttendanceValue>>(new Map());
-    const problem = linkedSignal<{ id: string; user: string | null; staff: boolean }, MarkState | null>({
+    /** One per booking: one person's failure says nothing about another's, and doesn't hide it. */
+    const problems = linkedSignal<Place, ReadonlyMap<string, MarkState>>({
+      source: place,
+      computation: (now, previous) => {
+        const before = previous?.source;
+        return previous && before?.id === now.id && before.user === now.user && now.staff ? previous.value : new Map();
+      },
+    });
+    const page = linkedSignal<Place, PageProblem | null>({
       source: place,
       computation: (now, previous) => {
         const before = previous?.source;
@@ -69,10 +94,7 @@ export class AttendanceStore {
         return before.user === now.user || value?.kind === 'switched' ? value : null;
       },
     });
-    const saved = linkedSignal<{ id: string; user: string | null; staff: boolean }, MarkSaved | null>({
-      source: place,
-      computation: () => null,
-    });
+    const saved = linkedSignal<Place, MarkSaved | null>({ source: place, computation: () => null });
 
     const unsure = (userId: string, bookingId: string): boolean =>
       this.#lostAnswers.has(userId, markChange(bookingId, 'ATTENDED')) ||
@@ -81,6 +103,27 @@ export class AttendanceStore {
       this.#lostAnswers.set(userId, markChange(bookingId, 'ATTENDED'), false);
       this.#lostAnswers.set(userId, markChange(bookingId, 'NO_SHOW'), false);
     };
+    const drop = (bookingId: string): void => {
+      if (!problems().has(bookingId)) return;
+      problems.update((map) => new Map([...map].filter(([id]) => id !== bookingId)));
+    };
+
+    // A later read that shows what was pressed settles it: nothing is left to say or to doubt.
+    effect(() => {
+      const bookings = roster.current()?.bookings ?? [];
+      const settled = [...problems().values()].filter(
+        (state) =>
+          state.kind === 'failed' &&
+          state.wanted !== state.before &&
+          bookings.some((each) => each.bookingId === state.bookingId && each.attendance === state.wanted),
+      );
+      untracked(() => {
+        for (const { bookingId } of settled) {
+          settle(session.user()?.id ?? '', bookingId);
+          roster.hold(() => drop(bookingId));
+        }
+      });
+    });
 
     const send = async (bookingId: string, name: string, value: AttendanceValue, shown: AttendanceValue | null) => {
       const user = session.user();
@@ -89,12 +132,23 @@ export class AttendanceStore {
       const lost = unsure(user.id, bookingId);
       const left = () => this.#destroyRef.destroyed || classId() !== id;
       const gone = () => left() || session.user()?.id !== user.id;
-      const tell = (state: MarkProblem) => problem.set(session.isStaff() ? { ...state, bookingId, name } : null);
-      const failed = (kind: 'failed' | 'busy' | 'unknown' | 'unread', noAnswer = false) =>
-        tell({ kind: 'failed', problem: kind, noAnswer, shown });
-      const done = (checked: boolean) => {
-        if (problem()?.bookingId === bookingId) problem.set(null);
-        saved.set({ bookingId, name, value, checked });
+      const tell = (state: MarkProblem) => {
+        if (!session.isStaff()) return;
+        roster.hold(() => problems.update((map) => new Map(map).set(bookingId, { ...state, bookingId, name })));
+      };
+      const failed = (problem: 'failed' | 'busy' | 'unknown' | 'unread', noAnswer = false) =>
+        tell({ kind: 'failed', problem, noAnswer, wanted: value, before: shown });
+      const done = (checked: boolean) => saved.set({ bookingId, name, value, checked });
+      /** Another member of staff is signed in: the list is read again for them, as the message points to it. */
+      const tellSwitched = (inDoubt: boolean): void => {
+        if (left() || !session.isStaff()) return;
+        roster.reload();
+        roster.hold(() =>
+          page.update((now) => {
+            const names = now?.kind === 'switched' ? now.unsure : [];
+            return { kind: 'switched', unsure: inDoubt ? [...names, name] : names };
+          }),
+        );
       };
 
       const answered = await session.refresh();
@@ -104,7 +158,7 @@ export class AttendanceStore {
         await this.#router.navigate(['/signed-out'], { queryParams: { return: this.#router.url } });
         return;
       }
-      if (now?.id !== user.id) return tell({ kind: 'switched', unsure: lost });
+      if (now?.id !== user.id) return tellSwitched(lost);
       if (!answered) return failed(lost ? 'unread' : 'failed');
 
       /** This request did nothing; an earlier one without an answer still may have. */
@@ -118,12 +172,12 @@ export class AttendanceStore {
       try {
         await unwrap(markAttendance({ path: { bookingId }, body: { value } }));
         settle(user.id, bookingId);
-        if (gone()) return tellSwitched();
+        if (gone()) return tellSwitched(true);
         roster.update((data) => data && withMark(data, bookingId, value));
         done(false);
       } catch (error) {
         if (error instanceof ApiError && (isBusy(error) || !isOutcomeUnknown(error))) refusedNow();
-        if (gone()) return tellSwitched();
+        if (gone()) return tellSwitched(true);
         if (!(error instanceof ApiError)) throw error;
         if (isBusy(error)) return refused('busy');
         if (isOutcomeUnknown(error)) {
@@ -132,13 +186,19 @@ export class AttendanceStore {
           try {
             found = (await unwrap(getRoster({ path: { classId: id } }))).data;
           } catch {
-            if (gone()) return tellSwitched();
+            if (gone()) return tellSwitched(true);
             return failed('unread', noAnswer);
           }
-          if (gone()) return tellSwitched();
-          roster.set(found);
+          if (gone()) return tellSwitched(true);
           const booking = found.bookings.find((each) => each.bookingId === bookingId);
-          if (booking?.attendance !== value) return failed('unknown', noAnswer);
+          if (!booking) {
+            settle(user.id, bookingId);
+            tell({ kind: 'gone' });
+            return roster.reload();
+          }
+          // Only this booking is taken over: the rest of this snapshot may be older than another mark saved since.
+          roster.update((data) => data && withMark(data, bookingId, booking.attendance));
+          if (booking.attendance !== value) return failed('unknown', noAnswer);
           settle(user.id, bookingId);
           return done(true);
         }
@@ -148,7 +208,13 @@ export class AttendanceStore {
         if (slug === 'attendance-window-not-open') {
           tell({ kind: 'not-open', from: error.problem?.markableFrom ?? null, unsure: lost });
         } else if (slug === 'attendance-window-closed') {
-          tell({ kind: 'ended', until: error.problem?.markableUntil ?? null, unsure: lost });
+          const until = error.problem?.markableUntil ?? null;
+          roster.hold(() =>
+            page.update((state) => {
+              const names = state?.kind === 'ended' ? state.unsure : [];
+              return { kind: 'ended', until, unsure: lost ? [...names, name] : names };
+            }),
+          );
         } else if (slug === 'booking-not-confirmed' || error.status === 404) {
           settle(user.id, bookingId);
           tell({ kind: 'gone' });
@@ -161,20 +227,22 @@ export class AttendanceStore {
         }
         roster.reload();
       }
-
-      /** Another member of staff has signed in while this was on its way: what became of it isn't theirs to know. */
-      function tellSwitched(): void {
-        if (!left() && session.isStaff()) problem.set({ kind: 'switched', unsure: true, bookingId, name });
-      }
     };
 
     return {
       saving: saving.asReadonly(),
-      problem: problem.asReadonly(),
+      problems: problems.asReadonly(),
+      page: page.asReadonly(),
       saved: saved.asReadonly(),
-      /** Another action has something to say: what was said of a mark goes. */
+      /** Nothing of it may be seen any more: it names customers. */
       clear: (): void => {
-        problem.set(null);
+        problems.set(new Map());
+        page.set(null);
+        saved.set(null);
+      },
+      /** Another action has something to say: what was said for the whole page goes. What is said of a person stays. */
+      clearPage: (): void => {
+        page.set(null);
         saved.set(null);
       },
       mark: async (bookingId: string, name: string, value: AttendanceValue, shown: AttendanceValue | null) => {
@@ -183,8 +251,11 @@ export class AttendanceStore {
         if (value === shown && !unsure(session.user()?.id ?? '', bookingId)) return;
         // Set at once: the control shows what was pressed, and a second press is not taken.
         saving.update((map) => new Map(map).set(bookingId, value));
-        saved.set(null);
-        if (problem()?.bookingId === bookingId) problem.set(null);
+        roster.hold(() => {
+          saved.set(null);
+          drop(bookingId);
+          page.set(null);
+        });
         let announced = false;
         const progress = setTimeout(() => {
           if (this.#destroyRef.destroyed || !saving().has(bookingId)) return;
@@ -207,7 +278,7 @@ export class AttendanceStore {
   }
 }
 
-function withMark(data: Roster, bookingId: string, value: AttendanceValue): Roster {
+function withMark(data: Roster, bookingId: string, value: AttendanceValue | null): Roster {
   return {
     ...data,
     bookings: data.bookings.map((booking) =>

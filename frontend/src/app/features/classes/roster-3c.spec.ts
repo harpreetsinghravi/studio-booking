@@ -86,6 +86,7 @@ const ME = '/api/v1/auth/me';
 describe('SCR-13 and SCR-14 (US-32, US-33, US-24)', () => {
   let backend: HttpTestingController;
   let element: HTMLElement;
+  let compact = false;
   const notifier = { success: vi.fn(), error: vi.fn(), announce: vi.fn(), info: vi.fn() };
 
   async function settle() {
@@ -133,7 +134,7 @@ describe('SCR-13 and SCR-14 (US-32, US-33, US-24)', () => {
         provideHttpClientTesting(),
         provideRouter([]),
         { provide: Notifier, useValue: notifier },
-        { provide: BreakpointObserver, useValue: { observe: () => of({ matches: false }) } },
+        { provide: BreakpointObserver, useValue: { observe: () => of({ matches: compact }) } },
         {
           provide: StudioStore,
           useValue: { name: () => 'Fig Street Pottery', details: () => ({ phone: '(212) 555-0147' }) },
@@ -155,13 +156,20 @@ describe('SCR-13 and SCR-14 (US-32, US-33, US-24)', () => {
   }
 
   afterEach(async () => {
+    compact = false;
+    vi.restoreAllMocks();
     TestBed.inject(MatDialog).closeAll();
     document.body.replaceChildren();
   });
 
   const text = () => element.textContent?.replace(/\s+/g, ' ') ?? '';
   const outcome = () => element.querySelector('app-outcome')?.textContent?.replace(/\s+/g, ' ').trim();
-  const status = () => element.querySelector('.saved')?.textContent?.trim();
+  /** What the two live lines above the lists say: the booking made (shown) and the mark saved (said only). */
+  const status = () =>
+    [...element.querySelectorAll('.saved, .mark-saved')].map((line) => line.textContent?.trim()).join('');
+  /** What is said with one person, under their buttons. */
+  const note = (id = 'b1') =>
+    element.querySelector(`[data-booking="${id}"] .mark-note`)?.textContent?.replace(/\s+/g, ' ').trim();
   const waitlist = () => element.querySelector('app-roster-waitlist') as HTMLElement;
   const radio = (name: string, value: 'ATTENDED' | 'NO_SHOW') =>
     element.querySelector(`[aria-label="Attendance for ${name}"] input[value="${value}"]`) as HTMLInputElement;
@@ -221,6 +229,106 @@ describe('SCR-13 and SCR-14 (US-32, US-33, US-24)', () => {
       await settle();
       await answer(WAITLIST, pageOf([]));
       expect(waitlist().textContent).toContain('Nobody is waiting');
+      // The button has gone: the section's heading has the focus, not the top of the page (D11).
+      expect(document.activeElement).toBe(waitlist().querySelector('h2'));
+    });
+
+    it('starts again when the list changed between two pages (m6)', async () => {
+      await render();
+      await answer(ROSTER, roster([ana]));
+      const page = (content: RosterWaitlistEntry[], number: number, total: number) => ({
+        content,
+        page: { number, size: 100, totalElements: total, totalPages: 2 },
+      });
+      await answer(WAITLIST, page([waiting('w1', 1, 'One')], 0, 3));
+      // Somebody left between the two reads.
+      await answer(WAITLIST, page([waiting('w3', 2, 'Three')], 1, 2));
+      await answer(WAITLIST, page([waiting('w2', 1, 'Two')], 0, 2));
+      await answer(WAITLIST, page([waiting('w3', 2, 'Three')], 1, 2));
+      expect(waitlist().querySelector('h2')?.textContent).toBe('Waitlist (2)');
+      expect(waitlist().textContent).toContain('Two');
+    });
+
+    it('starts again a few times at most, then shows what it has', async () => {
+      await render();
+      await answer(ROSTER, roster([ana]));
+      for (let tried = 0; tried < 3; tried++) {
+        await answer(WAITLIST, pageOf([waiting('w1', 1, 'One')], 0, 2));
+        await answer(WAITLIST, pageOf([waiting('w3', 3, 'Three')], 1, 2));
+      }
+      backend.expectNone((request) => request.urlWithParams.startsWith(WAITLIST));
+      expect(waitlist().querySelector('h2')?.textContent).toBe('Waitlist (2)');
+    });
+
+    const again = async (data: Roster) => {
+      vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible');
+      document.dispatchEvent(new Event('visibilitychange'));
+      await answer(ROSTER, data);
+    };
+
+    it('is read again when the class’s numbers change (m7)', async () => {
+      await render(roster([ana]));
+      await again(roster([ana], { waitingCount: 1 }));
+      await answer(WAITLIST, pageOf([waiting('w1', 1, 'Ana Lee')]));
+      expect(waitlist().textContent).toContain('Ana Lee');
+    });
+
+    it('drops the previous person’s list when another signs in (m7)', async () => {
+      await render(roster([ana], { waitingCount: 1 }), [waiting('w1', 1, 'Ana Lee')]);
+      const read = TestBed.inject(AuthStore).refresh();
+      await answer(ME, jo);
+      await read;
+      expect(waitlist().textContent).not.toContain('Ana Lee');
+      expect(waitlist().textContent).toContain('Loading the waitlist…');
+    });
+  });
+
+  describe('the class starting while the page is open (m5)', () => {
+    const soon = (): Roster => ({
+      ...roster([ana]),
+      attendanceWindow: {
+        opensAt: new Date(Date.now() + 100).toISOString(),
+        closesAt: new Date(Date.now() + 3_600_000).toISOString(),
+        open: false,
+      },
+    });
+
+    it('is asked of the server when this device thinks it is time, and the server’s answer counts', async () => {
+      await render(soon());
+      backend.expectNone(ROSTER);
+      await new Promise((resolve) => setTimeout(resolve, 1300));
+      // Not started, says the server, whatever this device thinks.
+      await answer(ROSTER, roster([ana]));
+      expect(element.querySelectorAll('input[type="radio"]')).toHaveLength(0);
+    });
+
+    it('is asked when the tab is seen again, and a failed read changes nothing', async () => {
+      await render(roster([ana]));
+      const seen = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
+      document.dispatchEvent(new Event('visibilitychange'));
+      await settle();
+      backend.expectNone(ROSTER);
+      seen.mockReturnValue('visible');
+      document.dispatchEvent(new Event('visibilitychange'));
+      await lose(ROSTER);
+      expect(text()).toContain('Ana Ruiz');
+      document.dispatchEvent(new Event('visibilitychange'));
+      await answer(ROSTER, roster([ana], {}, true));
+      expect(element.querySelectorAll('input[type="radio"]')).toHaveLength(2);
+    });
+
+    it('does not take over a read that was asked before a mark was saved', async () => {
+      await render(roster([ana], {}, true));
+      vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible');
+      document.dispatchEvent(new Event('visibilitychange'));
+      const old = await take(ROSTER);
+      radio('Ana Ruiz', 'ATTENDED').click();
+      await settle();
+      await answer(ME, mira);
+      await answer(MARK, {});
+      old.flush(roster([ana], {}, true));
+      await settle();
+      expect(radio('Ana Ruiz', 'ATTENDED').checked).toBe(true);
     });
   });
 
@@ -355,7 +463,10 @@ describe('SCR-13 and SCR-14 (US-32, US-33, US-24)', () => {
     ])('words a refused mark: %o (AC-33.3, AC-33.5)', async (body, said) => {
       await press();
       await answer(MARK, body, body.status);
-      expect(outcome()).toContain(said);
+      // The end of the window holds for the page; everything else is said with the person.
+      const atTop = body.type === 'x/attendance-window-closed';
+      expect(atTop ? outcome() : note()).toContain(said);
+      expect(atTop ? note() : outcome()).toBeUndefined();
       expect(radio('Ana Ruiz', 'ATTENDED')?.checked).not.toBe(true);
     });
 
@@ -371,22 +482,191 @@ describe('SCR-13 and SCR-14 (US-32, US-33, US-24)', () => {
       await press(roster([{ ...ana, attendance: 'NO_SHOW' }], {}, true));
       await lose(MARK);
       await answer(ROSTER, roster([{ ...ana, attendance: 'NO_SHOW' }], {}, true));
-      expect(outcome()).toContain('We’re not sure yet');
-      expect(outcome()).toContain('Ana Ruiz still shows as No-show.');
+      expect(note()).toContain('We’re not sure yet');
+      expect(note()).toContain('Ana Ruiz still shows as No-show.');
       // The shown mark again: the unanswered one may still land, so it is sent.
       radio('Ana Ruiz', 'NO_SHOW').click();
       await settle();
       await answer(ME, mira);
       await answer(MARK, problem('busy', 503), 503);
-      expect(outcome()).toContain('We’re not sure yet');
-      expect(outcome()).not.toContain('The booking system is busy. Ana Ruiz is still marked');
+      expect(note()).toContain('We’re not sure yet');
+      expect(note()).not.toContain('The booking system is busy. Ana Ruiz is still marked');
     });
 
     it('says when a lost answer can’t be checked', async () => {
       await press();
       await lose(MARK);
       await answer(ROSTER, problem('internal-error', 500), 500);
-      expect(outcome()).toContain('We couldn’t confirm whether Ana Ruiz’s mark was saved.');
+      expect(note()).toContain('We couldn’t confirm whether Ana Ruiz’s mark was saved.');
+    });
+
+    const MARK_BEN = '/api/v1/staff/bookings/b2/attendance';
+    /** Both pressed before either is answered. */
+    async function pressBoth() {
+      await render(roster([ana, ben], {}, true));
+      radio('Ana Ruiz', 'ATTENDED').click();
+      radio('Ben Cole', 'ATTENDED').click();
+      await settle();
+      for (const request of matching(ME)) request.flush(mira);
+      await settle();
+    }
+
+    it('says each person’s failure with them: neither erases the other (M2, D1)', async () => {
+      await pressBoth();
+      await answer(MARK, problem('busy', 503), 503);
+      await answer(MARK_BEN, problem('busy', 503), 503);
+      expect(note('b1')).toContain('Ana Ruiz is still marked Not marked.');
+      expect(note('b2')).toContain('Ben Cole is still marked Not marked.');
+      expect(outcome()).toBeUndefined();
+      // Each in a live region of its own that was there before, so one does not replace the other.
+      expect(element.querySelectorAll('[data-booking] [role="status"] .mark-note')).toHaveLength(2);
+      // Pressing one again takes only that one away.
+      radio('Ana Ruiz', 'ATTENDED').click();
+      await settle();
+      expect(note('b1')).toBeUndefined();
+      expect(note('b2')).toContain('Ben Cole');
+      await answer(ME, mira);
+      await answer(MARK, {});
+      expect(note('b2')).toContain('Ben Cole');
+    });
+
+    it('says both lost answers, and leaves the focus where it is', async () => {
+      await pressBoth();
+      radio('Ben Cole', 'ATTENDED').focus();
+      await lose(MARK);
+      await lose(MARK_BEN);
+      for (const request of matching(ROSTER)) request.flush(roster([ana, ben], {}, true));
+      await settle();
+      expect(note('b1')).toContain('We’re not sure yet');
+      expect(note('b2')).toContain('We’re not sure yet');
+      expect(document.activeElement).toBe(radio('Ben Cole', 'ATTENDED'));
+    });
+
+    it('takes from a read-back only the booking it checked: a mark saved since stays (m1)', async () => {
+      await pressBoth();
+      await lose(MARK_BEN);
+      const stale = await take(ROSTER);
+      await answer(MARK, {});
+      stale.flush(roster([ana, { ...ben, attendance: 'ATTENDED' }], {}, true));
+      await settle();
+      expect(radio('Ana Ruiz', 'ATTENDED').checked).toBe(true);
+      expect(radio('Ben Cole', 'ATTENDED').checked).toBe(true);
+    });
+
+    it('says the mark the read-back shows, also a colleague’s (m2)', async () => {
+      await press();
+      await lose(MARK);
+      await answer(ROSTER, roster([{ ...ana, attendance: 'NO_SHOW' }], {}, true));
+      expect(radio('Ana Ruiz', 'NO_SHOW').checked).toBe(true);
+      expect(note()).toContain('Ana Ruiz still shows as No-show.');
+    });
+
+    it('says that a booking missing from the read-back is gone, above the lists (m2)', async () => {
+      await press(roster([ana, ben], {}, true));
+      await lose(MARK);
+      await answer(ROSTER, roster([ben], {}, true));
+      await lists(roster([ben], {}, true));
+      expect(outcome()).toContain('Ana Ruiz’s booking has been cancelled, so there is nothing to mark.');
+      expect(text()).toContain('Booked (1)');
+      // It stays while others are marked.
+      radio('Ben Cole', 'ATTENDED').click();
+      await settle();
+      await answer(ME, mira);
+      await answer(MARK_BEN, {});
+      expect(outcome()).toContain('Ana Ruiz’s booking has been cancelled');
+    });
+
+    it('drops what was said once a later read shows the mark that was pressed', async () => {
+      await press();
+      await lose(MARK);
+      await answer(ROSTER, roster([ana], {}, true));
+      expect(note()).toContain('We’re not sure yet');
+      vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible');
+      document.dispatchEvent(new Event('visibilitychange'));
+      await answer(ROSTER, roster([{ ...ana, attendance: 'ATTENDED' }], {}, true));
+      expect(note()).toBeUndefined();
+      expect(TestBed.inject(LostAnswers).has('s1', 'mark b1 ATTENDED')).toBe(false);
+    });
+
+    it('reads the roster again for the colleague who has signed in (m3)', async () => {
+      await render(roster([ana], {}, true));
+      radio('Ana Ruiz', 'ATTENDED').click();
+      await settle();
+      await answer(ME, mira);
+      const request = await take(MARK);
+      const read = TestBed.inject(AuthStore).refresh();
+      await answer(ME, jo);
+      await read;
+      for (const waitingRead of matching(WAITLIST)) waitingRead.flush(pageOf([]));
+      request.flush({ bookingId: 'b1', value: 'ATTENDED' });
+      await settle();
+      await answer(ROSTER, roster([{ ...ana, attendance: 'ATTENDED' }], {}, true));
+      expect(radio('Ana Ruiz', 'ATTENDED').checked).toBe(true);
+    });
+
+    it('sends nothing when the session check gets no answer (m7)', async () => {
+      await render(roster([ana], {}, true));
+      radio('Ana Ruiz', 'ATTENDED').click();
+      await settle();
+      await lose(ME);
+      backend.expectNone(MARK);
+      expect(note()).toContain('Ana Ruiz is still marked Not marked. Try again.');
+    });
+
+    it('goes to the signed-out page when the session has ended (m7)', async () => {
+      await render(roster([ana], {}, true));
+      radio('Ana Ruiz', 'ATTENDED').click();
+      await settle();
+      await answer(ME, problem('unauthenticated', 401), 401);
+      backend.expectNone(MARK);
+      expect(TestBed.inject(Router).navigate).toHaveBeenCalledWith(['/signed-out'], expect.anything());
+    });
+
+    it('reads the roster again after a refused mark, and then shows it read-only (m7)', async () => {
+      await press();
+      radio('Ana Ruiz', 'ATTENDED').focus();
+      await answer(MARK, problem('attendance-window-closed', 422), 422);
+      await answer(ROSTER, roster([ana], { started: true }));
+      expect(element.querySelectorAll('input[type="radio"]')).toHaveLength(0);
+      expect(outcome()).toContain('The 7-day window to change attendance has ended.');
+      // The buttons have gone: the focus stays with the person, not at the top of the page.
+      await vi.waitFor(() => expect(document.activeElement?.textContent).toBe('Ana Ruiz'));
+    });
+
+    it('reads a success it can’t understand back, and claims what it shows (m4)', async () => {
+      await press();
+      (await take(MARK)).error(new ProgressEvent('error'), { status: 200, statusText: 'x' });
+      await settle();
+      await answer(ROSTER, roster([{ ...ana, attendance: 'ATTENDED' }], {}, true));
+      expect(status()).toBe('Ana Ruiz marked Attended. No answer came back at first, so we checked.');
+    });
+
+    it('keeps the chip’s place once marked, so that the buttons don’t move (D2, D9)', async () => {
+      compact = true;
+      await render(roster([ana, { ...ben, attendance: 'NO_SHOW' }], {}, true));
+      const chip = (id: string) => element.querySelector(`[data-booking="${id}"] .name-line app-status-chip`);
+      expect(chip('b1')?.classList).not.toContain('marked');
+      expect(chip('b2')?.classList).toContain('marked');
+      expect(element.querySelector('[data-booking="b1"] .saving')).not.toBeNull();
+      TestBed.resetTestingModule();
+      document.body.replaceChildren();
+      await render(roster([ana], { started: true }));
+      expect(element.querySelectorAll('[data-booking="b1"] app-status-chip')).toHaveLength(1);
+    });
+
+    it('on a narrow screen puts the closed actions and their reason after the lists (D3)', async () => {
+      compact = true;
+      await render(roster([ana], {}, true));
+      const waitlistSection = element.querySelector('app-roster-waitlist') as HTMLElement;
+      const reason = element.querySelector('#closed-reason') as HTMLElement;
+      expect(waitlistSection.compareDocumentPosition(reason) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      expect(element.querySelectorAll('button.closed-action')).toHaveLength(3);
+      expect(element.querySelector('app-page-header button')).toBeNull();
+      const card = element.querySelector('[data-booking="b1"]') as HTMLElement;
+      expect([...card.children].map((child) => child.classList[0] ?? child.tagName).slice(0, 2)).toEqual([
+        'name-line',
+        'card-marks',
+      ]);
     });
 
     it('sends nothing when another member of staff has signed in meanwhile', async () => {
@@ -500,7 +780,7 @@ describe('SCR-13 and SCR-14 (US-32, US-33, US-24)', () => {
       await lists(roster([ana, booking('b9', 'Cara Diaz')]));
       await vi.waitFor(() => expect(dialog()).toBeNull());
       await settle();
-      expect(status()).toBe('Cara Diaz is booked. They were emailed.');
+      expect(status()).toBe('Cara Diaz is booked. We’re sending them an email.');
       // The lists are read again once it is said.
       await lists(roster([ana, booking('b9', 'Cara Diaz')]));
       expect(document.activeElement).toBe(element.querySelector('button.book'));
@@ -541,7 +821,9 @@ describe('SCR-13 and SCR-14 (US-32, US-33, US-24)', () => {
       backend.expectNone(JOIN);
       expect(said()).toContain('This class has just filled up. Add Cara to the waitlist instead?');
       expect(primary()?.textContent?.trim()).toBe('Add Cara Diaz to the waitlist');
-      expect(primary()?.className).toContain('outlined');
+      // Nothing went wrong: a warning, with the new action filled and the focus on the way back (D6).
+      expect(primary()?.className).toContain('mat-mdc-unelevated-button');
+      expect(dialog().querySelector('.notice')?.classList).toContain('unsure');
       expect(document.activeElement?.textContent?.trim()).toBe('Cancel');
       // A double click answers nothing.
       primary()?.click();
@@ -597,6 +879,128 @@ describe('SCR-13 and SCR-14 (US-32, US-33, US-24)', () => {
       expect(primary()?.textContent?.trim()).toBe('Book Cara Diaz');
     });
 
+    const failReads = async () => {
+      for (let round = 0; round < 4; round++) {
+        for (const url of [ROSTER, WAITLIST]) {
+          for (const request of matching(url)) {
+            if (!request.cancelled) request.flush(null, { status: 500, statusText: 'x' });
+          }
+        }
+        await settle();
+      }
+    };
+
+    it('still books after a lost connection that left nothing readable (M1)', async () => {
+      await open();
+      await choose();
+      await press();
+      await lose(BOOK);
+      await failReads();
+      expect(said()).toContain('We couldn’t confirm whether Cara Diaz was booked.');
+      expect(primary()).not.toBeNull();
+      primary()?.click();
+      await settle();
+      await answer(ME, mira);
+      expect(matching(ROSTER)).toHaveLength(1);
+    });
+
+    it('still books when only the read on opening failed (M1)', async () => {
+      await render(roster([ana]));
+      element.querySelector<HTMLButtonElement>('button.book')?.click();
+      await settle();
+      await failReads();
+      await vi.waitFor(() => expect(dialog().querySelector('app-book-for-customer-dialog.opening')).toBeNull(), {
+        timeout: 2000,
+      });
+      await choose();
+      primary()?.click();
+      await settle();
+      await answer(ME, mira);
+      await answer(ROSTER, roster([ana]));
+      await answer(WAITLIST, pageOf([]));
+      expect((await take(BOOK)).request.body).toEqual({ customerId: 'u9' });
+    });
+
+    it('drops the chosen customer when the search text changes (m7)', async () => {
+      await open();
+      await choose();
+      expect(primary()).not.toBeNull();
+      await type('cara');
+      await answer(SEARCH, { content: [match] });
+      expect(primary()).toBeNull();
+      expect(dialog().querySelector<HTMLInputElement>('input[type="radio"]')?.checked).toBe(false);
+    });
+
+    it('sends nothing when the session check gets no answer (m7)', async () => {
+      await open();
+      await choose();
+      primary()?.click();
+      await settle();
+      await lose(ME);
+      backend.expectNone(ROSTER);
+      backend.expectNone(BOOK);
+      expect(said()).toContain('nothing was sent. Cara Diaz was not booked.');
+    });
+
+    it('books nothing when the class can’t be read (m7)', async () => {
+      await open();
+      await choose();
+      primary()?.click();
+      await settle();
+      await answer(ME, mira);
+      await failReads();
+      backend.expectNone(BOOK);
+      expect(said()).toContain('We couldn’t check the class, so nothing was sent. Cara Diaz was not booked.');
+    });
+
+    it('takes a success it can’t read as unknown, not as a refusal (m4)', async () => {
+      await open();
+      await choose();
+      await press();
+      (await take(BOOK)).error(new ProgressEvent('error'), { status: 201, statusText: 'x' });
+      await settle();
+      await lists(roster([ana]));
+      expect(said()).toContain('We’re not sure yet');
+      expect(said()).not.toContain('was not booked');
+      expect(TestBed.inject(LostAnswers).has('s1', 'staff-book k1 u9')).toBe(true);
+    });
+
+    it('reads back a place on the waitlist whose answer is empty (m4)', async () => {
+      await open(roster([ana], full));
+      await choose();
+      await press(roster([ana], full));
+      (await take(JOIN)).flush(null, { status: 201, statusText: 'x' });
+      await settle();
+      const entry = waiting('w9', 1, 'Cara Diaz', { customer: { ...match, phone: null }, source: 'STAFF' });
+      await lists(roster([ana], full), [entry]);
+      await vi.waitFor(() => expect(dialog()).toBeNull());
+      await lists(roster([ana], full), [entry]);
+      expect(status()).toBe('Cara Diaz is number 1 on the waitlist. No answer came back at first, so we checked.');
+    });
+
+    it('names what it is doing, and says the short-search hint only once (D10, D12)', async () => {
+      await open(roster([ana], full));
+      await type('ca');
+      expect(dialog().querySelector('.found')?.classList).toContain('visually-hidden');
+      await choose();
+      expect(dialog().querySelector('.found')?.classList).not.toContain('visually-hidden');
+      primary()?.click();
+      await settle();
+      expect(dialog().querySelector('mat-progress-bar')?.getAttribute('aria-label')).toBe('Adding to the waitlist');
+    });
+
+    it('reads the list again for the colleague who has signed in (m3)', async () => {
+      await open();
+      await choose();
+      primary()?.click();
+      await settle();
+      await answer(ME, jo);
+      for (const request of matching(WAITLIST)) request.flush(pageOf([]));
+      await answer(ROSTER, roster([ana, ben]));
+      await lists(roster([ana, ben]));
+      expect(text()).toContain('Booked (2)');
+    });
+
     it('after a lost answer says it isn’t sure, checks before sending again, and claims its own booking', async () => {
       await open();
       await choose();
@@ -614,7 +1018,9 @@ describe('SCR-13 and SCR-14 (US-32, US-33, US-24)', () => {
       await vi.waitFor(() => expect(dialog()).toBeNull());
       await lists(roster([ana, landed]));
       backend.expectNone(BOOK);
-      expect(status()).toBe('Cara Diaz is booked. They were emailed. No answer came back at first, so we checked.');
+      expect(status()).toBe(
+        'Cara Diaz is booked. We’re sending them an email. No answer came back at first, so we checked.',
+      );
     });
 
     it('does not claim a booking the customer made themselves (PD-38)', async () => {

@@ -1,4 +1,4 @@
-import { Component, computed, input, output } from '@angular/core';
+import { Component, ElementRef, computed, input, output, viewChild } from '@angular/core';
 import type { RosterWaitlistEntry } from '../../../api/types.gen';
 import { EmailText } from '../../../shared/ui/email-text/email-text';
 import { ErrorState } from '../../../shared/ui/error-state/error-state';
@@ -34,6 +34,7 @@ export class RosterWaitlist {
   readonly compact = input(false);
   readonly retry = output<void>();
 
+  private readonly title = viewChild.required<ElementRef<HTMLElement>>('title');
   protected readonly telHref = telHref;
   protected readonly rows = computed<readonly Row[]>(() => (this.entries() ?? []).map(toRow));
   protected readonly heading = computed(() => {
@@ -43,6 +44,12 @@ export class RosterWaitlist {
 
   constructor() {
     keepRowFocus(this.rows);
+  }
+
+  /** The button goes while the list is read: the section's heading has the focus, not the top of the page. */
+  protected loadAgain(): void {
+    this.title().nativeElement.focus();
+    this.retry.emit();
   }
 }
 
