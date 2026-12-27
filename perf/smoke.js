@@ -204,22 +204,24 @@ function staffClasses() {
   });
   if (!listed) return;
   const id = pick(list.json('content.#.id'));
-  // The filter on one teacher (SCR-11), for somebody on the page just read.
-  const teacherId = pick(list.json('content.#.teacherId'));
-  const filtered = http.get(`${STAFF_CLASSES}?period=${period}&page=0&size=20&teacherId=${teacherId}`, {
-    tags: { type: 'read', name: 'GET /staff/classes?teacherId' },
-  });
-  check(filtered, {
-    'filtered classes 200': (r) => r.status === 200,
-    'filtered classes are theirs': (r) => {
-      const teachers = r.json('content.#.teacherId');
-      return teachers.length > 0 && teachers.every((each) => each === teacherId);
-    },
-  });
   const res = http.get(`${STAFF_CLASSES}/${id}`, {
     tags: { type: 'read', name: 'GET /staff/classes/{id}' },
   });
   check(res, { 'staff class 200': (r) => r.status === 200, 'staff class has ETag': (r) => !!r.headers['Etag'] });
+  // The filter on this class's teacher (SCR-11). The list names its teachers, without their ids.
+  if (res.status === 200) {
+    const [teacherId, teacherName] = [res.json('teacherId'), res.json('teacherName')];
+    const filtered = http.get(`${STAFF_CLASSES}?period=${period}&page=0&size=20&teacherId=${teacherId}`, {
+      tags: { type: 'read', name: 'GET /staff/classes?teacherId' },
+    });
+    check(filtered, {
+      'filtered classes 200': (r) => r.status === 200,
+      'filtered classes are theirs': (r) => {
+        const names = r.status === 200 ? r.json('content.#.teacherName') : [];
+        return names.length > 0 && names.every((name) => name === teacherName);
+      },
+    });
+  }
   // The class roster page (SCR-13) and the customer search of its dialog (SCR-14).
   const waitlist = http.get(`${STAFF_CLASSES}/${id}/waitlist`, {
     tags: { type: 'read', name: 'GET /staff/classes/{id}/waitlist' },

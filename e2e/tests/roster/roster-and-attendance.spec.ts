@@ -76,13 +76,13 @@ test.describe('US-24 and US-32: booking for a customer and the waitlist', () => 
       await expect(page.getByRole('main')).toContainText('Nobody is waiting');
 
       await bookFor(page, booked, /^Book Cara/);
-      await expect(page.getByRole('status').filter({ hasText: `${booked.name} is booked.` })).toBeVisible();
+      await expect(page.locator('p.saved').filter({ hasText: `${booked.name} is booked.` })).toBeVisible();
       await expect(page.getByRole('main')).toContainText('1 / 1 booked');
       await newestMailTo(booked.email, (mail) => /confirmed/i.test(mail.subject));
 
       await bookFor(page, waits, /to the waitlist$/);
       await expect(
-        page.getByRole('status').filter({ hasText: `${waits.name} is number 1 on the waitlist.` }),
+        page.locator('p.saved').filter({ hasText: `${waits.name} is number 1 on the waitlist.` }),
       ).toBeVisible();
       await expect(page.getByRole('heading', { name: 'Waitlist (1)' })).toBeVisible();
       await expect(page.getByRole('main')).toContainText(waits.email);

@@ -166,7 +166,7 @@ describe('SCR-13 and SCR-14 (US-32, US-33, US-24)', () => {
 
   const text = () => element.textContent?.replace(/\s+/g, ' ') ?? '';
   const outcome = () => element.querySelector('app-outcome')?.textContent?.replace(/\s+/g, ' ').trim();
-  /** What the two live lines above the lists say: the booking made (shown) and the mark saved (said only). */
+  /** The two lines above the lists: the booking made (shown, and announced) and the mark saved (said only). */
   const status = () =>
     [...element.querySelectorAll('.saved, .mark-saved')].map((line) => line.textContent?.trim()).join('');
   /** What is said with one person, under their buttons. */
@@ -1139,6 +1139,10 @@ describe('SCR-13 and SCR-14 (US-32, US-33, US-24)', () => {
       await vi.waitFor(() => expect(dialog()).toBeNull());
       await settle();
       expect(status()).toBe('Cara Diaz is booked. We’re sending them an email.');
+      // Said by the announcer, which no dialog hides: NVDA missed a live region that was hidden behind the dialog.
+      const announcer = document.querySelector('.cdk-live-announcer-element');
+      await vi.waitFor(() => expect(announcer?.textContent).toBe(status()));
+      expect(element.querySelector('.saved')?.closest('[role="status"], [aria-live]')).toBeNull();
       // The lists are read again once it is said.
       await lists(roster([ana, booking('b9', 'Cara Diaz')]));
       expect(document.activeElement).toBe(element.querySelector('button.book'));

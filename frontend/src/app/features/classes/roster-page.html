@@ -58,8 +58,9 @@
     </ng-container>
   </app-page-header>
 
-  <!-- There before anything is saved, so that what arrives in them is said. -->
-  <p class="saved" role="status">{{ booked() }}</p>
+  <!-- No live region: the page is hidden from screen readers while the dialog closes, so NVDA missed it. Announced. -->
+  <p class="saved">{{ booked() }}</p>
+  <!-- There before anything is saved, so that what arrives in it is said. -->
   <p class="mark-saved visually-hidden" role="status">{{ markSaved() }}</p>
 
   @if (classCancelled()?.deleted ? null : view(); as v) {

@@ -413,7 +413,7 @@ test.describe('US-24 booking for a customer', () => {
       await expectAccessible();
       await dialog(page).getByRole('button', { name: 'Book Cara Diaz' }).press('Enter');
       await expect(dialog(page)).toHaveCount(0);
-      await expect(page.getByRole('status').filter({ hasText: 'Cara Diaz is booked.' })).toBeVisible();
+      await expect(page.locator('p.saved').filter({ hasText: 'Cara Diaz is booked.' })).toBeVisible();
       await expect(page.getByRole('button', { name: 'Book for a customer' })).toBeFocused();
       await expect(page.getByRole('row', { name: /Cara Diaz/ })).toBeVisible();
       expect(stubs.sent).toEqual([`book ${CARA.id}`]);
@@ -473,9 +473,7 @@ test.describe('US-24 booking for a customer', () => {
       await expect(dialog(page)).toContainText('Full. Waitlist closing time: Sat 16 Jan, 8:00 AM EST.');
       await expectAccessible();
       await dialog(page).getByRole('button', { name: 'Add Cara Diaz to the waitlist' }).press('Enter');
-      await expect(
-        page.getByRole('status').filter({ hasText: 'Cara Diaz is number 3 on the waitlist.' }),
-      ).toBeVisible();
+      await expect(page.locator('p.saved').filter({ hasText: 'Cara Diaz is number 3 on the waitlist.' })).toBeVisible();
       expect(stubs.sent).toEqual([`join ${CARA.id}`]);
     },
   );

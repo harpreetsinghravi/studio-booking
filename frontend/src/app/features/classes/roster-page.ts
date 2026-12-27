@@ -427,6 +427,8 @@ export class RosterPage {
         done: (message) => {
           if (!here()) return this.#notifier.success(message);
           this.booked.set(message);
+          // After the focus has gone back to the button: the announcer waits a moment, and no dialog hides it.
+          void this.#announcer.announce(message, 'polite');
           this.store.roster.reload();
           this.waitlist.reload();
           this.#rereading = true;
