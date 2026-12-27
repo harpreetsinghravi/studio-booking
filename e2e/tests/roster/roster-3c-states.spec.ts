@@ -520,7 +520,7 @@ test.describe('US-24 booking for a customer', () => {
         { ...booked('b9', 'Cara Diaz'), source: 'STAFF', customer: { ...CARA, phone: null } },
       ];
       await book.press('Enter');
-      await expect(page.getByRole('status').filter({ hasText: 'No answer came back at first' })).toBeAttached();
+      await expect(page.locator('p.saved').filter({ hasText: 'No answer came back at first' })).toBeAttached();
       expect(stubs.sent).toEqual([`book ${CARA.id}`]);
     },
   );
