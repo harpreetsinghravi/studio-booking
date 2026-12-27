@@ -131,6 +131,23 @@ class SearchTermLogIT {
     }
 
     @Test
+    @DisplayName("NFR-16 a query with a character that no URL may hold is refused by Tomcat, which logs nothing of it")
+    void should_notLogAnInvalidRequestTarget() throws Exception {
+        var logs = new ListAppender<ILoggingEvent>();
+        String answer;
+        capture(logs);
+        try {
+            answer = raw("GET", "/api/v1/staff/customers?q=Quillon{", null, null, "");
+        } finally {
+            release(logs);
+        }
+
+        // Tomcat's own answer: the request never reaches the application.
+        assertThat(answer).startsWith("HTTP/1.1 400").doesNotContain("Quillon");
+        assertNowhere(logs, "quillon");
+    }
+
+    @Test
     @DisplayName("NFR-16 a form body that can't be decoded is refused and puts nothing of it in the log")
     void should_refuseAnUndecodableFormBody() throws Exception {
         var form = "application/x-www-form-urlencoded";
