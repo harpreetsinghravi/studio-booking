@@ -9,6 +9,7 @@ import com.example.studiobooking.support.IntegrationTest;
 import com.example.studiobooking.support.LockWaits;
 import com.example.studiobooking.support.MutableClock;
 import com.example.studiobooking.support.Outbox;
+import com.example.studiobooking.support.SqlStatements;
 import com.example.studiobooking.support.TestAccounts;
 import com.example.studiobooking.support.TestClasses;
 import jakarta.persistence.EntityManagerFactory;
@@ -19,7 +20,6 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Supplier;
-import org.hibernate.SessionFactory;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -337,13 +337,12 @@ class BookingApiIT {
         assertThat(app.book(ana, UUID.randomUUID()).type()).isEqualTo("not-found");
         tx.executeWithoutResult(status -> classes.book(pots, 4));
         app.book(ana, pots);
-        var statistics = entityManagers.unwrap(SessionFactory.class).getStatistics();
-        statistics.clear();
 
-        assertThat(app.state(ana, pots).status()).isEqualTo(200);
-
-        // The signed-in account, the class, its teacher's name and the caller's booking.
-        assertThat(statistics.getPrepareStatementCount()).isLessThanOrEqualTo(4);
+        // The signed-in account, the class, its teacher's name, the caller's booking and its attendance mark.
+        assertThat(SqlStatements.count(
+                        entityManagers,
+                        () -> assertThat(app.state(ana, pots).status()).isEqualTo(200)))
+                .isEqualTo(5);
     }
 
     @Test

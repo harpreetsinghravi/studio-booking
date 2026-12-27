@@ -7,12 +7,12 @@ import com.example.studiobooking.support.ApiSession;
 import com.example.studiobooking.support.HttpIntegrationTest;
 import com.example.studiobooking.support.MutableClock;
 import com.example.studiobooking.support.Outbox;
+import com.example.studiobooking.support.SqlStatements;
 import com.example.studiobooking.support.TestAccounts;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Map;
 import java.util.UUID;
-import org.hibernate.SessionFactory;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -424,14 +424,15 @@ class StaffAccountApiIT {
         for (int i = 0; i < 12; i++) {
             accounts.active(TestAccounts.uniqueEmail("t" + i), "Teacher " + i, Role.TEACHER);
         }
-        var statistics = emf.unwrap(SessionFactory.class).getStatistics();
-        statistics.clear();
 
-        var answer = olu.get(BASE + "?size=50");
+        var count = SqlStatements.count(
+                emf,
+                () -> assertThat(
+                                olu.get(BASE + "?size=50").json().get("content").size())
+                        .isGreaterThanOrEqualTo(13));
 
-        assertThat(answer.json().get("content").size()).isGreaterThanOrEqualTo(13);
-        // The filter's own lookup of the signed-in account (1) + page (1) + count (1).
-        assertThat(statistics.getPrepareStatementCount()).isLessThanOrEqualTo(3);
+        // The filter's own lookup of the signed-in account (1) + page (1) + count (1, not needed when all fit a page).
+        assertThat(count).isLessThanOrEqualTo(3);
     }
 
     @Test

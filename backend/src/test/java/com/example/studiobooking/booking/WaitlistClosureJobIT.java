@@ -8,13 +8,13 @@ import com.example.studiobooking.support.IntegrationTest;
 import com.example.studiobooking.support.LockWaits;
 import com.example.studiobooking.support.MutableClock;
 import com.example.studiobooking.support.Outbox;
+import com.example.studiobooking.support.SqlStatements;
 import com.example.studiobooking.support.TestAccounts;
 import com.example.studiobooking.support.TestClasses;
 import jakarta.persistence.EntityManagerFactory;
 import java.util.List;
 import java.util.UUID;
 import java.util.function.Supplier;
-import org.hibernate.SessionFactory;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -531,10 +531,7 @@ class WaitlistClosureJobIT {
     }
 
     private long statements() {
-        var statistics = entityManagers.unwrap(SessionFactory.class).getStatistics();
-        statistics.clear();
-        job.closeDue();
-        return statistics.getPrepareStatementCount();
+        return SqlStatements.count(entityManagers, job::closeDue);
     }
 
     private String status(String entryId) {
