@@ -136,28 +136,52 @@ test.describe('US-33 attendance', () => {
   );
 
   test(
-    'while a mark is being saved it says so and takes no other',
+    'a choice made while a mark is being saved is sent after it; never two requests at once',
     { tag: ['@US-33', '@a11y'] },
     async ({ page, expectAccessible }) => {
       const stubs = await stubRoster(page, { started: true, bookings: [ana()] });
-      let release = () => {};
-      const held = new Promise<void>((resolve) => (release = resolve));
+      const held: (() => void)[] = [];
       const save = stubs.mark;
       stubs.mark = async (route, id, value) => {
-        await held;
+        await new Promise<void>((resolve) => held.push(resolve));
         return save(route, id, value);
       };
       await page.goto(ROSTER_PATH);
       const group = page.getByRole('radiogroup', { name: 'Attendance for Ana Ruiz' });
-      await group.getByText('Attended').click();
+      const noShow = group.getByRole('radio', { name: 'No-show' });
+      await group.getByRole('radio', { name: 'Attended' }).press('Space');
       await expect(page.getByText('Saving…')).toBeVisible();
       await expectAccessible();
-      // `aria-disabled` while saving: forced, as a person's press still arrives.
-      await group.getByText('No-show').click({ force: true });
-      await expect(group.getByRole('radio', { name: 'Attended' })).toBeChecked();
-      release();
-      await expect(page.getByRole('status').filter({ hasText: 'marked Attended.' })).toBeVisible();
+      await page.keyboard.press('ArrowRight');
+      // What is checked and what has the focus agree while the first is still on its way.
+      await expect(noShow).toBeChecked();
+      await expect(noShow).toBeFocused();
+      await expect.poll(() => held.length).toBe(1);
       expect(stubs.sent).toEqual(['b1 ATTENDED']);
+      held[0]();
+      await expect.poll(() => held.length).toBe(2);
+      await expect(noShow).toBeChecked();
+      held[1]();
+      await expect(page.getByRole('status').filter({ hasText: 'marked No-show.' })).toBeVisible();
+      expect(stubs.sent).toEqual(['b1 ATTENDED', 'b1 NO_SHOW']);
+    },
+  );
+
+  test(
+    'the shown mark is sent again by a press or by Space, once for a double click',
+    { tag: ['@US-33'] },
+    async ({ page }) => {
+      const stubs = await stubRoster(page, { started: true, bookings: [{ ...ana(), attendance: 'NO_SHOW' }] });
+      await page.goto(ROSTER_PATH);
+      const group = page.getByRole('radiogroup', { name: 'Attendance for Ana Ruiz' });
+      const said = page.getByRole('status').filter({ hasText: 'marked No-show.' });
+      // Slow enough that the first press is saved before the second click arrives.
+      await group.getByText('No-show').dblclick({ delay: 300 });
+      await expect(said).toBeAttached();
+      await page.waitForTimeout(500);
+      expect(stubs.sent).toEqual(['b1 NO_SHOW']);
+      await group.getByRole('radio', { name: 'No-show' }).press('Space');
+      await expect.poll(() => stubs.sent).toEqual(['b1 NO_SHOW', 'b1 NO_SHOW']);
     },
   );
 
@@ -424,7 +448,9 @@ test.describe('US-24 booking for a customer', () => {
       await page.goto(ROSTER_PATH);
       await openDialog(page);
       await dialog(page).getByLabel('Find a customer').fill('zed');
-      await expect(dialog(page)).toContainText('No customer found. Customers need to sign up themselves.');
+      await expect(dialog(page)).toContainText(
+        'No customer found. Check the spelling, with any accents, or search by email address. New customers need to sign up themselves.',
+      );
       await expect(dialog(page).getByRole('button')).toHaveText(['Cancel']);
       await expectAccessible();
       await choose(page);
@@ -582,7 +608,8 @@ test.describe('what the search says is in view with large text (design R1)', () 
     test(`nobody found, and a first result, at 320x${height}`, { tag: ['@US-24', '@a11y'] }, async ({ page }) => {
       await open(page, height);
       await field(page).pressSequentially('zed');
-      await expectSeen(page, dialog(page).getByText('No customer found.'), whole);
+      // Too long for the window with large text: it starts in view, below the field.
+      await expectSeen(page, dialog(page).getByText('No customer found.'), false);
       await field(page).fill('car');
       await expectSeen(page, dialog(page).getByText('1 customer found'));
       // In 256px the field and a result don't both fit: the count says there is one.
@@ -641,6 +668,43 @@ test.describe('an outcome that takes the focus is not cut off by the toolbar (de
         .toBeGreaterThanOrEqual(toolbar.y + toolbar.height);
     },
   );
+});
+
+test.describe('a class that starts while its roster is open (QA Q1, Q6)', () => {
+  for (const name of ['Edit class', 'Cancel class', 'Book for a customer']) {
+    test(`the focus stays on "${name}"`, { tag: ['@US-33', '@a11y'] }, async ({ page, expectAccessible }) => {
+      const stubs = await stubRoster(page, { bookings: [ana()] });
+      await page.goto(ROSTER_PATH);
+      const control = page.getByRole(name === 'Edit class' ? 'link' : 'button', { name });
+      await control.focus();
+      await expect(control).toBeFocused();
+      stubs.started = true;
+      // As when the tab is seen again: the page asks the server.
+      await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+      const closed = page.getByRole('button', { name });
+      await expect(closed).toHaveAttribute('aria-disabled', 'true');
+      await expect(closed).toBeFocused();
+      await expectAccessible();
+    });
+  }
+
+  test('forced colours mark the closed actions as disabled', { tag: ['@US-33'] }, async ({ page }) => {
+    await page.emulateMedia({ forcedColors: 'active' });
+    await stubRoster(page, { started: true, bookings: [ana()] });
+    await page.goto(ROSTER_PATH);
+    const grey = await page.evaluate(() => {
+      const probe = document.body.appendChild(document.createElement('span'));
+      probe.style.color = 'GrayText';
+      const colour = getComputedStyle(probe).color;
+      probe.remove();
+      return colour;
+    });
+    for (const name of ['Edit class', 'Cancel class', 'Book for a customer']) {
+      const button = page.getByRole('button', { name });
+      await expect(button).toHaveCSS('color', grey);
+      await expect(button).toHaveCSS('border-top-color', grey);
+    }
+  });
 });
 
 test.describe('states a real server can’t be brought into', () => {
