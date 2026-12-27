@@ -91,7 +91,7 @@ test.describe('US-24 and US-32: booking for a customer and the waitlist', () => 
       // AC-24.2: both see what staff did for them.
       await Promise.all([
         inMyBookings(browser, baseURL!, booked, (theirs) =>
-          expect(theirs.getByRole('listitem').filter({ hasText: item.title })).toContainText('Confirmed'),
+          expect(theirs.getByRole('listitem').filter({ hasText: item.title })).toContainText('Booked'),
         ),
         inMyBookings(browser, baseURL!, waits, (theirs) =>
           expect(theirs.getByRole('listitem').filter({ hasText: item.title })).toContainText('Waitlist position 1'),

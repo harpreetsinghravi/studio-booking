@@ -675,7 +675,8 @@ function attendanceView(cancelled: boolean, started: boolean, window: Attendance
 function markWords(state: MarkState, mark: AttendanceValue | null, open: boolean): MarkNote | null {
   const note = problemWords(state, mark, open);
   if (!note || !state.notSent) return note;
-  return { ...note, lines: [...note.lines, `We didn’t send your next choice, ${attendanceWord(state.notSent)}.`] };
+  // First, so that "Try again" comes after everything that wasn't saved.
+  return { ...note, lines: [`We didn’t send your next choice, ${attendanceWord(state.notSent)}.`, ...note.lines] };
 }
 
 function problemWords(state: MarkState, mark: AttendanceValue | null, open: boolean): MarkNote | null {

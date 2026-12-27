@@ -682,6 +682,8 @@ describe('SCR-13 and SCR-14 (US-32, US-33, US-24)', () => {
       backend.expectNone(ME);
       expect(note()).toContain(said);
       expect(note()).toContain('We didn’t send your next choice, No-show.');
+      const words = note() ?? '';
+      expect(words.indexOf('We didn’t send')).toBeLessThan(words.indexOf(said));
       expect(checked()).toEqual([]);
     });
 
