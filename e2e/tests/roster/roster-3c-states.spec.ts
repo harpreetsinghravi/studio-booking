@@ -188,7 +188,8 @@ test.describe('US-33 attendance', () => {
 
   test.describe('nothing moves', () => {
     test.use({ expectedHttpErrors: [503] });
-    for (const width of [390, 1280]) {
+    // 1100 to 1247: the table, with the two marks stacked.
+    for (const width of [390, 1100, 1200, 1247, 1280]) {
       test(
         `nothing moves while marking, also when another person’s message appears, at ${width}px`,
         { tag: ['@US-33', '@a11y'] },
@@ -210,7 +211,8 @@ test.describe('US-33 attendance', () => {
             Promise.all(
               ['Eli Stone', 'Fay Wong'].flatMap((name) =>
                 ['Attended', 'No-show'].map(async (label) => {
-                  const box = await marks(name).getByText(label).boundingBox();
+                  const index = label === 'Attended' ? 0 : 1;
+                  const box = await marks(name).locator('.segment').nth(index).boundingBox();
                   return [Math.round(box!.x), Math.round(box!.y), Math.round(box!.width), Math.round(box!.height)];
                 }),
               ),
@@ -233,12 +235,35 @@ test.describe('US-33 attendance', () => {
           await expect(page.getByText('Saving…')).toHaveCount(0);
           expect(await places(), 'once saved').toEqual(before);
           await expect(marks('Eli Stone').getByRole('radio', { name: 'Attended' })).toBeChecked();
-          // Side by side, in the card and in the table (D4).
+          // Side by side, in the card and in the wide table (D4).
           const [attended, noShow] = await places();
-          expect(noShow[1]).toBe(attended[1]);
+          if (width < 1100 || width >= 1248) expect(noShow[1]).toBe(attended[1]);
         },
       );
     }
+  });
+
+  test.describe('the scroll correction', () => {
+    test.use({ expectedHttpErrors: [503] });
+    test('leaves the page alone when the buttons pressed are off screen', { tag: ['@US-33'] }, async ({ page }) => {
+      await page.setViewportSize({ width: 390, height: 844 });
+      const stubs = await stubRoster(page, { started: true, capacity: 12, bookings: twelve() });
+      const held = new Map<string, () => Promise<unknown>>();
+      stubs.mark = (route, id) =>
+        new Promise((resolve) => held.set(id, async () => resolve(await problem(route, 503, 'busy'))));
+      await page.goto(ROSTER_PATH);
+      const marks = (name: string) => page.getByRole('radiogroup', { name: `Attendance for ${name}` });
+      await marks('Ben Okafor').getByText('Attended').click();
+      await marks('Hana Kim').getByText('Attended').click();
+      await expect.poll(() => held.size).toBe(2);
+      // The person goes back to the top: the last buttons pressed are far below the window.
+      const scrolled = () => page.evaluate(() => document.querySelector('.mat-drawer-content')!.scrollTop);
+      await page.evaluate(() => (document.querySelector('.mat-drawer-content')!.scrollTop = 40));
+      await held.get('b2')!();
+      await expect(page.getByText('The booking system is busy. Ben Okafor')).toBeAttached();
+      await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+      expect(await scrolled()).toBe(40);
+    });
   });
 
   test(
@@ -477,6 +502,38 @@ test.describe('US-24 booking for a customer', () => {
   );
 });
 
+test.describe('what is said stays in view at 320px with large text (design N4)', () => {
+  test.use({ expectedHttpErrors: [422] });
+  for (const [state, over, press, said] of [
+    ['just filled up', { capacity: 2 }, 'Book Cara Diaz', 'This class has just filled up.'],
+    ['waitlist closed', { capacity: 1 }, 'Add Cara Diaz to the waitlist', 'The waitlist for this class has closed.'],
+  ] as const) {
+    test(state, { tag: ['@US-24', '@a11y'] }, async ({ page, expectAccessible }) => {
+      await page.setViewportSize({ width: 320, height: 640 });
+      const stubs = await stubRoster(page, {
+        ...over,
+        bookings: [ana()],
+        join: (route) => problem(route, 422, 'waitlist-closed'),
+      });
+      await page.goto(ROSTER_PATH);
+      await page.evaluate(() => (document.documentElement.style.fontSize = '200%'));
+      await openDialog(page);
+      await choose(page);
+      if (state === 'just filled up') stubs.capacity = 1;
+      await dialog(page).getByRole('button', { name: press }).press('Enter');
+      const notice = dialog(page).getByText(said);
+      const cancel = dialog(page).getByRole('button', { name: 'Cancel' });
+      await expect(cancel).toBeFocused();
+      await expect(cancel).toBeInViewport({ ratio: 1 });
+      await expect(notice).toBeInViewport({ ratio: 1 });
+      // Not behind the buttons at the foot.
+      const [text, button] = [(await notice.boundingBox())!, (await cancel.boundingBox())!];
+      expect(text.y + text.height).toBeLessThanOrEqual(button.y);
+      await expectAccessible();
+    });
+  }
+});
+
 test.describe('states a real server can’t be brought into', () => {
   test.use({ expectedHttpErrors: [409, 422, 500, 503] });
 
@@ -555,7 +612,7 @@ test.describe('states a real server can’t be brought into', () => {
     await openDialog(page);
     await choose(page);
     await dialog(page).getByRole('button', { name: 'Add Cara Diaz to the waitlist' }).press('Enter');
-    await expect(dialog(page)).toContainText('Full. The waitlist has closed.');
+    await expect(dialog(page)).toContainText('The waitlist for this class has closed.');
     await expectAccessible();
   });
 });

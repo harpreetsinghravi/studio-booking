@@ -138,12 +138,10 @@ function startingSoon(): { date: string; time: string } {
 }
 
 test.describe('US-33 attendance', () => {
-  // The test waits for the class to start: up to six and a half minutes, so in one browser only.
+  // The test waits for the class to start: up to six and a half minutes. In every desktop browser: the gate runs Firefox
+  // and WebKit as a half of its own, and these criteria need a passing test there too.
   test.describe.configure({ timeout: 600_000 });
-  test.skip(
-    ({ browserName, isMobile }) => browserName !== 'chromium' || isMobile,
-    'waits for a real start: one browser',
-  );
+  test.skip(({ isMobile }) => isMobile, 'waits for a real start: the desktop browsers cover it');
   test.use({ storageState: ADMIN_STATE });
 
   test(
