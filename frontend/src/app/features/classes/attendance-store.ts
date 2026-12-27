@@ -43,6 +43,8 @@ export interface Press {
   readonly name: string;
   readonly unsure: boolean;
   readonly notSent?: AttendanceValue;
+  /** Saved just before the choice that was not sent. */
+  readonly saved?: AttendanceValue;
 }
 
 /** A mark that is saved. `checked`: no answer came back at first, and reading the roster showed it. */
@@ -151,7 +153,13 @@ export class AttendanceStore {
 
     /** The bookings whose last request is known to have saved its mark. */
     const keptNow = new Set<string>();
-    const send = async (bookingId: string, name: string, value: AttendanceValue, shown: AttendanceValue | null) => {
+    const send = async (
+      bookingId: string,
+      name: string,
+      value: AttendanceValue,
+      shown: AttendanceValue | null,
+      savedBefore?: AttendanceValue,
+    ) => {
       const user = session.user();
       if (!user) return;
       const id = classId();
@@ -173,14 +181,17 @@ export class AttendanceStore {
         if (!queued().has(bookingId)) saved.set({ bookingId, name, value, checked });
       };
       /** Another member of staff is signed in: the list is read again for them, as the message points to it. */
-      const tellSwitched = (inDoubt: boolean): void => {
-        const notSent = takeQueued(bookingId);
+      const tellSwitched = (inDoubt: boolean, before: Pick<Press, 'saved' | 'notSent'> = {}): void => {
+        const notSent = takeQueued(bookingId) ?? before.notSent;
         if (left() || !session.isStaff()) return;
         roster.reload();
         roster.hold(() =>
           page.update((now) => {
             const earlier = now?.kind === 'switched' ? now.pressed : [];
-            return { kind: 'switched', pressed: [...earlier, { bookingId, name, unsure: inDoubt, notSent }] };
+            return {
+              kind: 'switched',
+              pressed: [...earlier, { ...before, bookingId, name, unsure: inDoubt, notSent }],
+            };
           }),
         );
       };
@@ -192,7 +203,8 @@ export class AttendanceStore {
         await this.#router.navigate(['/signed-out'], { queryParams: { return: this.#router.url } });
         return;
       }
-      if (now?.id !== user.id) return tellSwitched(lost);
+      // A second choice stops here, but the first one before it was saved.
+      if (now?.id !== user.id) return tellSwitched(lost, savedBefore && { saved: savedBefore, notSent: value });
       if (!answered) return failed(lost ? 'unread' : 'failed');
 
       /** This request did nothing; an earlier one without an answer still may have. */
@@ -265,9 +277,10 @@ export class AttendanceStore {
     };
 
     /** True where the mark is saved: only then is a choice made meanwhile sent too. */
-    const attempt = async (bookingId: string, name: string, value: AttendanceValue, shown: AttendanceValue | null) => {
+    const attempt = async (...mark: Parameters<typeof send>) => {
+      const [bookingId] = mark;
       keptNow.delete(bookingId);
-      await send(bookingId, name, value, shown);
+      await send(...mark);
       return keptNow.delete(bookingId);
     };
 
@@ -311,10 +324,12 @@ export class AttendanceStore {
         try {
           await this.#actions.during(async () => {
             let [sent, before] = [value, shown];
-            while (await attempt(bookingId, name, sent, before)) {
+            let savedBefore: AttendanceValue | undefined;
+            while (await attempt(bookingId, name, sent, before, savedBefore)) {
               const next = takeQueued(bookingId);
               if (!next) return;
               saving.update((map) => new Map(map).set(bookingId, next));
+              savedBefore = sent;
               [sent, before] = [next, sent];
             }
           });

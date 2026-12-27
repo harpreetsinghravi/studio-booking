@@ -667,7 +667,9 @@ describe('SCR-13 and SCR-14 (US-32, US-33, US-24)', () => {
       await answer(MARK, {});
       await answer(ME, jo);
       backend.expectNone(MARK);
-      expect(outcome()).toContain('Nothing was changed.');
+      expect(outcome()).toContain('Ana Ruiz was marked Attended.');
+      expect(outcome()).toContain('We didn’t send No-show for Ana Ruiz.');
+      expect(outcome()).not.toContain('Nothing was changed.');
     });
 
     it.each([

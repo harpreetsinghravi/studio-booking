@@ -742,16 +742,21 @@ function pageWords(state: PageProblem): MarkNote {
   }
   // Who is signed in now comes before these lines, in the template.
   const unsure = state.pressed.filter((press) => press.unsure);
+  const saved = state.pressed.flatMap(({ name, saved }) =>
+    saved ? [`${name} was marked ${attendanceWord(saved)}.`] : [],
+  );
   return {
     heading: 'A different account is signed in',
     tone: 'warn',
-    lines: unsure.length
-      ? [
-          ...unsure.map(({ name }) => `We couldn’t confirm whether ${name}’s mark was saved.`),
-          ...notSentWords(state.pressed),
-          'Check the list below.',
-        ]
-      : ['Nothing was changed.'],
+    lines:
+      unsure.length || saved.length
+        ? [
+            ...saved,
+            ...unsure.map(({ name }) => `We couldn’t confirm whether ${name}’s mark was saved.`),
+            ...notSentWords(state.pressed),
+            'Check the list below.',
+          ]
+        : ['Nothing was changed.'],
   };
 }
 
