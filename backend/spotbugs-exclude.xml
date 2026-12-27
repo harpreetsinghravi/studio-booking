@@ -58,11 +58,14 @@
             <Method name="setPassword"/>
             <Method name="resetPassword"/>
             <Method name="confirmEmail"/>
-            <Method name="document"/>
-            <Method name="bookingConfirmed"/>
+            <Method name="booked"/>
             <Method name="classNotice"/>
-            <Method name="seatPromoted"/>
         </Or>
+        <Bug pattern="VA_FORMAT_STRING_USES_NEWLINE"/>
+    </Match>
+    <Match>
+        <Class name="com.example.studiobooking.notifications.EmailLayout"/>
+        <Method name="document"/>
         <Bug pattern="VA_FORMAT_STRING_USES_NEWLINE"/>
     </Match>
 </FindBugsFilter>

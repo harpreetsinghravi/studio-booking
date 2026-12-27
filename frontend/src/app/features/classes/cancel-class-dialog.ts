@@ -16,6 +16,7 @@ import { MAT_DIALOG_DATA, MatDialog, MatDialogModule, MatDialogRef } from '@angu
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { Router } from '@angular/router';
 import type { StaffClass } from '../../api/types.gen';
+import { ActionsUnderWay } from '../../core/auth/actions-under-way';
 import { AuthStore } from '../../core/auth/auth-store';
 import { ApiError } from '../../core/http/api-error';
 import { isBusy, isOutcomeUnknown } from '../../core/http/outcome';
@@ -165,6 +166,7 @@ export class CancelClassDialog {
   protected readonly data = inject<CancelClassData>(MAT_DIALOG_DATA);
   readonly #ref = inject<MatDialogRef<CancelClassDialog, CancelClassClosed>>(MatDialogRef);
   readonly #store = inject(CancelClassStore);
+  readonly #actions = inject(ActionsUnderWay);
   readonly #auth = inject(AuthStore);
   readonly #router = inject(Router);
   readonly #notifier = inject(Notifier);
@@ -248,7 +250,7 @@ export class CancelClassDialog {
     this.problem.set(null);
     const announced = this.#announcer.announce('Cancelling the class…', 'polite');
     try {
-      await this.#send();
+      await this.#actions.during(() => this.#send());
     } finally {
       this.#inFlight = false;
       // After `announced`: the text is written with a short delay, so clearing sooner could be undone by it.

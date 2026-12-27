@@ -9,7 +9,7 @@ import { UnavailablePage } from './unavailable-page';
 import { StudioStore } from '../studio/studio-store';
 
 function auth(staff: boolean) {
-  return { isStaff: signal(staff), homeUrl: signal(staff ? '/office' : '/') };
+  return { endedDuringAction: signal(false), isStaff: signal(staff), homeUrl: signal(staff ? '/office' : '/') };
 }
 
 async function render<T>(component: new () => T, staff = false) {
@@ -45,6 +45,18 @@ describe('system pages (SCR-17)', () => {
   it('sends a visitor who is lost to the schedule', async () => {
     const { element } = await render(NotFoundPage);
     expect(element.querySelector('a')?.getAttribute('href')).toBe('/');
+  });
+
+  it.each([
+    [false, 'For your security we signed you out. Sign in again to carry on where you left off.'],
+    [true, 'For your security we signed you out. Sign in to see whether it went through.'],
+  ])('says after a session that ended during an action (%s) what to do next (SCR-17)', async (during, message) => {
+    TestBed.configureTestingModule({
+      providers: [provideRouter([]), { provide: AuthStore, useValue: { endedDuringAction: signal(during) } }],
+    });
+    const fixture = TestBed.createComponent(SignedOutPage);
+    await fixture.whenStable();
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain(message);
   });
 
   it('offers to sign in again and return to the same page, only for a same-site path', async () => {

@@ -49,6 +49,7 @@ import {
   toClassModel,
 } from './class-form-model';
 import { ClassListPlace } from './class-list-place';
+import { AppIcon } from '../../shared/ui/icon/app-icon';
 
 export const CLASS_CREATED = 'Class created. It’s on the public schedule.';
 const NOT_SAVED = 'We couldn’t save this class. Nothing was changed. Try again.';
@@ -123,6 +124,7 @@ interface KeptClassForm {
     MatButtonModule,
     MatFormFieldModule,
     MatIconModule,
+    AppIcon,
     MatInputModule,
     MatProgressBarModule,
     ErrorState,

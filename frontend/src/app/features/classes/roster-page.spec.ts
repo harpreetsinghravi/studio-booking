@@ -9,6 +9,7 @@ import { client } from '../../api/client.gen';
 import type { CurrentUser, Roster, RosterBooking } from '../../api/types.gen';
 import { AuthStore } from '../../core/auth/auth-store';
 import { StudioStore } from '../../core/studio/studio-store';
+import { ActionsUnderWay } from '../../core/auth/actions-under-way';
 import { RosterPage } from './roster-page';
 
 const mira: CurrentUser = { id: 's1', name: 'Mira Chen', email: 'mira@example.com', role: 'TEACHER', status: 'ACTIVE' };
@@ -28,6 +29,7 @@ const roster = (bookings: RosterBooking[], over: Partial<Roster['classInfo']> = 
     startLocal: '2027-01-16T10:00',
     durationMinutes: 120,
     teacherName: 'Mira Chen',
+    promotionCutoff: '2027-01-16T13:00:00Z',
     capacity: 6,
     confirmedCount: bookings.length,
     waitingCount: 0,
@@ -126,7 +128,9 @@ describe('RosterPage (SCR-13; US-22, US-23)', () => {
       try {
         vi.setSystemTime(new Date(now));
         await render();
-        await answer(ROSTER, roster([ana], { waitingCount: 2, startAt: '2027-01-15T23:30:00Z' }));
+        // The server's moment, not one worked out from the start (RULE-08).
+        const times = { startAt: '2027-01-15T23:30:00Z', promotionCutoff: '2027-01-15T21:30:00Z' };
+        await answer(ROSTER, roster([ana], { waitingCount: 2, ...times }));
         cancelButtons()[0].click();
         await settle();
         expect(dialog()?.querySelector('p')?.textContent).toBe(
@@ -446,5 +450,61 @@ describe('RosterPage (SCR-13; US-22, US-23)', () => {
     expect(backend.match(ROSTER)).toHaveLength(0);
     expect(element.querySelector('table')).toBeNull();
     TestBed.inject(MatDialog).closeAll();
+  });
+
+  // AC-31.5: the people booked when the class was cancelled, and no counts that would contradict them.
+  it('lists who was booked when the class was cancelled, with contact details and no counts', async () => {
+    await render();
+    await answer(ROSTER, roster([ana, ben], { status: 'CANCELLED', confirmedCount: 0, waitingCount: 0 }));
+    expect(element.querySelector('h2')?.textContent?.replace(/\s+/g, ' ').trim()).toBe(
+      'Booked when the class was cancelled (2)',
+    );
+    expect([...element.querySelectorAll('dt')].map((dt) => dt.textContent)).toEqual(['Teacher', 'Price']);
+    expect(element.querySelector('a[href="mailto:b1@example.com"]')).not.toBeNull();
+    expect(element.querySelector('a[href^="tel:"]')?.textContent).toBe('555-0142');
+    expect(cancelButtons()).toHaveLength(0);
+    expect(element.querySelector('caption')?.textContent).toContain('when the class was cancelled');
+  });
+
+  it('says that nobody was booked on a cancelled class', async () => {
+    await render();
+    await answer(ROSTER, roster([], { status: 'CANCELLED', waitingCount: 0 }));
+    expect(text()).toContain('This class has been cancelled. Nobody was booked on it.');
+  });
+
+  it('sends nothing for a booking that went with its class meanwhile', async () => {
+    await render();
+    await answer(ROSTER, roster([ana]));
+    await confirm();
+    await answer('/api/v1/auth/me', mira);
+    await answer(ROSTER, roster([ana], { status: 'CANCELLED' }));
+    backend.expectNone(CANCEL);
+    expect(outcome()).toContain('Ana Ruiz’s booking had already been cancelled.');
+    expect(text()).toContain('Ana Ruiz');
+  });
+
+  it('counts a cancellation for a customer as under way (SCR-17)', async () => {
+    await render();
+    await answer(ROSTER, roster([ana]));
+    await confirm();
+    const actions = TestBed.inject(ActionsUnderWay);
+    expect(actions.any).toBe(true);
+    await answer('/api/v1/auth/me', mira);
+    await answer(ROSTER, roster([ana]));
+    await answer(CANCEL, {});
+    await answer(ROSTER, roster([]));
+    expect(actions.any).toBe(false);
+  });
+
+  it('after a lost answer, a booking that went with its class is "already cancelled", not "still booked"', async () => {
+    await render();
+    await answer(ROSTER, roster([ana]));
+    await confirm();
+    await answer('/api/v1/auth/me', mira);
+    await answer(ROSTER, roster([ana]));
+    (await take(CANCEL)).error(new ProgressEvent('error'));
+    await answer(ROSTER, roster([ana], { status: 'CANCELLED' }));
+    expect(outcome()).toContain('Ana Ruiz’s booking had already been cancelled.');
+    expect(outcome()).not.toContain('still shows as booked');
   });
 });

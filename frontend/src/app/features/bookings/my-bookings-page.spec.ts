@@ -19,6 +19,7 @@ const booking = (id: string, title: string, startAt: string, over: Partial<MyBoo
     startAt,
     endAt: new Date(Date.parse(startAt) + 7_200_000).toISOString(),
     teacherName: 'Mira Chen',
+    promotionCutoff: new Date(Date.parse(startAt) - 7_200_000).toISOString(),
     status: 'SCHEDULED',
   },
   status: 'CONFIRMED',
@@ -327,6 +328,7 @@ describe('MyBookingsPage (SCR-08; US-20, US-21)', () => {
     await lists(pageOf([pinch]), pageOf([]));
     await cancelFirst();
     await answer('/me/bookings/b3', {}, 404);
+    await answer('/auth/me', ana); // asked again before "not found" is believed (R2)
     await lists(pageOf([]), pageOf([]));
     expect(text()).toContain('Nothing booked. See the schedule.');
     expect(text()).not.toContain('You have no bookings yet.');
@@ -349,6 +351,7 @@ describe('MyBookingsPage (SCR-08; US-20, US-21)', () => {
       classInfo: { ...booking('w', 'Hand building', startAt).classInfo, id: 'class-w' },
       status: 'WAITING',
       position: 2,
+      waitlistOpen: true,
       joinedAt: '2027-01-04T15:00:00Z',
       ...over,
     });
@@ -368,7 +371,7 @@ describe('MyBookingsPage (SCR-08; US-20, US-21)', () => {
     it('lists a place with its number, until when it is open, and how to leave it (AC-20.1)', async () => {
       await render();
       await lists(withPlaces(place()), pageOf([]));
-      expect(text()).toContain('Number 2 on the waitlist');
+      expect(text()).toContain('Waitlist position 2');
       expect(text()).toContain('If a seat comes free before the waitlist closes, we book it for you and email you.');
       expect(text()).toContain('Can’t come any more? Leave the waitlist.');
       expect(text()).toContain('The waitlist closes Sat 16 Jan, 8:00 AM EST.');
@@ -405,7 +408,7 @@ describe('MyBookingsPage (SCR-08; US-20, US-21)', () => {
       vi.setSystemTime(new Date(now));
       await render();
       await lists(withPlaces(place()), pageOf([]));
-      expect(text()).toContain('Number 2 on the waitlist');
+      expect(text()).toContain('Waitlist position 2');
       expect(text()).toContain('After that, anyone can book a free seat on the class page.');
       expect(text()).not.toContain('Waitlist closed, no seat');
       expect(leaveButton()).not.toBeNull();
@@ -430,10 +433,29 @@ describe('MyBookingsPage (SCR-08; US-20, US-21)', () => {
       leaveButton()?.click();
       await settle();
       await choose('Leave waitlist');
-      await answer('/auth/me', { ...ana, id: 'u2', name: 'Ben Cole', email: 'ben@example.com' });
-      expect(text()).toContain('You’re now signed in as Ben Cole.');
+      const bens = { ...ana, id: 'u2', name: 'Ben Cole', email: 'ben@example.com' };
+      await answer('/auth/me', bens);
       expect(text()).not.toContain('Hand building');
       backend.expectNone((request) => request.url.includes('waitlist-entries'));
+      await answer('scope=UPCOMING', pageOf([]));
+      await answer('scope=PAST', pageOf([]));
+      await answer('/auth/me', bens);
+      expect(text('app-outcome')).toContain('You’re now signed in as Ben Cole.');
+      expect(text('app-outcome')).not.toContain('If you');
+    });
+
+    it('says whose place a next press would give up, where that account has one (D1)', async () => {
+      await render();
+      await lists(withPlaces(place()), pageOf([]));
+      leaveButton()?.click();
+      await settle();
+      await choose('Leave waitlist');
+      const bens = { ...ana, id: 'u2', name: 'Ben Cole', email: 'ben@example.com' };
+      await answer('/auth/me', bens);
+      await answer('scope=UPCOMING', withPlaces(place({ id: 'e2' })));
+      await answer('scope=PAST', pageOf([]));
+      await answer('/auth/me', bens);
+      expect(text('app-outcome')).toContain('If you leave now, Ben Cole’s place will be given up.');
     });
 
     it('asks, leaves, moves the row to the past and focuses what happened (AC-27.1)', async () => {
@@ -466,7 +488,7 @@ describe('MyBookingsPage (SCR-08; US-20, US-21)', () => {
         'You’re now number 1 for Hand building on Sat 16 Jan, and still on the waitlist.',
       );
       expect(text('li[data-id="e1"]')).toContain('press Leave waitlist again.');
-      expect(text('li[data-id="e1"]')).toContain('Number 1 on the waitlist');
+      expect(text('li[data-id="e1"]')).toContain('Waitlist position 1');
       backend.expectNone((request) => request.url.endsWith('/leave'));
     });
 
@@ -487,6 +509,7 @@ describe('MyBookingsPage (SCR-08; US-20, US-21)', () => {
       const state = await take('class-states/class-w');
       state.flush({ classId: 'class-w', booking: seated ? booking('b9', 'x', '2027-01-16T15:00:00Z') : null });
       await settle();
+      await answer('/auth/me', ana);
       const said = text('app-outcome');
       expect(said.includes('so you’re booked for Hand building')).toBe(seated);
       expect(said.includes('No longer on the waitlist')).toBe(!seated);
@@ -534,5 +557,72 @@ describe('MyBookingsPage (SCR-08; US-20, US-21)', () => {
       expect(leaveButton()).toBeNull();
       expect(text()).not.toContain('press Leave waitlist');
     });
+
+    // AC-20.1: whether the waitlist has closed is the server's word, whatever this device's clock says (ADR-003).
+    it.each(['2020-01-01T00:00:00Z', '2031-01-01T00:00:00Z'])(
+      'says that the waitlist has closed, with no button, on a device that thinks it is %s',
+      async (now) => {
+        vi.setSystemTime(new Date(now));
+        await render();
+        await lists(withPlaces(place({ waitlistOpen: false })), pageOf([]));
+        expect(text()).toContain('The waitlist has closed. If a seat is free, anyone can book it on the class page.');
+        expect(text()).not.toContain('The waitlist closes');
+        expect(leaveButton()).toBeNull();
+      },
+    );
+
+    it('shows the server’s closing time, not one worked out from the start', async () => {
+      await render();
+      const early = place();
+      await lists(
+        withPlaces({ ...early, classInfo: { ...early.classInfo, promotionCutoff: '2027-01-16T12:00:00Z' } }),
+        pageOf([]),
+      );
+      expect(text()).toContain('The waitlist closes Sat 16 Jan, 7:00 AM EST.');
+    });
+  });
+
+  // D1: the next press on this list is the new account's: it is said with the news, and then focused with it.
+  it('says whose booking a next press would cancel, where that account has one', async () => {
+    await render();
+    await lists(pageOf([dst]), pageOf([]));
+    buttons()[0].click();
+    await settle();
+    await choose('Cancel booking');
+    const bens = { ...ana, id: 'u2', name: 'Ben Cole', email: 'ben@example.com' };
+    await answer('/auth/me', bens);
+    expect(element.querySelector('app-outcome')).toBeNull(); // said once, when Ben’s list is there
+    await answer('scope=UPCOMING', pageOf([booking('b3', 'Pinch pots', '2027-01-16T15:00:00Z')]));
+    await answer('scope=PAST', pageOf([]));
+    await answer('/auth/me', bens);
+    expect(text('app-outcome')).toContain('If you cancel now, Ben Cole’s booking will be cancelled.');
+    await vi.waitFor(() => expect(document.activeElement).toBe(element.querySelector('app-outcome')));
+  });
+
+  // ADR-009: the list's own person is named; after a refusal it is read again for whoever is signed in.
+  it('names the list’s account on cancelling, and after a 409 discards the list', async () => {
+    await render();
+    await lists(pageOf([dst]), pageOf([]));
+    buttons()[0].click();
+    await settle();
+    await choose('Cancel booking');
+    await answer('/auth/me', ana);
+    await answer('/me/bookings/b1', dst);
+    const request = await take('/me/bookings/b1/cancel');
+    expect(request.request.headers.get('X-Account-Id')).toBe('u1');
+    request.flush({ type: 'x/different-account', title: 'x', status: 409 }, { status: 409, statusText: 'x' });
+    await settle();
+    const bens = { ...ana, id: 'u2', name: 'Ben Cole', email: 'ben@example.com' };
+    await answer('/auth/me', bens);
+    expect(rows('coming-up')).toEqual([]);
+    await answer('scope=UPCOMING', pageOf([]));
+    await answer('scope=PAST', pageOf([]));
+    await answer('/auth/me', bens);
+    expect(text()).not.toContain('Glazing workshop on');
+    expect(text('app-outcome')).toContain('A different account is signed in');
+    expect(text('app-outcome')).toContain('You’re now signed in as Ben Cole.');
+    expect(text('app-outcome')).toContain('Nothing was cancelled.');
+    // D1: nothing is offered to this account, so nothing is said of a next press.
+    expect(text('app-outcome')).not.toContain('If you');
   });
 });

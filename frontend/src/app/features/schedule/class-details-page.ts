@@ -46,6 +46,7 @@ import {
   studioParts,
 } from '../../shared/util/studio-date';
 import { telHref } from '../../shared/util/tel-href';
+import { waitInWords } from '../../shared/util/wait-minutes';
 import { ClassBookingStore } from './class-booking-store';
 import { ClassDetailsStore } from './class-details-store';
 import { WaitlistJoinStore } from './waitlist-join-store';
@@ -86,20 +87,22 @@ export class ClassDetailsPage {
   readonly #injector = inject(Injector);
   readonly #announcer = inject(LiveAnnouncer);
   protected readonly telHref = telHref;
+  protected readonly waitInWords = waitInWords;
   protected readonly formatDate = (value: string) => keepTogether(formatStudioDate(value));
 
   protected readonly resource = inject(ClassDetailsStore).read(this.id);
   protected readonly booking = inject(ClassBookingStore).open(this.id, this.resource, this.auth);
-  protected readonly cancelling = inject(CancelBookingStore).open(this.auth, this.id);
+  protected readonly cancelling = inject(CancelBookingStore).open(this.auth, this.id, () => this.#reread());
   protected readonly joining = inject(WaitlistJoinStore).open(this.id, this.resource, this.auth, this.booking);
-  protected readonly leaving = inject(LeaveWaitlistStore).open(this.auth, this.id);
+  protected readonly leaving = inject(LeaveWaitlistStore).open(this.auth, this.id, () => this.#reread());
   readonly #dialog = inject(MatDialog);
   /** The open question, and who it is asked of. */
   #question: { readonly ref: MatDialogRef<ConfirmDialog, boolean>; readonly askedBy: string } | null = null;
   /** How a cancellation from this page ended. */
   protected readonly cancelSaid = computed(() => {
     const state = this.cancelling.state();
-    return state && state.kind !== 'sending' ? { state, ...cancelHeading(state) } : null;
+    if (!state || state.kind === 'sending' || (state.kind === 'switched' && !this.known())) return null;
+    return { state, ...cancelHeading(state) };
   });
   /** A booking that may or may not be cancelled: its chip claims neither. */
   protected readonly cancelUnchecked = computed(() => {
@@ -114,6 +117,7 @@ export class ClassDetailsPage {
   protected readonly leaveSaid = computed(() => {
     const state = this.leaving.state();
     if (!state || state.kind === 'sending' || this.closedOnThem()) return null;
+    if (state.kind === 'switched' && !this.known()) return null;
     return { state, ...leaveHeading(state) };
   });
   /** An answer that left the person waiting, on a class whose waitlist has closed since. */
@@ -221,10 +225,31 @@ export class ClassDetailsPage {
     return this.booking.state.hasValue() && !this.booking.booking() && !this.seated() && !this.entry();
   });
 
+  /** Whether it is known what the signed-in account may do here: what names another account is said once, so it waits. */
+  protected readonly known = computed(
+    () => this.viewer() !== 'customer' || this.booking.state.hasValue() || !!this.booking.state.error(),
+  );
+
+  /**
+   * After another account has signed in: whom the next press on this card is for, said with the news (SCR-02). Nothing
+   * where that account is offered no button.
+   */
+  protected readonly nextPress = computed(() => {
+    const name = this.auth.user()?.name;
+    const view = this.view();
+    if (!name || !view) return '';
+    if (this.offered()) return `If you book now, the seat will be for ${name}.`;
+    if (this.joinable()) return `If you join now, the place will be for ${name}.`;
+    if (this.booking.booking()?.cancellableOnline && !view.cancelled && !view.started) {
+      return `If you cancel now, ${name}’s booking will be cancelled.`;
+    }
+    return this.leaveOffered() ? `If you leave now, ${name}’s place will be given up.` : '';
+  });
+
   protected readonly joinLabel = computed(() => {
     const { kind } = this.joining.phase();
     if (kind === 'sending') return 'Joining…';
-    return kind === 'failed' ? 'Try again' : 'Join the waitlist';
+    return kind === 'failed' || kind === 'limited' ? 'Try again' : 'Join the waitlist';
   });
 
   /** DI-07: the handset's jump to the card says what is there. */
@@ -247,7 +272,7 @@ export class ClassDetailsPage {
   protected readonly actionLabel = computed(() => {
     const phase = this.booking.phase();
     if (phase.kind === 'sending') return 'Booking…';
-    if (phase.kind === 'failed') return 'Try again';
+    if (phase.kind === 'failed' || phase.kind === 'limited') return 'Try again';
     return this.view()?.item.cancellableOnlineIfBookedNow ? 'Book a seat' : 'Book anyway';
   });
 
@@ -313,6 +338,12 @@ export class ClassDetailsPage {
     });
   }
 
+  /** The person's own state and the class, anew. */
+  #reread(): void {
+    void this.booking.reload();
+    void this.booking.refreshClass(this.id());
+  }
+
   protected focusWillGo = false;
   #left = false;
 
@@ -339,7 +370,7 @@ export class ClassDetailsPage {
         }
       }
       // The button stays after a failure, and keeps the focus it has.
-      else if (kind !== 'idle') this.#focusOutcome(kind === 'failed' ? '.book-button' : null);
+      else if (kind !== 'idle') this.#focusOutcome(kind === 'failed' || kind === 'limited' ? '.book-button' : null);
     });
   }
 
@@ -351,7 +382,8 @@ export class ClassDetailsPage {
     await this.joining.join();
     if (this.#left) return;
     const { kind } = this.joining.phase();
-    if (kind !== 'idle') this.#afterRender(() => this.#focusOutcome(kind === 'failed' ? '.join-button' : null));
+    const stays = kind === 'failed' || kind === 'limited';
+    if (kind !== 'idle') this.#afterRender(() => this.#focusOutcome(stays ? '.join-button' : null));
   }
 
   #busy(): boolean {
@@ -509,7 +541,7 @@ export class ClassDetailsPage {
   }
 
   protected checkBooking(): void {
-    this.booking.state.reload();
+    void this.booking.reload();
     this.#find('#seats')?.focus();
   }
 

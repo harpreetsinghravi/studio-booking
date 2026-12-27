@@ -14,6 +14,7 @@ const item = {
   durationMinutes: 120,
   teacherId: 't1',
   teacherName: 'Mira Chen',
+  promotionCutoff: '2030-01-15T21:30:00Z',
   capacity: 8,
   priceUsd: '45.00',
   status: 'SCHEDULED',

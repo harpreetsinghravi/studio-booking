@@ -9,6 +9,7 @@ const row = (id: string, title: string, startAt: string, startLocal: string, con
   startLocal,
   durationMinutes: 120,
   teacherName: 'Mira Chen',
+  promotionCutoff: new Date(Date.parse(startAt) - 7_200_000).toISOString(),
   capacity: 8,
   confirmedCount,
   waitingCount: waiting,

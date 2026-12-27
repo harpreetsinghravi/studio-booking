@@ -148,6 +148,13 @@ describe('content pages (SCR-10)', () => {
     expect(text).toContain('the page that linked to it');
   });
 
+  it('says that bookings are counted, and whom staff see on a cancelled class', async () => {
+    const { element } = await render(PrivacyPage);
+    const text = element.textContent?.replace(/\s+/g, ' ');
+    expect(text).toContain('Bookings and waitlist places are also counted, to prevent misuse.');
+    expect(text).toContain('once a class has been cancelled, of those who were booked when it was cancelled.');
+  });
+
   it('gives the studio’s contacts for reporting a barrier, with the reply time', async () => {
     const { element } = await render(AccessibilityPage);
     expect(element.querySelector('a[href="mailto:hello@example.com"]')).not.toBeNull();
@@ -169,7 +176,7 @@ describe('content pages (SCR-10)', () => {
       'changes',
       'adults',
     ]);
-    expect(element.textContent).toContain('Effective date: 25 December 2026.');
+    expect(element.textContent).toContain('Effective date: 26 December 2026.');
   });
 
   it('states the retention periods, and that nothing deletes by itself yet (AC-40.2)', async () => {

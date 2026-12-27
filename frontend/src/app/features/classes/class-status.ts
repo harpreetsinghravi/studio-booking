@@ -1,10 +1,11 @@
 import type { StaffClassListItem } from '../../api/types.gen';
 import type { StatusTone } from '../../shared/ui/status-chip/status-chip';
+import type { IconName } from '../../shared/ui/icon/icon-name';
 
 export interface ClassStatusChip {
   readonly label: string;
   readonly tone: StatusTone;
-  readonly icon?: string;
+  readonly icon?: IconName;
   readonly filled?: boolean;
 }
 

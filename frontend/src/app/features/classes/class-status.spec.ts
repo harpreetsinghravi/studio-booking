@@ -8,6 +8,7 @@ const item = (over: Partial<StaffClassListItem> = {}): StaffClassListItem => ({
   startLocal: '2027-01-16T10:00',
   durationMinutes: 120,
   teacherName: 'Mira Chen',
+  promotionCutoff: '2027-01-16T13:00:00Z',
   capacity: 6,
   confirmedCount: 1,
   waitingCount: 0,

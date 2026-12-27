@@ -11,6 +11,7 @@ const booking = {
     startAt: '2027-01-12T23:30:00Z',
     endAt: '2027-01-13T01:30:00Z',
     teacherName: 'Mira Chen',
+    promotionCutoff: '2027-01-12T21:30:00Z',
     status: 'SCHEDULED',
   },
   status: 'CONFIRMED',

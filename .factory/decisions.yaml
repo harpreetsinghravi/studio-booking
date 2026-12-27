@@ -337,3 +337,15 @@ decisions:
     answer: null
     agree: null
     resolved_at: null
+  - id: ACC-2c-fix
+    category: acceptance
+    question: "Accept increment 2c-fix (change proposal 3, D1 to D6)?"
+    agent: product-owner
+    prediction: accept with conditions
+    confidence: 0.87
+    reversibility: easy
+    impact: low
+    predicted_at: "2026-12-26T20:20:52Z"
+    answer: null
+    agree: null
+    resolved_at: null

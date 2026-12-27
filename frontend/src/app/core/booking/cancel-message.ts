@@ -147,6 +147,11 @@ export function looksBookable(classInfo: MyBooking['classInfo']): boolean {
               Or call <a class="nowrap" [href]="telHref(number)">{{ number }}</a>.
             </p>
           }
+        } @else if (s.refused) {
+          <p>Nothing was cancelled.</p>
+        }
+        @if (next()) {
+          <p>{{ next() }}</p>
         }
       }
       @case ('signed-out') {
@@ -183,6 +188,8 @@ export class CancelMessage {
   readonly phone = input<string | undefined>();
   /** Who is signed in now. */
   readonly name = input<string>('');
+  /** With another account signed in: whom the next press on this page is for. */
+  readonly next = input('');
   /** A link back to the class, where the page isn't the class's own. */
   readonly offerRebooking = input(false);
   protected readonly telHref = telHref;

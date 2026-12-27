@@ -1,5 +1,6 @@
 package com.example.studiobooking.booking;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -28,6 +29,16 @@ interface WaitlistEntryRepository extends JpaRepository<WaitlistEntry, UUID> {
     /** Which class to lock before the caller's own entry is read (see BookingRepository#classIdOf). */
     @Query("select w.classId from WaitlistEntry w where w.id = :id and w.customerId = :customerId")
     Optional<UUID> classIdOfOwn(@Param("id") UUID id, @Param("customerId") UUID customerId);
+
+    /**
+     * The customer's own joins that the limit of NFR-12 counts, left and ended ones included, served by
+     * ix_waitlist_entries_customer_id. No upper bound on the time (ADR-007 point 5).
+     */
+    @Query("""
+            select new com.example.studiobooking.booking.OwnRequest(w.classId, w.joinedAt) from WaitlistEntry w
+            where w.customerId = :customerId and w.source = com.example.studiobooking.booking.WaitlistSource.SELF
+              and w.joinedAt > :since""")
+    List<OwnRequest> ownJoinsAfter(@Param("customerId") UUID customerId, @Param("since") Instant since);
 
     @Query(PLACED + "where w.id = :id and w.customerId = :customerId")
     Optional<PlacedEntry> placedOfOwn(@Param("id") UUID id, @Param("customerId") UUID customerId);

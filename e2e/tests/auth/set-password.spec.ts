@@ -90,11 +90,11 @@ test.describe('US-03 set a password from an invitation link', () => {
     await expect(page.getByRole('heading', { level: 1, name: 'This link isn’t valid' })).toBeVisible();
 
     await page.goto('/set-password?token=also-not-real');
-    await expect(page.getByRole('heading', { level: 1, name: 'This link isn’t valid' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'Open the link in your email again' })).toBeVisible();
   });
 
   test('the link page is accessible in its invalid state', { tag: ['@a11y'] }, async ({ page, expectAccessible }) => {
-    await page.goto('/set-password');
+    await page.goto('/set-password#token=not-a-real-token');
     await expect(page.getByRole('heading', { level: 1, name: 'This link isn’t valid' })).toBeVisible();
     await expectAccessible();
   });

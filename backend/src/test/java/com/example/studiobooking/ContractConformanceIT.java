@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.example.studiobooking.common.web.OwnAccountHeader;
 import com.example.studiobooking.support.IntegrationTest;
 import io.swagger.v3.core.util.Yaml31;
 import io.swagger.v3.oas.models.OpenAPI;
@@ -77,6 +78,39 @@ class ContractConformanceIT {
         assertThat(drift)
                 .as("Contract drift (fix the code or change the contract first)")
                 .isEmpty();
+    }
+
+    /** ADR-009: the comparison leaves headers out, so this one is looked for by itself. */
+    @Test
+    void changesToOnesOwnDataDeclareTheAccountHeader() throws Exception {
+        var runtime = Yaml31.mapper()
+                .readValue(
+                        mvc.perform(get("/v3/api-docs.yaml"))
+                                .andExpect(status().isOk())
+                                .andReturn()
+                                .getResponse()
+                                .getContentAsString(),
+                        OpenAPI.class);
+        var declaring = new TreeMap<String, Boolean>();
+        runtime.getPaths().forEach((path, item) -> {
+            if (path.startsWith("/api/v1/me/")) {
+                item.readOperationsMap().forEach((method, operation) -> {
+                    if (method != PathItem.HttpMethod.GET) {
+                        declaring.put(method + " " + path, requiresAccountHeader(operation));
+                    }
+                });
+            }
+        });
+
+        assertThat(declaring).hasSizeGreaterThanOrEqualTo(4).doesNotContainValue(false);
+    }
+
+    private static boolean requiresAccountHeader(Operation operation) {
+        return operation.getParameters() != null
+                && operation.getParameters().stream()
+                        .anyMatch(parameter -> "header".equals(parameter.getIn())
+                                && OwnAccountHeader.NAME.equals(parameter.getName())
+                                && Boolean.TRUE.equals(parameter.getRequired()));
     }
 
     private record Op(String method, String path, Operation operation) {

@@ -35,7 +35,7 @@ Date, Start time and Length are disabled, with the banner "The start time and le
 ## Actions
 | Label | Role | Result |
 |---|---|---|
-| Save changes / Create class (primary, one) | teacher, admin | Create: roster page of the new class, status "Class created. It's on the public schedule." Edit: back to roster "Changes saved." Raising capacity with a waitlist: "Capacity saved. 2 people from the waitlist now have seats and were emailed." (AC-30.1) |
+| Save changes / Create class (primary, one) | teacher, admin | Create: roster page of the new class, status "Class created. It's on the public schedule." Edit: back to roster "Changes saved." Raising the capacity: "Capacity saved. 10 booked, 1 waiting." (AC-30.1; the numbers come with the answer. How many moved up isn't said, because the answer doesn't tell) |
 | Cancel | | returns without saving (guard if dirty) |
 ## States
 - **Loading:** skeleton form (edit/copy fetch).

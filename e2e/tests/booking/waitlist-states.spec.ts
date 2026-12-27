@@ -177,8 +177,13 @@ test.describe('US-27 leave the waitlist', () => {
       await page.setViewportSize({ width: 320, height: 568 });
       await page.goto(CLASS_PATH);
       await enlarge(page);
-      await expect(card(page)).toContainText('Number 2 on the waitlist');
+      await expect(card(page)).toContainText('You’re number 2 on the waitlist');
       await expect(card(page)).toContainText('Can’t come any more? Leave the waitlist.');
+      // D6: at large text the chip's one line runs long: its icon keeps its shape.
+      await page.evaluate(() => (document.documentElement.style.fontSize = '200%'));
+      const icon = card(page).locator('app-status-chip mat-icon');
+      expect((await icon.boundingBox())!.width).toBe(16);
+      await page.evaluate(() => (document.documentElement.style.fontSize = ''));
       await expectNoSidewaysScroll(page, 'waiting');
       await expectAccessible();
       await leave(page).dblclick();
@@ -220,7 +225,7 @@ test.describe('US-20 and US-28 in My bookings', () => {
       const row = (title: string) => main.getByRole('listitem').filter({ hasText: title });
       await expect(row('Wheel throwing basics')).toContainText('You have a seat from the waitlist.');
       await expect(row('Wheel throwing basics')).toContainText('Cancel online until Mon 11 Jan 2027, 6:30 PM EST');
-      await expect(row('Hand building')).toContainText('Number 2 on the waitlist');
+      await expect(row('Hand building')).toContainText('Waitlist position 2');
       await expect(row('Hand building')).toContainText('we book it for you and email you.');
       await expect(row('Hand building')).toContainText('The waitlist closes Sat 23 Jan, 8:00 AM EST.');
       await expectAccessible();
@@ -249,7 +254,7 @@ test.describe('US-20 and US-28 in My bookings', () => {
         await stubMyBookings(page, { places: [PLACE] });
         await page.goto('/my/bookings');
         const main = page.getByRole('main');
-        await expect(main).toContainText('Number 2 on the waitlist');
+        await expect(main).toContainText('Waitlist position 2');
         await expect(main).toContainText(
           'The waitlist closes Sat 23 Jan, 8:00 AM EST. After that, anyone can book a free seat on the class page.',
         );
@@ -290,7 +295,7 @@ test.describe('the class page by the server’s word (ADR-003)', () => {
         await page.clock.setFixedTime(new Date(now));
         const stubs = await stubClassPage(page, { details: fullClass(), entry: place(1) });
         await page.goto(CLASS_PATH);
-        await expect(card(page)).toContainText('Number 1 on the waitlist');
+        await expect(card(page)).toContainText('You’re number 1 on the waitlist');
         await expect(leave(page)).toBeVisible();
         // Less than two hours before the class: too late to cancel online as well.
         stubs.details = fullClass({

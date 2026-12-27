@@ -4,7 +4,10 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.example.studiobooking.common.time.StudioTime;
 import com.example.studiobooking.studio.StudioInfo;
+import java.time.Clock;
+import java.time.Instant;
 import java.time.ZoneId;
+import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.DisplayName;
@@ -15,14 +18,28 @@ import org.junit.jupiter.params.provider.CsvSource;
 /** Hostile input in every interpolated value (threat T-4, ADR-005 §3): HTML is escaped, headers have no CR or LF. */
 class EmailRendererTest {
 
-    private final EmailRenderer renderer = new EmailRenderer(
-            new StudioInfo(
-                    "Fig Street Pottery",
-                    List.of("41 Fig Street", "Brooklyn, NY 11201"),
-                    "(212) 555-0147",
-                    "hello@example.com",
-                    "America/New_York"),
-            new StudioTime(ZoneId.of("America/New_York")));
+    private static final String MY_BOOKINGS = "https://studio.example/my/bookings";
+
+    /** Before every cancel-by time used here. */
+    private final EmailRenderer renderer = rendererAt("2027-01-04T15:00:00Z");
+
+    private static EmailRenderer rendererAt(String now) {
+        return new EmailRenderer(
+                new StudioInfo(
+                        "Fig Street Pottery",
+                        List.of("41 Fig Street", "Brooklyn, NY 11201"),
+                        "(212) 555-0147",
+                        "hello@example.com",
+                        "America/New_York"),
+                new StudioTime(ZoneId.of("America/New_York")),
+                Clock.fixed(Instant.parse(now), ZoneOffset.UTC),
+                "https://studio.example/");
+    }
+
+    /** What a reader of the HTML sees: the tags that only style or link are taken out. */
+    private static String read(String html) {
+        return html.replaceAll("</?(span|a)\\b[^>]*>", "");
+    }
 
     @Test
     @DisplayName("AC-03.1 the set-password email carries the link, the 72-hour lifetime and the studio footer")
@@ -42,7 +59,7 @@ class EmailRendererTest {
                 .contains("http://localhost:8080/set-password#token=abc_DEF-123")
                 .contains("72 hours")
                 .contains("Fig Street Pottery\n41 Fig Street\nBrooklyn, NY 11201");
-        assertThat(email.html()).contains("<a href=\"http://localhost:8080/set-password#token=abc_DEF-123\">");
+        assertThat(email.html()).contains("<a href=\"http://localhost:8080/set-password#token=abc_DEF-123\"");
     }
 
     @Test
@@ -83,7 +100,9 @@ class EmailRendererTest {
                         "555-0100",
                         "hello@example.com",
                         "UTC"),
-                new StudioTime(ZoneId.of("UTC")));
+                new StudioTime(ZoneId.of("UTC")),
+                Clock.systemUTC(),
+                "http://x");
 
         var email = hostile.render(EmailTemplate.SET_PASSWORD, Map.of("name", "A", "link", "http://x"));
 
@@ -117,7 +136,7 @@ class EmailRendererTest {
                 .contains("60 minutes")
                 .contains("41 Fig Street");
         assertThat(email.html())
-                .contains("<a href=\"http://localhost:8080/set-password#token=abc_DEF-123\">")
+                .contains("<a href=\"http://localhost:8080/set-password#token=abc_DEF-123\"")
                 .contains("Ana &lt;b&gt;Ruiz&lt;/b&gt;")
                 .doesNotContain("<b>");
     }
@@ -187,15 +206,82 @@ class EmailRendererTest {
 
                 Cancel online until Mon 11 Jan 2027, 6:30 PM EST.
 
+                My bookings: https://studio.example/my/bookings
+
                 Questions? Call (212) 555-0147 or write to hello@example.com.
 
                 Fig Street Pottery
                 41 Fig Street
                 Brooklyn, NY 11201
                 """);
-        assertThat(email.html())
-                .contains("Cancel online until Mon 11 Jan 2027, 6:30 PM EST.")
-                .doesNotContain("<a ");
+        assertThat(read(email.html())).contains("Cancel online until Mon 11 Jan 2027, 6:30 PM EST.");
+    }
+
+    /** A payload with everything any template reads; each ignores the rest. */
+    private static Map<String, String> everything() {
+        var payload = new java.util.HashMap<>(booking("2027-01-04T15:00:00Z", "Pinch pots"));
+        payload.put("link", "https://studio.example/set-password#token=abc");
+        payload.put("classId", "0192f0a0-0000-7000-8000-000000000002");
+        return payload;
+    }
+
+    @ParameterizedTest
+    @org.junit.jupiter.params.provider.EnumSource(EmailTemplate.class)
+    @DisplayName("OI-H4 one layout: name, serif heading, phone, footer, a readable width and nothing loaded from afar")
+    void should_shareOneLayout(EmailTemplate template) {
+        var mail = renderer.render(template, everything());
+
+        assertThat(mail.html())
+                .contains("max-width:560px")
+                .containsPattern("color:#a8452a;\">Fig Street Pottery</p>\n<h1 style=\"[^\"]*Georgia[^\"]*\">")
+                .containsOnlyOnce("<h1 ")
+                .contains(">(212) 555-0147</a>")
+                .contains(renderer.footerHtml())
+                .doesNotContain("<img", "<link", "<script", "<style", "url(", "@import", "src=");
+        assertThat(mail.text()).contains("(212) 555-0147").contains(renderer.footerText());
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+        "SET_PASSWORD, https://studio.example/set-password#token=abc",
+        "RESET_PASSWORD, https://studio.example/set-password#token=abc",
+        "CONFIRM_EMAIL, https://studio.example/set-password#token=abc",
+        "WAITLIST_CLOSED, https://studio.example/classes/0192f0a0-0000-7000-8000-000000000002"
+    })
+    @DisplayName("OI-H4 one button, with the address it leads to written below it and in the plain text")
+    void should_showTheAddressBelowTheButton(EmailTemplate template, String link) {
+        var mail = renderer.render(template, everything());
+
+        assertThat(mail.html())
+                .containsOnlyOnce("display:inline-block;")
+                .containsSubsequence("<a href=\"" + link + "\"", "</a></p>\n<p ", ">" + link + "</p>");
+        assertThat(mail.text()).contains(link);
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+        "SET_PASSWORD, 'If you weren’t expecting this, ignore this email: nothing happens until the link is used.'",
+        "RESET_PASSWORD, 'If it wasn’t you, ignore this email: your password stays as it is.'",
+        "CONFIRM_EMAIL, 'If it wasn’t you, ignore this email: nobody can use the account without this link.'"
+    })
+    @DisplayName("OI-H4 what to do with an unexpected email is its own paragraph")
+    void should_setTheUnexpectedApart(EmailTemplate template, String sentence) {
+        var mail = renderer.render(template, everything());
+
+        assertThat(mail.text()).contains("\n\n" + sentence + "\n\n");
+        assertThat(mail.html()).contains(">" + sentence + "</p>");
+    }
+
+    @Test
+    @DisplayName("OI-M3 'No seat came free' says a seat may be free now and leads to the class page, in both parts")
+    void should_leadToTheClassPage() {
+        var mail = renderer.render(EmailTemplate.WAITLIST_CLOSED, everything());
+        var page = "https://studio.example/classes/0192f0a0-0000-7000-8000-000000000002";
+        var sentence =
+                "No seat came free before the waitlist closed. If one is free now, you can book it on the class page.";
+
+        assertThat(mail.text()).contains(sentence, "Class page: " + page);
+        assertThat(mail.html()).contains(sentence, ">Open the class page</a>", "href=\"" + page + "\"");
     }
 
     private static Map<String, String> booking(String bookedAt, String title) {
@@ -225,29 +311,118 @@ class EmailRendererTest {
 
                 Cancel online until Fri 15 Jan 2027, 10:00 AM EST.
 
+                My bookings: https://studio.example/my/bookings
+
                 Questions? Call (212) 555-0147 or write to hello@example.com.
 
                 Fig Street Pottery
                 41 Fig Street
                 Brooklyn, NY 11201
                 """);
-        assertThat(email.html())
+        assertThat(read(email.html()))
                 .contains("Cancel online until Fri 15 Jan 2027, 10:00 AM EST.")
-                .contains("Fig Street Pottery<br>41 Fig Street<br>Brooklyn, NY 11201")
-                .doesNotContain("<a ");
+                .contains("Fig Street Pottery<br>41 Fig Street<br>Brooklyn, NY 11201");
     }
 
-    @Test
-    @DisplayName("FR-32 a seat booked at the cancel-by time is cancellable; one second later the email says it is not")
-    void should_sayWhenItCantBeCancelled() {
-        var atTheLine = renderer.render(EmailTemplate.BOOKING_CONFIRMED, booking("2027-01-15T15:00:00Z", "Pinch pots"));
-        var late = renderer.render(EmailTemplate.BOOKING_CONFIRMED, booking("2027-01-15T15:00:01Z", "Pinch pots"));
+    @ParameterizedTest
+    @org.junit.jupiter.params.provider.EnumSource(
+            value = EmailTemplate.class,
+            names = {"BOOKING_CONFIRMED", "SEAT_PROMOTED"})
+    @DisplayName("FR-32 the deadline is shown until it passes, the second itself included, and never after")
+    void should_neverShowADeadlineThatPassed(EmailTemplate template) {
+        var payload = booking("2027-01-04T15:00:00Z", "Pinch pots");
+        var atTheLine = rendererAt("2027-01-15T15:00:00Z").render(template, payload);
+        var late = rendererAt("2027-01-15T15:00:01Z").render(template, payload);
 
-        assertThat(atTheLine.text()).contains("Cancel online until");
+        assertThat(atTheLine.text()).contains("Cancel online until Fri 15 Jan 2027, 10:00 AM EST.");
         assertThat(late.text())
                 .contains("This class starts in less than 24 hours, so this booking can’t be cancelled online.")
                 .contains("Call the studio on (212) 555-0147 if you can’t come.")
-                .doesNotContain("Cancel online until");
+                .contains("My bookings: " + MY_BOOKINGS)
+                .doesNotContain("Cancel online until", "Fri 15 Jan");
+        assertThat(late.html())
+                .contains(">(212) 555-0147</a> if you can’t come.")
+                .doesNotContain("Cancel online until", "Fri 15 Jan");
+    }
+
+    @Test
+    @DisplayName("FR-32 an email that leaves after the class started doesn't say it is still to start")
+    void should_notSayAStartedClassIsToCome() {
+        var mail = rendererAt("2027-01-16T15:00:00Z")
+                .render(EmailTemplate.BOOKING_CONFIRMED, booking("2027-01-16T14:00:00Z", "Pinch pots"));
+
+        assertThat(mail.text())
+                .contains("\n\nThis booking can’t be cancelled online.\n\n")
+                .doesNotContain("starts in less than", "Cancel online until");
+    }
+
+    @ParameterizedTest
+    @org.junit.jupiter.params.provider.EnumSource(
+            value = EmailTemplate.class,
+            names = {"BOOKING_CONFIRMED", "SEAT_PROMOTED"})
+    @DisplayName("FR-94 a seat's email has one button to My bookings, after what it says about cancelling")
+    void should_leadToMyBookings(EmailTemplate template) {
+        var mail = renderer.render(template, everything());
+
+        assertThat(mail.html())
+                .containsOnlyOnce("display:inline-block;")
+                .containsSubsequence(
+                        "Cancel online until",
+                        "<a href=\"" + MY_BOOKINGS + "\"",
+                        ">See my bookings</a></p>\n<p ",
+                        ">" + MY_BOOKINGS + "</p>",
+                        "Questions?");
+        assertThat(mail.text()).contains("EST.\n\nMy bookings: " + MY_BOOKINGS + "\n\nQuestions?");
+    }
+
+    @ParameterizedTest
+    @org.junit.jupiter.params.provider.EnumSource(EmailTemplate.class)
+    @DisplayName("every email declares the light colour scheme and makes the phone number a call link")
+    void should_declareLightAndLinkThePhone(EmailTemplate template) {
+        var mail = renderer.render(template, everything());
+
+        assertThat(mail.html())
+                .contains(
+                        "<meta name=\"color-scheme\" content=\"light\">",
+                        "<meta name=\"supported-color-schemes\" content=\"light\">")
+                .contains(
+                        "<a href=\"tel:+12125550147\" style=\"color:#a8452a;white-space:nowrap;\">(212) 555-0147</a>");
+        assertThat(mail.text()).doesNotContain("tel:");
+    }
+
+    @Test
+    @DisplayName("a time of day and its zone never wrap apart, in the class details and in the sentence")
+    void should_keepTimesUnbroken() {
+        var mail = renderer.render(EmailTemplate.BOOKING_CONFIRMED, everything());
+
+        assertThat(mail.html())
+                .contains("Sat 16 Jan 2027, <span style=\"white-space:nowrap;\">10:00 AM EST</span><br>")
+                .contains("until Fri 15 Jan 2027, <span style=\"white-space:nowrap;\">10:00 AM EST</span>.");
+        assertThat(mail.subject()).doesNotContain("<span");
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+        "(212) 555-0147, tel:+12125550147",
+        "1-212-555-0147, tel:+12125550147",
+        "+44 20 7946 0000, tel:+442079460000",
+        "555-0100, tel:5550100",
+        "'\"><img src=x> 555-0100', tel:5550100"
+    })
+    @DisplayName("T-4 the phone's address holds digits only, whatever the setting holds")
+    void should_dialDigitsOnly(String phone, String address) {
+        assertThat(EmailLayout.dialled(phone)).isEqualTo(address);
+    }
+
+    @Test
+    @DisplayName("T-4 a hostile phone setting stays escaped in the link's text")
+    void should_escapeThePhone() {
+        var layout = new EmailLayout(
+                new StudioInfo("Fig", List.of("1 Fig St"), "<img> 555-0100", "hello@example.com", "UTC"));
+
+        assertThat(layout.contactParagraph("Call <img> 555-0100."))
+                .contains("href=\"tel:5550100\"", ">&lt;img&gt; 555-0100</a>.")
+                .doesNotContain("<img");
     }
 
     @Test
@@ -291,7 +466,7 @@ class EmailRendererTest {
                 .contains("Your booking has been cancelled.")
                 .contains("&lt;Pinch&gt; pots")
                 .doesNotContain("<Pinch>")
-                .doesNotContain("<a ");
+                .doesNotContain("display:inline-block;", "My bookings");
     }
 
     @Test
@@ -301,7 +476,8 @@ class EmailRendererTest {
 
         assertThat(email.subject()).startsWith("No seat came free: Pinch pots, Sat 16 Jan 2027");
         assertThat(email.text())
-                .contains("No seat came free, so you’re not booked on this class. Its waitlist has now closed.")
+                .contains(
+                        "No seat came free before the waitlist closed. If one is free now, you can book it on the class page.")
                 .contains("Teacher: Mira Chen")
                 .contains("(212) 555-0147")
                 .contains("41 Fig Street");

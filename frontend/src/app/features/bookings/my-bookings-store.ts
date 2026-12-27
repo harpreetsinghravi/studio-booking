@@ -111,8 +111,10 @@ export class MyBookingsStore {
       }
     };
 
+    /** The read of the lists for whoever is signed in now. */
+    let first: Promise<void> = Promise.resolve();
     effect(() => {
-      if (userId()) untracked(() => void load());
+      if (userId()) untracked(() => (first = load()));
     });
 
     return {
@@ -131,16 +133,18 @@ export class MyBookingsStore {
         return load();
       },
       reload: load,
+      /** Resolves once the lists of the person signed in have been read, or couldn't be. */
+      settled: (): Promise<void> => first,
 
       /** What the person has on one class now; `undefined` when it can't be read. */
       classState: async (classId: string): Promise<MyClassState | undefined> => {
         const user = userId();
         try {
           const { data } = await unwrap(getMyClassState({ path: { classId } }));
-          if (user && userId() === user) {
-            if (data.booking) this.#lostAnswers.set(user, bookChange(classId), false);
-            if (data.waitlistEntry) this.#lostAnswers.set(user, joinChange(classId), false);
-          }
+          // What was read is trusted only if the same person is still signed in after it (ADR-009).
+          if (!user || !(await stillTheirs(user))) return undefined;
+          if (data.booking) this.#lostAnswers.set(user, bookChange(classId), false);
+          if (data.waitlistEntry) this.#lostAnswers.set(user, joinChange(classId), false);
           return data;
         } catch {
           return undefined;

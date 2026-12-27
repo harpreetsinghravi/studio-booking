@@ -11,6 +11,7 @@ const classInfo = {
   startAt: '2027-01-12T23:30:00Z',
   endAt: '2027-01-13T01:30:00Z',
   teacherName: 'Mira Chen',
+  promotionCutoff: '2027-01-12T21:30:00Z',
   status: 'SCHEDULED',
 };
 const place = (position: number | null, status = 'WAITING') => ({
@@ -18,6 +19,7 @@ const place = (position: number | null, status = 'WAITING') => ({
   classInfo,
   status,
   position,
+  waitlistOpen: true,
   joinedAt: '2027-01-04T15:00:00Z',
 });
 const promoted = {

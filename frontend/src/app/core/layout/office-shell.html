@@ -12,7 +12,7 @@
       aria-controls="office-nav"
       aria-label="Menu"
     >
-      <mat-icon aria-hidden="true" fontIcon="menu" />
+      <mat-icon aria-hidden="true" [appIcon]="'menu'" />
     </button>
   }
   <a class="brand" routerLink="/office/classes">{{ studio.name() }}</a>
@@ -48,7 +48,7 @@
               [attr.aria-current]="link.isActive ? 'page' : null"
               (click)="closeDrawer()"
             >
-              <mat-icon matListItemIcon aria-hidden="true" [fontIcon]="item.icon" />
+              <mat-icon matListItemIcon aria-hidden="true" [appIcon]="item.icon" />
               <span matListItemTitle>{{ item.label }}</span>
             </a>
           }

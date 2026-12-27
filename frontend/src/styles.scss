@@ -1,7 +1,7 @@
 // Global styles: Direction A "Paper & Slip" (docs/design/ux/tokens.md). Material 3 theme from the brand seeds.
 @use '@angular/cdk' as cdk;
 @use '@angular/material' as mat;
-@use 'material-symbols/outlined';
+@use './styles/icons';
 @use './styles/fonts';
 @use './styles/theme-colors' as brand;
 @use './styles/tokens';

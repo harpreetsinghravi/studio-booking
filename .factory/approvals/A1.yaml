@@ -2,10 +2,10 @@
 current:
   gate: A1
   decision: approve
-  notes: "Re-approval after CR-2 (change proposal 2). Stack and hosting unchanged, $0 a month."
-  decided_at: "2026-12-23T22:01:54Z"
+  notes: "SRS 1.4 and user stories for CR-3 (parts A, B, C); stack and cost unchanged, $0 a month"
+  decided_at: "2026-12-26T18:47:00Z"
   decided_by: human via /factory-approve
-  git_head: 8de0917521e9dfb3348ce02b7cfe171395a5b35f
+  git_head: ae4c1bd0bb61a6850b863a994f21edf679b75746
   artifacts:
     - path: docs/design/stack-decision.md
       sha256: 5ebf830b773bdac411abb39d4c413ab28b5886eef0293b9b11a0cd81f9bfc2bc
@@ -14,9 +14,9 @@ current:
     - path: docs/spec/03-roles-permissions.md
       sha256: d0a7d90010ab7b5754efb0712a54611d380e59150568f4278676be3da3c968a4
     - path: docs/spec/04-user-stories.md
-      sha256: abe355e6f738113b0723b7d2e38c82a26ddee38cbe28e2d6a603f8925402ffc6
+      sha256: 2e01811b94f0cff101b277c51edd89bb40ab6b41b9b78cf3e3740653d949901e
     - path: docs/spec/SRS.md
-      sha256: 375d308bae32a666618f481b4ea292d91824403368d47ceea8f47a50710f5ad1
+      sha256: 859ffbaece2acf50982fa5b43dc412bd103e93bdfb1697b529896eaecba0b13a
     - path: docs/spec/backlog.md
       sha256: f8c502fa2304e74fa57c7a54b67a03fba5ed424d79d38c319c14478ddbb70ef7
   missing_artifacts: []
@@ -58,6 +58,26 @@ history:
         sha256: 6e9bfc334c49d791040bae304ef9469b1db5cb94d3a5b6e5998ada48e3c254ef
       - path: docs/spec/SRS.md
         sha256: 5ad7b0db6eb028f1e437f893ded5d9e19435aac391b321c7b353f33e4efb4723
+      - path: docs/spec/backlog.md
+        sha256: f8c502fa2304e74fa57c7a54b67a03fba5ed424d79d38c319c14478ddbb70ef7
+    missing_artifacts: []
+  - gate: A1
+    decision: approve
+    notes: "Re-approval after CR-2 (change proposal 2). Stack and hosting unchanged, $0 a month."
+    decided_at: "2026-12-23T22:01:54Z"
+    decided_by: human via /factory-approve
+    git_head: 8de0917521e9dfb3348ce02b7cfe171395a5b35f
+    artifacts:
+      - path: docs/design/stack-decision.md
+        sha256: 5ebf830b773bdac411abb39d4c413ab28b5886eef0293b9b11a0cd81f9bfc2bc
+      - path: docs/legal/obligations.md
+        sha256: 7194f5f5ed4e3f89012f7fc3223c712ead15d31c89ad12ee364b5803a7f6b0b4
+      - path: docs/spec/03-roles-permissions.md
+        sha256: d0a7d90010ab7b5754efb0712a54611d380e59150568f4278676be3da3c968a4
+      - path: docs/spec/04-user-stories.md
+        sha256: abe355e6f738113b0723b7d2e38c82a26ddee38cbe28e2d6a603f8925402ffc6
+      - path: docs/spec/SRS.md
+        sha256: 375d308bae32a666618f481b4ea292d91824403368d47ceea8f47a50710f5ad1
       - path: docs/spec/backlog.md
         sha256: f8c502fa2304e74fa57c7a54b67a03fba5ed424d79d38c319c14478ddbb70ef7
     missing_artifacts: []

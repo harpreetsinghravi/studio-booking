@@ -29,8 +29,22 @@ describe('SetPasswordStore', () => {
     return request.request;
   }
 
+  it('says there is no link, not that one is invalid, and sends nothing (OI-H6)', () => {
+    store.withoutLink();
+    expect(store.status()).toBe('no-link');
+  });
+
+  it('drops the answer of a check overtaken by an address without a link', async () => {
+    const check = store.check(TOKEN);
+    store.withoutLink();
+    await respond('/api/v1/auth/link-checks', { state: 'VALID', purpose: 'SET_PASSWORD', email: 'a@example.com' });
+    await check;
+    expect(store.status()).toBe('no-link');
+    expect(store.email()).toBeNull();
+  });
+
   it('answers INVALID without a request when there is no token', async () => {
-    await store.check(null);
+    await store.check('');
     expect(store.status()).toBe('INVALID');
   });
 

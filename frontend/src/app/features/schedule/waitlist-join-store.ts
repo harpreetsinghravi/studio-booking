@@ -3,6 +3,7 @@ import { DestroyRef, Service, Signal, computed, inject, linkedSignal } from '@an
 import { Router } from '@angular/router';
 import { joinWaitlist } from '../../api/sdk.gen';
 import type { ClassDetails, MyClassState } from '../../api/types.gen';
+import { ActionsUnderWay } from '../../core/auth/actions-under-way';
 import { ApiError, unwrap } from '../../core/http/api-error';
 import { LostAnswers, joinChange } from '../../core/http/lost-answers';
 import { isBusy, isOutcomeUnknown } from '../../core/http/outcome';
@@ -29,7 +30,10 @@ export type JoinPhase =
       readonly problem: 'failed' | 'busy' | 'unknown' | 'unread';
       readonly noAnswer: boolean;
     }
-  | { readonly kind: 'switched'; readonly unsure: boolean }
+  /** Refused: too many joinings in an hour, or of this waitlist in a day (429, NFR-12). `retryAfter` in seconds. */
+  | { readonly kind: 'limited'; readonly retryAfter: number | undefined; readonly unsure: boolean }
+  /** `refused`: the press that met the other account added nobody. */
+  | { readonly kind: 'switched'; readonly unsure: boolean; readonly refused: boolean }
   | { readonly kind: 'signed-out' }
   /** Nothing was sent: the time, title or price is no longer what the page showed. */
   | { readonly kind: 'changed'; readonly unsure: boolean };
@@ -52,6 +56,7 @@ export class WaitlistJoinStore {
   readonly #announcer = inject(LiveAnnouncer);
   readonly #destroyRef = inject(DestroyRef);
   readonly #lostAnswers = inject(LostAnswers);
+  readonly #actions = inject(ActionsUnderWay);
 
   /** Call from an injection context. */
   open(classId: Signal<string>, page: ClassOnPage, session: Session, own: OwnState) {
@@ -64,7 +69,7 @@ export class WaitlistJoinStore {
         // Nothing was tried here: what the page says about another account is for booking to say.
         if (previous.value.kind === 'idle') return IDLE;
         const unsure = isUnsure(previous.value);
-        if (now.user) return { kind: 'switched', unsure };
+        if (now.user) return { kind: 'switched', unsure, refused: isRefusal(previous.value) };
         return unsure ? { kind: 'signed-out' } : IDLE;
       },
     });
@@ -103,7 +108,7 @@ export class WaitlistJoinStore {
         await this.#router.navigate(['/signed-out'], { queryParams: { return: this.#router.url } });
         return;
       }
-      if (now?.id !== user.id) return phase.set({ kind: 'switched', unsure: lost });
+      if (now?.id !== user.id) return phase.set({ kind: 'switched', unsure: lost, refused: true });
       if (!answered) return failed(lost ? 'unread' : 'failed');
 
       if (lost) {
@@ -130,7 +135,8 @@ export class WaitlistJoinStore {
       // Unanswered until answered: the page can be left meanwhile.
       remember(true);
       try {
-        const { data } = await unwrap(joinWaitlist({ body: { classId: id } }));
+        // The account the page was showing when the button was pressed, never whoever is signed in by now (ADR-009).
+        const { data } = await unwrap(joinWaitlist({ body: { classId: id }, headers: { 'X-Account-Id': user.id } }));
         remember(false);
         if (gone()) return;
         own.set({ classId: id, booking: null, waitlistEntry: data });
@@ -138,8 +144,34 @@ export class WaitlistJoinStore {
       } catch (error) {
         // A refusal settles this request, never an earlier one.
         if (error instanceof ApiError && (isBusy(error) || !isOutcomeUnknown(error))) remember(lost);
-        if (gone()) return;
+        // Not yet `gone()`: a 409 for another account is said also when the change of person is already known.
+        if (!(error instanceof ApiError && error.isDifferentAccount) && gone()) return;
         if (!(error instanceof ApiError)) throw error;
+        if (error.isDifferentAccount) {
+          if (left()) return;
+          // This press added nobody: a change of person found now must not leave it in doubt.
+          phase.set({ kind: 'sending', unsettled: lost });
+          const known = await session.refresh();
+          if (left()) return;
+          const signedIn = session.user();
+          if (known && !signedIn) {
+            if (lost) return phase.set({ kind: 'signed-out' });
+            await this.#router.navigate(['/signed-out'], { queryParams: { return: this.#router.url } });
+            return;
+          }
+          if (signedIn?.id !== user.id || signedIn.role !== user.role) {
+            phase.set({ kind: 'switched', unsure: lost, refused: true });
+          } else {
+            notAdded('failed');
+            // Kept only if it is still this person's (ADR-009).
+            await own.readState(id, user.id);
+          }
+          await own.refreshClass(id);
+          return;
+        }
+        if (error.isRateLimited) {
+          return phase.set({ kind: 'limited', retryAfter: error.retryAfter, unsure: lost });
+        }
         if (isBusy(error)) return notAdded('busy');
         if (isOutcomeUnknown(error)) {
           const noAnswer = error.status === 0;
@@ -179,7 +211,7 @@ export class WaitlistJoinStore {
           const signedIn = session.user();
           if (left() || !signedIn) return;
           const changed = signedIn.id !== user.id || signedIn.role !== user.role;
-          return changed ? phase.set({ kind: 'switched', unsure: lost }) : notAdded('failed');
+          return changed ? phase.set({ kind: 'switched', unsure: lost, refused: true }) : notAdded('failed');
         }
         if (error.isCsrfRefusal) await session.refreshCsrfToken();
         if (!gone()) notAdded('failed');
@@ -198,7 +230,7 @@ export class WaitlistJoinStore {
           void this.#announcer.announce('Joining the waitlist…', 'polite');
         }, PROGRESS_AFTER_MS);
         try {
-          await send();
+          await this.#actions.during(send);
         } finally {
           clearTimeout(progress);
           if (announced) void this.#announcer.announce('', 'polite');
@@ -226,9 +258,15 @@ const REFUSED_FACTS: Record<JoinRefusal, Partial<ClassDetails>> = {
   cancelled: { status: 'CANCELLED', availability: 'CANCELLED', waitlistOpen: false },
 };
 
+/** Whether this is a press that added nobody, as against one that found or made a place or a seat. */
+function isRefusal(phase: JoinPhase): boolean {
+  if (phase.kind === 'switched') return phase.refused;
+  return ['sending', 'refused', 'limited', 'failed', 'changed'].includes(phase.kind);
+}
+
 /** Whether this phase leaves it unknown that the person is on the waitlist. */
 function isUnsure(phase: JoinPhase): boolean {
   if (phase.kind === 'sending') return phase.unsettled;
-  if (phase.kind === 'changed' || phase.kind === 'refused') return phase.unsure;
+  if (phase.kind === 'changed' || phase.kind === 'refused' || phase.kind === 'limited') return phase.unsure;
   return phase.kind === 'failed' && (phase.problem === 'unknown' || phase.problem === 'unread');
 }

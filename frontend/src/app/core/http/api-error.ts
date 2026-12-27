@@ -22,6 +22,19 @@ export class ApiError extends Error {
     return this.status === 403 && isCsrfProblem(this.problem);
   }
 
+  /** 409: `X-Account-Id` is not the signed-in account, so nothing was changed (ADR-009). */
+  get isDifferentAccount(): boolean {
+    return this.status === 409 && (this.problem?.type.endsWith('/different-account') ?? false);
+  }
+
+  /**
+   * The API's own 429, whose `Retry-After` says how long. The proxy's 429 carries no problem document, and says
+   * nothing about the person's own limit (NFR-12).
+   */
+  get isRateLimited(): boolean {
+    return this.status === 429 && (this.problem?.type.endsWith('/rate-limited') ?? false);
+  }
+
   get correlationId(): string | undefined {
     return this.problem?.correlationId;
   }
@@ -60,7 +73,10 @@ function retryAfterSeconds(value: string | null | undefined): number | undefined
 export function toProblem(error: unknown): ProblemDetail | null {
   const body = error instanceof HttpErrorResponse ? error.error : error;
   if (body && typeof body === 'object' && 'status' in body && 'title' in body) {
-    return body as ProblemDetail;
+    // `type` may be left out, and then means "about:blank" (RFC 9457 §3.1.1), as in a proxy's own JSON answers: every
+    // reader of a problem gets a string.
+    const problem = body as ProblemDetail;
+    return typeof problem.type === 'string' ? problem : { ...problem, type: 'about:blank' };
   }
   return null;
 }

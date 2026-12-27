@@ -64,7 +64,7 @@ test.describe('the waitlist', () => {
       await expect(card(page).getByRole('status')).toContainText('You’re number 2 on the waitlist');
 
       await signIn(page, ana.email);
-      await expect(row(page, item.title)).toContainText('Number 1 on the waitlist');
+      await expect(row(page, item.title)).toContainText('Waitlist position 1');
       await page.getByRole('button', { name: new RegExp(`^Leave waitlist: ${item.title}`) }).click();
       await page.getByRole('dialog').getByRole('button', { name: 'Leave waitlist' }).click();
       await expect(page.getByRole('group', { name: /You left the waitlist/ })).toBeFocused();
@@ -73,7 +73,7 @@ test.describe('the waitlist', () => {
 
       await signIn(page, ben.email);
       await page.goto(`/classes/${item.id}`);
-      await expect(card(page)).toContainText('Number 1 on the waitlist');
+      await expect(card(page)).toContainText('You’re number 1 on the waitlist');
 
       await signIn(page, ana.email);
       await page.goto(`/classes/${item.id}`);
@@ -91,7 +91,7 @@ test.describe('the waitlist', () => {
       await expectAccessible();
 
       await signIn(page, ana.email);
-      await expect(row(page, item.title).first()).toContainText('Number 1 on the waitlist');
+      await expect(row(page, item.title).first()).toContainText('Waitlist position 1');
       await page.goto(`/classes/${item.id}`);
       await expect(card(page)).toContainText('Full');
     },

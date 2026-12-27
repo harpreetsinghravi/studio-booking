@@ -8,7 +8,7 @@
 ------------------------------------------------------------------------
 Clay classes in Brooklyn.                         ,--.  vessel drawing
 Book a seat, pay at the studio.                  (rings)
-Small groups ... Cancel online up to 24 hours before.
+Small groups ... Booking online is free, and you pay the class price at the studio.
 ------------------------------------------------------------------------
 THIS WEEK AND NEXT ------------------------------------------------------
 12  Wheel throwing basics            oooooo...   3 seats left   [Book a seat]
@@ -18,7 +18,8 @@ SAT ...                              $35, paid at the studio
                                      Waitlist open until Sat 16 Jan, 8:00 AM EST
 WEEK OF 18 JANUARY ------------------------------------------------------
 24  ~~Tile making and glaze tests~~              Cancelled
-Times are New York time. Adults 18+. Inside 24 h? Call (212) 555-0147.
+SUN ...                                          Not taking place
+Times are New York time. Classes are for adults, 18 and over. You can cancel online until 24 hours before a class; after that, call the studio on (212) 555-0147.
 Footer: address . phone . Privacy . Terms . Accessibility
 ```
 Handset: one column; date numeral left (72 px), title/time/teacher, seat text, action full-width below (every row, including Full rows, shows its price; the prototype A vessel drawing is hidden on handset so the first class is in the first screen). Nav is a "Menu" disclosure button.
@@ -34,7 +35,7 @@ Classes with start ≥ now, in start order, class leaves the list at start (RULE
 |---|---|---|
 | Book a seat | visitor, customer | Opens SCR-02 (the booking happens there; visitors reach sign-in first, US-17). One filled button per **row** is acceptable only because the page has no single primary action; to respect "one primary", rows use the filled style only for the first bookable row and outline style for the rest ⚠️ open issue OI-1 (prototype fills all; recommended: outline all rows, filled only on SCR-02) |
 | Join the waitlist | visitor, customer | Opens SCR-02 |
-| (Cancelled) | all | No action; row shows "Cancelled", title struck through plus the word |
+| (Cancelled) | all | No action; row shows "Cancelled" with "Not taking place" below it, title struck through |
 Teacher/admin see the same page plus a quiet "Back to classes" link in the header (nav "Classes"); they cannot book.
 
 ## States

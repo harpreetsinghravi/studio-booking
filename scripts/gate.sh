@@ -13,6 +13,7 @@
 #   E2E_PROJECTS     Playwright projects for G7 (default "chromium"; nightly: "chromium firefox webkit mobile")
 #   PERF_PROFILE     k6 profile for G8: load (default) | smoke
 #   GATE_KEEP_STACK  1 = leave the gate's compose stack running afterwards (debugging)
+#   GATE_REUSE_STACK 1 = test on a stack that is there already (debugging; its data is from earlier runs)
 #   GATE_SCOPE       set by this script: on (slice/pr, with docs/design/slice-scope.yaml) = only the cumulative increment
 #                    scope is required (Must ACs, contract operations); off (release, default) = everything
 #   GATE_INCREMENT   overrides `increment:` in .factory/state.yaml (the current increment) for one run
@@ -31,6 +32,7 @@ GATE_MAILPIT_PORT="${GATE_MAILPIT_PORT:-18025}"
 MAILPIT_URL="http://localhost:$GATE_MAILPIT_PORT"
 ADMIN_PASSWORD="" # set by ensure_admin_password from the set-password email; shell variable only, never written down
 STACK_UP=0
+STACK_NEW=0
 STACK_OURS=0 # 1 = this run started the stack, so this run takes it down
 RAN_INTEGRATION=0
 REDOCLY_CLI="@redocly/cli@2.97.0" # pinned; bump deliberately
@@ -71,20 +73,35 @@ ensure_admin_password() {
   [ -n "$ADMIN_PASSWORD" ]
 }
 
+# Its database would hold what earlier runs left: lists grow past a page, and one-time emails have been used (PD-41).
+# A volume alone is enough for that. A stack that was there is never this run's to remove (STACK_NEW=0).
+stack_is_new() {
+  local containers volumes
+  STACK_NEW=1
+  containers=$(compose --profile full ps -a -q) || return 1
+  volumes=$(docker volume ls -q --filter "label=com.docker.compose.project=$GATE_PROJECT") || return 1
+  [ -n "$containers$volumes" ] || return 0
+  STACK_NEW=0
+  [ "${GATE_REUSE_STACK:-0}" != 1 ] || return 0
+  echo "Error: a stack named $GATE_PROJECT is there already, or its data is, and results on that prove nothing."
+  echo "Remove it (docker compose -p $GATE_PROJECT down -v), or give this run its own GATE_PROJECT, GATE_PORT,"
+  echo "GATE_DB_PORT and GATE_MAILPIT_PORT. For debugging only: GATE_REUSE_STACK=1."
+  return 1
+}
+
 stack_up() {
   [ "$STACK_UP" = 1 ] && return 0
   need docker
   log "starting gate stack ($GATE_PROJECT on :$GATE_PORT)"
-  # A stack that is there before this run (kept for debugging, another run of this gate) is not ours to remove on a
-  # failed start. Set before `up`, so that an interrupted start is cleaned up too.
-  [ -n "$(compose --profile full ps -a -q 2>/dev/null || true)" ] || STACK_OURS=1
-  if compose --profile full up -d --build --wait --wait-timeout 300 >"$LOGS/stack-up.log" 2>&1; then
+  # Looked at twice: at once, and again after the build, which gives another run minutes to start its own.
+  stack_is_new || return 1
+  if { compose --profile full build && stack_is_new && STACK_OURS="$STACK_NEW" &&
+    compose --profile full up -d --wait --wait-timeout 300; } >"$LOGS/stack-up.log" 2>&1; then
     STACK_UP=1
-    STACK_OURS=1
   else
     # Into the gate report: why it failed, not only that it did. Before the container logs, which have errors of their own.
     echo "The stack did not start (whole log: .factory/logs/stack-up.log)"
-    grep -E 'server returned error|Failed to fetch|ERROR|failed to solve|unhealthy|exited \(' "$LOGS/stack-up.log" | tail -n 20 || true
+    grep -E 'server returned error|Failed to fetch|ERROR|failed to solve|unhealthy|exited \(|already allocated|already in use|^Error: ' "$LOGS/stack-up.log" | tail -n 20 || true
     compose --profile full logs --no-color --tail 200 >>"$LOGS/stack-up.log" 2>&1 || true
     stack_down # the containers, ports and database volume would outlive the run
     return 1
@@ -115,6 +132,8 @@ gate_build() {
 gate_lint() {
   check G2-backend-format "Backend formatting (Spotless, palantir-java-format)" \
     bash -c 'cd backend && ./mvnw -B -ntp spotless:check'
+  check G2-migrations "No migration drops or deletes without the owner's approval (X-db-destructive)" \
+    node scripts/lib/destructive-migrations.mjs
   node_deps frontend
   check G2-frontend-format "Frontend formatting (Prettier)" bash -c 'cd frontend && npm run format:check'
   check G2-frontend-lint "Frontend lint (angular-eslint, Sheriff boundaries)" bash -c 'cd frontend && npm run lint'

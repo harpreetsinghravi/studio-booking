@@ -76,3 +76,11 @@
 - Root causes: a failing test taken for flaky before the page was measured; an unplanned migration that nobody held against the approval rule; a request to the owner that had grown old.
 - Worked well: worktree and stack of their own for QA and gates; the shared memory of lost answers; the product owner's review, which found the missing approval; pictures that turned out to be the stub's fault, checked before anything was changed.
 - Improvement: measure first (what has the focus, what does the server say); a new migration with a DROP needs its approval before review; a request is checked for age before it is repeated.
+
+## 2c-fix (2026-12-26), change proposal 3
+- Gate: no fault of the app in any red run. A text test that stumbled over an invisible double space, a test file that read the app's folder in a container without it, and a server suite that ran out of 100 database connections because every test context kept ten.
+- Review: 24 findings, 0 blockers, 4 major: joining didn't say for whom, two pictures cut off, emails that said "cancel online" without a way to it, an icon check that could be got round.
+- QA: 187 hand-made requests, 32 cases in a shared browser, 275 emails: nothing reached the wrong person.
+- Root causes: pictures not opened by those who took them; a scanner where the compiler could decide; the approved D3 and AC-18.9 disagree about a button in an email, and nobody saw it before the product owner's review.
+- Worked well: three builders side by side, the icons in a worktree of their own; an answer table written early for the frontend; icon names as a type; the emails rendered as pictures.
+- Improvement: when a change proposal touches a text, its criteria are searched for "only" and "word for word"; a gate's copied reports are checked for failures before they are used; test pools that open on demand go into the pack.

@@ -29,6 +29,7 @@ describe('SetPasswordPage', () => {
     isStaffLink: () => purpose() === 'SET_PASSWORD',
     isSignUpLink: () => purpose() === 'CONFIRM_EMAIL',
     check: vi.fn(),
+    withoutLink: vi.fn(),
     setPassword: vi.fn(),
     sendNewLink: vi.fn(),
   };
@@ -105,7 +106,40 @@ describe('SetPasswordPage', () => {
     fragment$.next(null);
     const bare = TestBed.createComponent(SetPasswordPage);
     await bare.whenStable();
-    expect(store.check).toHaveBeenCalledExactlyOnceWith(null);
+    expect(store.check).not.toHaveBeenCalled();
+    expect(store.withoutLink).toHaveBeenCalledOnce();
+  });
+
+  it.each(['', 'tok-123', 'token='])('takes the fragment "%s" for a link that was cut off', async (fragment) => {
+    fragment$.next(fragment);
+    await fixture.whenStable();
+    expect(store.check).toHaveBeenLastCalledWith('');
+    expect(store.withoutLink).not.toHaveBeenCalled();
+  });
+
+  it('asks to open the emailed link again when the address holds none (OI-H6)', async () => {
+    status.set('no-link');
+    await fixture.whenStable();
+    const text = element.textContent?.replace(/\s+/g, ' ') ?? '';
+    expect(element.querySelector('h1')?.textContent).toBe('Open the link in your email again');
+    expect(document.title).toBe('Open the link in your email again | Fig Street Pottery');
+    expect(text).toContain('This page only works when it’s opened from the link in our email.');
+    expect(text).toContain('If you’ve already chosen a password, sign in.');
+    expect(text).toContain('Still stuck? Call the studio on (212) 555-0147.');
+    expect(text).not.toContain('valid');
+    expect(element.querySelector('a[href="/sign-in"]')?.textContent).toBe('sign in');
+    expect(element.querySelector('a.phone')?.getAttribute('href')).toBe('tel:2125550147');
+    expect(element.querySelector('form')).toBeNull();
+  });
+
+  it('ends another person’s session before sign-in from an address without a link (F-06)', async () => {
+    auth.isAuthenticated.set(true);
+    status.set('no-link');
+    await fixture.whenStable();
+    expect(element.querySelector('a[href="/sign-in"]')).toBeNull();
+    element.querySelector<HTMLButtonElement>('section button')?.click();
+    await fixture.whenStable();
+    expect(auth.signOut).toHaveBeenCalled();
   });
 
   it('uses the plain header for a staff link', () => {
@@ -535,6 +569,23 @@ describe('SetPasswordPage, late answers', () => {
     if (status === 500) answer('link-checks').flush({ state: 'USED', purpose: 'CONFIRM_EMAIL' });
     await settle();
     expect(document.title).toBe('Elsewhere');
+  });
+
+  it('sends nothing for an address without a link, and checks one pasted in afterwards (OI-H6)', async () => {
+    await open();
+    fixture.destroy();
+    fragment$.next(null);
+    const bare = TestBed.createComponent(SetPasswordPage);
+    const root = bare.nativeElement as HTMLElement;
+    document.body.append(root);
+    await settle();
+    backend.expectNone('/api/v1/auth/link-checks');
+    expect(root.querySelector('h1')?.textContent).toBe('Open the link in your email again');
+    fragment$.next(`token=${TOKEN}`);
+    await settle();
+    await open();
+    expect(document.activeElement?.textContent).toBe('Set your password');
+    root.remove();
   });
 
   it('says nothing about an old link’s save once another link is open', async () => {

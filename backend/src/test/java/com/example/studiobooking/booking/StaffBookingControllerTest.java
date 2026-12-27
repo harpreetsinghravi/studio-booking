@@ -103,7 +103,8 @@ class StaffBookingControllerTest {
                 0,
                 null,
                 com.example.studiobooking.classes.ClassStatus.SCHEDULED,
-                false);
+                false,
+                at.minusSeconds(7200));
         when(rosters.of(ID)).thenReturn(new Roster(info, List.of(), new AttendanceWindow(at, at, false)));
 
         mvc.perform(get(ROSTER).with(TestPrincipals.teacher()))

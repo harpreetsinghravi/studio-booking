@@ -47,6 +47,21 @@ test.describe('visual', { tag: ['@visual'] }, () => {
     await expect(page).toHaveScreenshot('set-password-sign-up.png', { fullPage: true });
   });
 
+  // OI-H6: the address without a link. No link is checked, so only the studio's details come from the API.
+  test('set-password page without a link', async ({ page }) => {
+    let checks = 0;
+    await page.route('**/api/v1/auth/link-checks', (route) => {
+      checks++;
+      return route.fulfill({ json: { state: 'INVALID' } });
+    });
+    await page.goto('/set-password');
+    await expect(page.getByRole('heading', { level: 1, name: 'Open the link in your email again' })).toBeVisible();
+    await expect(page.getByRole('main')).toContainText('Still stuck? Call the studio on');
+    await expect(page.getByRole('contentinfo')).toContainText('Fig Street Pottery');
+    expect(checks).toBe(0);
+    await expect(page).toHaveScreenshot('set-password-no-link.png', { fullPage: true });
+  });
+
   // The public pages from fixed data and a fixed clock: the shared database's classes would differ every run.
   test.describe('public pages', () => {
     const item = (
@@ -216,7 +231,7 @@ test.describe('visual', { tag: ['@visual'] }, () => {
     test('a cancelled class', async ({ page }) => {
       await stubRoster(page, { status: 'CANCELLED', bookings: [] });
       await page.goto(ROSTER_PATH);
-      await expect(page.getByRole('main')).toContainText('Nobody is booked on it.');
+      await expect(page.getByRole('main')).toContainText('Nobody was booked on it.');
       await expect(page).toHaveScreenshot('class-roster-cancelled.png', { fullPage: true });
     });
   });
@@ -258,7 +273,7 @@ test.describe('visual', { tag: ['@visual'] }, () => {
         places: [waiting('e1', 'Hand building', '2027-01-23T15:00:00Z')],
       });
       await page.goto('/my/bookings');
-      await expect(page.getByRole('main')).toContainText('Number 2 on the waitlist');
+      await expect(page.getByRole('main')).toContainText('Waitlist position 2');
       await picture(page, 'my-bookings-waitlist');
     });
   });
@@ -284,6 +299,7 @@ test.describe('visual', { tag: ['@visual'] }, () => {
         startLocal: startAt.slice(0, 16),
         durationMinutes: 120,
         teacherName: 'Mira Chen',
+        promotionCutoff: new Date(Date.parse(startAt) - 7_200_000).toISOString(),
         capacity: 8,
         confirmedCount,
         waitingCount,

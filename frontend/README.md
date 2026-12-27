@@ -57,3 +57,16 @@ Angular CLI does not come with an end-to-end testing framework by default. You c
 ## Additional Resources
 
 For more information on using the Angular CLI, including detailed command references, visit the [Angular CLI Overview and Command Reference](https://angular.dev/tools/cli) page.
+
+## Icons
+The app ships only the Material Symbols listed in `src/styles/icons/icons.json` (about 7 kB instead of 4 MB).
+
+To add one: add its name to `"icons"` in that file, run `npm run icons` (needs Python 3) and commit the three changed
+files (list, font, `shared/ui/icon/icon-name.ts`). To draw it: `<mat-icon [appIcon]="'menu'" aria-hidden="true" />`
+with `AppIcon` imported; type anything that holds a name as `IconName`.
+
+A name that is not in the font does not compile. The build and `test:arch` also run
+`scripts/icons/check-usage.mjs` for what the compiler can't see (`fontIcon`, text in `<mat-icon>`, casts, `string` or
+`any` holding an icon name), and report listed icons nothing uses (a note in the build, a failure in `test:arch`).
+Not caught: a listed name also written as an ordinary word counts as used; data from outside (`any`) put into a
+declaration whose name does not say "icon".

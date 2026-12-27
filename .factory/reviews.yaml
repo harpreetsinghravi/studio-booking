@@ -3658,3 +3658,298 @@ slices:
       - security
       - design
       - a11y
+  - slice: 2c-fix
+    author: "a1e7921fd19f39de2,a4d011f3a1fdd36e7,a82b3ea14589ac784"
+    round: 1
+    started: "2026-12-26T19:12:05Z"
+    closed: "2026-12-26T20:20:52Z"
+    skipped_kinds: []
+    findings:
+      - id: F-1
+        round: 1
+        reviewer: design
+        severity: major
+        summary: "D1 Joining, different account: not said whom the next press is for"
+        where: class-joining-different-account
+        status: closed
+        fixer: aec224a6e2c862bde
+        verified_by: af178287701d30bb5
+        at: "2026-12-26T19:13:17Z"
+        fixed_at: "2026-12-26T19:26:31Z"
+        verified_at: "2026-12-26T19:27:20Z"
+      - id: F-2
+        round: 1
+        reviewer: design
+        severity: major
+        summary: "D2 Roster pictures at 320 cut off, states unseen"
+        where: "roster-cancelled-320, -empty-320"
+        status: closed
+        fixer: aec224a6e2c862bde
+        verified_by: af178287701d30bb5
+        at: "2026-12-26T19:13:17Z"
+        fixed_at: "2026-12-26T19:26:31Z"
+        verified_at: "2026-12-26T19:27:20Z"
+      - id: F-3
+        round: 1
+        reviewer: design
+        severity: minor
+        summary: D3 Try again is prominent though refused for hours
+        where: "class-*-limit"
+        status: closed
+        fixer: aec224a6e2c862bde
+        verified_by: af178287701d30bb5
+        at: "2026-12-26T19:13:17Z"
+        fixed_at: "2026-12-26T19:26:31Z"
+        verified_at: "2026-12-26T19:27:20Z"
+      - id: F-4
+        round: 1
+        reviewer: design
+        severity: minor
+        summary: "D4 Sign in to see whether it went through: it refers to nothing (approved wording)"
+        where: signed-out-during-action
+        status: open
+        fixer: null
+        verified_by: null
+        at: "2026-12-26T19:13:17Z"
+      - id: F-5
+        round: 1
+        reviewer: design
+        severity: minor
+        summary: D5 Purpose of the cancelled roster unstated (approved wording)
+        where: roster-cancelled
+        status: open
+        fixer: null
+        verified_by: null
+        at: "2026-12-26T19:13:18Z"
+      - id: F-6
+        round: 1
+        reviewer: design
+        severity: minor
+        summary: D6 Clock icon squashed at 320
+        where: class-waiting-320
+        status: closed
+        fixer: aec224a6e2c862bde
+        verified_by: af178287701d30bb5
+        at: "2026-12-26T19:13:18Z"
+        fixed_at: "2026-12-26T19:26:31Z"
+        verified_at: "2026-12-26T19:27:20Z"
+      - id: F-7
+        round: 1
+        reviewer: design
+        severity: minor
+        summary: D7 Menu button ring cut off at 320
+        where: roster-cancelled-320
+        status: closed
+        fixer: aec224a6e2c862bde
+        verified_by: af178287701d30bb5
+        at: "2026-12-26T19:13:18Z"
+        fixed_at: "2026-12-26T19:26:31Z"
+        verified_at: "2026-12-26T19:27:20Z"
+      - id: F-8
+        round: 1
+        reviewer: design
+        severity: major
+        summary: M1 Emails say cancel online but give no way to it
+        where: "booking-confirmed, seat-promoted"
+        status: closed
+        fixer: a6593140266e3707b
+        verified_by: af178287701d30bb5
+        at: "2026-12-26T19:14:11Z"
+        fixed_at: "2026-12-26T19:43:37Z"
+        verified_at: "2026-12-26T19:43:37Z"
+      - id: F-9
+        round: 1
+        reviewer: design
+        severity: minor
+        summary: "M2 No colour scheme declared, dark mode unproven"
+        where: all emails
+        status: closed
+        fixer: a6593140266e3707b
+        verified_by: af178287701d30bb5
+        at: "2026-12-26T19:14:11Z"
+        fixed_at: "2026-12-26T19:43:37Z"
+        verified_at: "2026-12-26T19:43:37Z"
+      - id: F-10
+        round: 1
+        reviewer: design
+        severity: minor
+        summary: M3 Time breaks across lines at 390
+        where: "booking-confirmed, seat-promoted"
+        status: closed
+        fixer: a6593140266e3707b
+        verified_by: af178287701d30bb5
+        at: "2026-12-26T19:14:11Z"
+        fixed_at: "2026-12-26T19:43:37Z"
+        verified_at: "2026-12-26T19:43:37Z"
+      - id: F-11
+        round: 1
+        reviewer: design
+        severity: minor
+        summary: M4 Phone number is not a link
+        where: all emails
+        status: closed
+        fixer: a6593140266e3707b
+        verified_by: af178287701d30bb5
+        at: "2026-12-26T19:14:11Z"
+        fixed_at: "2026-12-26T19:43:37Z"
+        verified_at: "2026-12-26T19:43:37Z"
+      - id: F-12
+        round: 1
+        reviewer: code
+        severity: minor
+        summary: "R1 After a 409 with an unreadable session the other person's state is shown and doubt cleared"
+        where: "class-booking-store.ts:100, waitlist-join-store.ts:167"
+        status: closed
+        fixer: aec224a6e2c862bde
+        verified_by: a602fe2c711299cf8
+        at: "2026-12-26T19:14:54Z"
+        fixed_at: "2026-12-26T19:26:31Z"
+        verified_at: "2026-12-26T19:26:55Z"
+      - id: F-13
+        round: 1
+        reviewer: code
+        severity: minor
+        summary: "R2 A 404 caused by another person's session reads as booking not found"
+        where: "cancel-booking-store.ts:129, leave-waitlist-store.ts:125"
+        status: closed
+        fixer: aec224a6e2c862bde
+        verified_by: a602fe2c711299cf8
+        at: "2026-12-26T19:14:54Z"
+        fixed_at: "2026-12-26T19:26:31Z"
+        verified_at: "2026-12-26T19:26:55Z"
+      - id: F-14
+        round: 1
+        reviewer: code
+        severity: minor
+        summary: R3 A problem document without type makes the error getter throw
+        where: "api-error.ts:27"
+        status: closed
+        fixer: aec224a6e2c862bde
+        verified_by: a602fe2c711299cf8
+        at: "2026-12-26T19:14:54Z"
+        fixed_at: "2026-12-26T19:26:31Z"
+        verified_at: "2026-12-26T19:26:55Z"
+      - id: F-15
+        round: 1
+        reviewer: code
+        severity: major
+        summary: I1 The icon check misses names built or passed in code
+        where: find-icons.mjs
+        status: closed
+        fixer: adfa05684faf553a1
+        verified_by: aef492af030081566
+        at: "2026-12-26T19:27:15Z"
+        fixed_at: "2026-12-26T19:33:43Z"
+        verified_at: "2026-12-26T19:43:46Z"
+      - id: F-16
+        round: 1
+        reviewer: code
+        severity: minor
+        summary: I2 A name in icons.json without its glyph passes the check
+        where: "icons.mjs:25"
+        status: closed
+        fixer: adfa05684faf553a1
+        verified_by: aef492af030081566
+        at: "2026-12-26T19:27:15Z"
+        fixed_at: "2026-12-26T19:33:43Z"
+        verified_at: "2026-12-26T19:43:46Z"
+      - id: F-17
+        round: 1
+        reviewer: code
+        severity: minor
+        summary: I3 Python packages pinned without hashes
+        where: "requirements.txt:3"
+        status: closed
+        fixer: adfa05684faf553a1
+        verified_by: aef492af030081566
+        at: "2026-12-26T19:27:15Z"
+        fixed_at: "2026-12-26T19:33:44Z"
+        verified_at: "2026-12-26T19:43:46Z"
+      - id: F-18
+        round: 1
+        reviewer: code
+        severity: minor
+        summary: I4 Full stop alone on a line at 320
+        where: "set-password-page.html:206"
+        status: closed
+        fixer: adfa05684faf553a1
+        verified_by: aef492af030081566
+        at: "2026-12-26T19:27:15Z"
+        fixed_at: "2026-12-26T19:33:44Z"
+        verified_at: "2026-12-26T19:43:46Z"
+      - id: F-19
+        round: 1
+        reviewer: design
+        severity: minor
+        summary: D8 The doubt about the earlier try comes after the invitation to book
+        where: different-account states
+        status: closed
+        fixer: orchestrator
+        verified_by: af178287701d30bb5
+        at: "2026-12-26T19:27:20Z"
+        fixed_at: "2026-12-26T19:27:56Z"
+        verified_at: "2026-12-26T19:43:37Z"
+      - id: F-20
+        round: 1
+        reviewer: design
+        severity: minor
+        summary: D9 Awkward sentences for cancelling and leaving as another person
+        where: different-account states
+        status: closed
+        fixer: orchestrator
+        verified_by: af178287701d30bb5
+        at: "2026-12-26T19:27:20Z"
+        fixed_at: "2026-12-26T19:27:56Z"
+        verified_at: "2026-12-26T19:43:37Z"
+      - id: F-21
+        round: 1
+        reviewer: code
+        severity: minor
+        summary: B1 The load script counts wrong refusals as right
+        where: "perf/smoke.js:231"
+        status: closed
+        fixer: a6593140266e3707b
+        verified_by: a8a9c5dcf61bc38db
+        at: "2026-12-26T19:27:56Z"
+        fixed_at: "2026-12-26T20:06:29Z"
+        verified_at: "2026-12-26T20:06:52Z"
+      - id: F-22
+        round: 1
+        reviewer: code
+        severity: minor
+        summary: B2 No test that the operations declare X-Account-Id
+        where: ContractConformanceIT
+        status: closed
+        fixer: a6593140266e3707b
+        verified_by: a8a9c5dcf61bc38db
+        at: "2026-12-26T19:27:56Z"
+        fixed_at: "2026-12-26T20:06:29Z"
+        verified_at: "2026-12-26T20:06:52Z"
+      - id: F-23
+        round: 1
+        reviewer: code
+        severity: minor
+        summary: "B3 The roster's single snapshot is untested"
+        where: "ClassRosters.java:42"
+        status: closed
+        fixer: a6593140266e3707b
+        verified_by: a8a9c5dcf61bc38db
+        at: "2026-12-26T19:27:56Z"
+        fixed_at: "2026-12-26T20:06:29Z"
+        verified_at: "2026-12-26T20:06:52Z"
+      - id: F-24
+        round: 1
+        reviewer: a11y
+        severity: minor
+        summary: Q1 Cut-off letters when the icon font is blocked (OI-N2)
+        where: _icons.scss
+        status: open
+        fixer: null
+        verified_by: null
+        at: "2026-12-26T20:14:15Z"
+    reviewed_by:
+      - gates
+      - code
+      - security
+      - design
+      - a11y
