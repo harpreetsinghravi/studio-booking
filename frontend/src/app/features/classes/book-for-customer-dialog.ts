@@ -139,8 +139,8 @@ export class BookForCustomerDialog {
     const count = this.matches().length;
     if (count === 0) return 'No customer found. Customers need to sign up themselves.';
     if (count === 1) return '1 customer found';
-    const more = count === MOST ? ` Only the first ${MOST} are shown: type more to narrow it.` : '';
-    return `${count} customers found.${more}`;
+    const more = count === MOST ? `. Only the first ${MOST} are shown: type more to narrow it.` : '';
+    return `${count} customers found${more}`;
   });
   /** Gone with the search it was chosen from. */
   protected readonly chosen = linkedSignal<string, CustomerMatch | null>({
@@ -183,6 +183,11 @@ export class BookForCustomerDialog {
     const text = `${chosen.name} is number ${position} on the waitlist for this class.`;
     // A free seat can still be booked for somebody who waits (AC-29.4).
     return { text, stops: this.action() === 'wait' };
+  });
+  /** What is said of the last press; "Try again" goes with the button it names, once the lists hold the customer. */
+  protected readonly shownNotice = computed(() => {
+    const notice = this.notice();
+    return notice?.unsure && this.already()?.stops ? null : notice;
   });
   protected readonly primary = computed(() => {
     const chosen = this.chosen();
@@ -408,7 +413,8 @@ export class BookForCustomerDialog {
   #refusedAs(action: StaffChange, chosen: CustomerMatch, text: string): void {
     this.data.stale();
     const unsure = this.#store.unsure(this.#askedBy, action, this.data.classId, chosen.id);
-    this.#say({ text: unsure ? `${text} ${unconfirmed(action, chosen)}` : text, unsure });
+    // No "Try again" here: after these there may be no button to press.
+    this.#say({ text: unsure ? `${text} ${earlier(chosen)}` : text, unsure });
     this.#focusClose();
   }
 
@@ -443,7 +449,7 @@ export class BookForCustomerDialog {
     const unsure =
       this.#store.unsure(this.#askedBy, 'book', this.data.classId, chosen.id) ||
       this.#store.unsure(this.#askedBy, 'wait', this.data.classId, chosen.id);
-    const said = unsure ? `${text} We’re not sure whether an earlier try for ${chosen.name} got through.` : text;
+    const said = unsure ? `${text} ${earlier(chosen)}` : text;
     if (this.#closed) return this.#notifier.error(said);
     this.#focusClose();
     this.blocked.set(said);
@@ -532,6 +538,8 @@ const cameFree = (customer: CustomerMatch): string => `A seat has come free. Boo
 const started = (title: string): string => `${title} has started, so nobody can be booked or added to the waitlist.`;
 const cancelled = (title: string): string =>
   `${title} has been cancelled, so nobody can be booked or added to the waitlist.`;
+const earlier = (customer: CustomerMatch): string =>
+  `We’re not sure whether an earlier try for ${customer.name} got through.`;
 const unconfirmed = (action: StaffChange, customer: CustomerMatch): string => {
   const done = action === 'book' ? 'booked' : 'added to the waitlist';
   return `We couldn’t confirm whether ${customer.name} was ${done}. Try again: we’ll check first, so nothing is done twice.`;

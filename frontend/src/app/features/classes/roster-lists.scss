@@ -55,6 +55,19 @@ h2 {
       min-width: 11rem;
     }
   }
+  // Before the start there are six columns ("Opens at" and the row's button): those that can take a second line do.
+  &.early thead th {
+    &:nth-child(1) {
+      min-width: 10rem;
+    }
+    &:nth-child(2) {
+      min-width: 7rem;
+    }
+    &:nth-child(4),
+    &:nth-child(5) {
+      min-width: 6rem;
+    }
+  }
   tr > :first-child {
     padding-inline-start: var(--space-3);
   }

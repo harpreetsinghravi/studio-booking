@@ -155,7 +155,7 @@ test.describe('US-31 cancel a class', () => {
         await expect(confirm(page)).toHaveCount(0);
         await expectAccessible();
         await dialog(page).getByRole('button', { name: 'Close' }).press('Enter');
-        await expect(page.getByRole('main')).toContainText('it can’t be edited or cancelled');
+        await expect(page.getByRole('main')).toContainText('it can’t be edited, cancelled or booked into');
         await expect(cancelClass(page)).toHaveAttribute('aria-disabled', 'true');
         // The button that asked has gone: the focus is on the page's heading, not lost (Q1).
         await expect(page.getByRole('heading', { level: 1 })).toBeFocused();

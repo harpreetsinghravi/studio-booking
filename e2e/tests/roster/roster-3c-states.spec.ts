@@ -1,0 +1,423 @@
+import type { Page } from '@playwright/test';
+import { problem } from '../../support/booking-stubs';
+import { listItem, listPage } from '../../support/class-list';
+import { cancelledByCustomer, mine, stubMyBookings } from '../../support/my-bookings-stubs';
+import { expectNoSidewaysScroll } from '../../support/layout';
+import { CARA, MIRA, ROSTER_PATH, booked, stubRoster, waiter } from '../../support/roster-stubs';
+import { expect, test } from '../../fixtures';
+
+// US-32, US-33, US-24: the waitlist, attendance and booking for a customer, with the API stubbed to the contract; the
+// teacher filter (change proposal 2, D2). The main paths against the real API are in roster-and-attendance.spec.ts.
+
+test.beforeEach(({ page }) => page.clock.setFixedTime(new Date('2027-01-15T23:00:00Z')));
+
+const dialog = (page: Page) => page.getByRole('dialog', { name: 'Book for a customer' });
+const openDialog = async (page: Page) => {
+  await page.getByRole('button', { name: 'Book for a customer' }).first().press('Enter');
+  await expect(dialog(page).getByLabel('Find a customer')).toBeFocused();
+  await expect(page.locator('app-book-for-customer-dialog')).not.toHaveClass(/(^| )opening( |$)/);
+};
+const choose = async (page: Page, query = 'car') => {
+  await dialog(page).getByLabel('Find a customer').fill(query);
+  await dialog(page)
+    .getByRole('radio', { name: /Cara Diaz cara@example\.com/ })
+    .press('Space');
+};
+const ana = () => booked('b1', 'Ana Ruiz', '555-0142');
+
+test.describe('US-32 the waitlist', () => {
+  test.use({ expectedHttpErrors: [500] });
+
+  test(
+    'who waits, in order, with how to reach them; as cards on a handset',
+    { tag: ['@US-32', '@AC-32.1', '@a11y'] },
+    async ({ page, expectAccessible }) => {
+      await stubRoster(page, {
+        waitlist: [waiter('w1', 1, 'Ana Lee', '555-0101'), waiter('w2', 2, 'Ben Okafor')],
+      });
+      await page.goto(ROSTER_PATH);
+      const table = page.getByRole('table', { name: 'Customers on the waitlist, in order' });
+      await expect(table.getByRole('row')).toHaveText([/Position/, /^ ?1.*Ana Lee.*555-0101/, /^ ?2.*Ben Okafor/]);
+      await expectAccessible();
+      await page.setViewportSize({ width: 390, height: 844 });
+      await expect(page.getByRole('heading', { level: 3, name: '1. Ana Lee' })).toBeVisible();
+      await expectAccessible();
+      await expectNoSidewaysScroll(page, 'roster with a waitlist');
+    },
+  );
+
+  test(
+    'says that it is loading, then that nobody is waiting',
+    { tag: ['@US-32', '@AC-32.2', '@a11y'] },
+    async ({ page, expectAccessible }) => {
+      await stubRoster(page);
+      let release = () => {};
+      const held = new Promise<void>((resolve) => (release = resolve));
+      await page.route('**/api/v1/staff/classes/k1/waitlist*', async (route) => {
+        await held;
+        await route.fallback();
+      });
+      await page.goto(ROSTER_PATH);
+      await expect(page.getByText('Loading the waitlist…')).toBeVisible();
+      await expectAccessible();
+      release();
+      await expect(page.getByRole('main')).toContainText('Nobody is waiting');
+      await expectAccessible();
+    },
+  );
+
+  test(
+    'a waitlist that can’t be read says so and reads again',
+    { tag: ['@US-32', '@a11y'] },
+    async ({ page, expectAccessible }) => {
+      await stubRoster(page);
+      let fail = true;
+      await page.route('**/api/v1/staff/classes/k1/waitlist*', (route) =>
+        fail ? problem(route, 500, 'internal-error') : route.fallback(),
+      );
+      await page.goto(ROSTER_PATH);
+      await expect(page.getByRole('heading', { name: 'We couldn’t load the waitlist' })).toBeVisible();
+      await expectAccessible();
+      fail = false;
+      await page.getByRole('button', { name: 'Try again' }).press('Enter');
+      await expect(page.getByRole('main')).toContainText('Nobody is waiting');
+      await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
+    },
+  );
+
+  test(
+    'on a cancelled class: who was waiting when it was cancelled',
+    { tag: ['@US-32', '@AC-32.4', '@a11y'] },
+    async ({ page, expectAccessible }) => {
+      await stubRoster(page, { status: 'CANCELLED', waitlist: [waiter('w1', 1, 'Ana Lee', '555-0101')] });
+      await page.goto(ROSTER_PATH);
+      await expect(page.getByRole('heading', { name: 'Waiting when the class was cancelled (1)' })).toBeVisible();
+      await expect(page.getByRole('row', { name: /Ana Lee/ })).toContainText('555-0101');
+      await expectAccessible();
+    },
+  );
+});
+
+test.describe('US-33 attendance', () => {
+  test.use({ expectedHttpErrors: [422, 500] });
+
+  test(
+    'marks by keyboard, says so, and a mark can be changed',
+    { tag: ['@US-33', '@AC-33.1', '@AC-33.2', '@a11y'] },
+    async ({ page, expectAccessible }) => {
+      const stubs = await stubRoster(page, { started: true, bookings: [ana(), booked('b2', 'Ben Okafor')] });
+      await page.goto(ROSTER_PATH);
+      await expect(page.getByRole('main')).toContainText('teachers and admins can change a mark');
+      const group = page.getByRole('radiogroup', { name: 'Attendance for Ana Ruiz' });
+      await group.getByRole('radio', { name: 'Attended' }).press('Space');
+      await expect(page.getByRole('status').filter({ hasText: 'Ana Ruiz marked Attended.' })).toBeVisible();
+      await expect(group.getByRole('radio', { name: 'Attended' })).toBeChecked();
+      await expect(group.getByRole('radio', { name: 'Attended' })).toBeFocused();
+      await expectAccessible();
+      await group.getByText('No-show').click();
+      await expect(page.getByRole('status').filter({ hasText: 'Ana Ruiz marked No-show.' })).toBeVisible();
+      expect(stubs.sent).toEqual(['b1 ATTENDED', 'b1 NO_SHOW']);
+    },
+  );
+
+  test(
+    'while a mark is being saved it says so and takes no other',
+    { tag: ['@US-33', '@a11y'] },
+    async ({ page, expectAccessible }) => {
+      const stubs = await stubRoster(page, { started: true, bookings: [ana()] });
+      let release = () => {};
+      const held = new Promise<void>((resolve) => (release = resolve));
+      const save = stubs.mark;
+      stubs.mark = async (route, id, value) => {
+        await held;
+        return save(route, id, value);
+      };
+      await page.goto(ROSTER_PATH);
+      const group = page.getByRole('radiogroup', { name: 'Attendance for Ana Ruiz' });
+      await group.getByText('Attended').click();
+      await expect(page.getByText('Saving…')).toBeVisible();
+      await expectAccessible();
+      // `aria-disabled` while saving: forced, as a person's press still arrives.
+      await group.getByText('No-show').click({ force: true });
+      await expect(group.getByRole('radio', { name: 'Attended' })).toBeChecked();
+      release();
+      await expect(page.getByRole('status').filter({ hasText: 'marked Attended.' })).toBeVisible();
+      expect(stubs.sent).toEqual(['b1 ATTENDED']);
+    },
+  );
+
+  test(
+    'a lost answer: not sure, and the radio shows what the server has; at 320px with large text in view',
+    { tag: ['@US-33', '@a11y'] },
+    async ({ page, expectAccessible }) => {
+      await stubRoster(page, {
+        started: true,
+        bookings: [ana()],
+        mark: (route) => problem(route, 500, 'internal-error'),
+      });
+      await page.setViewportSize({ width: 320, height: 568 });
+      await page.goto(ROSTER_PATH);
+      await page.evaluate(() => (document.documentElement.style.fontSize = '200%'));
+      const group = page.getByRole('radiogroup', { name: 'Attendance for Ana Ruiz' });
+      await group.getByRole('radio', { name: 'Attended' }).press('Space');
+      const outcome = page.getByRole('group', { name: /We’re not sure yet/ });
+      await expect(outcome).toContainText('Ana Ruiz still shows as Not marked.');
+      await expect(outcome).toBeFocused();
+      await expect(outcome).toBeInViewport();
+      await expect(group.getByRole('radio', { name: 'Attended' })).not.toBeChecked();
+      await expectAccessible();
+      await expectNoSidewaysScroll(page, 'a mark without an answer');
+    },
+  );
+
+  for (const [slug, over, said] of [
+    [
+      'attendance-window-closed',
+      { markableUntil: '2027-01-23T15:00:00Z' },
+      'The 7-day window to change attendance ended on Sat 23 Jan 2027, 10:00 AM EST.',
+    ],
+    [
+      'attendance-window-not-open',
+      { markableFrom: '2027-01-16T15:00:00Z' },
+      'You can mark attendance from 10:00 AM EST',
+    ],
+  ] as const) {
+    test(
+      `a mark refused: ${slug}`,
+      { tag: ['@US-33', '@AC-33.3', '@AC-33.5', '@a11y'] },
+      async ({ page, expectAccessible }) => {
+        await stubRoster(page, {
+          started: true,
+          bookings: [ana()],
+          mark: (route) =>
+            route.fulfill({
+              status: 422,
+              contentType: 'application/problem+json',
+              json: { type: `x/${slug}`, title: 'x', status: 422, ...over },
+            }),
+        });
+        await page.goto(ROSTER_PATH);
+        await page.getByRole('radio', { name: 'Attended' }).press('Space');
+        await expect(page.getByRole('group', { name: /Not saved/ })).toContainText(said);
+        await expectAccessible();
+      },
+    );
+  }
+
+  test(
+    'after the window the marks can only be read, and it says when it ended',
+    { tag: ['@US-33', '@AC-33.5', '@a11y'] },
+    async ({ page, expectAccessible }) => {
+      await stubRoster(page, { started: true, windowOpen: false, bookings: [{ ...ana(), attendance: 'ATTENDED' }] });
+      await page.goto(ROSTER_PATH);
+      await expect(page.getByRole('main')).toContainText('The 7-day window to change attendance ended on Sat 23 Jan');
+      await expect(page.getByRole('row', { name: /Ana Ruiz/ })).toContainText('Attended');
+      await expect(page.getByRole('radio')).toHaveCount(0);
+      await expectAccessible();
+    },
+  );
+
+  test(
+    'a started class that nobody booked says so',
+    { tag: ['@US-33', '@AC-33.7', '@a11y'] },
+    async ({ page, expectAccessible }) => {
+      await stubRoster(page, { started: true, bookings: [] });
+      await page.goto(ROSTER_PATH);
+      await expect(page.getByRole('main')).toContainText('Nobody was booked on this class');
+      await expectAccessible();
+    },
+  );
+});
+
+test(
+  'My bookings lists an attended class with a cancelled one under the past, newest first',
+  { tag: ['@US-20', '@AC-20.2', '@a11y'] },
+  async ({ page, expectAccessible }) => {
+    await stubMyBookings(page, {
+      past: [
+        mine('p2', 'Wheel throwing', '2027-01-05T23:30:00Z', { attendance: 'ATTENDED', cancellableOnline: false }),
+        cancelledByCustomer(mine('p1', 'Coil pots', '2027-01-02T15:00:00Z')),
+      ],
+    });
+    await page.goto('/my/bookings');
+    const past = page.getByRole('list', { name: 'Past and cancelled' }).getByRole('listitem');
+    await expect(past).toHaveText([/Wheel throwing.*Attended/s, /Coil pots.*Cancelled by you/s]);
+    await expectAccessible();
+  },
+);
+
+test.describe('US-24 booking for a customer', () => {
+  test.use({ expectedHttpErrors: [409, 500] });
+
+  test(
+    'searches from 3 characters, books the chosen customer and says so; focus returns to the button',
+    { tag: ['@US-24', '@AC-24.1', '@AC-24.3', '@a11y'] },
+    async ({ page, expectAccessible }) => {
+      const stubs = await stubRoster(page, { bookings: [ana()] });
+      const searches: string[] = [];
+      page.on('request', (request) => request.url().includes('/staff/customers') && searches.push(request.url()));
+      await page.goto(ROSTER_PATH);
+      await openDialog(page);
+      await expectAccessible();
+      await dialog(page).getByLabel('Find a customer').fill('ca');
+      await expect(dialog(page).getByRole('status').first()).toHaveText('Type at least 3 letters');
+      expect(searches).toEqual([]);
+      await choose(page);
+      await expect(dialog(page)).toContainText('1 customer found');
+      await expect(dialog(page)).toContainText('5 seats left.');
+      await expectAccessible();
+      await dialog(page).getByRole('button', { name: 'Book Cara Diaz' }).press('Enter');
+      await expect(dialog(page)).toHaveCount(0);
+      await expect(page.getByRole('status').filter({ hasText: 'Cara Diaz is booked.' })).toBeVisible();
+      await expect(page.getByRole('button', { name: 'Book for a customer' })).toBeFocused();
+      await expect(page.getByRole('row', { name: /Cara Diaz/ })).toBeVisible();
+      expect(stubs.sent).toEqual([`book ${CARA.id}`]);
+      await expectAccessible();
+      // No search term or customer in the address or the title (FR-90).
+      expect(`${page.url()} ${await page.title()}`).not.toMatch(/car/i);
+    },
+  );
+
+  test('while searching it says so', { tag: ['@US-24', '@a11y'] }, async ({ page, expectAccessible }) => {
+    await stubRoster(page);
+    let release = () => {};
+    const held = new Promise<void>((resolve) => (release = resolve));
+    await page.route('**/api/v1/staff/customers*', async (route) => {
+      await held;
+      await route.fallback();
+    });
+    await page.goto(ROSTER_PATH);
+    await openDialog(page);
+    await dialog(page).getByLabel('Find a customer').fill('car');
+    await expect(dialog(page)).toContainText('Searching…');
+    await expectAccessible();
+    release();
+    await expect(dialog(page)).toContainText('1 customer found');
+  });
+
+  test(
+    'no match offers no account; an already booked customer gets no button',
+    { tag: ['@US-24', '@AC-24.4', '@AC-24.5', '@a11y'] },
+    async ({ page, expectAccessible }) => {
+      await stubRoster(page, { bookings: [{ ...ana(), customer: { ...CARA, phone: null } }] });
+      await page.goto(ROSTER_PATH);
+      await openDialog(page);
+      await dialog(page).getByLabel('Find a customer').fill('zed');
+      await expect(dialog(page)).toContainText('No customer found. Customers need to sign up themselves.');
+      await expect(dialog(page).getByRole('button')).toHaveText(['Cancel']);
+      await expectAccessible();
+      await choose(page);
+      await expect(dialog(page)).toContainText('Cara Diaz is already booked for this class');
+      await expect(dialog(page).getByRole('button')).toHaveText(['Cancel']);
+      await expectAccessible();
+      await page.keyboard.press('Escape');
+      await expect(page.getByRole('button', { name: 'Book for a customer' })).toBeFocused();
+    },
+  );
+
+  test(
+    'a full class: adds to the waitlist and says the place',
+    { tag: ['@US-24', '@AC-24.2', '@a11y'] },
+    async ({ page, expectAccessible }) => {
+      const stubs = await stubRoster(page, { bookings: [ana()], capacity: 1, waiting: 2 });
+      await page.goto(ROSTER_PATH);
+      await openDialog(page);
+      await choose(page);
+      await expect(dialog(page)).toContainText('Full. Waitlist closing time: Sat 16 Jan, 8:00 AM EST.');
+      await expectAccessible();
+      await dialog(page).getByRole('button', { name: 'Add Cara Diaz to the waitlist' }).press('Enter');
+      await expect(
+        page.getByRole('status').filter({ hasText: 'Cara Diaz is number 3 on the waitlist.' }),
+      ).toBeVisible();
+      expect(stubs.sent).toEqual([`join ${CARA.id}`]);
+    },
+  );
+
+  test(
+    'just filled up: asks again with the safe answer prominent, and a double click answers nothing',
+    { tag: ['@US-24', '@AC-24.2', '@a11y'] },
+    async ({ page, expectAccessible }) => {
+      const stubs = await stubRoster(page, { bookings: [ana()], capacity: 2 });
+      await page.goto(ROSTER_PATH);
+      await openDialog(page);
+      await choose(page);
+      stubs.capacity = 1;
+      await dialog(page).getByRole('button', { name: 'Book Cara Diaz' }).dblclick();
+      await expect(dialog(page)).toContainText('This class has just filled up. Add Cara to the waitlist instead?');
+      await expect(dialog(page).getByRole('button', { name: 'Cancel' })).toBeFocused();
+      expect(stubs.sent).toEqual([]);
+      await expectAccessible();
+    },
+  );
+
+  test(
+    'a lost answer: "we’re not sure", at 320px with large text; the next press checks before sending',
+    { tag: ['@US-24', '@a11y'] },
+    async ({ page, expectAccessible }) => {
+      const stubs = await stubRoster(page, {
+        bookings: [ana()],
+        book: (route) => problem(route, 500, 'internal-error'),
+      });
+      await page.setViewportSize({ width: 320, height: 568 });
+      await page.goto(ROSTER_PATH);
+      await page.evaluate(() => (document.documentElement.style.fontSize = '200%'));
+      await openDialog(page);
+      await choose(page);
+      const book = dialog(page).getByRole('button', { name: 'Book Cara Diaz' });
+      await book.press('Enter');
+      await expect(dialog(page)).toContainText('We’re not sure yet');
+      await expect(dialog(page)).toContainText('Cara Diaz doesn’t show as booked.');
+      await expectAccessible();
+      await expectNoSidewaysScroll(page, 'booking without an answer');
+      // It landed after all.
+      stubs.bookings = [
+        ...stubs.bookings,
+        { ...booked('b9', 'Cara Diaz'), source: 'STAFF', customer: { ...CARA, phone: null } },
+      ];
+      await book.press('Enter');
+      await expect(page.getByRole('status').filter({ hasText: 'No answer came back at first' })).toBeAttached();
+      expect(stubs.sent).toEqual([`book ${CARA.id}`]);
+    },
+  );
+});
+
+// Change proposal 2, D2.
+test.describe('the teacher filter of the class list', () => {
+  const TEACHER = '22222222-2222-4222-8222-222222222222';
+
+  async function stubList(page: Page): Promise<string[]> {
+    const asked: string[] = [];
+    await stubRoster(page);
+    await page.route('**/api/v1/staff/teachers', (route) =>
+      route.fulfill({ json: { content: [{ id: TEACHER, name: MIRA.name, role: 'TEACHER' }] } }),
+    );
+    await page.route(/\/api\/v1\/staff\/classes(\?|$)/, (route) => {
+      const teacher = new URL(route.request().url()).searchParams.get('teacherId');
+      asked.push(teacher ?? '');
+      return route.fulfill({ json: listPage(teacher ? [] : [listItem({ priceUsd: '45.00' })]) });
+    });
+    return asked;
+  }
+
+  test(
+    'narrows the list, keeps the teacher in the address and offers all again',
+    { tag: ['@a11y'] },
+    async ({ page, expectAccessible }) => {
+      const asked = await stubList(page);
+      await page.goto('/office/classes');
+      await expect(page.getByRole('row', { name: /Wheel throwing basics/ })).toContainText('2 h · $45');
+      const select = page.getByLabel('Teacher', { exact: true });
+      await select.focus();
+      await select.selectOption({ label: 'Mira Chen' });
+      await expect(page).toHaveURL(new RegExp(`teacher=${TEACHER}$`));
+      await expect(page.getByRole('heading', { name: 'Mira Chen has no upcoming classes.' })).toBeVisible();
+      await expect(select).toBeFocused();
+      expect(asked).toContain(TEACHER);
+      await expectAccessible();
+      await expectNoSidewaysScroll(page, 'a teacher without classes');
+      await page.getByRole('button', { name: 'Show all teachers' }).press('Enter');
+      await expect(page.getByRole('row', { name: /Wheel throwing basics/ })).toBeVisible();
+      await expect(select).toBeFocused();
+    },
+  );
+});

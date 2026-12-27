@@ -5,7 +5,7 @@
   <div role="alert">
     @if (blocked(); as text) {
       <p class="notice">{{ text }}</p>
-    } @else if (notice(); as said) {
+    } @else if (shownNotice(); as said) {
       <div class="notice" [class.unsure]="said.unsure">
         @if (said.unsure) {
           <p class="notice-heading">We’re not sure yet</p>

@@ -249,7 +249,7 @@
         [attr.aria-label]="v.cancelled ? 'Booked when the class was cancelled' : 'Booked customers'"
         tabindex="0"
       >
-        <table class="table">
+        <table class="table" [class.early]="v.attendance?.state === 'early'">
           <caption class="visually-hidden">
             {{
               v.cancelled ? 'Customers booked when the class was cancelled' : 'Customers booked on this class'

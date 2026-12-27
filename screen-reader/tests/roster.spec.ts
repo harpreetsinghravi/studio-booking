@@ -38,6 +38,9 @@ async function office(page: Page) {
       },
     }),
   );
+  await page.route('**/api/v1/staff/classes/c2/waitlist*', (route) =>
+    route.fulfill({ json: { content: [], page: { number: 0, size: 100, totalElements: 0, totalPages: 0 } } }),
+  );
   await page.route('**/api/v1/staff/bookings/b1/cancel', (route) => {
     bookings = [];
     return route.fulfill({ json: { id: 'b1' } });

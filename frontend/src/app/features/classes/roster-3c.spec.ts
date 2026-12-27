@@ -11,6 +11,7 @@ import { AuthStore } from '../../core/auth/auth-store';
 import { LostAnswers } from '../../core/http/lost-answers';
 import { Notifier } from '../../core/notifications/notifier';
 import { StudioStore } from '../../core/studio/studio-store';
+import { RosterWaitlist } from './components/roster-waitlist';
 import { RosterPage } from './roster-page';
 
 const mira: CurrentUser = { id: 's1', name: 'Mira Chen', email: 'mira@example.com', role: 'TEACHER', status: 'ACTIVE' };
@@ -223,6 +224,47 @@ describe('SCR-13 and SCR-14 (US-32, US-33, US-24)', () => {
     });
   });
 
+  describe('rows that move, and people who change', () => {
+    it('keeps the focus on a waitlist link whose row is moved', async () => {
+      const first = waiting('w1', 1, 'Ana Lee');
+      const second = waiting('w2', 2, 'Ben Okafor');
+      const fixture = TestBed.createComponent(RosterWaitlist);
+      const host = fixture.nativeElement as HTMLElement;
+      document.body.append(host);
+      const show = async (...entries: RosterWaitlistEntry[]) => {
+        fixture.componentRef.setInput('entries', entries);
+        await fixture.whenStable();
+      };
+      await show(first, second);
+      for (const order of [
+        [second, first],
+        [first, second],
+      ]) {
+        const link = host.querySelector<HTMLAnchorElement>('a[href="mailto:w1@example.com"]');
+        link?.focus();
+        await show(...order);
+        expect(document.activeElement).toBe(link);
+      }
+    });
+
+    it('when another account signs in while a mark is on its way, is not sure and claims nothing', async () => {
+      await render(roster([ana], {}, true));
+      radio('Ana Ruiz', 'ATTENDED').click();
+      await settle();
+      await answer(ME, mira);
+      const request = await take(MARK);
+      const read = TestBed.inject(AuthStore).refresh();
+      await answer(ME, jo);
+      await read;
+      request.flush({ bookingId: 'b1', value: 'ATTENDED' });
+      await settle();
+      await lists(roster([ana], {}, true));
+      expect(status()).toBe('');
+      expect(outcome()).toContain('You’re now signed in as Jo Park.');
+      expect(outcome()).toContain('We couldn’t confirm whether Ana Ruiz’s mark was saved.');
+    });
+  });
+
   describe('US-33 attendance', () => {
     it('before the start says when it opens, with no controls (SCR-13)', async () => {
       await render(roster([ana]));
@@ -418,6 +460,13 @@ describe('SCR-13 and SCR-14 (US-32, US-33, US-24)', () => {
       expect(primary()).toBeNull();
     });
 
+    it('says when the results stop at ten', async () => {
+      await open();
+      await type('car');
+      await answer(SEARCH, { content: Array.from({ length: 10 }, (_, i) => ({ ...match, id: `u${i}` })) });
+      expect(said()).toContain('10 customers found. Only the first 10 are shown: type more to narrow it.');
+    });
+
     it('says when nobody matches, and offers no account (AC-24.5)', async () => {
       await open();
       await type('zed');
@@ -588,6 +637,84 @@ describe('SCR-13 and SCR-14 (US-32, US-33, US-24)', () => {
       await answer(BOOK, problem('busy', 503), 503);
       expect(said()).toContain('We couldn’t confirm whether Cara Diaz was booked.');
       expect(said()).not.toContain('was not booked');
+    });
+
+    it('drops "Try again" with its button once the lists show the booking after all', async () => {
+      await open();
+      await choose();
+      await press();
+      await lose(BOOK);
+      await lists(roster([ana]));
+      expect(said()).toContain('Try again');
+      // Another tab's change has the page read again, and it has landed.
+      const landed = booking('b9', 'Cara Diaz', { customer: { ...match, phone: null }, source: 'STAFF' });
+      TestBed.inject(MatDialog).openDialogs[0].componentInstance.data.stale();
+      await lists(roster([ana, landed]));
+      expect(said()).not.toContain('Try again');
+      expect(said()).toContain('Cara Diaz is already booked for this class');
+      expect(primary()).toBeNull();
+    });
+
+    it('does not name "Try again" where a refusal after a lost answer leaves no button', async () => {
+      await open(roster([ana], full));
+      await choose();
+      await press(roster([ana], full));
+      await lose(JOIN);
+      await lists(roster([ana], full));
+      await press(roster([ana], full));
+      await answer(JOIN, problem('waitlist-closed', 422), 422);
+      await lists(roster([ana], full));
+      expect(said()).toContain('We’re not sure whether an earlier try for Cara Diaz got through.');
+      expect(said()).not.toContain('Try again');
+      expect(primary()).toBeNull();
+    });
+
+    it.each([
+      [
+        'Cara’s own place',
+        'STAFF',
+        'Cara Diaz is number 1 on the waitlist. No answer came back at first, so we checked.',
+      ],
+      ['one she made herself', 'SELF', ''],
+    ] as const)('after a lost answer to adding, claims only staff’s entry: %s', async (_name, source, claimed) => {
+      await open(roster([ana], full));
+      await choose();
+      await press(roster([ana], full));
+      await lose(JOIN);
+      await lists(roster([ana], full), [
+        waiting('w9', 1, 'Cara Diaz', { customer: { ...match, phone: null }, source }),
+      ]);
+      if (claimed) {
+        await vi.waitFor(() => expect(dialog()).toBeNull());
+        await settle();
+        expect(status()).toBe(claimed);
+      } else {
+        expect(status()).toBe('');
+        expect(said()).toContain('Cara Diaz is already on the waitlist for this class');
+      }
+    });
+
+    it('asks again when the class was renamed since it was shown, and sends nothing', async () => {
+      await open();
+      await choose();
+      await press(roster([ana], { title: 'Raku' }));
+      backend.expectNone(BOOK);
+      expect(said()).toContain('This class has changed. Nothing was sent.');
+    });
+
+    it('when another account signs in while the booking is on its way, is not sure', async () => {
+      await open();
+      await choose();
+      await press();
+      const request = await take(BOOK);
+      const read = TestBed.inject(AuthStore).refresh();
+      await answer(ME, jo);
+      await read;
+      request.flush({ id: 'b9' }, { status: 201, statusText: 'x' });
+      await settle();
+      await lists(roster([ana]));
+      expect(outcome()).toContain('We’re not sure whether Cara Diaz was booked or added.');
+      expect(status()).toBe('');
     });
 
     it('sends nothing for a dialog closed while the class was read', async () => {

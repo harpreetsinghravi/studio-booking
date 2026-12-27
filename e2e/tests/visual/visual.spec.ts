@@ -236,6 +236,43 @@ test.describe('visual', { tag: ['@visual'] }, () => {
     });
   });
 
+  // US-32, US-33, US-24 and the teacher filter, from fixed answers.
+  test.describe('waitlist on the roster, attendance and booking for a customer', () => {
+    test.beforeEach(({ page }) => page.clock.setFixedTime(NOW));
+    const picture = async (page: Page, name: string) => {
+      await page.mouse.move(-1, -1);
+      await expect(page).toHaveScreenshot(`${name}.png`, { fullPage: true });
+    };
+
+    test('a roster with a waitlist', async ({ page }) => {
+      await stubRoster(page, { waiting: 2 });
+      await page.goto(ROSTER_PATH);
+      await expect(page.getByRole('heading', { name: 'Waitlist (2)' })).toBeVisible();
+      await picture(page, 'class-roster-waitlist');
+    });
+
+    test('attendance', async ({ page }) => {
+      await stubRoster(page, { started: true });
+      await page.goto(ROSTER_PATH);
+      await expect(page.getByRole('radio')).toHaveCount(4);
+      await expect(page.getByRole('main')).toContainText('Nobody is waiting');
+      await picture(page, 'class-roster-attendance');
+    });
+
+    test('booking for a customer', async ({ page }) => {
+      await stubRoster(page);
+      await page.goto(ROSTER_PATH);
+      await page.getByRole('button', { name: 'Book for a customer' }).click();
+      const dialog = page.getByRole('dialog');
+      await expect(page.locator('app-book-for-customer-dialog')).not.toHaveClass(/(^| )opening( |$)/);
+      await dialog.getByLabel('Find a customer').fill('car');
+      await dialog.getByRole('radio', { name: /Cara Diaz/ }).check();
+      await expect(dialog.getByRole('button', { name: 'Book Cara Diaz' })).toBeVisible();
+      await page.mouse.move(-1, -1);
+      await expect(page).toHaveScreenshot('class-book-for-customer.png');
+    });
+  });
+
   // US-26 to US-28: the waitlist, from fixed answers.
   test.describe('waitlist', () => {
     test.beforeEach(({ page }) => page.clock.setFixedTime(NOW));
