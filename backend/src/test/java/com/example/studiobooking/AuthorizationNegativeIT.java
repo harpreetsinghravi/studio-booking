@@ -153,14 +153,21 @@ class AuthorizationNegativeIT {
         if ("listStaffClasses".equals(op.id())) {
             path += "?period=UPCOMING";
         }
+        if ("searchCustomers".equals(op.id())) {
+            path += "?q=fixture";
+        }
         // A request that would succeed for staff, so only the role can refuse it.
         Object body = "GET".equals(op.method()) || "DELETE".equals(op.method())
                 ? null
-                : "createMyBooking".equals(op.id()) || "joinWaitlist".equals(op.id())
-                        ? Map.of("classId", classId.toString())
-                        : op.path().contains("classes")
-                                ? classInput(staffId)
-                                : Map.of("name", "Eve", "email", "eve@example.com", "role", "ADMIN");
+                : "markAttendance".equals(op.id())
+                        ? Map.of("value", "ATTENDED")
+                        : "bookForCustomer".equals(op.id()) || "addToWaitlistForCustomer".equals(op.id())
+                                ? Map.of("customerId", stranger().toString())
+                                : "createMyBooking".equals(op.id()) || "joinWaitlist".equals(op.id())
+                                        ? Map.of("classId", classId.toString())
+                                        : op.path().contains("classes")
+                                                ? classInput(staffId)
+                                                : Map.of("name", "Eve", "email", "eve@example.com", "role", "ADMIN");
 
         var answer = signedIn(actor).exchange(op.method(), path, body, Map.of("If-Match", "\"0\""));
 
@@ -254,7 +261,12 @@ class AuthorizationNegativeIT {
                 Map.entry("cancelMyBooking", this::anothersBookingCantBeCancelled),
                 Map.entry("getRoster", this::everyStaffMemberSeesEveryRoster),
                 Map.entry("cancelBookingForCustomer", this::everyStaffMemberCancelsAnyBooking),
-                Map.entry("cancelClass", this::everyStaffMemberCancelsAnyClass));
+                Map.entry("cancelClass", this::everyStaffMemberCancelsAnyClass),
+                Map.entry("getClassWaitlist", this::everyStaffMemberSeesEveryWaitlist),
+                Map.entry("markAttendance", this::everyStaffMemberMarksAnyConfirmedBooking),
+                Map.entry("searchCustomers", this::theSearchFindsNoStaffAndNoUnconfirmed),
+                Map.entry("bookForCustomer", this::staffBookOnlyActiveCustomers),
+                Map.entry("addToWaitlistForCustomer", this::staffWaitlistOnlyActiveCustomers));
         var implemented = implemented();
         var tests = new ArrayList<DynamicTest>();
         for (var op : contract()) {
@@ -268,6 +280,71 @@ class AuthorizationNegativeIT {
             }
         }
         return tests;
+    }
+
+    private UUID stranger() {
+        return accounts.customer(TestAccounts.uniqueEmail("eve"), "Eve Novak", true);
+    }
+
+    private void everyStaffMemberSeesEveryWaitlist() {
+        var classId = someoneElsesClass();
+
+        var answer = signedIn("TEACHER").get("/api/v1/staff/classes/" + classId + "/waitlist");
+
+        assertThat(answer.status()).isEqualTo(200);
+        assertThat(answer.json().get("content").size()).isEqualTo(2);
+    }
+
+    private void everyStaffMemberMarksAnyConfirmedBooking() {
+        var classId = someoneElsesClass();
+        classes.book(classId, 1);
+        tx.executeWithoutResult(
+                status -> jdbc.sql("update classes set start_at = now() - interval '1 hour' where id = :id")
+                        .param("id", classId)
+                        .update());
+
+        var answer = signedIn("TEACHER")
+                .exchange(
+                        "PUT",
+                        "/api/v1/staff/bookings/" + bookingOn(classId) + "/attendance",
+                        Map.of("value", "ATTENDED"),
+                        Map.of());
+
+        assertThat(answer.status()).as(answer.body()).isEqualTo(200);
+    }
+
+    private void theSearchFindsNoStaffAndNoUnconfirmed() {
+        accounts.active(TestAccounts.uniqueEmail("zyxw"), "Zyxw Staff", Role.TEACHER);
+        accounts.customer(TestAccounts.uniqueEmail("zyxw"), "Zyxw Unconfirmed", false);
+
+        var answer = signedIn("TEACHER").get("/api/v1/staff/customers?q=zyxw");
+
+        assertThat(answer.status()).isEqualTo(200);
+        assertThat(answer.json().get("content").size()).isZero();
+    }
+
+    private void staffBookOnlyActiveCustomers() {
+        assertNotActive("bookings", someoneElsesClass());
+    }
+
+    private void staffWaitlistOnlyActiveCustomers() {
+        var classId = classes.scheduled(
+                accounts.active(TestAccounts.uniqueEmail("jo"), "Jo Park", Role.TEACHER),
+                SECRET_TITLE,
+                "2099-01-16T10:00",
+                1);
+        classes.book(classId, 1);
+        assertNotActive("waitlist-entries", classId);
+    }
+
+    private void assertNotActive(String resource, UUID classId) {
+        var other = accounts.active(TestAccounts.uniqueEmail("staff"), "Mira Chen", Role.TEACHER);
+
+        var answer = signedIn("TEACHER")
+                .post("/api/v1/staff/classes/" + classId + "/" + resource, Map.of("customerId", other.toString()));
+
+        assertThat(answer.status()).as(answer.body()).isEqualTo(422);
+        assertThat(answer.json().get("type").asString()).endsWith("/customer-not-active");
     }
 
     private void signOutEndsOnlyTheCallersSession() {

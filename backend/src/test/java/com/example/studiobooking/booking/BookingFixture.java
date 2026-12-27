@@ -125,6 +125,35 @@ record BookingFixture(MockMvc mvc, MutableClock clock, JdbcClient jdbc, Transact
                 .with(TestPrincipals.signedInAt(teacher, Role.TEACHER, clock.instant())));
     }
 
+    Answer bookFor(UUID teacher, Object classId, Object customer) {
+        return staffPost(teacher, "/api/v1/staff/classes/" + classId + "/bookings", customer);
+    }
+
+    Answer waitlistFor(UUID teacher, Object classId, Object customer) {
+        return staffPost(teacher, "/api/v1/staff/classes/" + classId + "/waitlist-entries", customer);
+    }
+
+    private Answer staffPost(UUID teacher, String path, Object customer) {
+        return send(post(path)
+                .with(TestPrincipals.signedInAt(teacher, Role.TEACHER, clock.instant()))
+                .with(csrf())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"customerId\":\"" + customer + "\"}"));
+    }
+
+    Answer waitlist(UUID teacher, Object classId, String query) {
+        return send(get("/api/v1/staff/classes/" + classId + "/waitlist" + query)
+                .with(TestPrincipals.signedInAt(teacher, Role.TEACHER, clock.instant())));
+    }
+
+    Answer mark(UUID teacher, Object bookingId, String value) {
+        return send(put("/api/v1/staff/bookings/" + bookingId + "/attendance")
+                .with(TestPrincipals.signedInAt(teacher, Role.TEACHER, clock.instant()))
+                .with(csrf())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"value\":\"" + value + "\"}"));
+    }
+
     Answer details(UUID classId) {
         return send(get("/api/v1/classes/" + classId));
     }

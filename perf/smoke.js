@@ -203,10 +203,20 @@ function staffClasses() {
     'staff classes not empty': (r) => r.json('content.#') > 0,
   });
   if (!listed) return;
-  const res = http.get(`${STAFF_CLASSES}/${pick(list.json('content.#.id'))}`, {
+  const id = pick(list.json('content.#.id'));
+  const res = http.get(`${STAFF_CLASSES}/${id}`, {
     tags: { type: 'read', name: 'GET /staff/classes/{id}' },
   });
   check(res, { 'staff class 200': (r) => r.status === 200, 'staff class has ETag': (r) => !!r.headers['Etag'] });
+  // The class roster page (SCR-13) and the customer search of its dialog (SCR-14).
+  const waitlist = http.get(`${STAFF_CLASSES}/${id}/waitlist`, {
+    tags: { type: 'read', name: 'GET /staff/classes/{id}/waitlist' },
+  });
+  check(waitlist, { 'waitlist 200': (r) => r.status === 200 });
+  const search = http.get(`${BASE_URL}/api/v1/staff/customers?q=${pick(['cus', 'exa', 'zzz'])}`, {
+    tags: { type: 'read', name: 'GET /staff/customers' },
+  });
+  check(search, { 'customer search 200': (r) => r.status === 200 });
 }
 
 // The public pages, with no session: a page of the schedule, then one of its classes (SCR-01, SCR-02).

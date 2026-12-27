@@ -33,7 +33,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 /**
  * NFR-04, version 2: 200 operations from 30 customers and 2 staff on one class, in parallel, in each of 20 runs: book,
- * cancel (own and staff), join, leave, capacity changes, and the promotions they cause. Mid-run the clock passes the
+ * cancel, join (each own and by staff), leave, capacity changes, and the promotions they cause. Mid-run the clock passes the
  * cut-off and the closure job runs, twice; in every other run the class is cancelled. A reader checks the invariants
  * on consistent snapshots while they run. Account closure joins with its increment. The seed of a run is logged; the
  * operations of a seed are the same, their interleaving is not.
@@ -104,6 +104,8 @@ class MixedOperationsConcurrencyIT {
               case when (select count(*) from email_outbox where template = 'WAITLIST_CLOSED')
                      <> (select count(*) from waitlist_entries where status = 'NOT_PROMOTED'
                            and ended_by = '00000000-0000-0000-0000-000000000000') then 'no-seat-email' end,
+              case when (select count(*) from email_outbox where template = 'BOOKING_CONFIRMED')
+                     <> (select count(*) from bookings where source <> 'PROMOTION') then 'confirmation-email' end,
               case when (select count(*) from email_outbox where template = 'CLASS_CANCELLED')
                      <> (select count(*) from bookings where status = 'CANCELLED_BY_STUDIO')
                       + (select count(*) from waitlist_entries where status = 'CANCELLED_BY_STUDIO')
@@ -139,13 +141,20 @@ class MixedOperationsConcurrencyIT {
             operations.add(
                     roll % 10 == 9
                             ? () -> Optional.of(app.resize(staff, pots, capacity))
-                            : switch (roll / 20) {
-                                case 0 -> () -> Optional.of(app.book(customer, pots));
-                                case 1 -> () -> Optional.of(app.join(customer, pots));
-                                case 2 -> () -> held(pots, customer).map(id -> app.cancel(customer, id));
-                                case 3 -> () -> anyHeld(pots, roll).map(id -> app.cancelFor(staff, id));
-                                default -> () -> place(pots, customer).map(id -> app.leave(customer, id));
-                            });
+                            : roll % 10 == 8
+                                    ? () -> Optional.of(app.bookFor(staff, pots, customer))
+                                    : roll % 10 == 7
+                                            ? () -> Optional.of(app.waitlistFor(staff, pots, customer))
+                                            : switch (roll / 20) {
+                                                case 0 -> () -> Optional.of(app.book(customer, pots));
+                                                case 1 -> () -> Optional.of(app.join(customer, pots));
+                                                case 2 ->
+                                                    () -> held(pots, customer).map(id -> app.cancel(customer, id));
+                                                case 3 ->
+                                                    () -> anyHeld(pots, roll).map(id -> app.cancelFor(staff, id));
+                                                default ->
+                                                    () -> place(pots, customer).map(id -> app.leave(customer, id));
+                                            });
         }
 
         var pastCutoff = new AtomicBoolean();
@@ -248,6 +257,12 @@ class MixedOperationsConcurrencyIT {
                         .query(Long.class)
                         .single()))
                 .as("seed %s: the run promoted somebody", seed)
+                .isPositive();
+        assertThat(tx.<Long>execute(status -> jdbc.sql("select (select count(*) from bookings where source = 'STAFF')"
+                                + " + (select count(*) from waitlist_entries where source = 'STAFF')")
+                        .query(Long.class)
+                        .single()))
+                .as("seed %s: staff got a seat or a place for somebody", seed)
                 .isPositive();
     }
 

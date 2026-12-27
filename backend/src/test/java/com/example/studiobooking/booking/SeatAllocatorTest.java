@@ -70,7 +70,7 @@ class SeatAllocatorTest {
     }
 
     private static WaitlistEntry entry() {
-        var entry = WaitlistEntry.bySelf(CLASS, ANA, BEFORE.minusSeconds(60));
+        var entry = WaitlistEntry.of(WaitlistSource.SELF, CLASS, ANA, BEFORE.minusSeconds(60));
         ReflectionTestUtils.setField(entry, BaseEntity.class, "id", UUID.randomUUID(), UUID.class);
         return entry;
     }

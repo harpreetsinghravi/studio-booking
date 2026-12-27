@@ -140,6 +140,7 @@ public class TestClasses {
     }
 
     public void clear() {
+        jdbc.sql("delete from attendance_marks").update();
         jdbc.sql("delete from bookings").update();
         jdbc.sql("delete from waitlist_entries").update();
         jdbc.sql("delete from classes").update();

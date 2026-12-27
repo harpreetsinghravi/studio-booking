@@ -19,14 +19,17 @@ import com.example.studiobooking.classes.ClassRef;
 import com.example.studiobooking.classes.ClassSeatSnapshot;
 import com.example.studiobooking.classes.ClassStatus;
 import com.example.studiobooking.common.error.BusinessRuleException;
+import com.example.studiobooking.common.error.ProblemException;
 import com.example.studiobooking.common.persistence.BaseEntity;
 import com.example.studiobooking.common.persistence.TransactionRetry;
 import com.example.studiobooking.common.security.AppUserPrincipal;
+import com.example.studiobooking.common.time.StudioTime;
 import com.example.studiobooking.notifications.EmailRequest;
 import com.example.studiobooking.notifications.EmailTemplate;
 import com.example.studiobooking.notifications.Notifications;
 import java.time.Clock;
 import java.time.Instant;
+import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.util.Map;
 import java.util.Optional;
@@ -80,7 +83,10 @@ class StaffBookingsTest {
     @Mock
     SeatAllocator allocator;
 
-    private final Booking booking = Booking.bySelf(CLASS, ANA, START.minusSeconds(999_999), START);
+    @Mock
+    WaitlistEntryRepository entries;
+
+    private final Booking booking = Booking.of(BookingSource.SELF, CLASS, ANA, START.minusSeconds(999_999), START);
 
     @BeforeEach
     void setUp() {
@@ -127,6 +133,16 @@ class StaffBookingsTest {
                 notifications,
                 retry,
                 allocator,
+                new SeatRequests(
+                        bookings,
+                        entries,
+                        customers,
+                        catalogue,
+                        notifications,
+                        allocator,
+                        new SeatRules(new StudioTime(ZoneId.of("America/New_York"))),
+                        new StudioTime(ZoneId.of("America/New_York"))),
+                entries,
                 Clock.fixed(now, ZoneOffset.UTC));
     }
 
@@ -184,5 +200,57 @@ class StaffBookingsTest {
 
         verify(bookings, never()).saveAndFlush(any());
         verifyNoInteractions(notifications);
+    }
+
+    @Test
+    @DisplayName(
+            "FR-72 a booking for a customer: class, then the caller, then the customer, stored as staff's, no limit")
+    void should_bookForACustomer() {
+        when(customers.recordBooking(ANA, START.minusSeconds(3600 * 48)))
+                .thenReturn(Optional.of(new CustomerContact(ANA, "Ana Ruiz", "ana@example.com", null)));
+        when(bookings.saveAndFlush(any())).thenAnswer(call -> {
+            Booking made = call.getArgument(0);
+            ReflectionTestUtils.setField(made, BaseEntity.class, "id", BOOKING, UUID.class);
+            return made;
+        });
+        when(locks.lockForSeatChange(CLASS))
+                .thenReturn(new ClassSeatSnapshot(CLASS, 6, 0, 0, ClassStatus.SCHEDULED, START, null));
+
+        var made = service(START.minusSeconds(3600 * 48)).book(CLASS, ANA);
+
+        assertThat(made.source()).isEqualTo(BookingSource.STAFF);
+        var order = inOrder(locks, staff, customers, bookings);
+        order.verify(locks).lockForSeatChange(CLASS);
+        order.verify(staff).lockCaller(MIRA);
+        order.verify(customers).recordBooking(any(), any());
+        order.verify(bookings).saveAndFlush(any());
+        verify(bookings, never()).ownBookingsAfter(any(), any());
+    }
+
+    @Test
+    @DisplayName("FR-72 a customer who is not Active: customer-not-active, nothing stored or queued")
+    void should_refuseAnInactiveCustomer() {
+        when(locks.lockForSeatChange(CLASS))
+                .thenReturn(new ClassSeatSnapshot(CLASS, 6, 0, 0, ClassStatus.SCHEDULED, START, null));
+        when(customers.recordBooking(any(), any())).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> service(START.minusSeconds(3600 * 48)).book(CLASS, ANA))
+                .isInstanceOfSatisfying(
+                        ProblemException.class,
+                        refused -> assertThat(refused.type()).isEqualTo("customer-not-active"));
+
+        verify(bookings, never()).saveAndFlush(any());
+        verifyNoInteractions(notifications);
+    }
+
+    @Test
+    @DisplayName("a caller who is no longer staff books and lists nothing")
+    void should_refuseAFormerStaffMember() {
+        when(staff.lockCaller(MIRA)).thenReturn(false);
+
+        assertThatThrownBy(() -> service(START).book(CLASS, ANA)).isInstanceOf(AccessDeniedException.class);
+        assertThatThrownBy(() -> service(START).addToWaitlist(CLASS, ANA)).isInstanceOf(AccessDeniedException.class);
+
+        verifyNoInteractions(entries, notifications);
     }
 }

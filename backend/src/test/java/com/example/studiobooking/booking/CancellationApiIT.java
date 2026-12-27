@@ -373,11 +373,16 @@ class CancellationApiIT {
                 // The one way to find a customer is the search of 3c, which needs a query (FR-71).
                 .filteredOn(path -> path.contains("customers"))
                 .containsExactly("  /staff/customers:");
-        for (var path : List.of("/api/v1/staff/customers", "/api/v1/staff/bookings", "/api/v1/admin/customers")) {
-            var answer = app.send(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get(path)
-                    .with(com.example.studiobooking.support.TestPrincipals.signedInAt(
-                            mira, Role.TEACHER, clock.instant())));
-            assertThat(answer.status()).as(path).isIn(403, 404);
+        // The search asks for its term: without one it lists nobody.
+        assertThat(asTeacher("/api/v1/staff/customers").status()).isEqualTo(400);
+        for (var path : List.of("/api/v1/staff/bookings", "/api/v1/admin/customers")) {
+            assertThat(asTeacher(path).status()).as(path).isIn(403, 404);
         }
+    }
+
+    private BookingFixture.Answer asTeacher(String path) {
+        return app.send(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get(path)
+                .with(com.example.studiobooking.support.TestPrincipals.signedInAt(
+                        mira, Role.TEACHER, clock.instant())));
     }
 }
