@@ -167,6 +167,9 @@ describe('content pages (SCR-10)', () => {
     expect(text).toContain('whether staff marked you as attended or as a no-show');
     expect(text).not.toContain('Attendance marks aren’t kept yet');
     expect(text).toContain('Staff can also book a class or a waitlist place for you');
+    expect(text).toContain('whether you or the studio’s staff did that');
+    expect(text).toContain('when staff booked a class or a waitlist place for you, by the account’s number');
+    expect(text).toContain('a booking or waitlist place made or cancelled for a customer, or an attendance mark');
     expect(text).toContain('staff can find your account by your name or email address');
     expect(text).toContain('draft awaiting legal review');
   });
@@ -192,7 +195,7 @@ describe('content pages (SCR-10)', () => {
       'changes',
       'adults',
     ]);
-    expect(element.textContent).toContain('Effective date: 26 December 2026.');
+    expect(element.textContent).toContain('Effective date: 27 December 2026.');
   });
 
   it('states the retention periods, and that nothing deletes by itself yet (AC-40.2)', async () => {

@@ -204,6 +204,18 @@ function staffClasses() {
   });
   if (!listed) return;
   const id = pick(list.json('content.#.id'));
+  // The filter on one teacher (SCR-11), for somebody on the page just read.
+  const teacherId = pick(list.json('content.#.teacherId'));
+  const filtered = http.get(`${STAFF_CLASSES}?period=${period}&page=0&size=20&teacherId=${teacherId}`, {
+    tags: { type: 'read', name: 'GET /staff/classes?teacherId' },
+  });
+  check(filtered, {
+    'filtered classes 200': (r) => r.status === 200,
+    'filtered classes are theirs': (r) => {
+      const teachers = r.json('content.#.teacherId');
+      return teachers.length > 0 && teachers.every((each) => each === teacherId);
+    },
+  });
   const res = http.get(`${STAFF_CLASSES}/${id}`, {
     tags: { type: 'read', name: 'GET /staff/classes/{id}' },
   });

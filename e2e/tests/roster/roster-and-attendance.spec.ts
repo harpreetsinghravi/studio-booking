@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test';
+import type { Browser, Page } from '@playwright/test';
 import {
   TEST_PASSWORD,
   activeStaff,
@@ -29,6 +29,27 @@ async function asCustomer(baseURL: string, who: Customer, path: string, classId:
 /** A customer whose name no other test or run has: the search must find exactly them. */
 const customer = (baseURL: string) => activeCustomer(baseURL, uniqueName('Cara', 'Cara'));
 
+/** What the customer sees, signed in in a browser of their own. */
+async function inMyBookings(
+  browser: Browser,
+  baseURL: string,
+  who: Customer,
+  look: (page: Page) => Promise<void>,
+): Promise<void> {
+  const context = await browser.newContext({ storageState: { cookies: [], origins: [] } });
+  try {
+    const page = await context.newPage();
+    await page.goto(`${baseURL}/sign-in`);
+    await page.getByLabel('Email address').fill(who.email);
+    await page.getByLabel('Password', { exact: true }).fill(TEST_PASSWORD);
+    await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+    await expect(page.getByRole('heading', { level: 1, name: 'My bookings' })).toBeVisible();
+    await look(page);
+  } finally {
+    await context.close();
+  }
+}
+
 async function bookFor(page: Page, who: Customer, button: RegExp): Promise<void> {
   await page.getByRole('button', { name: 'Book for a customer' }).first().click();
   const dialog = page.getByRole('dialog', { name: 'Book for a customer' });
@@ -47,7 +68,7 @@ test.describe('US-24 and US-32: booking for a customer and the waitlist', () => 
     {
       tag: ['@US-24', '@US-32', '@AC-24.1', '@AC-24.2', '@AC-32.1', '@AC-32.2', '@AC-32.4', '@a11y', '@smoke'],
     },
-    async ({ page, baseURL, expectAccessible }) => {
+    async ({ page, baseURL, browser, expectAccessible }) => {
       const item = await createClass(baseURL!, { title: uniqueTitle('Pinch pots'), date: farDate(), capacity: 1 });
       const booked = await customer(baseURL!);
       const waits = await customer(baseURL!);
@@ -66,6 +87,16 @@ test.describe('US-24 and US-32: booking for a customer and the waitlist', () => 
       await expect(page.getByRole('heading', { name: 'Waitlist (1)' })).toBeVisible();
       await expect(page.getByRole('main')).toContainText(waits.email);
       await expectAccessible();
+
+      // AC-24.2: both see what staff did for them.
+      await Promise.all([
+        inMyBookings(browser, baseURL!, booked, (theirs) =>
+          expect(theirs.getByRole('listitem').filter({ hasText: item.title })).toContainText('Confirmed'),
+        ),
+        inMyBookings(browser, baseURL!, waits, (theirs) =>
+          expect(theirs.getByRole('listitem').filter({ hasText: item.title })).toContainText('Waitlist position 1'),
+        ),
+      ]);
 
       await page.getByRole('button', { name: 'Cancel class' }).click();
       // For a moment after the question opens the pointer doesn't count (a double click).
@@ -174,18 +205,10 @@ test.describe('US-33 attendance', () => {
       await expect(group.getByRole('radio', { name: 'Attended' })).toBeChecked();
       await expectAccessible();
 
-      const context = await browser.newContext({ storageState: { cookies: [], origins: [] } });
-      try {
-        const theirs = await context.newPage();
-        await theirs.goto(`${baseURL}/sign-in`);
-        await theirs.getByLabel('Email address').fill(ana.email);
-        await theirs.getByLabel('Password', { exact: true }).fill(TEST_PASSWORD);
-        await theirs.getByRole('button', { name: 'Sign in', exact: true }).click();
+      await inMyBookings(browser, baseURL!, ana, async (theirs) => {
         const past = theirs.getByRole('list', { name: 'Past and cancelled' });
         await expect(past.getByRole('listitem').filter({ hasText: item.title })).toContainText('Attended');
-      } finally {
-        await context.close();
-      }
+      });
     },
   );
 });
