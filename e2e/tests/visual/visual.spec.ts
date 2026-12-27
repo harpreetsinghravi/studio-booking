@@ -335,6 +335,7 @@ test.describe('visual', { tag: ['@visual'] }, () => {
         startAt,
         startLocal: startAt.slice(0, 16),
         durationMinutes: 120,
+        priceUsd: '35.00',
         teacherName: 'Mira Chen',
         promotionCutoff: new Date(Date.parse(startAt) - 7_200_000).toISOString(),
         capacity: 8,
