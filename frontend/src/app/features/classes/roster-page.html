@@ -12,20 +12,47 @@
   <app-page-header [heading]="view()?.title ?? 'Class roster'" [context]="view()?.when">
     <ng-container pageActions>
       @if (classCancelled()?.deleted ? null : view(); as v) {
-        @if (!v.cancelled) {
-          @if (v.started) {
-            @if (!isCompact()) {
-              <ng-container *ngTemplateOutlet="closedActions" />
-            }
-          } @else {
-            <a matButton="outlined" [routerLink]="['/office/classes', v.id, 'edit']">Edit class</a>
-            <button matButton="outlined" type="button" class="cancel-class" (click)="cancelClass($event)">
-              Cancel class
-            </button>
-            <button matButton="filled" type="button" class="book" (click)="bookForCustomer()">
-              Book for a customer
-            </button>
-          }
+        <!-- One element each, whether open or closed: the focus stays where it is when the class starts. -->
+        @if (!v.cancelled && !(v.started && isCompact())) {
+          <a
+            matButton="outlined"
+            data-action="edit"
+            [routerLink]="v.started ? null : ['/office/classes', v.id, 'edit']"
+            [class.closed-action]="v.started"
+            [disabled]="v.started"
+            disabledInteractive
+            [attr.role]="v.started ? 'button' : null"
+            [attr.tabindex]="v.started ? 0 : null"
+            [attr.aria-describedby]="v.started ? 'closed-reason' : null"
+          >
+            Edit class
+          </a>
+          <button
+            matButton="outlined"
+            type="button"
+            data-action="cancel"
+            [class.cancel-class]="!v.started"
+            [class.closed-action]="v.started"
+            [disabled]="v.started"
+            disabledInteractive
+            [attr.aria-describedby]="v.started ? 'closed-reason' : null"
+            (click)="cancelClass($event)"
+          >
+            Cancel class
+          </button>
+          <button
+            [matButton]="v.started ? 'outlined' : 'filled'"
+            type="button"
+            class="book"
+            data-action="book"
+            [class.closed-action]="v.started"
+            [disabled]="v.started"
+            disabledInteractive
+            [attr.aria-describedby]="v.started ? 'closed-reason' : null"
+            (click)="bookForCustomer()"
+          >
+            Book for a customer
+          </button>
         }
       }
     </ng-container>
@@ -195,7 +222,9 @@
         }
       </p>
       @if (!v.cancelled && !v.started) {
-        <button matButton="outlined" type="button" (click)="bookForCustomer()">Book for a customer</button>
+        <button matButton="outlined" type="button" data-action="book" (click)="bookForCustomer()">
+          Book for a customer
+        </button>
       }
     } @else if (isCompact()) {
       <ul class="cards" aria-labelledby="booked-heading">
@@ -331,16 +360,17 @@
 }
 
 <ng-template #closedActions>
-  @for (label of ['Edit class', 'Cancel class', 'Book for a customer']; track label) {
+  @for (action of closedList; track action.id) {
     <button
       matButton="outlined"
       type="button"
       class="closed-action"
+      [attr.data-action]="action.id"
       disabled
       disabledInteractive
       aria-describedby="closed-reason"
     >
-      {{ label }}
+      {{ action.label }}
     </button>
   }
 </ng-template>
@@ -360,7 +390,7 @@
       <app-attendance-mark
         [bookingId]="row.id"
         [name]="row.name"
-        [value]="attendance.saving().get(row.id) ?? row.mark"
+        [value]="attendance.queued().get(row.id) ?? attendance.saving().get(row.id) ?? row.mark"
         [busy]="attendance.saving().has(row.id)"
         [savingInButton]="!isCompact()"
         (choose)="mark(row, $event)"

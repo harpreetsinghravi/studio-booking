@@ -4,12 +4,13 @@ import type { AttendanceValue } from '../../../api/types.gen';
 import { AppIcon } from '../../../shared/ui/icon/app-icon';
 
 /**
- * SCR-13: one booking's mark as two native radios drawn as a segmented control. A press is saved at once; while it is on
- * its way the radios stay focusable and take no other press.
+ * SCR-13: one booking's mark as two native radios drawn as a segmented control. A press is saved at once; another choice
+ * made meanwhile is taken too. Pressing the mark that is shown chooses it again: the screen may be stale.
  */
 @Component({
   selector: 'app-attendance-mark',
   imports: [MatIconModule, AppIcon],
+  host: { '(click)': 'secondClick($event)' },
   template: `
     <div class="marks" role="radiogroup" [attr.aria-label]="'Attendance for ' + name()">
       @for (option of options; track option.value) {
@@ -21,8 +22,8 @@ import { AppIcon } from '../../../shared/ui/icon/app-icon';
             [value]="option.value"
             [checked]="value() === option.value"
             [attr.aria-label]="option.label"
-            [attr.aria-disabled]="busy() ? 'true' : null"
             (click)="press($event, option.value)"
+            (keydown)="key($event, option.value)"
           />
           <span class="segment">
             <mat-icon class="tick" aria-hidden="true" [appIcon]="'check'" />
@@ -117,9 +118,31 @@ export class AttendanceMarkControl {
     { value: 'NO_SHOW', label: 'No-show' },
   ] as const;
 
-  protected press(event: Event, value: AttendanceValue): void {
-    // Cancelling the click leaves the radios as they were.
-    if (this.busy()) event.preventDefault();
-    else this.choose.emit(value);
+  /** The last key was an arrow: it moves through the group, and landing on the shown mark isn't pressing it. */
+  #arrowed = false;
+
+  protected press(event: MouseEvent, value: AttendanceValue): void {
+    const arrowed = this.#arrowed;
+    this.#arrowed = false;
+    // An arrow that came back to the shown mark.
+    if (arrowed && value === this.value()) return;
+    this.choose.emit(value);
+  }
+
+  /**
+   * The second click of a double click chooses nothing. Told apart on the label: the click Safari passes on to the radio
+   * carries no count.
+   */
+  protected secondClick(event: MouseEvent): void {
+    if (event.detail > 1) event.preventDefault();
+  }
+
+  protected key(event: KeyboardEvent, value: AttendanceValue): void {
+    this.#arrowed = event.key.startsWith('Arrow');
+    // A browser makes no click of Space on a radio that is checked already.
+    if (event.key === ' ' && value === this.value()) {
+      event.preventDefault();
+      if (!event.repeat) this.choose.emit(value);
+    }
   }
 }

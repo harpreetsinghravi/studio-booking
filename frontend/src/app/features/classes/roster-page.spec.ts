@@ -205,7 +205,7 @@ describe('RosterPage (SCR-13; US-22, US-23)', () => {
     await answer(ROSTER, roster([ana], { started: true }));
     expect(cancelButtons()).toHaveLength(0);
     expect(text()).toContain('Closed because the class has started');
-    const closed = [...element.querySelectorAll('button[aria-describedby="closed-reason"]')];
+    const closed = [...element.querySelectorAll('[aria-describedby="closed-reason"]')];
     expect(closed.map((button) => [button.textContent?.trim(), button.getAttribute('aria-disabled')])).toEqual([
       ['Edit class', 'true'],
       ['Cancel class', 'true'],

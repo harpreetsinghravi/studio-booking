@@ -345,9 +345,8 @@ describe('SCR-13 and SCR-14 (US-32, US-33, US-24)', () => {
       await answer(ME, mira);
       await answer(ROSTER, openNow());
       expect(radios()).toBe(2);
-      // Started: nothing is left to notice.
+      // Started: nothing is left to notice, and no timer asks on.
       await tick();
-      await seen();
       backend.expectNone(ME);
       backend.expectNone(ROSTER);
     });
@@ -368,6 +367,58 @@ describe('SCR-13 and SCR-14 (US-32, US-33, US-24)', () => {
       await answer(ME, mira);
       await answer(ROSTER, openNow());
       expect(radios()).toBe(2);
+    });
+
+    it('reads a started class again when the tab is seen, to show colleagues’ marks (Q5)', async () => {
+      await render(openNow());
+      await seen();
+      await answer(ME, mira);
+      await answer(ROSTER, openNow([{ ...ana, attendance: 'ATTENDED' }]));
+      expect(radio('Ana Ruiz', 'ATTENDED').checked).toBe(true);
+    });
+
+    it('reads nothing of a class whose marks are settled', async () => {
+      await render(roster([ana], { started: true }));
+      await seen();
+      backend.expectNone(ME);
+    });
+
+    it('keeps a mark saved while such a read was on its way', async () => {
+      await render(openNow());
+      await seen();
+      await answer(ME, mira);
+      const old = await take(ROSTER);
+      radio('Ana Ruiz', 'ATTENDED').click();
+      await settle();
+      await answer(ME, mira);
+      await answer(MARK, {});
+      old.flush(openNow());
+      await settle();
+      expect(radio('Ana Ruiz', 'ATTENDED').checked).toBe(true);
+    });
+
+    it.each(['edit', 'cancel', 'book'])(
+      'keeps the focus on the %s action when the class starts (Q1)',
+      async (action) => {
+        await render(later());
+        const control = element.querySelector<HTMLElement>(`[data-action="${action}"]`) as HTMLElement;
+        control.focus();
+        await arrive(openNow());
+        expect(element.querySelector(`[data-action="${action}"]`)).toBe(control);
+        expect(document.activeElement).toBe(control);
+        expect(control.getAttribute('aria-disabled')).toBe('true');
+        control.click();
+        await settle();
+        expect(document.querySelector('mat-dialog-container')).toBeNull();
+      },
+    );
+
+    it('follows the action below the lists on a narrow screen', async () => {
+      compact = true;
+      await render(later());
+      (element.querySelector('app-page-header [data-action="book"]') as HTMLElement).focus();
+      await arrive(openNow());
+      expect(document.activeElement).toBe(element.querySelector('.closed-actions [data-action="book"]'));
     });
 
     it('asks for no roster where the session has ended, and goes to one page only', async () => {
@@ -566,29 +617,131 @@ describe('SCR-13 and SCR-14 (US-32, US-33, US-24)', () => {
       expect(text()).not.toContain('Saving…');
     });
 
-    it('takes no second press on a booking while its mark is on its way', async () => {
-      await render(roster([ana], {}, true));
-      radio('Ana Ruiz', 'ATTENDED').click();
+    const click = (value: 'ATTENDED' | 'NO_SHOW') => radio('Ana Ruiz', value).click();
+    const checked = () =>
+      [...element.querySelectorAll<HTMLInputElement>('[aria-label="Attendance for Ana Ruiz"] input')]
+        .filter((input) => input.checked)
+        .map((input) => input.value);
+    /** Attended is on its way, No-show is pressed meanwhile. */
+    async function chooseTwice(data = roster([ana], {}, true)) {
+      await render(data);
+      click('ATTENDED');
       await settle();
-      radio('Ana Ruiz', 'NO_SHOW').click();
+      click('NO_SHOW');
       await settle();
-      expect(radio('Ana Ruiz', 'ATTENDED').checked).toBe(true);
-      expect(radio('Ana Ruiz', 'NO_SHOW').checked).toBe(false);
       await answer(ME, mira);
-      await answer(MARK, {});
-      expect(backend.match(MARK)).toHaveLength(0);
+    }
+
+    it('sends the last other choice once the first is saved, one request at a time (Q4)', async () => {
+      await chooseTwice();
+      expect(checked()).toEqual(['NO_SHOW']);
+      const first = await take(MARK);
+      expect(first.request.body).toEqual({ value: 'ATTENDED' });
+      expect(matching(MARK)).toHaveLength(0);
+      first.flush({});
+      await settle();
+      // Only the last choice is said: the first is not what the buttons show.
+      expect(status()).toBe('');
+      expect(checked()).toEqual(['NO_SHOW']);
+      await answer(ME, mira);
+      const second = await take(MARK);
+      expect(second.request.body).toEqual({ value: 'NO_SHOW' });
+      second.flush({});
+      await settle();
+      expect(status()).toBe('Ana Ruiz marked No-show.');
+      expect(checked()).toEqual(['NO_SHOW']);
     });
 
-    it('changes a mark (AC-33.2) and sends nothing for the mark already shown', async () => {
-      await render(roster([{ ...ana, attendance: 'NO_SHOW' }], {}, true));
-      radio('Ana Ruiz', 'NO_SHOW').click();
+    it('sends nothing more where the person went back to the first choice', async () => {
+      await chooseTwice();
+      click('ATTENDED');
       await settle();
+      await answer(MARK, {});
       backend.expectNone(ME);
-      radio('Ana Ruiz', 'ATTENDED').click();
+      expect(status()).toBe('Ana Ruiz marked Attended.');
+      expect(checked()).toEqual(['ATTENDED']);
+    });
+
+    it('checks who is signed in again before the second choice', async () => {
+      await chooseTwice();
+      await answer(MARK, {});
+      await answer(ME, jo);
+      backend.expectNone(MARK);
+      expect(outcome()).toContain('Nothing was changed.');
+    });
+
+    it.each([
+      ['refused', problem('busy', 503), 'Ana Ruiz is still marked Not marked.'],
+      ['refused as too early', problem('attendance-window-not-open', 422), 'You can’t mark attendance yet.'],
+    ])('does not send it where the first is %s, and says so', async (_case, body, said) => {
+      await chooseTwice();
+      await answer(MARK, body, body.status);
+      backend.expectNone(MARK);
+      backend.expectNone(ME);
+      expect(note()).toContain(said);
+      expect(note()).toContain('We didn’t send your next choice, No-show.');
+      expect(checked()).toEqual([]);
+    });
+
+    it('does not send it where the first ended in doubt', async () => {
+      await chooseTwice();
+      await lose(MARK);
+      await answer(ROSTER, roster([ana], {}, true));
+      backend.expectNone(MARK);
+      expect(note()).toContain('We’re not sure yet');
+      expect(note()).toContain('We didn’t send your next choice, No-show.');
+      expect(checked()).toEqual([]);
+    });
+
+    it('says above the list that it was not sent, where another account has taken over', async () => {
+      await chooseTwice();
+      const request = await take(MARK);
+      const read = TestBed.inject(AuthStore).refresh();
+      await answer(ME, jo);
+      await read;
+      for (const waitingRead of matching(WAITLIST)) waitingRead.flush(pageOf([]));
+      request.flush({});
+      await settle();
+      backend.expectNone(MARK);
+      expect(outcome()).toContain('We didn’t send No-show for Ana Ruiz.');
+      await lists(roster([ana], {}, true));
+    });
+
+    it('changes a mark (AC-33.2), and sends the shown mark again when it is pressed: the screen may be stale (Q5)', async () => {
+      await render(roster([{ ...ana, attendance: 'NO_SHOW' }], {}, true));
+      click('NO_SHOW');
+      await settle();
+      await answer(ME, mira);
+      const again = await take(MARK);
+      expect(again.request.body).toEqual({ value: 'NO_SHOW' });
+      again.flush({});
+      await settle();
+      expect(status()).toBe('Ana Ruiz marked No-show.');
+      click('ATTENDED');
       await settle();
       await answer(ME, mira);
       await answer(MARK, {});
-      expect(radio('Ana Ruiz', 'ATTENDED').checked).toBe(true);
+      expect(checked()).toEqual(['ATTENDED']);
+    });
+
+    it('takes Space on the shown mark, but no double click and no arrow that comes back to it', async () => {
+      await render(roster([{ ...ana, attendance: 'NO_SHOW' }], {}, true));
+      const shown = radio('Ana Ruiz', 'NO_SHOW');
+      const second = new MouseEvent('click', { bubbles: true, cancelable: true, detail: 2 });
+      shown.closest('label')?.dispatchEvent(second);
+      expect(second.defaultPrevented).toBe(true);
+      shown.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+      shown.click();
+      await settle();
+      backend.expectNone(ME);
+      shown.dispatchEvent(new KeyboardEvent('keydown', { key: ' ', bubbles: true, repeat: true }));
+      await settle();
+      backend.expectNone(ME);
+      shown.dispatchEvent(new KeyboardEvent('keydown', { key: ' ', bubbles: true }));
+      await settle();
+      await answer(ME, mira);
+      await answer(MARK, {});
+      expect(status()).toBe('Ana Ruiz marked No-show.');
     });
 
     it('after the window shows the marks read-only and says when it ended (AC-33.5)', async () => {
@@ -950,7 +1103,9 @@ describe('SCR-13 and SCR-14 (US-32, US-33, US-24)', () => {
       await open();
       await type('zed');
       await answer(SEARCH, { content: [] });
-      expect(said()).toContain('No customer found. Customers need to sign up themselves.');
+      expect(said()).toContain(
+        'No customer found. Check the spelling, with any accents, or search by email address. New customers need to sign up themselves.',
+      );
       expect([...dialog().querySelectorAll('button')].map((b) => b.textContent?.trim())).toEqual(['Cancel']);
     });
 

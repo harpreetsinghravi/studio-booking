@@ -25,7 +25,12 @@ export type MarkProblem =
       readonly before: AttendanceValue | null;
     };
 
-export type MarkState = MarkProblem & { readonly bookingId: string; readonly name: string };
+export type MarkState = MarkProblem & {
+  readonly bookingId: string;
+  readonly name: string;
+  /** Chosen while the mark this is about was on its way, and not sent after how that ended. */
+  readonly notSent?: AttendanceValue;
+};
 
 /** What holds for the whole page: another account, or the end of the window (AC-33.5). */
 export type PageProblem =
@@ -37,6 +42,7 @@ export interface Press {
   readonly bookingId: string;
   readonly name: string;
   readonly unsure: boolean;
+  readonly notSent?: AttendanceValue;
 }
 
 /** A mark that is saved. `checked`: no answer came back at first, and reading the roster showed it. */
@@ -82,8 +88,18 @@ export class AttendanceStore {
       user: session.user()?.id ?? null,
       staff: session.isStaff(),
     }));
-    /** The marks on their way, by booking. */
+    /** The marks on their way, by booking: never more than one request for a booking. */
     const saving = signal<ReadonlyMap<string, AttendanceValue>>(new Map());
+    /** The last other choice made while a booking's mark was on its way: sent when that one is saved. */
+    const queued = signal<ReadonlyMap<string, AttendanceValue>>(new Map());
+    const without = (map: ReadonlyMap<string, AttendanceValue>, id: string) =>
+      new Map([...map].filter(([key]) => key !== id));
+    /** The choice that now won't be sent, taken off the buttons, to be said. */
+    const takeQueued = (bookingId: string): AttendanceValue | undefined => {
+      const value = queued().get(bookingId);
+      if (value) queued.update((map) => without(map, bookingId));
+      return value;
+    };
     /** One per booking: one person's failure says nothing about another's, and doesn't hide it. */
     const problems = linkedSignal<Place, ReadonlyMap<string, MarkState>>({
       source: place,
@@ -121,6 +137,7 @@ export class AttendanceStore {
       const settled = [...problems().values()].filter(
         (state) =>
           state.kind === 'failed' &&
+          !state.notSent &&
           state.wanted !== state.before &&
           bookings.some((each) => each.bookingId === state.bookingId && each.attendance === state.wanted),
       );
@@ -132,6 +149,8 @@ export class AttendanceStore {
       });
     });
 
+    /** The bookings whose last request is known to have saved its mark. */
+    const keptNow = new Set<string>();
     const send = async (bookingId: string, name: string, value: AttendanceValue, shown: AttendanceValue | null) => {
       const user = session.user();
       if (!user) return;
@@ -140,20 +159,28 @@ export class AttendanceStore {
       const left = () => this.#destroyRef.destroyed || classId() !== id;
       const gone = () => left() || session.user()?.id !== user.id;
       const tell = (state: MarkProblem) => {
+        const notSent = takeQueued(bookingId);
         if (!session.isStaff()) return;
-        roster.hold(() => problems.update((map) => new Map(map).set(bookingId, { ...state, bookingId, name })));
+        roster.hold(() =>
+          problems.update((map) => new Map(map).set(bookingId, { ...state, bookingId, name, notSent })),
+        );
       };
       const failed = (problem: 'failed' | 'busy' | 'unknown' | 'unread', noAnswer = false) =>
         tell({ kind: 'failed', problem, noAnswer, wanted: value, before: shown });
-      const done = (checked: boolean) => saved.set({ bookingId, name, value, checked });
+      const done = (checked: boolean) => {
+        keptNow.add(bookingId);
+        // With another choice to follow, this one is not what the buttons show: only the last is said.
+        if (!queued().has(bookingId)) saved.set({ bookingId, name, value, checked });
+      };
       /** Another member of staff is signed in: the list is read again for them, as the message points to it. */
       const tellSwitched = (inDoubt: boolean): void => {
+        const notSent = takeQueued(bookingId);
         if (left() || !session.isStaff()) return;
         roster.reload();
         roster.hold(() =>
           page.update((now) => {
             const earlier = now?.kind === 'switched' ? now.pressed : [];
-            return { kind: 'switched', pressed: [...earlier, { bookingId, name, unsure: inDoubt }] };
+            return { kind: 'switched', pressed: [...earlier, { bookingId, name, unsure: inDoubt, notSent }] };
           }),
         );
       };
@@ -216,10 +243,11 @@ export class AttendanceStore {
           tell({ kind: 'not-open', from: error.problem?.markableFrom ?? null, unsure: lost });
         } else if (slug === 'attendance-window-closed') {
           const until = error.problem?.markableUntil ?? null;
+          const notSent = takeQueued(bookingId);
           roster.hold(() =>
             page.update((state) => {
               const earlier = state?.kind === 'ended' ? state.pressed : [];
-              return { kind: 'ended', until, pressed: [...earlier, { bookingId, name, unsure: lost }] };
+              return { kind: 'ended', until, pressed: [...earlier, { bookingId, name, unsure: lost, notSent }] };
             }),
           );
         } else if (slug === 'booking-not-confirmed' || error.status === 404) {
@@ -236,8 +264,16 @@ export class AttendanceStore {
       }
     };
 
+    /** True where the mark is saved: only then is a choice made meanwhile sent too. */
+    const attempt = async (bookingId: string, name: string, value: AttendanceValue, shown: AttendanceValue | null) => {
+      keptNow.delete(bookingId);
+      await send(bookingId, name, value, shown);
+      return keptNow.delete(bookingId);
+    };
+
     return {
       saving: saving.asReadonly(),
+      queued: queued.asReadonly(),
       problems: problems.asReadonly(),
       page: page.asReadonly(),
       saved: saved.asReadonly(),
@@ -253,10 +289,13 @@ export class AttendanceStore {
         saved.set(null);
       },
       mark: async (bookingId: string, name: string, value: AttendanceValue, shown: AttendanceValue | null) => {
-        if (saving().has(bookingId)) return;
-        // The mark that is shown already: sent again only where it isn't known whether another one is on its way.
-        if (value === shown && !unsure(session.user()?.id ?? '', bookingId)) return;
-        // Set at once: the control shows what was pressed, and a second press is not taken.
+        const underWay = saving().get(bookingId);
+        if (underWay) {
+          // Remembered, the last one only: what is on its way already needs no second sending.
+          queued.update((map) => (value === underWay ? without(map, bookingId) : new Map(map).set(bookingId, value)));
+          return;
+        }
+        // Set at once: the control shows what was pressed. The mark shown already is sent again too: it may be stale.
         saving.update((map) => new Map(map).set(bookingId, value));
         roster.hold(() => {
           saved.set(null);
@@ -270,15 +309,20 @@ export class AttendanceStore {
           void this.#announcer.announce('Saving the mark…', 'polite');
         }, PROGRESS_AFTER_MS);
         try {
-          await this.#actions.during(() => send(bookingId, name, value, shown));
+          await this.#actions.during(async () => {
+            let [sent, before] = [value, shown];
+            while (await attempt(bookingId, name, sent, before)) {
+              const next = takeQueued(bookingId);
+              if (!next) return;
+              saving.update((map) => new Map(map).set(bookingId, next));
+              [sent, before] = [next, sent];
+            }
+          });
         } finally {
           clearTimeout(progress);
           if (announced) void this.#announcer.announce('', 'polite');
-          saving.update((map) => {
-            const next = new Map(map);
-            next.delete(bookingId);
-            return next;
-          });
+          takeQueued(bookingId);
+          saving.update((map) => without(map, bookingId));
         }
       },
     };

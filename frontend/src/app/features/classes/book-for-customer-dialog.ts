@@ -140,7 +140,9 @@ export class BookForCustomerDialog {
     if (this.results.isLoading()) return 'Searching…';
     if (!this.results.hasValue()) return '';
     const count = this.matches().length;
-    if (count === 0) return 'No customer found. Customers need to sign up themselves.';
+    if (count === 0) {
+      return 'No customer found. Check the spelling, with any accents, or search by email address. New customers need to sign up themselves.';
+    }
     if (count === 1) return '1 customer found';
     const more = count === MOST ? `. Only the first ${MOST} are shown: type more to narrow it.` : '';
     return `${count} customers found${more}`;

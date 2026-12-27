@@ -48,7 +48,7 @@ import {
 } from '../../shared/util/studio-date';
 import { telHref } from '../../shared/util/tel-href';
 import { keepRowFocus } from '../../shared/util/keep-row-focus';
-import { AttendanceStore, MarkState, PageProblem } from './attendance-store';
+import { AttendanceStore, MarkState, PageProblem, Press } from './attendance-store';
 import { attendanceWord } from './attendance-words';
 import { BookForCustomerDialog, KnownCustomers, openBookForCustomer } from './book-for-customer-dialog';
 import { CancelClassClosed, openCancelClass } from './cancel-class-dialog';
@@ -103,7 +103,7 @@ const LOOK_EVERY_MS = 30_000;
     RosterWaitlist,
   ],
   providers: [RosterStore, WaitlistStore, AttendanceStore, StaffBookingStore],
-  host: { '(document:visibilitychange)': 'noticeStart()' },
+  host: { '(document:visibilitychange)': 'readAgain()' },
   templateUrl: './roster-page.html',
   styleUrls: ['./roster-page.scss', './roster-lists.scss'],
 })
@@ -124,6 +124,11 @@ export class RosterPage {
   /** The tab and page of the list that was left. */
   protected readonly listParams = inject(ClassListPlace).params();
   protected readonly telHref = telHref;
+  protected readonly closedList = [
+    { id: 'edit', label: 'Edit class' },
+    { id: 'cancel', label: 'Cancel class' },
+    { id: 'book', label: 'Book for a customer' },
+  ] as const;
 
   protected readonly store = inject(RosterStore).open(this.id, this.auth);
   protected readonly isCompact = toSignal(
@@ -294,8 +299,10 @@ export class RosterPage {
     });
     // Whether the class has started is the server's to say; this device's clock only says when to ask.
     const looking = setInterval(() => {
-      const opensAt = this.data()?.attendanceWindow.opensAt;
-      if (opensAt && Date.now() >= Date.parse(opensAt)) void this.noticeStart();
+      const data = this.data();
+      // Only until the start is noticed: a page that asks on would keep a forgotten session alive.
+      if (!data || data.classInfo.started) return;
+      if (Date.now() >= Date.parse(data.attendanceWindow.opensAt)) void this.readAgain();
     }, LOOK_EVERY_MS);
     inject(DestroyRef).onDestroy(() => clearInterval(looking));
     // Somebody else has signed in, found by a read of this page's own: a customer sees no roster.
@@ -311,14 +318,15 @@ export class RosterPage {
   }
 
   /**
-   * A page left open may not know that its class has started. Asked only of a class that hasn't, and only while the page
-   * is seen. Who is signed in is settled first, so that an ended session leads to one page only. A read that fails
-   * changes nothing.
+   * A page left open may not know that its class has started, or what colleagues have marked since. Asked only while the
+   * page is seen, of a class that hasn't started or whose marks can still change. Who is signed in is settled first, so
+   * that an ended session leads to one page only. A read that fails changes nothing.
    */
-  protected async noticeStart(): Promise<void> {
+  protected async readAgain(): Promise<void> {
     const before = this.data();
     const user = this.auth.user()?.id;
-    if (!before || before.classInfo.started || before.classInfo.status === 'CANCELLED') return;
+    if (!before || before.classInfo.status === 'CANCELLED') return;
+    if (before.classInfo.started && !before.attendanceWindow.open) return;
     if (this.#document.visibilityState !== 'visible' || !this.auth.isStaff()) return;
     const answered = await this.auth.refresh();
     if (this.#left || !answered) return;
@@ -338,6 +346,7 @@ export class RosterPage {
     const held = this.#document.activeElement;
     const inside = held instanceof HTMLElement && this.#host.nativeElement.contains(held) ? held : null;
     const row = inside?.closest('[data-booking]')?.getAttribute('data-booking');
+    const action = inside?.getAttribute('data-action');
     this.store.roster.set(data);
     if (!inside) return;
     // Focus is moved only where the control that had it has gone, and nothing is scrolled.
@@ -345,6 +354,9 @@ export class RosterPage {
       () => {
         if (inside.isConnected || this.#document.activeElement !== this.#document.body) return;
         const host = this.#host.nativeElement;
+        // On a narrow screen a closed action stands below the lists: it is followed there, into view.
+        const moved = action && host.querySelector<HTMLElement>(`[data-action="${action}"]`);
+        if (moved) return moved.focus();
         const name = row && host.querySelector<HTMLElement>(`[data-booking="${row}"] .who`);
         (name || host.querySelector<HTMLElement>('h1'))?.focus({ preventScroll: true });
       },
@@ -483,7 +495,7 @@ export class RosterPage {
   /** AC-31.1: the dialog reads the class, asks, and sends (also used by the class list). */
   protected cancelClass(opener: Event): void {
     const view = this.view();
-    if (!view || this.#question || this.#cancelDialog || this.#bookDialog || this.busyId()) return;
+    if (!view || view.started || this.#question || this.#cancelDialog || this.#bookDialog || this.busyId()) return;
     const id = view.id;
     const button = (opener.currentTarget as HTMLElement | null) ?? null;
     const ref = openCancelClass(this.#dialog, {
@@ -661,6 +673,12 @@ function attendanceView(cancelled: boolean, started: boolean, window: Attendance
 
 /** `mark`: what the list shows for them now. `open`: the mark can still be chosen. */
 function markWords(state: MarkState, mark: AttendanceValue | null, open: boolean): MarkNote | null {
+  const note = problemWords(state, mark, open);
+  if (!note || !state.notSent) return note;
+  return { ...note, lines: [...note.lines, `We didn’t send your next choice, ${attendanceWord(state.notSent)}.`] };
+}
+
+function problemWords(state: MarkState, mark: AttendanceValue | null, open: boolean): MarkNote | null {
   const { name } = state;
   const earlier = `We’re not sure whether an earlier mark for ${name} was saved.`;
   switch (state.kind) {
@@ -700,6 +718,13 @@ function markWords(state: MarkState, mark: AttendanceValue | null, open: boolean
   }
 }
 
+/** The choices made while a mark was on its way that were then not sent. */
+function notSentWords(pressed: readonly Press[]): string[] {
+  return pressed.flatMap(({ name, notSent }) =>
+    notSent ? [`We didn’t send ${attendanceWord(notSent)} for ${name}.`] : [],
+  );
+}
+
 function pageWords(state: PageProblem): MarkNote {
   if (state.kind === 'ended') {
     const until = state.until ? ` ended on ${formatStudioDate(state.until)}.` : ' has ended.';
@@ -711,6 +736,7 @@ function pageWords(state: PageProblem): MarkNote {
         ...state.pressed
           .filter((press) => press.unsure)
           .map(({ name }) => `We’re not sure whether an earlier mark for ${name} was saved.`),
+        ...notSentWords(state.pressed),
       ],
     };
   }
@@ -720,7 +746,11 @@ function pageWords(state: PageProblem): MarkNote {
     heading: 'A different account is signed in',
     tone: 'warn',
     lines: unsure.length
-      ? [...unsure.map(({ name }) => `We couldn’t confirm whether ${name}’s mark was saved.`), 'Check the list below.']
+      ? [
+          ...unsure.map(({ name }) => `We couldn’t confirm whether ${name}’s mark was saved.`),
+          ...notSentWords(state.pressed),
+          'Check the list below.',
+        ]
       : ['Nothing was changed.'],
   };
 }
