@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1
 # Web image: production Angular build served by unprivileged nginx, which also proxies /api to the API
 # (same origin: session cookie + CSRF work without CORS).
-FROM node:24-alpine AS build
+FROM node:26-alpine AS build
 WORKDIR /app
 COPY package.json package-lock.json ./
 RUN --mount=type=cache,target=/root/.npm npm ci --ignore-scripts --no-audit --no-fund
