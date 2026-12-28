@@ -541,6 +541,60 @@ test.describe('closing', () => {
     });
   });
 
+  // QA Q1: the closure committed, and neither its answer nor who is signed in could be read; then the network is back.
+  const finds: [string, (page: Page) => Promise<void>][] = [
+    [
+      'pressing close again',
+      async (page) => {
+        await password(page).fill(PASSWORD);
+        await closeButton(page).click();
+      },
+    ],
+    ['downloading', (page) => downloadButton(page).click()],
+    [
+      'saving',
+      async (page) => {
+        await name(page).fill('Ana R');
+        await saveButton(page).click();
+      },
+    ],
+    [
+      'coming back to the tab',
+      (page) => page.evaluate(() => void document.dispatchEvent(new Event('visibilitychange'))),
+    ],
+  ];
+  const sessionGone = (page: Page) =>
+    page.route(/\/api\/v1\/(auth\/me|me\/.*)$/, (route) => problem(route, 401, 'session-ended'));
+
+  for (const [what, find] of finds) {
+    test(`not sure, then ${what} finds no session: still not sure`, { tag: '@US-37' }, async ({ page }) => {
+      const stubs = await stubAccount(page);
+      await open(page);
+      allowAborted(page);
+      stubs.close = async (route) => {
+        await page.route('**/api/v1/auth/me', (me) => me.abort('connectionreset'), { times: 1 });
+        return route.abort('connectionreset');
+      };
+      await askToClose(page);
+      await answerClose(page, 'Close account');
+      await expect(page.getByRole('group', { name: /not sure your account was closed/ })).toBeFocused();
+      await sessionGone(page);
+      await find(page);
+      await expect(heading(page)).toHaveText('We’re not sure your account was closed');
+      await expect(heading(page)).toBeFocused();
+      await expect(page).toHaveURL(/\/account-closed$/);
+      await expect(page.getByRole('main')).not.toContainText('You’ve been signed out');
+    });
+
+    test(`nothing in doubt, then ${what} finds no session: signed out`, { tag: '@US-37' }, async ({ page }) => {
+      await stubAccount(page);
+      await open(page);
+      await sessionGone(page);
+      await find(page);
+      await expect(heading(page)).toHaveText('You’ve been signed out');
+    });
+  }
+
   test(
     'at 320px with 200% text the question and its outcome are on screen',
     { tag: ['@US-37', '@a11y'] },

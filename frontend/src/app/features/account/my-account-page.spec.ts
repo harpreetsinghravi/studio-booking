@@ -521,6 +521,79 @@ describe('MyAccountPage (SCR-09; US-25, US-36, US-37)', () => {
       expect(navigate).not.toHaveBeenCalled();
     });
 
+    // QA Q1: with a closure in doubt, whichever request finds the session gone, a sign-in might not work.
+    const gone = () => problem('session-ended', 401);
+    const findings: [string, () => Promise<void>][] = [
+      [
+        'the count before the question',
+        async () => {
+          await type('close-password', 'terracotta glaze kiln 22');
+          await press('Close my account…');
+          await answer('/me/booking-items', gone(), 401);
+          for (const request of backend.match((each) => each.url.endsWith('/auth/me'))) {
+            request.flush(gone(), { status: 401, statusText: 'x' });
+          }
+          await settle();
+        },
+      ],
+      [
+        'a download',
+        async () => {
+          await press('Download my data');
+          await answer('/me/data-export', gone(), 401);
+        },
+      ],
+      [
+        'a save',
+        async () => {
+          await type('account-name', 'Ana R');
+          await press('Save details');
+          await answer('/me/profile', gone(), 401, 'PUT');
+        },
+      ],
+      [
+        'a re-read of who is signed in (tab return)',
+        async () => {
+          const refreshed = TestBed.inject(AuthStore).refresh();
+          await whoIs(null);
+          await refreshed;
+          await settle();
+        },
+      ],
+    ];
+
+    it.each(findings)('not sure it closed, then %s finds the session gone: not sure', async (_name, find) => {
+      await render();
+      await lose();
+      await whoIs(ana);
+      await find();
+      expect(TestBed.inject(ClosureResult).outcome()).toBe('unsure');
+      expect(navigateByUrl).toHaveBeenCalledWith('/account-closed', { replaceUrl: true, scroll: 'manual' });
+      expect(navigate).not.toHaveBeenCalled();
+      expect(TestBed.inject(AuthStore).user()).toBeNull();
+    });
+
+    it.each(findings)('no closure in doubt, %s finds the session gone: signed out as before', async (_name, find) => {
+      await render();
+      await find();
+      expect(TestBed.inject(ClosureResult).outcome()).toBeNull();
+      expect(navigateByUrl).not.toHaveBeenCalled();
+      expect(navigate).toHaveBeenCalledWith(['/signed-out'], expect.anything());
+    });
+
+    it('not sure it closed, the profile read again on a page opened anew answers 401: not sure', async () => {
+      await render();
+      await lose();
+      await whoIs(ana);
+      fixture.destroy();
+      fixture = TestBed.createComponent(MyAccountPage);
+      element = fixture.nativeElement;
+      document.body.append(element);
+      await answer('/me/profile', gone(), 401);
+      expect(TestBed.inject(ClosureResult).outcome()).toBe('unsure');
+      expect(navigate).not.toHaveBeenCalled();
+    });
+
     it('401 without a lost answer before: the signed-out page', async () => {
       await render();
       await confirmClose();

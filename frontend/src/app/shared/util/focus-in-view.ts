@@ -7,6 +7,8 @@ export function focusInView(element: HTMLElement): void {
   const edge = topEdge(element);
   if (top < edge || bottom > height) {
     element.scrollIntoView?.({ block: top < edge || bottom - top > height - edge ? 'start' : 'nearest' });
+    // "Nearest" counts from the page's scroll padding, which in a short window can push the start out at the top.
+    if (element.getBoundingClientRect().top < edge) element.scrollIntoView?.({ block: 'start' });
   }
 }
 

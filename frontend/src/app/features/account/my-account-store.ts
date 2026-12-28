@@ -1,4 +1,4 @@
-import { DOCUMENT, Service, Signal, computed, effect, inject, signal, untracked } from '@angular/core';
+import { DOCUMENT, DestroyRef, Service, Signal, computed, effect, inject, signal, untracked } from '@angular/core';
 import { Router } from '@angular/router';
 import {
   closeMyAccount,
@@ -23,6 +23,8 @@ export interface AccountSession {
   refresh(): Promise<boolean>;
   /** The server has said that the session is over. */
   clear(): void;
+  /** Told at once when an open session ends; call the result to stop. */
+  whenSessionEnds(handler: (userId: string) => void): () => void;
   /** The account is closed, or may be: the person is forgotten here and the page that says so is opened. */
   closed(outcome: ClosureOutcome): Promise<void>;
 }
@@ -143,6 +145,7 @@ export class MyAccountStore {
   readonly #actions = inject(ActionsUnderWay);
   readonly #document = inject(DOCUMENT);
   readonly #router = inject(Router);
+  readonly #destroyRef = inject(DestroyRef);
 
   /** Call from an injection context. */
   open(session: AccountSession) {
@@ -286,6 +289,15 @@ export class MyAccountStore {
       const user = userId();
       untracked(() => follow(user));
     });
+
+    // With a closure in doubt, the session's end may be its doing, whichever request finds it: a sign-in could not
+    // work then, so the page says what is known instead.
+    const release = session.whenSessionEnds((user) => {
+      if ((owner ?? before) !== user || !this.#lostAnswers.has(user, CLOSURE)) return;
+      end('unsure');
+      void session.closed('unsure');
+    });
+    this.#destroyRef.onDestroy(release);
 
     /** Whether the page is still `user`'s, after asking the server. Null when it didn't say. */
     const still = async (user: string): Promise<boolean | null> => {

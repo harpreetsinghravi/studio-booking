@@ -3,6 +3,7 @@ import { Component, ElementRef, inject, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
 import type { ErrorSummaryItem } from '../../util/field-errors';
+import { focusInView } from '../../util/focus-in-view';
 
 export type { ErrorSummaryItem };
 
@@ -57,6 +58,7 @@ export type { ErrorSummaryItem };
     :host {
       display: block;
       margin-bottom: var(--space-5);
+      scroll-margin-top: var(--space-2); /* room for the focus ring where it is scrolled to the top edge */
       padding: var(--space-4);
       border-left: 6px solid var(--mat-sys-error);
       border-radius: var(--radius-m);
@@ -102,8 +104,9 @@ export class ErrorSummary {
   protected readonly titleId = inject(_IdGenerator).getId('error-summary-title-');
   protected readonly listId = inject(_IdGenerator).getId('error-summary-list-');
 
+  /** Focus it, with its heading and first lines in view (WCAG 2.4.7). */
   focus(): void {
-    this.#host.nativeElement.focus();
+    focusInView(this.#host.nativeElement);
   }
 
   protected focusField(event: Event, id: string): void {

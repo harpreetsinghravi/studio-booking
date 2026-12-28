@@ -24,6 +24,7 @@ describe('MyAccountStore', () => {
         isCustomer: computed(() => user()?.role === 'CUSTOMER'),
         refresh: async () => true,
         clear: () => user.set(null),
+        whenSessionEnds: () => () => undefined,
         closed: async () => undefined,
       }),
     );

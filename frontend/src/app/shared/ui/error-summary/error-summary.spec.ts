@@ -41,6 +41,23 @@ describe('ErrorSummary', () => {
     expect(alert.querySelector('li')?.textContent?.trim()).toBe('Try again later, or reset your password.');
   });
 
+  it('takes the focus with its start in view', async () => {
+    TestBed.configureTestingModule({ providers: [provideRouter([])] });
+    const fixture = TestBed.createComponent(ErrorSummary);
+    fixture.componentRef.setInput('items', [{ message: 'Enter your name' }]);
+    const alert = fixture.nativeElement as HTMLElement;
+    document.body.append(alert);
+    await fixture.whenStable();
+    const scroll = vi.fn();
+    alert.scrollIntoView = scroll;
+    // Above the window, as WebKit left it (QA Q2).
+    alert.getBoundingClientRect = () => ({ top: -109, bottom: -17 }) as DOMRect;
+    const focus = vi.spyOn(alert, 'focus');
+    fixture.componentInstance.focus();
+    expect(focus).toHaveBeenCalledWith({ preventScroll: true });
+    expect(scroll).toHaveBeenCalledWith({ block: 'start' });
+  });
+
   it('describes each of two summaries on a page by its own errors', async () => {
     const profile = await render([{ message: 'Enter your name' }]);
     profile.remove();

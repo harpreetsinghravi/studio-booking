@@ -58,6 +58,7 @@ export class MyAccountPage implements UnsavedPage {
     isCustomer: this.auth.isCustomer,
     refresh: () => this.auth.refresh(),
     clear: () => this.auth.clear(),
+    whenSessionEnds: (handler) => this.auth.whenSessionEnds(handler),
     closed: this.#leave,
   });
   protected readonly closedText = CLOSED_TEXT;

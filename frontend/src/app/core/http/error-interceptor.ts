@@ -3,6 +3,7 @@ import { inject } from '@angular/core';
 import { Router } from '@angular/router';
 import { catchError, throwError } from 'rxjs';
 import { AuthStore } from '../auth/auth-store';
+import { ClosureResult } from '../auth/closure-result';
 import { Notifier } from '../notifications/notifier';
 import { isCsrfProblem, toProblem } from './api-error';
 
@@ -40,6 +41,7 @@ export const errorInterceptor: HttpInterceptorFn = (req, next) => {
   const router = inject(Router);
   const auth = inject(AuthStore);
   const notifier = inject(Notifier);
+  const closure = inject(ClosureResult);
 
   return next(req).pipe(
     catchError((error: unknown) => {
@@ -47,7 +49,10 @@ export const errorInterceptor: HttpInterceptorFn = (req, next) => {
         if (error.status === 401 && !OWN_SESSION_END.test(req.url)) {
           const hadSession = auth.isAuthenticated();
           auth.clear();
-          void router.navigate([hadSession ? '/signed-out' : '/sign-in'], { queryParams: { return: router.url } });
+          // Where the end of this session may be an account's closing, the page that says so is on its way instead.
+          if (!closure.outcome()) {
+            void router.navigate([hadSession ? '/signed-out' : '/sign-in'], { queryParams: { return: router.url } });
+          }
         } else if (error.status === 401) {
           // Left to the caller.
         } else if (error.status === 403 && !isCsrfProblem(toProblem(error)) && !OWN_REFUSAL.test(req.url)) {
