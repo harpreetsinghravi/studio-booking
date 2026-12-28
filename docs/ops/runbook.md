@@ -28,8 +28,17 @@ While a start is refused, `restart: unless-stopped` keeps trying: run `dc stop a
 | `the closure log is EMPTY` (serves) | Nothing was closed again | Right only if no account was closed since the dump was taken. Otherwise `dc stop web api` and find the right volume |
 | `closure-log lacks closures the database records count=K` (serves) | The database knows of closures that the file does not hold | Wrong volume, an older copy of the file, or a damaged line. Stop and find out before you go on |
 | `closure-log created, empty` (serves) | The file was not there at a normal start | Right on a new installation only |
+| `closure-log not checked error=...` (serves) | The database didn't answer the check at start-up; whether the file is complete isn't known | Restart the API once the database is well and read the log again |
 | `closure-log not usable error=...` (serves) | The file can't be opened for writing and reading; new closures are not reaching it | Fix the volume or its owner (uid 10001), then restart. The missed closures are appended then |
 | `AccessDeniedException` with `Failed to start bean 'closureStartup'` (doesn't start) | Replay can't read the file | Fix its permissions (owner uid 10001) and start again |
+
+### A copy off the host (needed before the site opens to customers: OI-Q11)
+
+`backup.sh` holds the database only. Until this is automated there is **no** copy: losing the host loses the closure log and the security log together.
+
+- Copy `closures.jsonl` off the host at least as often as the dump, beside the dump and never inside it; keep each copy 30 days.
+- After losing a host, put the newest copy on the volume **before** the API starts for the first time: a normal start creates an empty file, and a replay with that file serves with only the error `EMPTY`.
+- Closures made after the newest copy can't be named. The site stays shut until the owner has decided.
 
 If the log is lost for good, the accounts closed since the dump can't be named from it. Don't open the site: the security log (`event=account-closed`) may still list the ids; otherwise it is the owner's decision (breach procedure).
 

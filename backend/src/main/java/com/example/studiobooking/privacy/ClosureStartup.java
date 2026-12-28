@@ -83,7 +83,8 @@ class ClosureStartup implements SmartLifecycle {
 
     /**
      * Creates the file if there is none and says what is wrong with it. It doesn't stop a normal start: a closure
-     * that can't be logged stays in the database and is appended later.
+     * that can't be logged stays in the database and is appended later. Nor does a database error here: the check is a
+     * warning, not a reason to keep the site closed.
      */
     private void check() {
         try {
@@ -104,6 +105,10 @@ class ClosureStartup implements SmartLifecycle {
             log.error(
                     "closure-log not usable error={}: closures are not reaching it",
                     e.getCause().getClass().getSimpleName());
+        } catch (RuntimeException e) {
+            log.error(
+                    "closure-log not checked error={}: whether it is complete is not known",
+                    e.getClass().getSimpleName());
         }
     }
 
