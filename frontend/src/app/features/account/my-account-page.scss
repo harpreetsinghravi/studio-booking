@@ -66,6 +66,14 @@ h1 {
   }
 }
 
+// Where the forms will stand: the column beside the section links.
+.skeleton {
+  grid-column: 2;
+  @media (max-width: 859.98px) {
+    grid-column: 1;
+  }
+}
+
 .skeleton span {
   display: block;
   max-width: 40rem;

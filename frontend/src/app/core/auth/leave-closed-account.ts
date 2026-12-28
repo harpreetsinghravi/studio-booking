@@ -19,7 +19,6 @@ export function injectLeaveClosedAccount(): (outcome: ClosureOutcome) => Promise
   return async (outcome) => {
     // First: pages that watch the session leave it to this.
     result.set(outcome);
-    work.page?.discard();
     work.forget();
     returnClass.forget();
     auth.clear();

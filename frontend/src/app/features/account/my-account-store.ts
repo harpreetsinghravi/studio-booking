@@ -82,14 +82,20 @@ export type DownloadResult =
   | { readonly kind: 'failed'; readonly offline: boolean; readonly reference?: string }
   | { readonly kind: 'gone' };
 
+/** How long the server says to wait before the next try. */
+export interface Wait {
+  readonly retryAfter?: number;
+  readonly retryAt?: string;
+}
+
 export type CloseResult =
   | { readonly kind: 'closed' }
   | { readonly kind: 'wrong-password' }
-  | { readonly kind: 'too-many'; readonly retryAfter?: number; readonly retryAt?: string }
+  | ({ readonly kind: 'too-many' } & Wait)
   | { readonly kind: 'busy' }
   | { readonly kind: 'failed' }
   /** No usable answer, and the session is still there, or nothing could be read: closed or not, nobody knows. */
-  | { readonly kind: 'unsure'; readonly signedIn: boolean }
+  | { readonly kind: 'unsure'; readonly signedIn: boolean; readonly wait?: Wait }
   /** No usable answer, and the session is gone, which closing does. */
   | { readonly kind: 'maybe' }
   | { readonly kind: 'gone' };
@@ -464,8 +470,11 @@ export class MyAccountStore {
         if (sent.error !== undefined || sent.response.status !== 204) throw new ApiError(200, null);
         underWay.delete(key);
         this.#lostAnswers.set(user, CLOSURE, false);
-        reads++;
-        view.set(LOADING);
+        // Not where the page is already another person's: theirs stays.
+        if (owner === user) {
+          reads++;
+          view.set(LOADING);
+        }
         // Someone else may have signed in while this was under way: they are not the one whose account is closed.
         const now = await readSession();
         const another = [now, session.user()?.id].some((id) => id && id !== 'over' && id !== user);
@@ -512,10 +521,13 @@ export class MyAccountStore {
         if (failed?.status === 422 && failed.problem?.type.endsWith('/wrong-password')) {
           return { kind: 'wrong-password' };
         }
-        if (doubted) return { kind: 'unsure', signedIn: true };
-        if (failed && isLimit(failed)) {
-          return { kind: 'too-many', retryAfter: failed.retryAfter, retryAt: failed.problem?.retryAt ?? undefined };
-        }
+        const wait =
+          failed && isLimit(failed)
+            ? { retryAfter: failed.retryAfter, retryAt: failed.problem?.retryAt ?? undefined }
+            : undefined;
+        // An earlier try may have closed it: the doubt stays, and so does what is known about waiting.
+        if (doubted) return { kind: 'unsure', signedIn: true, wait };
+        if (wait) return { kind: 'too-many', ...wait };
         return { kind: isBusy(error) ? 'busy' : 'failed' };
       }
     };

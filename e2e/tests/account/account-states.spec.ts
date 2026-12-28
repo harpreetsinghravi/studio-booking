@@ -58,7 +58,7 @@ test(
     await expect(main).toContainText('You can’t change your email address on this site yet.');
     await expect(main).toContainText('Your 2 bookings for classes that haven’t started are cancelled');
     await expect(main).toContainText('You are taken off the waitlist you’re on.');
-    await expect(main).toContainText('We keep the address only until our last emails to you are sent');
+    await expect(main).toContainText('We keep your name and address only until our last emails to you are sent');
     await expect(page.getByLabel(/New email|New password|Current password/)).toHaveCount(0);
     await page.getByRole('navigation', { name: 'On this page' }).getByRole('link', { name: 'Your data' }).click();
     await expect(page.getByRole('heading', { name: 'Your data' })).toBeFocused();
@@ -613,3 +613,45 @@ test(
     await expect(heading(page)).toBeInViewport({ ratio: 1 });
   },
 );
+
+test(
+  'at 320px with 200% text the question shows that there is more below, until its end',
+  { tag: ['@US-37', '@a11y'] },
+  async ({ page, expectAccessible }) => {
+    await stubAccount(page, { bookings: 0, places: 0 });
+    await page.setViewportSize({ width: 320, height: 568 });
+    await open(page);
+    await page.evaluate(() => (document.documentElement.style.fontSize = '200%'));
+    await password(page).fill(PASSWORD);
+    await closeButton(page).press('Enter');
+    const edge = dialog(page).locator('.more-below');
+    await expect(edge).toHaveCount(1);
+    await expectAccessible();
+    await dialog(page)
+      .locator('.mat-mdc-dialog-surface')
+      .evaluate((surface) => (surface.scrollTop = surface.scrollHeight));
+    await expect(edge).toHaveCount(0);
+    // A window that holds it all has nothing more to show.
+    await page.evaluate(() => (document.documentElement.style.fontSize = ''));
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await expect(edge).toHaveCount(0);
+  },
+);
+
+test('while loading, the placeholder stands where the form will', { tag: '@US-25' }, async ({ page }) => {
+  const stubs = await stubAccount(page);
+  await page.setViewportSize({ width: 1280, height: 800 });
+  const read = stubs.read;
+  let finish = () => {};
+  const held = new Promise<void>((resolve) => (finish = resolve));
+  stubs.read = async (route) => {
+    await held;
+    return read(route);
+  };
+  await page.goto(ACCOUNT_PATH);
+  const placeholder = await page.locator('.skeleton').boundingBox();
+  finish();
+  await expect(name(page)).toBeVisible();
+  const section = await page.getByRole('region', { name: 'Your details' }).boundingBox();
+  expect(Math.round(placeholder!.x)).toBe(Math.round(section!.x));
+});

@@ -42,10 +42,12 @@
       @case ('loading') {
         <app-slow-notice />
         <p class="visually-hidden" role="status">Loading your account…</p>
-        <div class="skeleton" aria-hidden="true">
-          <span></span>
-          <span></span>
-          <span></span>
+        <div class="layout">
+          <div class="skeleton" aria-hidden="true">
+            <span></span>
+            <span></span>
+            <span></span>
+          </div>
         </div>
       }
       @case ('failed') {

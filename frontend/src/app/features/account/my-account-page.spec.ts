@@ -615,6 +615,37 @@ describe('MyAccountPage (SCR-09; US-25, US-36, US-37)', () => {
       expect(navigateByUrl).not.toHaveBeenCalled();
     });
 
+    it('the page is Ben’s already when Ana’s closure is answered: his stays, and hers is said closed', async () => {
+      await render();
+      const sent = await sendClosure();
+      await press('Download my data');
+      await answer('/me/data-export', exportOf(ana));
+      await whoIs(ben);
+      await loads(ben);
+      sent.flush(null, ok);
+      await settle();
+      await whoIs(ben);
+      await whoIs(ben);
+      expect(input('account-name').value).toBe('Ben Cole');
+      expect(text()).not.toContain('Loading your account');
+      expect(box()).toContain('The other account was closed.');
+    });
+
+    it.each([
+      ['sign-in-locked', { retryAt: '2027-01-04T15:15:00Z' }, 'There have been too many tries. Try again after'],
+      ['rate-limited', {}, 'There have been too many tries. Try again'],
+    ])('not sure, then %s: still not sure, with the wait', async (slug, extra, said) => {
+      await render();
+      await loseClosure();
+      await whoIs(ana);
+      await confirmClose();
+      await answer('/me/closure', { ...problem(slug, 422), ...extra }, 422, 'POST');
+      await whoIs(ana);
+      expect(text()).toContain('We’re not sure your account was closed');
+      expect(text()).toContain(said);
+      expect(text()).not.toContain('Try again in a moment');
+    });
+
     it('409, nobody can be named, Try again finds Ben: the box says so before anything is typed', async () => {
       await render();
       await type('account-phone', '555-0142');

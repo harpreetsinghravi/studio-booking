@@ -27,7 +27,7 @@ import { injectFormSubmit } from '../../shared/util/form-submit';
 import { formatStudioDate } from '../../shared/util/studio-date';
 import { textLength } from '../../shared/util/text-length';
 import { tryAgainIn } from '../../shared/util/wait-minutes';
-import type { Ahead, CloseResult, MyAccount } from './my-account-store';
+import type { Ahead, CloseResult, MyAccount, Wait } from './my-account-store';
 
 export const CLOSE_MESSAGES = {
   password: 'Enter your password',
@@ -70,6 +70,12 @@ export function placesLine(ahead: Ahead | null): string {
     default:
       return `You are taken off the ${ahead?.places} waitlists you’re on.`;
   }
+}
+
+function tryAgain({ retryAfter, retryAt }: Wait): string {
+  return retryAt && !Number.isNaN(Date.parse(retryAt))
+    ? `Try again after ${formatStudioDate(retryAt, 'time')}.`
+    : tryAgainIn(retryAfter);
 }
 
 /** "Close your account" (US-37): what happens, the password, one question, and then what is known of the answer. */
@@ -128,6 +134,13 @@ export class CloseAccount {
   protected readonly busy = computed(() => this.checking() || this.closeForm().submitting());
   /** Shown before the question where what is ahead is no longer what the list said. */
   protected readonly changed = signal<string | null>(null);
+  /** Under "We're not sure": when to try again, which a limit makes longer than a moment. */
+  protected readonly again = computed(() => {
+    const result = this.result();
+    return result?.kind === 'unsure' && result.wait
+      ? `There have been too many tries. ${tryAgain(result.wait)}`
+      : 'Try again in a moment.';
+  });
   protected readonly summaryItems = computed((): readonly ErrorSummaryItem[] => {
     const result = this.result();
     if (result?.kind === 'wrong-password') return [{ targetId: 'close-password', message: CLOSE_MESSAGES.wrong }];
@@ -225,14 +238,8 @@ export class CloseAccount {
         const phone = this.studio.details()?.phone;
         return phone ? `${CLOSE_MESSAGES.failed} Or call ${phone}.` : CLOSE_MESSAGES.failed;
       }
-      case 'too-many': {
-        const at = result.retryAt;
-        const when =
-          at && !Number.isNaN(Date.parse(at))
-            ? `Try again after ${formatStudioDate(at, 'time')}.`
-            : tryAgainIn(result.retryAfter);
-        return `Too many tries. Your account is still open. ${when}`;
-      }
+      case 'too-many':
+        return `Too many tries. Your account is still open. ${tryAgain(result)}`;
       default:
         return null;
     }

@@ -4,8 +4,8 @@
   <p>Closing your account can’t be undone. When you close it:</p>
   <ul>
     <li>
-      Your name, email address and phone number are erased from your account straight away. We keep the address only
-      until our last emails to you are sent, usually within a day.
+      Your name, email address and phone number are erased from your account straight away. We keep your name and
+      address only until our last emails to you are sent, usually within a day.
     </li>
     @if (nothingAhead()) {
       <li>You have no bookings or waitlist places to lose.</li>
@@ -40,7 +40,7 @@
       <app-outcome #unsure heading="We’re not sure your account was closed" tone="warn">
         @if (outcome.signedIn) {
           <p>We lost the connection while closing it. You’re still signed in, so it may still be open.</p>
-          <p>Try again in a moment. If it has been closed, you’ll be signed out, and an email will say so.</p>
+          <p>{{ again() }} If it has been closed, you’ll be signed out, and an email will say so.</p>
         } @else {
           <p>We couldn’t confirm whether it was closed.</p>
           <p>Check your connection and try again, or look for an email from us.</p>
