@@ -74,19 +74,52 @@ class ClosureLog {
         }
     }
 
-    boolean directoryExists() {
-        return Files.isDirectory(directory);
+    /** What the file holds. {@code unreadable} counts the lines that name no closure. */
+    record Contents(List<ClosureRecords.Closure> closures, int unreadable) {}
+
+    boolean exists() {
+        return Files.isRegularFile(directory.resolve(FILE));
     }
 
-    /** Every closure in the file; none if there is no file yet. A line that can't be read is reported by number. */
-    synchronized List<ClosureRecords.Closure> read() {
-        var file = directory.resolve(FILE);
+    /** The path, for the operator's messages. */
+    Path file() {
+        return directory.resolve(FILE);
+    }
+
+    /**
+     * Creates an empty file if there is none, and opens it for reading and writing, so that a volume that can't be
+     * used is found at start-up and not at the first closure. True when the file was created.
+     */
+    synchronized boolean createIfMissing() {
+        try {
+            Files.createDirectories(directory);
+            var created = !Files.exists(file());
+            try (var file = FileChannel.open(
+                    file(), StandardOpenOption.CREATE, StandardOpenOption.READ, StandardOpenOption.WRITE)) {
+                file.force(true);
+            }
+            return created;
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
+
+    /**
+     * Every closure in the file; none if there is no file yet. A line that can't be read is reported by number and
+     * counted, and the others are still read, whatever bytes it holds.
+     */
+    synchronized Contents read() {
+        var file = file();
         var found = new ArrayList<ClosureRecords.Closure>();
+        var unreadable = 0;
         if (!Files.exists(file)) {
-            return found;
+            return new Contents(found, 0);
         }
         try {
-            var lines = Files.readAllLines(file, StandardCharsets.UTF_8);
+            // Not readAllLines: one byte that isn't UTF-8 would make it give up the whole file.
+            var lines = new String(Files.readAllBytes(file), StandardCharsets.UTF_8)
+                    .lines()
+                    .toList();
             for (int number = 1; number <= lines.size(); number++) {
                 var line = lines.get(number - 1);
                 if (line.isBlank()) {
@@ -98,12 +131,13 @@ class ClosureLog {
                             UUID.fromString(entry.path("accountId").asString("")),
                             Instant.parse(entry.path("closedAt").asString(""))));
                 } catch (JacksonException | IllegalArgumentException | DateTimeParseException e) {
+                    unreadable++;
                     log.error("closure-log unreadable line={}", number);
                 }
             }
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }
-        return found;
+        return new Contents(found, unreadable);
     }
 }

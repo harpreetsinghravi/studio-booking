@@ -1,14 +1,18 @@
 package com.example.studiobooking.privacy;
 
+import java.io.UncheckedIOException;
+import java.util.HashSet;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.context.SmartLifecycle;
 import org.springframework.stereotype.Component;
 
 /**
- * What the closure log needs at start-up (ADR-006). With {@code APP_REPLAY_CLOSURES=true}, the logged closures are
- * applied to the restored database first; a closure that fails stops the start. Then closures missing from the log are
- * appended. Its phase is before the web server's and the jobs' start, so nothing is served or sent before it.
+ * What the closure log needs at start-up (ADR-006). Every normal start creates the file if there is none, so that a
+ * restore that finds no file has the wrong volume or a lost one. With {@code APP_REPLAY_CLOSURES=true}, the logged
+ * closures are applied to the restored database first, and the start fails unless all of them could be: no file, a
+ * file or a line that can't be read, or a closure that fails. Then closures missing from the log are appended. Its
+ * phase is before the web server's and the jobs' start, so nothing is served or sent before it.
  */
 @Component
 class ClosureStartup implements SmartLifecycle {
@@ -17,14 +21,20 @@ class ClosureStartup implements SmartLifecycle {
 
     private final ClosureLogProperties properties;
     private final ClosureLog closureLog;
+    private final ClosureRecords records;
     private final ClosureExport export;
     private final AccountClosure closure;
     private volatile boolean running;
 
     ClosureStartup(
-            ClosureLogProperties properties, ClosureLog closureLog, ClosureExport export, AccountClosure closure) {
+            ClosureLogProperties properties,
+            ClosureLog closureLog,
+            ClosureRecords records,
+            ClosureExport export,
+            AccountClosure closure) {
         this.properties = properties;
         this.closureLog = closureLog;
+        this.records = records;
         this.export = export;
         this.closure = closure;
     }
@@ -34,26 +44,67 @@ class ClosureStartup implements SmartLifecycle {
         if (properties.replay()) {
             replay();
         }
+        check();
         export.exportPending();
         running = true;
     }
 
     /** Package-private for tests. Returns how many accounts were closed again. */
     int replay() {
-        if (!closureLog.directoryExists()) {
-            throw new IllegalStateException(
-                    "APP_REPLAY_CLOSURES is set but the closure log directory is not there: nothing would be replayed");
+        if (!closureLog.exists()) {
+            throw new IllegalStateException("APP_REPLAY_CLOSURES is set but there is no closure log at "
+                    + closureLog.file() + ": nothing can be replayed. Is this the right closure-log volume?"
+                    + " (docs/ops/runbook.md)");
         }
         var logged = closureLog.read();
         var closed = 0;
-        for (var entry : logged) {
+        for (var entry : logged.closures()) {
             if (closure.replay(entry.accountId(), entry.closedAt())) {
                 closed++;
             }
         }
         log.warn(
-                "closure-replay done logged={} closed={}. Restart without APP_REPLAY_CLOSURES.", logged.size(), closed);
+                "closure-replay done logged={} closed={} unreadable={}. Restart without APP_REPLAY_CLOSURES.",
+                logged.closures().size(),
+                closed,
+                logged.unreadable());
+        if (logged.unreadable() > 0) {
+            throw new IllegalStateException(logged.unreadable()
+                    + " line(s) of the closure log could not be read (the readable closures were applied). Repair the"
+                    + " file and start again (docs/ops/runbook.md)");
+        }
+        if (logged.closures().isEmpty()) {
+            log.error("closure-replay the closure log is EMPTY: nothing was closed again. If any account was closed"
+                    + " since the dump was taken, this is the wrong closure-log volume or a lost one: stop the site"
+                    + " (docs/ops/runbook.md)");
+        }
         return closed;
+    }
+
+    /**
+     * Creates the file if there is none and says what is wrong with it. It doesn't stop a normal start: a closure
+     * that can't be logged stays in the database and is appended later.
+     */
+    private void check() {
+        try {
+            if (closureLog.createIfMissing()) {
+                log.warn("closure-log created, empty. Expected on a new installation only: anywhere else, check that"
+                        + " the right closure-log volume is mounted (docs/ops/runbook.md)");
+            }
+            var lacking = new HashSet<>(records.exportedIds());
+            closureLog.read().closures().forEach(entry -> lacking.remove(entry.accountId()));
+            if (!lacking.isEmpty()) {
+                log.error(
+                        "closure-log lacks closures the database records count={}. Wrong or lost closure-log volume?"
+                                + " (docs/ops/runbook.md)",
+                        lacking.size());
+            }
+        } catch (UncheckedIOException e) {
+            // The type only, as in ClosureExport.
+            log.error(
+                    "closure-log not usable error={}: closures are not reaching it",
+                    e.getCause().getClass().getSimpleName());
+        }
     }
 
     @Override

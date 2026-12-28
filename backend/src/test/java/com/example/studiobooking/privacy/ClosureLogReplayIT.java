@@ -20,7 +20,10 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.web.servlet.client.RestTestClient;
@@ -32,6 +35,7 @@ import org.springframework.transaction.support.TransactionTemplate;
  */
 @HttpIntegrationTest
 @TestPropertySource(properties = {"app.login.ip-limit=100000", "app.closure-log.dir=target/closure-log-replay"})
+@ExtendWith(OutputCaptureExtension.class)
 class ClosureLogReplayIT {
 
     private static final Path DIRECTORY = Path.of("target/closure-log-replay");
@@ -167,13 +171,97 @@ class ClosureLogReplayIT {
     }
 
     @Test
-    @DisplayName("ADR-006 replay without the log directory refuses to start")
-    void should_refuseWithoutTheDirectory() throws IOException {
-        Files.delete(DIRECTORY);
+    @DisplayName("NFR-17 replay with the directory there but no file (a new or lost volume) refuses, and leaves it so")
+    void should_refuseWithoutTheFile() {
+        assertThat(DIRECTORY).isDirectory();
 
         assertThatThrownBy(startup::replay)
                 .isInstanceOf(IllegalStateException.class)
-                .hasMessageContaining("closure log directory");
+                .hasMessageContaining("no closure log");
+
+        assertThat(LOG).doesNotExist();
+    }
+
+    @Test
+    @DisplayName("NFR-17 a damaged line: the closures that can be read are applied, the one after it too, and then the"
+            + " start is refused")
+    void should_applyTheReadableLinesAndRefuse() throws IOException {
+        var ana = world.signIn(world.anaEmail);
+        var ben = world.signIn(world.benEmail);
+        dump();
+        assertThat(close(ana).status()).isEqualTo(204);
+        Files.writeString(LOG, "{\"accountId\":\"cut\n", java.nio.file.StandardOpenOption.APPEND);
+        assertThat(close(ben).status()).isEqualTo(204);
+        restore();
+
+        assertThatThrownBy(startup::replay)
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("1 line(s)");
+
+        assertThat(world.one(
+                        "select count(*) from accounts where id in (cast(? as uuid), cast(? as uuid))",
+                        world.ana,
+                        world.ben))
+                .isEqualTo("0");
+    }
+
+    @Test
+    @DisplayName("NFR-17 an empty log is served, and said loudly")
+    void should_sayThatTheLogIsEmpty(CapturedOutput output) throws IOException {
+        Files.createFile(LOG);
+
+        assertThat(startup.replay()).isZero();
+
+        assertThat(output).contains("logged=0 closed=0 unreadable=0").contains("the closure log is EMPTY");
+    }
+
+    @Test
+    @DisplayName("NFR-17 replay sends nothing the restored outbox still holds for the closed account: it is skipped and"
+            + " emptied, and other people's email waits on")
+    void should_notSendWhatTheDumpHeldAsWaiting() {
+        var pots = world.aClass("Pinch pots", "2027-01-16T10:00", 2);
+        var ana = world.signIn(world.anaEmail);
+        var ben = world.signIn(world.benEmail);
+        var cancelled = book(ana, pots);
+        book(ben, pots);
+        // A cancellation is still true at closing time: an ordinary closure would send it.
+        assertThat(ana.post("/api/v1/me/bookings/" + cancelled + "/cancel", null)
+                        .status())
+                .isEqualTo(200);
+        dump();
+        assertThat(close(ana).status()).isEqualTo(204);
+        restore();
+        assertThat(world.outbox()).contains("BOOKING_CANCELLED PENDING");
+
+        assertThat(startup.replay()).isEqualTo(1);
+
+        assertThat(world.outbox())
+                .containsExactlyInAnyOrder(
+                        "BOOKING_CONFIRMED SKIPPED", "BOOKING_CANCELLED SKIPPED", "BOOKING_CONFIRMED PENDING");
+        assertThat(new PersonalData(jdbc, tx).columnsHolding(world.anaEmail)).isEmpty();
+        assertThat(new PersonalData(jdbc, tx).columnsHolding("Ana Ruiz")).isEmpty();
+    }
+
+    @Test
+    @DisplayName("ADR-006 a normal start creates the file and says so once")
+    void should_createTheFileAtStart(CapturedOutput output) {
+        startup.stop();
+        startup.start();
+
+        assertThat(LOG).isEmptyFile();
+        assertThat(output).contains("closure-log created, empty");
+    }
+
+    @Test
+    @DisplayName("NFR-17 a log that lacks closures the database records is said at start (a wrong or lost volume)")
+    void should_sayThatClosuresAreMissingFromTheLog(CapturedOutput output) {
+        var id = java.util.UUID.randomUUID();
+        tx.executeWithoutResult(status -> records.add(id, clock.instant(), ClosureReason.CUSTOMER, clock.instant()));
+
+        startup.stop();
+        startup.start();
+
+        assertThat(output).contains("lacks closures the database records count=1");
     }
 
     @Test

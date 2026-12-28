@@ -54,6 +54,14 @@ class ClosureRecords {
                 .list();
     }
 
+    /** The accounts whose closure was written to the log, as far as this database knows. */
+    @Transactional(readOnly = true)
+    List<UUID> exportedIds() {
+        return jdbc.sql("select account_id from account_closures where exported_at is not null")
+                .query(UUID.class)
+                .list();
+    }
+
     @Transactional
     void exported(UUID accountId) {
         var now = ts(clock.instant());

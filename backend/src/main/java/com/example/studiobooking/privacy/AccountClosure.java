@@ -87,6 +87,10 @@ class AccountClosure {
         var now = clock.instant();
         var closedAt = replayOf != null ? replayOf : now;
         seats.release(customerId, locked, closedAt, now);
+        if (replayOf != null) {
+            // Nothing from the restored outbox goes to a person who closed their account.
+            notifications.skipAllPending(account.email());
+        }
         notifications.eraseRecipient(account.email());
         if (replayOf == null) {
             notifications.enqueue(new EmailRequest(

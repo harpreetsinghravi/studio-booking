@@ -40,7 +40,7 @@ services:
       APP_PROBLEMS_BASE_URI: ${APP_PROBLEMS_BASE_URI:?}
       APP_LOGIN_IP_LIMIT: ${APP_LOGIN_IP_LIMIT:-30}
       APP_CONFIRMATION_EMAIL_LIMIT: ${APP_CONFIRMATION_EMAIL_LIMIT:-5}
-      # Once, after a restore (docs/ops/runbook.md, ADR-006).
+      # Once, after a restore (docs/ops/runbook.md, ADR-006). Refuses to start on a missing or damaged closure log.
       APP_REPLAY_CLOSURES: ${APP_REPLAY_CLOSURES:-false}
     # The ids of closed accounts. Its own volume, never part of the database backup, so that a restore can't undo it.
     volumes:

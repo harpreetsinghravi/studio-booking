@@ -118,6 +118,21 @@ public class Notifications {
                 .update();
     }
 
+    /**
+     * For a closure applied again after a restore (ADR-006), before {@link #eraseRecipient}: every email still
+     * waiting for this address is skipped and emptied. What the dump holds as waiting was sent or made untrue long
+     * ago, and its receiver has closed their account.
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void skipAllPending(String recipient) {
+        var now = OffsetDateTime.ofInstant(clock.instant(), ZoneOffset.UTC);
+        jdbc.sql("""
+                        update email_outbox
+                        set status = 'SKIPPED', finished_at = :now, claimed_until = null, recipient_email = '',
+                            payload = '{}'::jsonb, last_error = 'AccountClosed', updated_at = :now
+                        where status = 'PENDING' and recipient_email = :recipient""").param("now", now).param("recipient", recipient).update();
+    }
+
     /** Takes a closed account's id out of the "who did it" columns of the outbox. */
     @Transactional(propagation = Propagation.MANDATORY)
     public void forgetActor(UUID accountId) {
