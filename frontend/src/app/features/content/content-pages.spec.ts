@@ -195,7 +195,7 @@ describe('content pages (SCR-10)', () => {
     expect(text).toContain('confirmed your email address, when you last signed in, when you last booked');
     // Closing: what goes at once, and what is kept for the last emails.
     expect(text).toContain(
-      'erased from your account straight away. We keep your name and address only until our last emails',
+      'erased from your account straight away. We keep your name and email address only until our last emails',
     );
     expect(text).toContain('when you sign out or close your account');
     expect(text).not.toContain('Email or call the studio for that');
@@ -208,7 +208,7 @@ describe('content pages (SCR-10)', () => {
     expect(text).toContain('You can close your account at any time on My account, with your password.');
     expect(text).toContain('even inside 24 hours');
     expect(text).toContain(
-      'erased from your account straight away. We keep your name and address only until our last emails',
+      'erased from your account straight away. We keep your name and email address only until our last emails',
     );
     expect(text).toContain('you’re taken off any waitlists');
     expect(element.textContent).toContain('Draft of 28 December 2026');

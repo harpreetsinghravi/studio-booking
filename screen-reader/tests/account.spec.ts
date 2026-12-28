@@ -73,7 +73,7 @@ test(
       /Your details[\s\S]*Name[\s\S]*Phone[\s\S]*Your data[\s\S]*Download my data[\s\S]*Close your account/,
     );
     expect(said).toMatch(/can.t be undone/);
-    expect(said).toMatch(/We keep your name and address only until/);
+    expect(said).toMatch(/We keep your name and email address only until/);
     expect(said).toMatch(/cancelled, even inside 24 hours/);
     expect(said).toMatch(/Enter your password to confirm/);
   },

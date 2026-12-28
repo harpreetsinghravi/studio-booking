@@ -58,7 +58,7 @@ test(
     await expect(main).toContainText('You can’t change your email address on this site yet.');
     await expect(main).toContainText('Your 2 bookings for classes that haven’t started are cancelled');
     await expect(main).toContainText('You are taken off the waitlist you’re on.');
-    await expect(main).toContainText('We keep your name and address only until our last emails to you are sent');
+    await expect(main).toContainText('We keep your name and email address only until our last emails to you are sent');
     await expect(page.getByLabel(/New email|New password|Current password/)).toHaveCount(0);
     await page.getByRole('navigation', { name: 'On this page' }).getByRole('link', { name: 'Your data' }).click();
     await expect(page.getByRole('heading', { name: 'Your data' })).toBeFocused();
