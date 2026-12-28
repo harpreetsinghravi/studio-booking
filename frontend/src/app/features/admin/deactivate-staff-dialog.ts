@@ -1,5 +1,15 @@
 import { LiveAnnouncer } from '@angular/cdk/a11y';
-import { Component, DestroyRef, Injector, afterNextRender, computed, inject, signal, viewChild } from '@angular/core';
+import {
+  Component,
+  DestroyRef,
+  Injector,
+  afterNextRender,
+  computed,
+  inject,
+  signal,
+  viewChild,
+  DOCUMENT,
+} from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
 import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
@@ -14,6 +24,7 @@ import { UnconfirmedChange } from '../../core/http/outcome';
 import { Notifier } from '../../core/notifications/notifier';
 import { ErrorSummary } from '../../shared/ui/error-summary/error-summary';
 import { StaffStore, deactivateChange } from './staff-store';
+import { clearIfStillSaid } from '../../shared/util/clear-if-still-said';
 
 export interface DeactivateStaffData {
   readonly account: StaffAccount;
@@ -101,6 +112,7 @@ export class DeactivateStaffDialog {
   readonly #notifier = inject(Notifier);
   readonly #auth = inject(AuthStore);
   readonly #announcer = inject(LiveAnnouncer);
+  readonly #document = inject(DOCUMENT);
   readonly #injector = inject(Injector);
   #closed = false;
   /** A try that got no answer, also from an earlier opening: a later failure doesn't say that nothing changed. */
@@ -147,8 +159,7 @@ export class DeactivateStaffDialog {
     } catch (error) {
       await this.#fail(error);
     } finally {
-      // After `announced`: the text is written with a short delay, so clearing sooner could be undone by it.
-      void announced.then(() => this.#announcer.clear());
+      clearIfStillSaid(this.#announcer, announced, this.#document, 'Deactivating…');
     }
   }
 

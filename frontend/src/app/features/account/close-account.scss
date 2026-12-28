@@ -1,0 +1,31 @@
+.danger {
+  padding: var(--space-4);
+  border: 2px solid var(--mat-sys-error);
+  border-radius: var(--radius-m);
+}
+
+@media (max-width: 359.98px) {
+  .danger {
+    padding-inline: var(--space-2);
+  }
+}
+
+h2 {
+  margin-top: 0;
+}
+
+ul {
+  margin: 0 0 var(--space-3);
+  padding-inline-start: var(--space-5);
+}
+
+.changed {
+  padding: var(--space-3);
+  border-left: 6px solid var(--c-warn);
+  background: var(--c-warn-bg);
+}
+
+.destructive {
+  --mat-button-outlined-label-text-color: var(--mat-sys-error);
+  --mat-button-outlined-outline-color: var(--mat-sys-error);
+}

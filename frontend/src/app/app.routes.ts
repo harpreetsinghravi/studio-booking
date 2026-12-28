@@ -1,7 +1,8 @@
 import { inject } from '@angular/core';
 import { Routes } from '@angular/router';
 import { AuthStore } from './core/auth/auth-store';
-import { authGuard, customerGuard, guestGuard, roleGuard, staffGuard } from './core/auth/guards';
+import { authGuard, closedAccountGuard, customerGuard, guestGuard, roleGuard, staffGuard } from './core/auth/guards';
+import { ClosureResult } from './core/auth/closure-result';
 
 /** Routes follow docs/design/ux/navigation.md §1 (back office under /office, `?return=` after sign-in). */
 export const routes: Routes = [
@@ -80,6 +81,21 @@ export const routes: Routes = [
         title: 'My bookings',
         canActivate: [authGuard, customerGuard],
         loadComponent: () => import('./features/bookings/my-bookings-page').then((m) => m.MyBookingsPage),
+      },
+      {
+        // SCR-09.
+        path: 'my/account',
+        canActivate: [authGuard, customerGuard],
+        loadChildren: () => import('./features/account/account.routes').then((m) => m.ACCOUNT_ROUTES),
+      },
+      {
+        path: 'account-closed',
+        title: () =>
+          inject(ClosureResult).outcome() === 'unsure'
+            ? 'We’re not sure your account was closed'
+            : 'Your account is closed',
+        canActivate: [closedAccountGuard],
+        loadComponent: () => import('./core/pages/account-closed-page').then((m) => m.AccountClosedPage),
       },
       {
         // Not guest-only: a dead link on the set-password page leads here, whoever is signed in.

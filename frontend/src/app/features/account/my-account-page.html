@@ -1,0 +1,70 @@
+<div class="page">
+  <h1 tabindex="-1">My account</h1>
+
+  @if (notice(); as switched) {
+    <div
+      #noticeBox
+      class="switched"
+      role="alert"
+      tabindex="-1"
+      aria-labelledby="switched-heading switched-text"
+      data-restored-focus
+    >
+      <p class="switched-heading" id="switched-heading">
+        {{ switched.same ? 'Your account was checked again' : 'A different account is signed in' }}
+      </p>
+      <div id="switched-text">
+        @if (!switched.same) {
+          @if (auth.user()?.name; as name) {
+            <p>You’re now signed in as {{ name }}.</p>
+          }
+        }
+        <p>{{ switched.about }}</p>
+        @if (!switched.same && view().status === 'ready') {
+          <p>Whatever you now save, download or close on this page is for {{ auth.user()?.name }}’s account.</p>
+        }
+      </div>
+    </div>
+  }
+
+  @switch (view().status) {
+    @case ('loading') {
+      <app-slow-notice />
+      <p class="visually-hidden" role="status">Loading your account…</p>
+      <div class="skeleton" aria-hidden="true">
+        <span></span>
+        <span></span>
+        <span></span>
+      </div>
+    }
+    @case ('failed') {
+      <app-error-state
+        heading="We couldn’t load your account"
+        message="Nothing was changed. Try again."
+        [phone]="studio.details()?.phone"
+        [reference]="view().reference"
+        (retry)="retry()"
+      />
+    }
+    @default {
+      <div class="layout">
+        <nav class="contents" aria-label="On this page">
+          <ul>
+            @for (section of sections; track section.id) {
+              <li>
+                <a [href]="'/my/account#' + section.id" (click)="goTo($event, section.id)">{{ section.title }}</a>
+              </li>
+            }
+          </ul>
+        </nav>
+        <div class="sections">
+          @for (form of forms(); track form) {
+            <app-account-details [account]="account" />
+            <app-your-data [account]="account" />
+            <app-close-account [account]="account" />
+          }
+        </div>
+      </div>
+    }
+  }
+</div>

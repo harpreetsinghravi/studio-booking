@@ -26,6 +26,7 @@ export class TermsPage {
     { id: 'cancelling', title: 'Cancelling' },
     { id: 'waitlist', title: 'The waitlist' },
     { id: 'studio-cancels', title: 'If the studio cancels' },
+    { id: 'closing', title: 'Closing your account' },
     { id: 'cooling-off', title: 'No cooling-off period' },
   ];
 }

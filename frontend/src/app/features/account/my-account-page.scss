@@ -1,0 +1,76 @@
+// SCR-09: a settings page. Tokens only.
+:host {
+  display: block;
+}
+
+.page {
+  padding: var(--space-5) 0 var(--space-7);
+}
+
+h1 {
+  margin: 0 0 var(--space-5);
+  font: 600 clamp(2.25rem, 4.5vw, 3.5rem) / 1.12 var(--font-display);
+  // At 320px with 200% text the word "account" must not be cut in two.
+  font-size: min(clamp(2.25rem, 4.5vw, 3.5rem), 18vw);
+  outline: none;
+}
+
+.layout {
+  display: grid;
+  grid-template-columns: 14rem minmax(0, 40rem);
+  gap: var(--space-7);
+  align-items: start;
+}
+
+.contents {
+  ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  a {
+    display: block;
+    min-height: var(--hit);
+    padding-block: var(--space-2);
+    box-sizing: border-box;
+    overflow-wrap: anywhere;
+  }
+}
+
+.sections {
+  min-width: 0;
+}
+
+@media (max-width: 859.98px) {
+  .layout {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-4);
+  }
+}
+
+.switched {
+  margin: 0 0 var(--space-5);
+  padding: var(--space-3) var(--space-4);
+  border-left: 6px solid var(--c-warn);
+  background: var(--c-warn-bg);
+  overflow-wrap: anywhere;
+  p {
+    margin: 0 0 var(--space-2);
+  }
+  .switched-heading {
+    color: var(--c-warn);
+    font: 600 1.25rem/1.2 var(--font-display);
+  }
+  @media (max-width: 359.98px) {
+    padding-inline: var(--space-2);
+  }
+}
+
+.skeleton span {
+  display: block;
+  max-width: 40rem;
+  height: 4rem;
+  margin-bottom: var(--space-3);
+  border-radius: var(--radius-m);
+  background: var(--c-surface-2);
+}

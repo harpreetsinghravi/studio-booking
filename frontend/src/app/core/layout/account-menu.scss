@@ -23,6 +23,11 @@
   display: none;
 }
 
+// The page that is open is one of this menu's.
+.current {
+  border-color: var(--c-accent);
+}
+
 @media (max-width: 859.98px) {
   .wide {
     display: none;
@@ -32,6 +37,9 @@
     .quiet-button {
       width: 100%;
       text-align: center;
+    }
+    .account-link {
+      margin-bottom: var(--space-2);
     }
   }
   .who {

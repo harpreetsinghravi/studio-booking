@@ -3,7 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { MatDialog } from '@angular/material/dialog';
 import { ActivatedRouteSnapshot, RouterStateSnapshot } from '@angular/router';
 import { firstValueFrom, isObservable, of } from 'rxjs';
-import { AuthStore } from '../../core/auth/auth-store';
+import { AuthStore } from '../auth/auth-store';
 import { unsavedChangesGuard } from './unsaved-changes-guard';
 
 async function run(options: { lost: string | null; signedIn?: boolean; next?: string; answer?: boolean }) {

@@ -1,7 +1,7 @@
 <app-content-page
   heading="Privacy notice"
   path="/privacy"
-  draft="27 December 2026"
+  draft="28 December 2026"
   [summary]="summary"
   [sections]="sections"
 >
@@ -42,8 +42,8 @@
             about a class.<span class="basis">Legal basis: providing what you ask for.</span>
           </td>
           <td role="cell" data-label="How long">
-            Deleted 7 days after your latest sign-up if you never choose a password; otherwise after 24 months without a
-            sign-in or booking
+            Deleted 7 days after your latest sign-up if you never choose a password; otherwise when you close your
+            account, or after 24 months without a sign-in or booking
           </td>
         </tr>
         <tr role="row">
@@ -61,13 +61,15 @@
               secure.</span
             >
           </td>
-          <td role="cell" data-label="How long">24 months after the class, then anonymized</td>
+          <td role="cell" data-label="How long">
+            24 months after the class, then anonymized. If you close your account, anonymized at once
+          </td>
         </tr>
         <tr role="row">
           <th role="rowheader" scope="row">
             <strong>Emails we send you</strong>, such as the links to choose your password or to reset it and the
-            confirmation of a booking or of its cancellation and the news that a seat came free for you, and a record
-            that each was sent and each link used
+            confirmation of a booking or of its cancellation, the news that a seat came free for you and that your
+            account is closed, and a record that each was sent and each link used
           </th>
           <td role="cell" data-label="Why">
             So that you can finish creating your account, get back into it and know what you have booked.<span
@@ -101,14 +103,26 @@
         <tr role="row">
           <th role="rowheader" scope="row">
             <strong>Server logs of visits</strong>: the network (IP) address, the time, the page visited, the page that
-            linked to it, and the browser; and when an account was created or signed in to, when its password was set
-            through a link, when an unfinished sign-up was removed, when something was refused, when staff changed an
-            account and when staff booked a class or a waitlist place for you, by the account’s number, not its email
-            address
+            linked to it, and the browser; and when an account was created, signed in to or closed, when its password
+            was set through a link, when an unfinished sign-up was removed, when its data was downloaded, when something
+            was refused, when staff changed an account, when staff booked a class or a waitlist place for you or
+            cancelled a booking of yours, by the account’s number, not its email address, and when staff cancelled a
+            class, by the staff member’s number
           </th>
           <td role="cell" data-label="Why">
             To run the site, keep it secure and find faults.<span class="basis"
               >Legal basis: the studio’s interest in running its classes and keeping the site secure.</span
+            >
+          </td>
+          <td role="cell" data-label="How long">30 days</td>
+        </tr>
+        <tr role="row">
+          <th role="rowheader" scope="row">
+            <strong>A list of closed accounts</strong>: the closed account’s number and when it was closed
+          </th>
+          <td role="cell" data-label="Why">
+            So that an account stays closed if the studio has to restore a backup.<span class="basis"
+              >Legal basis: the studio’s interest in keeping your request in force.</span
             >
           </td>
           <td role="cell" data-label="How long">30 days</td>
@@ -201,8 +215,24 @@
     <h2 id="rights" tabindex="-1">Your rights and how to use them</h2>
     <p>You can ask to see, correct, delete or receive a copy of information about you, or object to how it is used.</p>
     <p>
-      The site can’t yet do these for you: there is no page to change, download or close your account. Email or call the
-      studio for any of them. You can also complain to the data protection or consumer authority where you live.
+      On <a routerLink="/my/account">My account</a> you can, when you are signed in, correct your name and phone number,
+      download a copy of the information about you, and close your account.
+    </p>
+    <ul>
+      <li>
+        <strong>The download</strong> is a JSON file with your account details, bookings, waitlist places and
+        attendance. Teachers’ names and other people’s information are left out.
+      </li>
+      <li>
+        <strong>Closing</strong> asks for your password. Your name, email address and phone number are erased at once,
+        your bookings for classes that haven’t started are cancelled, and you leave their waitlists. Past bookings and
+        attendance stay in the class numbers without your name, email address or phone number. It can’t be undone, and
+        there is nothing left to download afterwards.
+      </li>
+    </ul>
+    <p>
+      The site can’t yet change your email address. Email or call the studio for that, or to object to how your
+      information is used. You can also complain to the data protection or consumer authority where you live.
     </p>
   </section>
 
@@ -217,7 +247,7 @@
       We change this notice, and its date, when what the site does changes. If a change matters to people with an
       account, we’ll email them before it applies.
     </p>
-    <p>Effective date: 27 December 2026.</p>
+    <p>Effective date: 28 December 2026.</p>
   </section>
 
   <section>

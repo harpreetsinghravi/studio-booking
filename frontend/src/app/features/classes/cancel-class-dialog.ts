@@ -10,6 +10,7 @@ import {
   inject,
   signal,
   untracked,
+  DOCUMENT,
 } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MAT_DIALOG_DATA, MatDialog, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
@@ -24,6 +25,7 @@ import { Notifier } from '../../core/notifications/notifier';
 import { openingGuard } from '../../shared/ui/confirm-dialog/opening-guard';
 import { formatShortStudioDate, keepTogether } from '../../shared/util/studio-date';
 import { CancelClassStore } from './cancel-class-store';
+import { clearIfStillSaid } from '../../shared/util/clear-if-still-said';
 
 export interface CancelClassData {
   readonly classId: string;
@@ -171,6 +173,7 @@ export class CancelClassDialog {
   readonly #router = inject(Router);
   readonly #notifier = inject(Notifier);
   readonly #announcer = inject(LiveAnnouncer);
+  readonly #document = inject(DOCUMENT);
   readonly #injector = inject(Injector);
   readonly #host = inject<ElementRef<HTMLElement>>(ElementRef);
   readonly #askedBy = this.#auth.user()?.id ?? '';
@@ -253,8 +256,7 @@ export class CancelClassDialog {
       await this.#actions.during(() => this.#send());
     } finally {
       this.#inFlight = false;
-      // After `announced`: the text is written with a short delay, so clearing sooner could be undone by it.
-      void announced.then(() => this.#announcer.clear());
+      clearIfStillSaid(this.#announcer, announced, this.#document, 'Cancelling the class…');
     }
   }
 
