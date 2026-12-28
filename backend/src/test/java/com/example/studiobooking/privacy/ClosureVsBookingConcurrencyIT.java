@@ -170,6 +170,27 @@ class ClosureVsBookingConcurrencyIT {
         assertNothingHeldByNobody();
     }
 
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    @DisplayName(
+            "Closing first: her cancellation, or leaving the waitlist, behind it answers 401 session-ended, not 404")
+    void should_endTheSessionOfACancellationBehindTheClosure(boolean booked) throws Exception {
+        var tab = world.signIn(world.anaEmail);
+        if (!booked) {
+            tx.executeWithoutResult(status -> classes.book(pots, 2));
+        }
+        var path = booked
+                ? "/api/v1/me/bookings/" + book(ana, pots) + "/cancel"
+                : "/api/v1/me/waitlist-entries/" + join(ana, pots) + "/leave";
+
+        var answers = locks.behind(
+                holdClass(), List.<Supplier<ApiSession.Answer>>of(() -> close(ana), () -> tab.post(path, null)));
+
+        assertThat(answers).extracting(ApiSession.Answer::status).containsExactly(204, 401);
+        assertThat(type(answers.get(1))).isEqualTo("session-ended");
+        assertNothingHeldByNobody();
+    }
+
     @Test
     @DisplayName("Two closes at once: one closes, the other finds an ended session; one email and one record")
     void should_closeOnce() throws Exception {

@@ -330,6 +330,8 @@ class CustomerBookingsTest {
     void should_notFindAnothersBooking() {
         var id = UUID.randomUUID();
         when(bookings.classIdOfOwn(id, ANA)).thenReturn(Optional.empty());
+        when(activity.contacts(Set.of(ANA)))
+                .thenReturn(Map.of(ANA, new CustomerContact(ANA, "Ana Ruiz", "ana@example.com", null)));
 
         assertThatThrownBy(() -> service(NOW).cancel(id))
                 .isInstanceOf(com.example.studiobooking.common.error.NotFoundException.class);

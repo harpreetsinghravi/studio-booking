@@ -94,6 +94,7 @@ class WaitlistTest {
                         null,
                         new SeatRules(new StudioTime(ZoneId.of("America/New_York"))),
                         new StudioTime(ZoneId.of("America/New_York"))),
+                activity,
                 retry,
                 new StudioInfo("Studio", List.of(), "(212) 555-0147", "hello@example.com", "America/New_York"),
                 Clock.fixed(now, ZoneOffset.UTC));

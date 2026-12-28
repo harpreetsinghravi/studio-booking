@@ -182,7 +182,7 @@ public class CustomerBookings {
     }
 
     private MyBooking cancelLocked(UUID bookingId, UUID customerId) {
-        var classId = bookings.classIdOfOwn(bookingId, customerId).orElseThrow(BookingIds::notFound);
+        var classId = bookings.classIdOfOwn(bookingId, customerId).orElseThrow(() -> missing(customerId));
         var seats = locks.lockForSeatChange(classId);
         var now = clock.instant();
         var booking = own(bookingId, customerId);
@@ -214,7 +214,12 @@ public class CustomerBookings {
     }
 
     private Booking own(UUID bookingId, UUID customerId) {
-        return bookings.findByIdAndCustomerId(bookingId, customerId).orElseThrow(BookingIds::notFound);
+        return bookings.findByIdAndCustomerId(bookingId, customerId).orElseThrow(() -> missing(customerId));
+    }
+
+    /** Not theirs, or no longer: a closure that committed while this waited has taken the customer off every booking. */
+    private RuntimeException missing(UUID customerId) {
+        return activity.contacts(Set.of(customerId)).isEmpty() ? new SessionEndedException() : BookingIds.notFound();
     }
 
     private @Nullable AttendanceValue markOf(Booking booking) {

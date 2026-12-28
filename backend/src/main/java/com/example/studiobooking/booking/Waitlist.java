@@ -1,14 +1,17 @@
 package com.example.studiobooking.booking;
 
+import com.example.studiobooking.accounts.CustomerActivity;
 import com.example.studiobooking.classes.ClassCatalogue;
 import com.example.studiobooking.classes.ClassLocks;
 import com.example.studiobooking.common.error.BusinessRuleException;
+import com.example.studiobooking.common.error.SessionEndedException;
 import com.example.studiobooking.common.persistence.TransactionRetry;
 import com.example.studiobooking.common.security.CurrentActor;
 import com.example.studiobooking.studio.StudioInfo;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.Objects;
+import java.util.Set;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -28,6 +31,7 @@ public class Waitlist {
     private final ClassLocks locks;
     private final ClassCatalogue catalogue;
     private final SeatRequests requests;
+    private final CustomerActivity activity;
     private final TransactionRetry retry;
     private final StudioInfo studio;
     private final Clock clock;
@@ -38,6 +42,7 @@ public class Waitlist {
             ClassLocks locks,
             ClassCatalogue catalogue,
             SeatRequests requests,
+            CustomerActivity activity,
             TransactionRetry retry,
             StudioInfo studio,
             Clock clock) {
@@ -46,6 +51,7 @@ public class Waitlist {
         this.locks = locks;
         this.catalogue = catalogue;
         this.requests = requests;
+        this.activity = activity;
         this.retry = retry;
         this.studio = studio;
         this.clock = clock;
@@ -77,7 +83,7 @@ public class Waitlist {
     }
 
     private MyWaitlistEntry leaveLocked(UUID entryId, UUID customerId) {
-        var classId = entries.classIdOfOwn(entryId, customerId).orElseThrow(WaitlistEntryIds::notFound);
+        var classId = entries.classIdOfOwn(entryId, customerId).orElseThrow(() -> missing(customerId));
         locks.lockForSeatChange(classId);
         var now = clock.instant();
         var placed = own(entryId, customerId);
@@ -93,7 +99,14 @@ public class Waitlist {
     }
 
     private PlacedEntry own(UUID entryId, UUID customerId) {
-        return entries.placedOfOwn(entryId, customerId).orElseThrow(WaitlistEntryIds::notFound);
+        return entries.placedOfOwn(entryId, customerId).orElseThrow(() -> missing(customerId));
+    }
+
+    /** As in {@link CustomerBookings}: a closure that committed while this waited, or an entry that isn't theirs. */
+    private RuntimeException missing(UUID customerId) {
+        return activity.contacts(Set.of(customerId)).isEmpty()
+                ? new SessionEndedException()
+                : WaitlistEntryIds.notFound();
     }
 
     private MyWaitlistEntry view(PlacedEntry placed, Instant now) {
