@@ -60,6 +60,14 @@ spring:
   mvc:
     problemdetails:
       enabled: true
+    # No operation takes a form or a file. Spring's form filter (PUT, PATCH, DELETE) and the multipart parser log what
+    # they can't decode, values included (NFR-16).
+    formcontent:
+      filter:
+        enabled: false
+  servlet:
+    multipart:
+      enabled: false
   jackson:
     deserialization:
       # Reject unknown request properties: catches client typos (the generated client never sends extras).
@@ -132,6 +140,8 @@ logging:
     org.springframework.web.servlet.DispatcherServlet: INFO
     org.springframework.security.web.FilterChainProxy: INFO
     org.springframework.security.web.csrf.CsrfFilter: INFO
+    # Tomcat writes a request target it can't parse, query included, at INFO:
+    org.apache.coyote.http11.Http11Processor: WARN
     # Whole entities at flush, names, addresses and password hashes included:
     org.hibernate.orm.core: INFO
 

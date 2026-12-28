@@ -349,3 +349,15 @@ decisions:
     answer: null
     agree: null
     resolved_at: null
+  - id: ACC-3c
+    category: acceptance
+    question: "Accept increment 3c (US-24, US-32, US-33, AC-20.2, teacher filter)?"
+    agent: product-owner
+    prediction: accept with conditions
+    confidence: 0.86
+    reversibility: easy
+    impact: low
+    predicted_at: "2026-12-27T17:41:08Z"
+    answer: null
+    agree: null
+    resolved_at: null

@@ -126,10 +126,12 @@ for (const width of WIDTHS) {
       await page.setViewportSize({ width, height: 800 });
       await page.goto(ROSTER_PATH);
       await expect(page.getByText('Bartholomew Featherstonehaugh').first()).toBeVisible();
-      // Cards below 1100px, the table from there.
-      await expect(page.getByRole('table')).toHaveCount(width < 1100 ? 0 : 1);
+      // Cards below 1100px, the tables (booked, waiting) from there.
+      await expect(page.getByRole('table')).toHaveCount(width < 1100 ? 0 : 2);
       expect(await faults(page)).toEqual({ split: [], cut: [], sideways: 0 });
       await page.getByRole('button', { name: 'Cancel class', exact: true }).focus();
+      await page.keyboard.press(tabKey(browserName));
+      await expect(page.getByRole('button', { name: 'Book for a customer' })).toBeFocused();
       const person = (first: string, name: string, phone?: string) => [
         `${first}@example.com`,
         ...(phone ? [phone] : []),

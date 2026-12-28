@@ -39,6 +39,8 @@ public final class StudioTime {
 
     private static final DateTimeFormatter SHOWN = DateTimeFormatter.ofPattern("EEE d MMM uuuu, h:mm a z", Locale.US);
 
+    private static final DateTimeFormatter CLOCK_ZONE = DateTimeFormatter.ofPattern("h:mm a z", Locale.US);
+
     private final ZoneId zone;
 
     public StudioTime(ZoneId zone) {
@@ -69,6 +71,14 @@ public final class StudioTime {
     /** An instant as people read it, in studio time: "Fri 15 Jan 2027, 10:00 AM EST" (FR-06). */
     public String display(Instant instant) {
         return SHOWN.format(instant.atZone(zone));
+    }
+
+    /** A moment later today or on another day, seen from {@code now}: "6:30 PM EST", with the date if not today. */
+    public String displayFrom(Instant instant, Instant now) {
+        var shown = instant.atZone(zone);
+        return shown.toLocalDate().equals(now.atZone(zone).toLocalDate())
+                ? CLOCK_ZONE.format(shown)
+                : SHOWN.format(shown);
     }
 
     /** The latest moment a booking can be cancelled online: 24 elapsed hours before the start (RULE-04). */

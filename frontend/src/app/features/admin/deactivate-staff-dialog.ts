@@ -115,7 +115,8 @@ export class DeactivateStaffDialog {
     const message = this.refusal();
     if (!message) return [];
     // Refused because they teach: the way to those classes (AC-04.3, K7).
-    return [this.blocked() ? { message, link: { route: '/office/classes', text: 'See classes' } } : { message }];
+    const link = { route: '/office/classes', query: { teacher: this.data.account.id }, text: 'See classes' };
+    return [this.blocked() ? { message, link } : { message }];
   });
   /** Refused for a reason that trying again cannot change: only the reason and "Close" remain. */
   protected readonly blocked = signal(false);

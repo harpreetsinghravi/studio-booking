@@ -51,9 +51,10 @@ class WaitlistEntry extends BaseEntity {
         this.joinedAt = Instant.EPOCH;
     }
 
-    /** A customer's own place (FR-40). */
-    static WaitlistEntry bySelf(UUID classId, UUID customerId, Instant joinedAt) {
+    /** A place somebody asked for: the customer (FR-40) or staff for them (FR-72). */
+    static WaitlistEntry of(WaitlistSource source, UUID classId, UUID customerId, Instant joinedAt) {
         var entry = new WaitlistEntry();
+        entry.source = source;
         entry.classId = classId;
         entry.customerId = customerId;
         entry.joinedAt = joinedAt;

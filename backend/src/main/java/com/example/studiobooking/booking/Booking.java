@@ -65,9 +65,12 @@ class Booking extends BaseEntity {
         this.cancelBy = cancelBy;
     }
 
-    /** A customer's own booking (FR-26). */
-    static Booking bySelf(UUID classId, UUID customerId, Instant bookedAt, Instant cancelBy) {
-        return new Booking(classId, customerId, BookingSource.SELF, bookedAt, cancelBy);
+    /** A booking somebody asked for: the customer (FR-26) or staff for them (FR-72). */
+    static Booking of(BookingSource source, UUID classId, UUID customerId, Instant bookedAt, Instant cancelBy) {
+        if (source == BookingSource.PROMOTION) {
+            throw new IllegalArgumentException("A promotion names its waitlist entry");
+        }
+        return new Booking(classId, customerId, source, bookedAt, cancelBy);
     }
 
     /** A seat the longest waiting got (FR-44). */

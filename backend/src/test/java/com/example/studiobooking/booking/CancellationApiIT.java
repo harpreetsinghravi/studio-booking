@@ -7,6 +7,7 @@ import com.example.studiobooking.support.IntegrationTest;
 import com.example.studiobooking.support.LockWaits;
 import com.example.studiobooking.support.MutableClock;
 import com.example.studiobooking.support.Outbox;
+import com.example.studiobooking.support.SqlStatements;
 import com.example.studiobooking.support.TestAccounts;
 import com.example.studiobooking.support.TestClasses;
 import jakarta.persistence.EntityManagerFactory;
@@ -14,7 +15,6 @@ import java.util.List;
 import java.util.UUID;
 import java.util.function.Supplier;
 import java.util.stream.IntStream;
-import org.hibernate.SessionFactory;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -89,11 +89,10 @@ class CancellationApiIT {
     }
 
     private long statements(Supplier<BookingFixture.Answer> request) {
-        var statistics = entityManagers.unwrap(SessionFactory.class).getStatistics();
-        statistics.clear();
-        var answer = request.get();
-        assertThat(answer.status()).as(answer.body()).isEqualTo(200);
-        return statistics.getPrepareStatementCount();
+        return SqlStatements.count(entityManagers, () -> {
+            var answer = request.get();
+            assertThat(answer.status()).as(answer.body()).isEqualTo(200);
+        });
     }
 
     @Test
@@ -204,8 +203,10 @@ class CancellationApiIT {
         app.cancel(ana, later.getLast());
 
         assertThat(statements(() -> app.items(ana, "scope=UPCOMING"))).isEqualTo(one);
-        // The signed-in account, the caller's bookings, their waitlist entries, the classes and the teachers' names.
-        assertThat(one).isLessThanOrEqualTo(5);
+        // The signed-in account, the caller's bookings, their waitlist entries, the classes, the teachers' names and
+        // the
+        // attendance marks.
+        assertThat(one).isEqualTo(6);
         var page = app.items(ana, "scope=UPCOMING&size=2").json();
         assertThat(page.get("page").get("totalElements").asInt()).isEqualTo(8);
         assertThat(page.get("page").get("totalPages").asInt()).isEqualTo(4);
@@ -373,11 +374,16 @@ class CancellationApiIT {
                 // The one way to find a customer is the search of 3c, which needs a query (FR-71).
                 .filteredOn(path -> path.contains("customers"))
                 .containsExactly("  /staff/customers:");
-        for (var path : List.of("/api/v1/staff/customers", "/api/v1/staff/bookings", "/api/v1/admin/customers")) {
-            var answer = app.send(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get(path)
-                    .with(com.example.studiobooking.support.TestPrincipals.signedInAt(
-                            mira, Role.TEACHER, clock.instant())));
-            assertThat(answer.status()).as(path).isIn(403, 404);
+        // The search asks for its term: without one it lists nobody.
+        assertThat(asTeacher("/api/v1/staff/customers").status()).isEqualTo(400);
+        for (var path : List.of("/api/v1/staff/bookings", "/api/v1/admin/customers")) {
+            assertThat(asTeacher(path).status()).as(path).isIn(403, 404);
         }
+    }
+
+    private BookingFixture.Answer asTeacher(String path) {
+        return app.send(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get(path)
+                .with(com.example.studiobooking.support.TestPrincipals.signedInAt(
+                        mira, Role.TEACHER, clock.instant())));
     }
 }

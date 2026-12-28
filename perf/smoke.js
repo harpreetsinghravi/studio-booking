@@ -203,10 +203,34 @@ function staffClasses() {
     'staff classes not empty': (r) => r.json('content.#') > 0,
   });
   if (!listed) return;
-  const res = http.get(`${STAFF_CLASSES}/${pick(list.json('content.#.id'))}`, {
+  const id = pick(list.json('content.#.id'));
+  const res = http.get(`${STAFF_CLASSES}/${id}`, {
     tags: { type: 'read', name: 'GET /staff/classes/{id}' },
   });
   check(res, { 'staff class 200': (r) => r.status === 200, 'staff class has ETag': (r) => !!r.headers['Etag'] });
+  // The filter on this class's teacher (SCR-11). The list names its teachers, without their ids.
+  if (res.status === 200) {
+    const [teacherId, teacherName] = [res.json('teacherId'), res.json('teacherName')];
+    const filtered = http.get(`${STAFF_CLASSES}?period=${period}&page=0&size=20&teacherId=${teacherId}`, {
+      tags: { type: 'read', name: 'GET /staff/classes?teacherId' },
+    });
+    check(filtered, {
+      'filtered classes 200': (r) => r.status === 200,
+      'filtered classes are theirs': (r) => {
+        const names = r.status === 200 ? r.json('content.#.teacherName') : [];
+        return names.length > 0 && names.every((name) => name === teacherName);
+      },
+    });
+  }
+  // The class roster page (SCR-13) and the customer search of its dialog (SCR-14).
+  const waitlist = http.get(`${STAFF_CLASSES}/${id}/waitlist`, {
+    tags: { type: 'read', name: 'GET /staff/classes/{id}/waitlist' },
+  });
+  check(waitlist, { 'waitlist 200': (r) => r.status === 200 });
+  const search = http.get(`${BASE_URL}/api/v1/staff/customers?q=${pick(['cus', 'exa', 'zzz'])}`, {
+    tags: { type: 'read', name: 'GET /staff/customers' },
+  });
+  check(search, { 'customer search 200': (r) => r.status === 200 });
 }
 
 // The public pages, with no session: a page of the schedule, then one of its classes (SCR-01, SCR-02).

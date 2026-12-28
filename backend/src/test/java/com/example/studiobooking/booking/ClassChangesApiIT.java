@@ -10,6 +10,7 @@ import com.example.studiobooking.accounts.Role;
 import com.example.studiobooking.support.IntegrationTest;
 import com.example.studiobooking.support.MutableClock;
 import com.example.studiobooking.support.Outbox;
+import com.example.studiobooking.support.SqlStatements;
 import com.example.studiobooking.support.TestAccounts;
 import com.example.studiobooking.support.TestClasses;
 import com.example.studiobooking.support.TestPrincipals;
@@ -17,7 +18,6 @@ import jakarta.persistence.EntityManagerFactory;
 import java.util.List;
 import java.util.UUID;
 import java.util.function.Supplier;
-import org.hibernate.SessionFactory;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -323,11 +323,10 @@ class ClassChangesApiIT {
     }
 
     private long statements(Supplier<BookingFixture.Answer> request) {
-        var statistics = entityManagers.unwrap(SessionFactory.class).getStatistics();
-        statistics.clear();
-        var answer = request.get();
-        assertThat(answer.status()).as(answer.body()).isEqualTo(200);
-        return statistics.getPrepareStatementCount();
+        return SqlStatements.count(entityManagers, () -> {
+            var answer = request.get();
+            assertThat(answer.status()).as(answer.body()).isEqualTo(200);
+        });
     }
 
     private Object column(UUID classId, String column) {

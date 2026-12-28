@@ -171,6 +171,16 @@ describe('ClassDetailsPage waitlist (SCR-02; US-19, US-26, US-27, US-28)', () =>
     await vi.waitFor(() => expect(dialog()).toBeNull());
   };
 
+  it('reads the person’s own state when the answer to joining is empty', async () => {
+    await render(ana);
+    await press('Join the waitlist');
+    await precheck();
+    await answer(JOIN, null, 201);
+    await answer(STATE, state(entry(2)));
+    await answer(ME, ana);
+    expect(said()).toContain('You’re number 2 on the waitlist');
+  });
+
   it('offers the waitlist of a full class with when it closes, and joins it (AC-26.1)', async () => {
     await render(ana);
     // What happens with a free seat stands before the button, in reading order (D1).

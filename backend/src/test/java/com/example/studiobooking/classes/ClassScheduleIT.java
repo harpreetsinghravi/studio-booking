@@ -8,6 +8,7 @@ import com.example.studiobooking.accounts.Role;
 import com.example.studiobooking.support.ApiSession;
 import com.example.studiobooking.support.HttpIntegrationTest;
 import com.example.studiobooking.support.MutableClock;
+import com.example.studiobooking.support.SqlStatements;
 import com.example.studiobooking.support.TestAccounts;
 import com.example.studiobooking.support.TestClasses;
 import jakarta.persistence.EntityManagerFactory;
@@ -17,7 +18,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-import org.hibernate.SessionFactory;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -655,10 +655,8 @@ class ClassScheduleIT {
     }
 
     private long statements(String uri) {
-        var statistics = entityManagers.unwrap(SessionFactory.class).getStatistics();
-        statistics.clear();
-        assertThat(visit(uri).status()).isEqualTo(200);
-        return statistics.getPrepareStatementCount();
+        return SqlStatements.count(
+                entityManagers, () -> assertThat(visit(uri).status()).isEqualTo(200));
     }
 
     @Test

@@ -2,6 +2,10 @@ import { ApiError } from './api-error';
 import { UnconfirmedChange, isOutcomeUnknown, readBack } from './outcome';
 
 describe('unknown outcomes', () => {
+  it.each([200, 201, 204])('treats a %i that could not be read as unknown', (status) => {
+    expect(isOutcomeUnknown(new ApiError(status, null))).toBe(true);
+  });
+
   it.each([0, 500, 503])('treats %i as unknown', (status) => {
     expect(isOutcomeUnknown(new ApiError(status, null))).toBe(true);
   });

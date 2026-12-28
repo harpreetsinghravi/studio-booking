@@ -1,5 +1,5 @@
 import { Service, Signal } from '@angular/core';
-import { listStaffClassesResource } from '../../api/@angular/common.gen';
+import { listStaffClassesResource, listTeachersResource } from '../../api/@angular/common.gen';
 import { deleteClass, getStaffClass } from '../../api/sdk.gen';
 import type { ClassPeriod, StaffClass } from '../../api/types.gen';
 import { ApiError, unwrap } from '../../core/http/api-error';
@@ -10,6 +10,8 @@ export const PAGE_SIZE = 10;
 export interface ClassListQuery {
   readonly period: ClassPeriod;
   readonly page: number;
+  /** Only this teacher's classes. */
+  readonly teacherId?: string;
 }
 
 /** The back-office class list (SCR-11). Provided by the page, so a list never outlives it. */
@@ -21,8 +23,13 @@ export class ClassListStore {
   }
 
   /** How many the other tab holds: its label, and whether "No classes yet" is true. */
-  count(period: Signal<ClassPeriod>) {
-    return listStaffClassesResource(() => ({ query: { period: period(), page: 0, size: 1 } }));
+  count(query: Signal<Omit<ClassListQuery, 'page'>>) {
+    return listStaffClassesResource(() => ({ query: { ...query(), page: 0, size: 1 } }));
+  }
+
+  /** The active staff: whom the list can be narrowed to (SCR-11). */
+  teachers() {
+    return listTeachersResource(() => ({}));
   }
 
   /** The class as it is now; `null` when there is none (any more). */

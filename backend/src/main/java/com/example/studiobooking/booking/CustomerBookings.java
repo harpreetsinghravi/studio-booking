@@ -7,8 +7,6 @@ import com.example.studiobooking.classes.ClassRef;
 import com.example.studiobooking.common.error.SessionEndedException;
 import com.example.studiobooking.common.persistence.TransactionRetry;
 import com.example.studiobooking.common.security.CurrentActor;
-import com.example.studiobooking.common.security.SecurityLog;
-import com.example.studiobooking.common.time.StudioTime;
 import com.example.studiobooking.common.web.PageResponse;
 import com.example.studiobooking.notifications.EmailTemplate;
 import com.example.studiobooking.notifications.Notifications;
@@ -46,11 +44,11 @@ public class CustomerBookings {
     private final CustomerActivity activity;
     private final Notifications notifications;
     private final TransactionRetry retry;
-    private final StudioTime studioTime;
     private final StudioInfo studio;
     private final WaitlistEntryRepository entries;
     private final SeatAllocator allocator;
-    private final SeatRules rules;
+    private final SeatRequests requests;
+    private final AttendanceMarks attendance;
     private final Clock clock;
 
     CustomerBookings(
@@ -60,11 +58,11 @@ public class CustomerBookings {
             CustomerActivity activity,
             Notifications notifications,
             TransactionRetry retry,
-            StudioTime studioTime,
             StudioInfo studio,
             WaitlistEntryRepository entries,
             SeatAllocator allocator,
-            SeatRules rules,
+            SeatRequests requests,
+            AttendanceMarks attendance,
             Clock clock) {
         this.bookings = bookings;
         this.locks = locks;
@@ -72,11 +70,11 @@ public class CustomerBookings {
         this.activity = activity;
         this.notifications = notifications;
         this.retry = retry;
-        this.studioTime = studioTime;
         this.studio = studio;
         this.entries = entries;
         this.allocator = allocator;
-        this.rules = rules;
+        this.requests = requests;
+        this.attendance = attendance;
         this.clock = clock;
     }
 
@@ -99,7 +97,7 @@ public class CustomerBookings {
         var classInfo = catalogue.reference(classId);
         var now = clock.instant();
         var booking = bookings.findByClassIdAndCustomerIdAndStatus(classId, CurrentActor.id(), BookingStatus.CONFIRMED)
-                .map(found -> BookingViews.mine(found, classInfo, now))
+                .map(found -> BookingViews.mine(found, classInfo, now, markOf(found)))
                 .orElse(null);
         // Nobody is booked and waiting for one class (RULE-02), so a booking needs no second look.
         var waiting = booking != null
@@ -114,7 +112,7 @@ public class CustomerBookings {
     @Transactional(readOnly = true)
     public MyBooking one(UUID bookingId) {
         var booking = own(bookingId, CurrentActor.id());
-        return BookingViews.mine(booking, catalogue.reference(booking.getClassId()), clock.instant());
+        return BookingViews.mine(booking, catalogue.reference(booking.getClassId()), clock.instant(), markOf(booking));
     }
 
     /**
@@ -142,6 +140,9 @@ public class CustomerBookings {
                 .collect(Collectors.toMap(
                         booking -> Objects.requireNonNull(booking.getPromotedFromEntryId()),
                         booking -> Objects.requireNonNull(booking.getId())));
+        var marks = attendance.of(mine.stream()
+                .map(booking -> Objects.requireNonNull(booking.getId()))
+                .toList());
         Comparator<MyBookingItem> soonestFirst =
                 Comparator.comparing(MyBookingItem::sortAt).thenComparing(MyBookingItem::id);
         Comparator<MyBookingItem> newestFirst = Comparator.comparing(MyBookingItem::sortAt)
@@ -152,7 +153,10 @@ public class CustomerBookings {
         var all = Stream.concat(
                         mine.stream()
                                 .map(booking -> item(
-                                        booking, Objects.requireNonNull(classInfo.get(booking.getClassId())), now)),
+                                        booking,
+                                        Objects.requireNonNull(classInfo.get(booking.getClassId())),
+                                        now,
+                                        marks.get(booking.getId()))),
                         places.stream()
                                 .map(placed -> item(
                                         placed,
@@ -184,7 +188,7 @@ public class CustomerBookings {
         var booking = own(bookingId, customerId);
         var classInfo = catalogue.reference(classId);
         if (booking.getStatus() == BookingStatus.CANCELLED_BY_CUSTOMER) {
-            return BookingViews.mine(booking, classInfo, now);
+            return BookingViews.mine(booking, classInfo, now, null);
         }
         if (booking.getStatus() != BookingStatus.CONFIRMED) {
             throw new NotConfirmedException();
@@ -206,15 +210,21 @@ public class CustomerBookings {
                 Map.of(BookingViews.BOOKING_ID, bookingId.toString()),
                 "BookingCancelled");
         notifications.enqueue(BookingViews.cancellation(contact, classInfo));
-        return BookingViews.mine(saved, classInfo, now);
+        return BookingViews.mine(saved, classInfo, now, null);
     }
 
     private Booking own(UUID bookingId, UUID customerId) {
         return bookings.findByIdAndCustomerId(bookingId, customerId).orElseThrow(BookingIds::notFound);
     }
 
-    private static MyBookingItem item(Booking booking, ClassRef classInfo, Instant now) {
-        var view = BookingViews.mine(booking, classInfo, now);
+    private @Nullable AttendanceValue markOf(Booking booking) {
+        var id = Objects.requireNonNull(booking.getId());
+        return attendance.of(Set.of(id)).get(id);
+    }
+
+    private static MyBookingItem item(
+            Booking booking, ClassRef classInfo, Instant now, @Nullable AttendanceValue mark) {
+        var view = BookingViews.mine(booking, classInfo, now, mark);
         return new MyBookingItem(MyItemKind.BOOKING, view.id(), classInfo, classInfo.startAt(), view, null);
     }
 
@@ -242,46 +252,8 @@ public class CustomerBookings {
     private Optional<MyBooking> bookLocked(UUID classId, UUID customerId, boolean serveWaitlistFirst) {
         var seats = locks.lockForSeatChange(classId);
         var now = clock.instant();
-        rules.requireOpen(seats, now);
-        var waitlistOpen = rules.waitlistOpen(seats, now);
-        // RULE-07: a direct booking never takes a seat ahead of the queue. Every command that frees a seat fills it,
-        // so a free seat beside waiting people is left over from a time without promotion (a release rolled back).
-        if (serveWaitlistFirst && waitlistOpen && seats.waitingCount() > 0 && new SeatLedger(seats).free() > 0) {
-            allocator.fillFromWaitlist(seats, new SeatLedger(seats), now);
-            return Optional.empty();
-        }
-        bookings.findByClassIdAndCustomerIdAndStatus(classId, customerId, BookingStatus.CONFIRMED)
-                .ifPresent(existing -> {
-                    throw new AlreadyBookedException(Objects.requireNonNull(existing.getId()));
-                });
-        var waiting = entries.findByClassIdAndCustomerIdAndStatus(classId, customerId, WaitlistStatus.WAITING);
-        if (waiting.isPresent() && waitlistOpen) {
-            throw new AlreadyWaitingException(
-                    Objects.requireNonNull(waiting.get().getId()));
-        }
-        if (new SeatLedger(seats).free() < 1) {
-            throw new ClassFullException(waitlistOpen);
-        }
-        // Before the insert (ADR-001 §2): it waits for a closure of this account and refuses a closed one.
-        var contact = activity.recordBooking(customerId, now).orElseThrow(SessionEndedException::new);
-        // Last of the refusals, and after the account row is locked, so that two requests at the limit are counted
-        // one after the other (NFR-12). The refusal rolls the activity record back.
-        OwnRequestLimit.secondsToWait(
-                        bookings.ownBookingsAfter(customerId, OwnRequestLimit.countedSince(now)), classId, now)
-                .ifPresent(seconds -> {
-                    SecurityLog.overLimit("booking-limit");
-                    throw TooManyOwnRequestsException.booking(seconds, studio.phone());
-                });
-        // From the cut-off an entry nobody has closed yet holds nothing: booking ends it, without email (FR-26).
-        waiting.ifPresent(entry -> {
-            entry.end(WaitlistStatus.NOT_PROMOTED, now, customerId);
-            entries.saveAndFlush(entry);
-        });
-        var saved =
-                bookings.saveAndFlush(Booking.bySelf(classId, customerId, now, studioTime.cancelBy(seats.startAt())));
-        var classInfo = catalogue.reference(classId);
-        BookingViews.skipOvertakenByBooking(notifications, classId, customerId);
-        notifications.enqueue(BookingViews.confirmation(contact, classInfo, saved));
-        return Optional.of(BookingViews.mine(saved, classInfo, now));
+        var requester = new Requester.Self(customerId, bookings, entries, studio.phone());
+        return requests.book(seats, now, requester, serveWaitlistFirst)
+                .map(booked -> BookingViews.mine(booked.booking(), booked.classInfo(), now, null));
     }
 }

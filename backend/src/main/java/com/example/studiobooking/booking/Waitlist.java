@@ -1,14 +1,10 @@
 package com.example.studiobooking.booking;
 
-import com.example.studiobooking.accounts.CustomerActivity;
 import com.example.studiobooking.classes.ClassCatalogue;
 import com.example.studiobooking.classes.ClassLocks;
 import com.example.studiobooking.common.error.BusinessRuleException;
-import com.example.studiobooking.common.error.ConflictException;
-import com.example.studiobooking.common.error.SessionEndedException;
 import com.example.studiobooking.common.persistence.TransactionRetry;
 import com.example.studiobooking.common.security.CurrentActor;
-import com.example.studiobooking.common.security.SecurityLog;
 import com.example.studiobooking.studio.StudioInfo;
 import java.time.Clock;
 import java.time.Instant;
@@ -31,8 +27,7 @@ public class Waitlist {
     private final BookingRepository bookings;
     private final ClassLocks locks;
     private final ClassCatalogue catalogue;
-    private final CustomerActivity activity;
-    private final SeatRules rules;
+    private final SeatRequests requests;
     private final TransactionRetry retry;
     private final StudioInfo studio;
     private final Clock clock;
@@ -42,8 +37,7 @@ public class Waitlist {
             BookingRepository bookings,
             ClassLocks locks,
             ClassCatalogue catalogue,
-            CustomerActivity activity,
-            SeatRules rules,
+            SeatRequests requests,
             TransactionRetry retry,
             StudioInfo studio,
             Clock clock) {
@@ -51,8 +45,7 @@ public class Waitlist {
         this.bookings = bookings;
         this.locks = locks;
         this.catalogue = catalogue;
-        this.activity = activity;
-        this.rules = rules;
+        this.requests = requests;
         this.retry = retry;
         this.studio = studio;
         this.clock = clock;
@@ -79,33 +72,7 @@ public class Waitlist {
     private MyWaitlistEntry joinLocked(UUID classId, UUID customerId) {
         var seats = locks.lockForSeatChange(classId);
         var now = clock.instant();
-        rules.requireOpen(seats, now);
-        bookings.findByClassIdAndCustomerIdAndStatus(classId, customerId, BookingStatus.CONFIRMED)
-                .ifPresent(existing -> {
-                    throw new AlreadyBookedException(Objects.requireNonNull(existing.getId()));
-                });
-        if (!rules.waitlistOpen(seats, now)) {
-            throw new BusinessRuleException("waitlist-closed", "The waitlist for this class has closed.");
-        }
-        entries.findByClassIdAndCustomerIdAndStatus(classId, customerId, WaitlistStatus.WAITING)
-                .ifPresent(existing -> {
-                    throw new AlreadyWaitingException(Objects.requireNonNull(existing.getId()));
-                });
-        if (new SeatLedger(seats).free() > 0) {
-            throw new ConflictException("seats-available", "A seat is free now. Book it instead.");
-        }
-        // Before the insert (ADR-001 §2): it waits for a closure of this account and refuses a closed one.
-        if (!activity.lockActiveCustomer(customerId)) {
-            throw new SessionEndedException();
-        }
-        // Last of the refusals, and under the account lock, as for bookings (NFR-12).
-        OwnRequestLimit.secondsToWait(
-                        entries.ownJoinsAfter(customerId, OwnRequestLimit.countedSince(now)), classId, now)
-                .ifPresent(seconds -> {
-                    SecurityLog.overLimit("waitlist-join-limit");
-                    throw TooManyOwnRequestsException.joining(seconds, studio.phone());
-                });
-        var saved = entries.saveAndFlush(WaitlistEntry.bySelf(classId, customerId, now));
+        var saved = requests.join(seats, now, new Requester.Self(customerId, bookings, entries, studio.phone()));
         return view(own(Objects.requireNonNull(saved.getId()), customerId), now);
     }
 

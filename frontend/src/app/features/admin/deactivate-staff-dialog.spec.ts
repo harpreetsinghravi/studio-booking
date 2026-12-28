@@ -109,7 +109,7 @@ describe('DeactivateStaffDialog', () => {
     // AC-04.3: the refusal leads to the classes (K7).
     const link = element.querySelector<HTMLAnchorElement>('app-error-summary a');
     expect(link?.textContent).toBe('See classes');
-    expect(link?.getAttribute('href')).toBe('/office/classes');
+    expect(link?.getAttribute('href')).toBe('/office/classes?teacher=a2');
   });
 
   it('closes when the person goes to another page', async () => {

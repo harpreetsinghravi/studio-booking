@@ -1,24 +1,16 @@
-import { Component, computed, input } from '@angular/core';
+import { Component, input } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
 import { AppIcon } from '../icon/app-icon';
 import type { IconName } from '../icon/icon-name';
 
 export type StatusTone = 'neutral' | 'info' | 'success' | 'warning' | 'danger';
 
-const DEFAULT_ICONS: Record<StatusTone, IconName> = {
-  neutral: 'radio_button_unchecked',
-  info: 'info',
-  success: 'check_circle',
-  warning: 'warning',
-  danger: 'block',
-};
-
 /** Non-interactive status label: text + icon + colour, never colour alone (WCAG 1.4.1). */
 @Component({
   selector: 'app-status-chip',
   imports: [MatIconModule, AppIcon],
   host: { '[class]': '"chip tone-" + tone()' },
-  template: `<mat-icon class="icon" [class.filled]="filled()" aria-hidden="true" [appIcon]="resolvedIcon()" /><span>{{
+  template: `<mat-icon class="icon" [class.filled]="filled()" aria-hidden="true" [appIcon]="icon()" /><span>{{
       label()
     }}</span>`,
   styles: `
@@ -70,8 +62,7 @@ const DEFAULT_ICONS: Record<StatusTone, IconName> = {
 export class StatusChip {
   readonly label = input.required<string>();
   readonly tone = input<StatusTone>('neutral');
-  readonly icon = input<IconName>();
+  readonly icon = input.required<IconName>();
   /** The icon's solid form. */
   readonly filled = input(false);
-  protected readonly resolvedIcon = computed(() => this.icon() ?? DEFAULT_ICONS[this.tone()]);
 }

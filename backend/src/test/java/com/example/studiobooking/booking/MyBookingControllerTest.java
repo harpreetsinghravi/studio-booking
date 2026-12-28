@@ -147,7 +147,10 @@ class MyBookingControllerTest {
     @Test
     @DisplayName("AC-18.2 AC-19.1 the 409 answers carry existingId and waitlistOpen")
     void should_answerConflicts() throws Exception {
-        when(bookings.book(CLASS)).thenThrow(new AlreadyBookedException(BOOKING), new ClassFullException(false));
+        when(bookings.book(CLASS))
+                .thenThrow(
+                        new AlreadyBookedException("You’re already booked for this class.", BOOKING),
+                        new ClassFullException(false));
 
         mvc.perform(book(VALID).with(customer()).with(csrf()))
                 .andExpect(status().isConflict())

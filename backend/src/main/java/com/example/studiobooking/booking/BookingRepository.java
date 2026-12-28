@@ -1,10 +1,12 @@
 package com.example.studiobooking.booking;
 
+import jakarta.persistence.LockModeType;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -19,6 +21,11 @@ interface BookingRepository extends JpaRepository<Booking, UUID> {
      */
     @Query("select b.classId from Booking b where b.id = :id")
     Optional<UUID> classIdOf(@Param("id") UUID id);
+
+    /** The booking row, locked until the transaction ends: one mark at a time, and no cancellation beside it. */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select b from Booking b where b.id = :id")
+    Optional<Booking> lockById(@Param("id") UUID id);
 
     /** The same, only for the caller's own booking (FR-35). */
     @Query("select b.classId from Booking b where b.id = :id and b.customerId = :customerId")

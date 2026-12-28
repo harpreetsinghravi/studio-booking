@@ -26,6 +26,8 @@ let nextId = 0;
     :host {
       display: block;
       margin: 0 0 var(--space-4);
+      // Room for the focus ring where it is scrolled to the top edge.
+      scroll-margin-top: var(--space-2);
       padding: var(--space-3) var(--space-4);
       border-left: 6px solid var(--c-ink-muted);
       background: var(--c-surface);
@@ -76,8 +78,20 @@ export class Outcome {
     element.focus({ preventScroll: true });
     const { top, bottom } = element.getBoundingClientRect();
     const height = element.ownerDocument.documentElement.clientHeight;
-    if (top < 0 || bottom > height) {
-      element.scrollIntoView?.({ block: top < 0 || bottom - top > height ? 'start' : 'nearest' });
+    // Where the page scrolls inside an element below a toolbar, what is above that element's edge is out of sight too.
+    const edge = topEdge(element);
+    if (top < edge || bottom > height) {
+      element.scrollIntoView?.({ block: top < edge || bottom - top > height - edge ? 'start' : 'nearest' });
     }
   }
+}
+
+/** Where what can be seen of `element` begins: the window's top, or that of the lowest scrolling element around it. */
+function topEdge(element: HTMLElement): number {
+  let edge = 0;
+  for (let at = element.parentElement; at; at = at.parentElement) {
+    const overflow = element.ownerDocument.defaultView?.getComputedStyle(at).overflowY;
+    if (overflow === 'auto' || overflow === 'scroll') edge = Math.max(edge, at.getBoundingClientRect().top);
+  }
+  return edge;
 }

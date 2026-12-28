@@ -84,6 +84,9 @@ class CustomerBookingsTest {
     @Mock
     SeatAllocator allocator;
 
+    @Mock
+    AttendanceMarks attendance;
+
     @BeforeEach
     void setUp() {
         var principal = new AppUserPrincipal(ANA, Set.of("CUSTOMER"), 0, NOW);
@@ -116,11 +119,19 @@ class CustomerBookingsTest {
                 activity,
                 notifications,
                 retry,
-                new StudioTime(ZoneId.of("America/New_York")),
                 new StudioInfo("Studio", List.of(), "(212) 555-0147", "hello@example.com", "America/New_York"),
                 entries,
                 allocator,
-                new SeatRules(new StudioTime(ZoneId.of("America/New_York"))),
+                new SeatRequests(
+                        bookings,
+                        entries,
+                        activity,
+                        catalogue,
+                        notifications,
+                        allocator,
+                        new SeatRules(new StudioTime(ZoneId.of("America/New_York"))),
+                        new StudioTime(ZoneId.of("America/New_York"))),
+                attendance,
                 Clock.fixed(now, ZoneOffset.UTC));
     }
 
@@ -195,7 +206,7 @@ class CustomerBookingsTest {
     @DisplayName("AC-18.2 a second booking names the first, even when the class is full")
     void should_nameTheExistingBooking() {
         seats(1, 1, ClassStatus.SCHEDULED, null);
-        var existing = Booking.bySelf(CLASS, ANA, NOW, START);
+        var existing = Booking.of(BookingSource.SELF, CLASS, ANA, NOW, START);
         var id = UUID.randomUUID();
         ReflectionTestUtils.setField(existing, BaseEntity.class, "id", id, UUID.class);
         when(bookings.findByClassIdAndCustomerIdAndStatus(CLASS, ANA, BookingStatus.CONFIRMED))
@@ -228,7 +239,7 @@ class CustomerBookingsTest {
     }
 
     private static Booking held(Instant cancelBy) {
-        var booking = Booking.bySelf(CLASS, ANA, NOW, cancelBy);
+        var booking = Booking.of(BookingSource.SELF, CLASS, ANA, NOW, cancelBy);
         ReflectionTestUtils.setField(booking, BaseEntity.class, "id", UUID.randomUUID(), UUID.class);
         return booking;
     }
@@ -354,7 +365,7 @@ class CustomerBookingsTest {
     }
 
     private static Booking at(UUID classId) {
-        var booking = Booking.bySelf(classId, ANA, NOW, NOW);
+        var booking = Booking.of(BookingSource.SELF, classId, ANA, NOW, NOW);
         ReflectionTestUtils.setField(booking, BaseEntity.class, "id", UUID.randomUUID(), UUID.class);
         return booking;
     }

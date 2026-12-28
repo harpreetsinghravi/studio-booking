@@ -2,6 +2,7 @@ package com.example.studiobooking.config;
 
 import com.example.studiobooking.auth.AccountSessionFilter;
 import com.example.studiobooking.auth.NamedAccountFilter;
+import com.example.studiobooking.auth.ReadableParametersFilter;
 import com.example.studiobooking.auth.SessionAccounts;
 import com.example.studiobooking.common.error.ProblemSecurityHandlers;
 import com.example.studiobooking.common.security.LongPasswordEncoder;
@@ -92,6 +93,10 @@ class SecurityConfig {
                         .denyAll()
                         .anyRequest()
                         .denyAll())
+                // A query or form body that can't be decoded is answered before the CSRF check or anything else reads
+                // it
+                // (NFR-16). After the header writer, so the 400 carries the security headers.
+                .addFilterAfter(new ReadableParametersFilter(errors), HeaderWriterFilter.class)
                 // Account re-read per request: epoch, 12 h limit, role reload (ADR-004 §5). After the header writer, so
                 // the error it answers itself when the lookup fails carries the security headers; before CSRF and
                 // authorization, which must see the current account.

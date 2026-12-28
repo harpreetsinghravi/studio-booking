@@ -9,8 +9,8 @@ class AlreadyWaitingException extends ConflictException {
 
     private final UUID existingId;
 
-    AlreadyWaitingException(UUID existingId) {
-        super("already-waiting", "You’re already on the waitlist for this class.");
+    AlreadyWaitingException(String detail, UUID existingId) {
+        super("already-waiting", detail);
         this.existingId = existingId;
     }
 

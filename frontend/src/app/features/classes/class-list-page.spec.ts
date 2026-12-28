@@ -12,6 +12,7 @@ import type { StaffClassListItem } from '../../api/types.gen';
 import { AuthStore } from '../../core/auth/auth-store';
 import { Notifier } from '../../core/notifications/notifier';
 import { ClassListPage } from './class-list-page';
+import { ClassListPlace } from './class-list-place';
 
 const item = (over: Partial<StaffClassListItem> = {}): StaffClassListItem => ({
   id: 'k1',
@@ -394,6 +395,101 @@ describe('ClassListPage (SCR-11)', () => {
     request.flush(null, { status: 204, statusText: 'No Content' });
     await settle();
     expect(notifier.success).toHaveBeenCalledWith('Wheel throwing basics deleted.');
-    http.expectNone((r) => r.method === 'GET');
+    http.expectNone((r) => r.method === 'GET' && !r.url.endsWith('/staff/teachers'));
+  });
+
+  // Change proposal 2, D2: one teacher's classes, and the price.
+  describe('the teacher filter', () => {
+    const MIRA = '11111111-1111-4111-8111-111111111111';
+    const teachers = { content: [{ id: MIRA, name: 'Mira Chen', role: 'TEACHER' }] };
+    type Setup = Awaited<ReturnType<typeof setup>>;
+    const offer = async ({ http, settle }: Setup, body: object = teachers, status = 200) => {
+      let request: TestRequest | undefined;
+      await vi.waitFor(() => {
+        TestBed.tick();
+        request ??= http.match((r) => r.url.endsWith('/staff/teachers'))[0];
+        expect(request).toBeDefined();
+      });
+      (request as TestRequest).flush(body, { status, statusText: 'x' });
+      await settle();
+    };
+    const select = (root: HTMLElement) => root.querySelector('#class-teacher') as HTMLSelectElement;
+
+    it('offers the active staff and asks for the chosen teacher’s classes, from the first page', async () => {
+      const page = await setup({ url: '/office/classes?page=2' });
+      await offer(page);
+      expect([...select(page.root).options].map((o) => o.textContent?.trim())).toEqual(['All teachers', 'Mira Chen']);
+      expect(queryOf((await page.list('UPCOMING')).request.urlWithParams).has('teacherId')).toBe(false);
+      select(page.root).value = MIRA;
+      select(page.root).dispatchEvent(new Event('change'));
+      await page.settle();
+      const query = queryOf((await page.list('UPCOMING')).request.urlWithParams);
+      expect([query.get('teacherId'), query.get('page')]).toEqual([MIRA, '0']);
+      expect(TestBed.inject(Router).url).toBe(`/office/classes?teacher=${MIRA}`);
+    });
+
+    it('keeps the teacher on both tabs, whose counts follow, and in the way back', async () => {
+      const page = await setup({ url: `/office/classes?teacher=${MIRA}` });
+      await offer(page);
+      expect(select(page.root).value).toBe(MIRA);
+      (await page.list('UPCOMING')).flush(pageOf([item()]));
+      const other = await page.list('RECENT', '1');
+      expect(queryOf(other.request.urlWithParams).get('teacherId')).toBe(MIRA);
+      other.flush(pageOf([], 4));
+      await page.settle();
+      expect(page.tabs()).toEqual(['Upcoming (1)', 'Last 30 days (4)']);
+      const links = [...page.root.querySelectorAll('.tab')].map((tab) => tab.getAttribute('href'));
+      expect(links).toEqual([`/office/classes?teacher=${MIRA}`, `/office/classes?period=recent&teacher=${MIRA}`]);
+      expect(TestBed.inject(ClassListPlace).params().teacher).toBe(MIRA);
+    });
+
+    it.each([
+      ['UPCOMING', '', 'Mira Chen has no upcoming classes.'],
+      ['RECENT', '&period=recent', 'Mira Chen has no classes in the last 30 days.'],
+    ])('says that the teacher has none (%s), and shows all again', async (period, more, heading) => {
+      const page = await setup({ url: `/office/classes?teacher=${MIRA}${more}` });
+      await offer(page);
+      await page.load([], 0, period);
+      expect(page.root.querySelector('app-empty-state h2')?.textContent).toBe(heading);
+      expect(page.root.textContent).not.toContain('No classes yet');
+      page.root.querySelector<HTMLButtonElement>('app-empty-state button')?.click();
+      await page.settle();
+      expect(TestBed.inject(Router).url).not.toContain('teacher');
+      expect(document.activeElement).toBe(select(page.root));
+    });
+
+    it('keeps a teacher who isn’t offered in the filter, and says so', async () => {
+      const GONE = '22222222-2222-4222-8222-222222222222';
+      const page = await setup({ url: `/office/classes?teacher=${GONE}` });
+      await offer(page);
+      expect(select(page.root).value).toBe(GONE);
+      expect(select(page.root).selectedOptions[0].textContent?.trim()).toBe('A teacher not on this list');
+    });
+
+    it('sends no teacher for an address that names none', async () => {
+      const page = await setup({ url: '/office/classes?teacher=Mira' });
+      expect(queryOf((await page.list('UPCOMING')).request.urlWithParams).has('teacherId')).toBe(false);
+    });
+
+    it('says when the teachers are loading and when they can’t be loaded', async () => {
+      const page = await setup();
+      await page.settle();
+      expect(page.root.textContent).toContain('Loading the teachers…');
+      await offer(page, {}, 500);
+      expect(page.root.textContent).toContain('We couldn’t load the teachers.');
+      page.root.querySelector<HTMLButtonElement>('.filter button')?.click();
+      await offer(page);
+      expect(select(page.root).options).toHaveLength(2);
+    });
+
+    it('shows the price beside the length, and none for a class without one', async () => {
+      const { root, load } = await setup();
+      await load([item({ priceUsd: '35.00' }), item({ id: 'k2', priceUsd: null })]);
+      const cells = [...root.querySelectorAll('td.mat-column-title')].map((cell) =>
+        cell.textContent?.replace(/\s+/g, ' ').trim(),
+      );
+      expect(cells[0]).toContain('· $35');
+      expect(cells[1]).not.toContain('$');
+    });
   });
 });

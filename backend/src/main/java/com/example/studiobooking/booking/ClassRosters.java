@@ -14,7 +14,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * Who is booked on a class, or was when it was cancelled (FR-67). One of the only places staff see customers' personal
- * data (FR-90): one class at a time, never a list of customers. The same five statements for 1 seat or 30.
+ * data (FR-90): one class at a time, never a list of customers. The same statements for 1 seat or 30.
  */
 @Service
 @PreAuthorize("hasRole('STAFF')")
@@ -23,6 +23,7 @@ public class ClassRosters {
     private final BookingRepository bookings;
     private final ClassManagementService classes;
     private final CustomerActivity customers;
+    private final AttendanceMarks attendance;
     private final StudioTime studioTime;
     private final Clock clock;
 
@@ -30,11 +31,13 @@ public class ClassRosters {
             BookingRepository bookings,
             ClassManagementService classes,
             CustomerActivity customers,
+            AttendanceMarks attendance,
             StudioTime studioTime,
             Clock clock) {
         this.bookings = bookings;
         this.classes = classes;
         this.customers = customers;
+        this.attendance = attendance;
         this.studioTime = studioTime;
         this.clock = clock;
     }
@@ -53,13 +56,16 @@ public class ClassRosters {
                 .map(Booking::getCustomerId)
                 .filter(Objects::nonNull)
                 .toList());
+        var marks = attendance.of(listed.stream()
+                .map(booking -> Objects.requireNonNull(booking.getId()))
+                .toList());
         var rows = listed.stream()
                 .map(booking -> new RosterBooking(
                         Objects.requireNonNull(booking.getId()),
                         booking.getCustomerId() == null ? null : contacts.get(booking.getCustomerId()),
                         booking.getBookedAt(),
                         booking.getSource(),
-                        null))
+                        marks.get(booking.getId())))
                 .toList();
         var opens = classInfo.startAt();
         var closes = studioTime.attendanceWindowEnd(opens);

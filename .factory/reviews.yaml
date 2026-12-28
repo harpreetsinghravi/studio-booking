@@ -3953,3 +3953,670 @@ slices:
       - security
       - design
       - a11y
+  - slice: 3c
+    author: "a5194bdbf36f4baa9,a57184cd62f65cea9"
+    round: 3
+    started: "2026-12-27T05:48:21Z"
+    closed: "2026-12-28T01:57:52Z"
+    skipped_kinds: []
+    findings:
+      - id: F-1
+        round: 1
+        reviewer: design
+        severity: major
+        summary: "D1 A failed attendance mark can go unseen; one failure erases another"
+        where: "attendance-store.ts:92"
+        status: closed
+        fixer: a0b1b214f9a30236d
+        verified_by: adb5b781b4fa62240
+        at: "2026-12-27T05:50:19Z"
+        fixed_at: "2026-12-27T14:48:01Z"
+        verified_at: "2026-12-27T14:49:48Z"
+      - id: F-2
+        round: 1
+        reviewer: design
+        severity: major
+        summary: D2 The attendance buttons move while marking
+        where: "roster-page.html:41"
+        status: closed
+        fixer: a0b1b214f9a30236d
+        verified_by: adb5b781b4fa62240
+        at: "2026-12-27T05:50:19Z"
+        fixed_at: "2026-12-27T14:48:01Z"
+        verified_at: "2026-12-27T14:49:48Z"
+      - id: F-3
+        round: 1
+        reviewer: design
+        severity: major
+        summary: D3 On a phone the first mark is below the first screen
+        where: roster-attendance-390.png
+        status: closed
+        fixer: a0b1b214f9a30236d
+        verified_by: adb5b781b4fa62240
+        at: "2026-12-27T05:50:19Z"
+        fixed_at: "2026-12-27T14:48:01Z"
+        verified_at: "2026-12-27T14:49:48Z"
+      - id: F-4
+        round: 1
+        reviewer: design
+        severity: minor
+        summary: D4 Marks stacked in the table at 1280
+        where: roster-attendance-1280.png
+        status: closed
+        fixer: a0b1b214f9a30236d
+        verified_by: adb5b781b4fa62240
+        at: "2026-12-27T05:50:19Z"
+        fixed_at: "2026-12-27T14:48:01Z"
+        verified_at: "2026-12-27T14:49:48Z"
+      - id: F-5
+        round: 1
+        reviewer: design
+        severity: minor
+        summary: "D5 'They were emailed' claims delivery"
+        where: "book-for-customer-dialog.ts:290"
+        status: closed
+        fixer: a0b1b214f9a30236d
+        verified_by: adb5b781b4fa62240
+        at: "2026-12-27T05:50:19Z"
+        fixed_at: "2026-12-27T14:48:01Z"
+        verified_at: "2026-12-27T14:49:48Z"
+      - id: F-6
+        round: 1
+        reviewer: design
+        severity: minor
+        summary: "D6 'Just filled up' looks like an error and highlights Cancel"
+        where: dialog-just-filled
+        status: closed
+        fixer: a0b1b214f9a30236d
+        verified_by: adb5b781b4fa62240
+        at: "2026-12-27T05:50:19Z"
+        fixed_at: "2026-12-27T14:48:01Z"
+        verified_at: "2026-12-27T14:49:48Z"
+      - id: F-7
+        round: 1
+        reviewer: design
+        severity: minor
+        summary: D7 Focus ring cuts through the Attendance label
+        where: roster-attendance-saving-390.png
+        status: closed
+        fixer: a0b1b214f9a30236d
+        verified_by: adb5b781b4fa62240
+        at: "2026-12-27T05:50:19Z"
+        fixed_at: "2026-12-27T14:48:01Z"
+        verified_at: "2026-12-27T14:49:48Z"
+      - id: F-8
+        round: 1
+        reviewer: design
+        severity: minor
+        summary: D8 Disabled header buttons look usable
+        where: roster-page.scss
+        status: closed
+        fixer: a0b1b214f9a30236d
+        verified_by: adb5b781b4fa62240
+        at: "2026-12-27T05:50:19Z"
+        fixed_at: "2026-12-27T14:48:02Z"
+        verified_at: "2026-12-27T14:49:48Z"
+      - id: F-9
+        round: 1
+        reviewer: design
+        severity: minor
+        summary: "D9 'Not marked' twice per card after the window"
+        where: roster-attendance-ended-390.png
+        status: closed
+        fixer: a0b1b214f9a30236d
+        verified_by: adb5b781b4fa62240
+        at: "2026-12-27T05:50:19Z"
+        fixed_at: "2026-12-27T14:48:02Z"
+        verified_at: "2026-12-27T14:49:49Z"
+      - id: F-10
+        round: 1
+        reviewer: design
+        severity: minor
+        summary: D10 Progress bar always says Booking
+        where: "book-for-customer-dialog.html:62"
+        status: closed
+        fixer: a0b1b214f9a30236d
+        verified_by: adb5b781b4fa62240
+        at: "2026-12-27T05:50:19Z"
+        fixed_at: "2026-12-27T14:48:02Z"
+        verified_at: "2026-12-27T14:49:49Z"
+      - id: F-11
+        round: 1
+        reviewer: design
+        severity: minor
+        summary: D11 Retrying the waitlist focuses the page title
+        where: "roster-page.ts:441"
+        status: closed
+        fixer: a0b1b214f9a30236d
+        verified_by: adb5b781b4fa62240
+        at: "2026-12-27T05:50:19Z"
+        fixed_at: "2026-12-27T14:48:02Z"
+        verified_at: "2026-12-27T14:49:49Z"
+      - id: F-12
+        round: 1
+        reviewer: design
+        severity: minor
+        summary: "D12 Doubled hint text; seats number splits from its noun"
+        where: "book-for-customer-dialog.ts:136"
+        status: closed
+        fixer: a0b1b214f9a30236d
+        verified_by: adb5b781b4fa62240
+        at: "2026-12-27T05:50:19Z"
+        fixed_at: "2026-12-27T14:48:02Z"
+        verified_at: "2026-12-27T14:49:49Z"
+      - id: F-13
+        round: 1
+        reviewer: gates
+        severity: major
+        summary: "G1 E2E clicks the cancel question inside its double-click guard: wait until it is settled"
+        where: "e2e/tests/roster/roster-and-attendance.spec.ts:71"
+        status: closed
+        fixer: a0b1b214f9a30236d
+        verified_by: gates
+        at: "2026-12-27T05:58:28Z"
+        fixed_at: "2026-12-27T14:48:02Z"
+        verified_at: "2026-12-27T15:02:30Z"
+      - id: F-14
+        round: 1
+        reviewer: gates
+        severity: major
+        summary: "G2 Attendance E2E asks for a start time off the 5-minute step (400): AC-33.1, 33.2, 20.2 unproven against the real API"
+        where: "e2e/tests/roster/roster-and-attendance.spec.ts:113"
+        status: closed
+        fixer: a0b1b214f9a30236d
+        verified_by: gates
+        at: "2026-12-27T05:58:28Z"
+        fixed_at: "2026-12-27T14:48:02Z"
+        verified_at: "2026-12-27T15:02:30Z"
+      - id: F-15
+        round: 1
+        reviewer: code
+        severity: major
+        summary: M1 Book does nothing after a lost connection
+        where: "book-for-customer-dialog.ts:152"
+        status: closed
+        fixer: a0b1b214f9a30236d
+        verified_by: aa0b5e75cfd8fe44b
+        at: "2026-12-27T06:00:53Z"
+        fixed_at: "2026-12-27T14:48:02Z"
+        verified_at: "2026-12-27T15:02:30Z"
+      - id: F-16
+        round: 1
+        reviewer: code
+        severity: major
+        summary: "M2 Two failed marks: only the last is reported"
+        where: "attendance-store.ts:63"
+        status: closed
+        fixer: a0b1b214f9a30236d
+        verified_by: aa0b5e75cfd8fe44b
+        at: "2026-12-27T06:00:53Z"
+        fixed_at: "2026-12-27T14:48:02Z"
+        verified_at: "2026-12-27T15:02:30Z"
+      - id: F-17
+        round: 1
+        reviewer: code
+        severity: minor
+        summary: m1 A read-back can undo a mark just saved
+        where: "attendance-store.ts:133"
+        status: closed
+        fixer: a0b1b214f9a30236d
+        verified_by: aa0b5e75cfd8fe44b
+        at: "2026-12-27T06:00:53Z"
+        fixed_at: "2026-12-27T14:48:02Z"
+        verified_at: "2026-12-27T15:02:30Z"
+      - id: F-18
+        round: 1
+        reviewer: code
+        severity: minor
+        summary: "m2 The message contradicts the list after a colleague's mark"
+        where: "attendance-store.ts:141"
+        status: closed
+        fixer: a0b1b214f9a30236d
+        verified_by: aa0b5e75cfd8fe44b
+        at: "2026-12-27T06:00:53Z"
+        fixed_at: "2026-12-27T14:48:02Z"
+        verified_at: "2026-12-27T15:02:30Z"
+      - id: F-19
+        round: 1
+        reviewer: code
+        severity: minor
+        summary: m3 Roster not read again after a staff switch
+        where: "attendance-store.ts:107"
+        status: closed
+        fixer: a0b1b214f9a30236d
+        verified_by: aa0b5e75cfd8fe44b
+        at: "2026-12-27T06:00:53Z"
+        fixed_at: "2026-12-27T14:48:02Z"
+        verified_at: "2026-12-27T15:02:30Z"
+      - id: F-20
+        round: 1
+        reviewer: code
+        severity: minor
+        summary: m4 An unreadable 2xx is reported as not booked
+        where: "outcome.ts:12"
+        status: closed
+        fixer: a0b1b214f9a30236d
+        verified_by: aa0b5e75cfd8fe44b
+        at: "2026-12-27T06:00:53Z"
+        fixed_at: "2026-12-27T14:48:02Z"
+        verified_at: "2026-12-27T15:02:30Z"
+      - id: F-21
+        round: 1
+        reviewer: code
+        severity: minor
+        summary: "m5 The page doesn't notice the class starting"
+        where: "roster-page.ts:483"
+        status: closed
+        fixer: a0b1b214f9a30236d
+        verified_by: aa0b5e75cfd8fe44b
+        at: "2026-12-27T06:00:53Z"
+        fixed_at: "2026-12-27T14:48:02Z"
+        verified_at: "2026-12-27T15:02:30Z"
+      - id: F-22
+        round: 1
+        reviewer: code
+        severity: minor
+        summary: m6 Waitlist paging can skip a person
+        where: "waitlist-store.ts:16"
+        status: closed
+        fixer: a0b1b214f9a30236d
+        verified_by: aa0b5e75cfd8fe44b
+        at: "2026-12-27T06:00:53Z"
+        fixed_at: "2026-12-27T15:31:24Z"
+        verified_at: "2026-12-27T15:41:20Z"
+      - id: F-23
+        round: 1
+        reviewer: code
+        severity: minor
+        summary: m7 Safety rules without a unit test
+        where: roster-3c.spec.ts
+        status: closed
+        fixer: a0b1b214f9a30236d
+        verified_by: aa0b5e75cfd8fe44b
+        at: "2026-12-27T06:00:53Z"
+        fixed_at: "2026-12-27T14:48:02Z"
+        verified_at: "2026-12-27T15:02:30Z"
+      - id: F-24
+        round: 1
+        reviewer: code
+        severity: minor
+        summary: m8 Attendance E2E has a thin start margin
+        where: "roster-and-attendance.spec.ts:139"
+        status: closed
+        fixer: a0b1b214f9a30236d
+        verified_by: aa0b5e75cfd8fe44b
+        at: "2026-12-27T06:00:53Z"
+        fixed_at: "2026-12-27T14:48:02Z"
+        verified_at: "2026-12-27T15:02:30Z"
+      - id: F-25
+        round: 1
+        reviewer: code
+        severity: minor
+        summary: B-1 The log test never finds or books anybody
+        where: SearchTermLogIT.java
+        status: closed
+        fixer: a009c09bf7fc936c7
+        verified_by: a74100084a010da49
+        at: "2026-12-27T14:25:04Z"
+        fixed_at: "2026-12-27T14:34:25Z"
+        verified_at: "2026-12-27T14:35:45Z"
+      - id: F-26
+        round: 1
+        reviewer: security
+        severity: minor
+        summary: B-2 Staff deactivated mid-request is tested with mocks only
+        where: StaffBookingConcurrencyIT.java
+        status: closed
+        fixer: a009c09bf7fc936c7
+        verified_by: a74100084a010da49
+        at: "2026-12-27T14:25:04Z"
+        fixed_at: "2026-12-27T14:34:25Z"
+        verified_at: "2026-12-27T14:35:45Z"
+      - id: F-27
+        round: 2
+        reviewer: code
+        severity: major
+        summary: N1 The background read moves focus and scroll without any action
+        where: "roster-page.ts:338"
+        status: closed
+        fixer: a0b1b214f9a30236d
+        verified_by: aa0b5e75cfd8fe44b
+        at: "2026-12-27T15:02:30Z"
+        fixed_at: "2026-12-27T15:31:24Z"
+        verified_at: "2026-12-27T15:41:20Z"
+      - id: F-28
+        round: 2
+        reviewer: code
+        severity: minor
+        summary: N2 An expired session lands on sign-in instead of signed-out
+        where: "roster-page.ts:319"
+        status: closed
+        fixer: a0b1b214f9a30236d
+        verified_by: aa0b5e75cfd8fe44b
+        at: "2026-12-27T15:02:30Z"
+        fixed_at: "2026-12-27T15:31:24Z"
+        verified_at: "2026-12-27T15:41:20Z"
+      - id: F-29
+        round: 2
+        reviewer: code
+        severity: minor
+        summary: N3 Scroll correction acts when the buttons are off screen
+        where: "roster-page.ts:365"
+        status: closed
+        fixer: a0b1b214f9a30236d
+        verified_by: aa0b5e75cfd8fe44b
+        at: "2026-12-27T15:02:30Z"
+        fixed_at: "2026-12-27T15:31:24Z"
+        verified_at: "2026-12-27T15:41:20Z"
+      - id: F-30
+        round: 2
+        reviewer: code
+        severity: minor
+        summary: N4 Safeguards of the background read are untested
+        where: "roster-page.ts:301"
+        status: closed
+        fixer: a0b1b214f9a30236d
+        verified_by: aa0b5e75cfd8fe44b
+        at: "2026-12-27T15:02:30Z"
+        fixed_at: "2026-12-27T15:31:24Z"
+        verified_at: "2026-12-27T15:41:20Z"
+      - id: F-31
+        round: 2
+        reviewer: code
+        severity: minor
+        summary: "2c: Check the list below after a staff switch, roster not read again"
+        where: roster-store.ts
+        status: closed
+        fixer: a0b1b214f9a30236d
+        verified_by: aa0b5e75cfd8fe44b
+        at: "2026-12-27T15:02:31Z"
+        fixed_at: "2026-12-27T15:31:24Z"
+        verified_at: "2026-12-27T15:41:21Z"
+      - id: F-32
+        round: 2
+        reviewer: design
+        severity: minor
+        summary: DN1 Page-wide mark problems are said only above the list
+        where: "roster-page.ts:447"
+        status: closed
+        fixer: a0b1b214f9a30236d
+        verified_by: adb5b781b4fa62240
+        at: "2026-12-27T15:02:31Z"
+        fixed_at: "2026-12-27T15:31:24Z"
+        verified_at: "2026-12-27T15:32:40Z"
+      - id: F-33
+        round: 2
+        reviewer: design
+        severity: minor
+        summary: "DN2 'Opens at' under a name doesn't say what opens"
+        where: before-start-390
+        status: closed
+        fixer: a0b1b214f9a30236d
+        verified_by: adb5b781b4fa62240
+        at: "2026-12-27T15:02:31Z"
+        fixed_at: "2026-12-27T15:31:24Z"
+        verified_at: "2026-12-27T15:32:40Z"
+      - id: F-34
+        round: 2
+        reviewer: design
+        severity: minor
+        summary: DN3 Empty Saving line makes the list long
+        where: roster-12-marking
+        status: closed
+        fixer: a0b1b214f9a30236d
+        verified_by: adb5b781b4fa62240
+        at: "2026-12-27T15:02:31Z"
+        fixed_at: "2026-12-27T15:31:25Z"
+        verified_at: "2026-12-27T15:32:40Z"
+      - id: F-35
+        round: 2
+        reviewer: design
+        severity: minor
+        summary: DN4 Focusing Cancel scrolls the explanation away
+        where: book-for-customer-dialog.ts
+        status: closed
+        fixer: a0b1b214f9a30236d
+        verified_by: adb5b781b4fa62240
+        at: "2026-12-27T15:02:31Z"
+        fixed_at: "2026-12-27T15:31:25Z"
+        verified_at: "2026-12-27T15:32:40Z"
+      - id: F-36
+        round: 2
+        reviewer: design
+        severity: minor
+        summary: "DN5 Seats shown for a cancelled class; closed waitlist said twice"
+        where: dialog-blocked
+        status: closed
+        fixer: a0b1b214f9a30236d
+        verified_by: adb5b781b4fa62240
+        at: "2026-12-27T15:02:31Z"
+        fixed_at: "2026-12-27T15:31:25Z"
+        verified_at: "2026-12-27T15:32:40Z"
+      - id: F-37
+        round: 2
+        reviewer: gates
+        severity: major
+        summary: "G3 The attendance E2E is skipped in Firefox and WebKit: that half's traceability fails for AC-20.2, 33.1, 33.2"
+        where: roster-and-attendance.spec.ts
+        status: closed
+        fixer: a0b1b214f9a30236d
+        verified_by: aa0b5e75cfd8fe44b
+        at: "2026-12-27T15:15:01Z"
+        fixed_at: "2026-12-27T15:31:25Z"
+        verified_at: "2026-12-27T15:41:21Z"
+      - id: F-38
+        round: 3
+        reviewer: design
+        severity: minor
+        summary: "R1 Fixed dialog buttons cover the search status and results at 320 with 200% text"
+        where: dialog-search-error-320-200
+        status: closed
+        fixer: a0b1b214f9a30236d
+        verified_by: adb5b781b4fa62240
+        at: "2026-12-27T15:41:21Z"
+        fixed_at: "2026-12-27T15:54:22Z"
+        verified_at: "2026-12-27T15:54:57Z"
+      - id: F-39
+        round: 3
+        reviewer: design
+        severity: minor
+        summary: R2 The toolbar cuts off the Not saved heading
+        where: "outcome.ts:79"
+        status: closed
+        fixer: a0b1b214f9a30236d
+        verified_by: adb5b781b4fa62240
+        at: "2026-12-27T15:41:21Z"
+        fixed_at: "2026-12-27T15:54:22Z"
+        verified_at: "2026-12-27T15:54:57Z"
+      - id: F-40
+        round: 3
+        reviewer: code
+        severity: minor
+        summary: N5 Two safeguards of the background read are untested
+        where: "roster-page.ts:300"
+        status: closed
+        fixer: a0b1b214f9a30236d
+        verified_by: aa0b5e75cfd8fe44b
+        at: "2026-12-27T15:41:21Z"
+        fixed_at: "2026-12-27T15:54:22Z"
+        verified_at: "2026-12-27T15:56:50Z"
+      - id: F-41
+        round: 3
+        reviewer: design
+        severity: minor
+        summary: "R3 Focus ring touches 'Not sure it was saved.'"
+        where: roster-page.scss .mark-pointer
+        status: closed
+        fixer: orchestrator
+        verified_by: adb5b781b4fa62240-measure
+        at: "2026-12-27T15:54:57Z"
+        fixed_at: "2026-12-27T15:55:01Z"
+        verified_at: "2026-12-27T16:49:17Z"
+      - id: F-42
+        round: 3
+        reviewer: a11y
+        severity: minor
+        summary: "Q1 Focus jumps to the heading when the class starts, from a header button"
+        where: roster-page.html
+        status: closed
+        fixer: a0b1b214f9a30236d
+        verified_by: aa0b5e75cfd8fe44b
+        at: "2026-12-27T16:15:05Z"
+        fixed_at: "2026-12-27T16:41:48Z"
+        verified_at: "2026-12-27T16:49:17Z"
+      - id: F-43
+        round: 3
+        reviewer: security
+        severity: minor
+        summary: Q2 Malformed percent encoding answers 500 and logs the search term (older than 3c)
+        where: ApiExceptionHandler
+        status: closed
+        fixer: a009c09bf7fc936c7
+        verified_by: a74100084a010da49
+        at: "2026-12-27T16:15:05Z"
+        fixed_at: "2026-12-27T16:26:19Z"
+        verified_at: "2026-12-27T16:27:51Z"
+      - id: F-44
+        round: 3
+        reviewer: code
+        severity: minor
+        summary: "Q3 Search needs the exact accents and apostrophe; the empty answer misleads"
+        where: CustomerSearch
+        status: closed
+        fixer: a0b1b214f9a30236d
+        verified_by: aa0b5e75cfd8fe44b
+        at: "2026-12-27T16:15:05Z"
+        fixed_at: "2026-12-27T16:41:48Z"
+        verified_at: "2026-12-27T16:49:17Z"
+      - id: F-45
+        round: 3
+        reviewer: code
+        severity: minor
+        summary: Q4 A mark chosen while the last one is saving is dropped without a word
+        where: attendance-store.ts
+        status: closed
+        fixer: a0b1b214f9a30236d
+        verified_by: aa0b5e75cfd8fe44b
+        at: "2026-12-27T16:15:05Z"
+        fixed_at: "2026-12-27T16:41:48Z"
+        verified_at: "2026-12-27T16:49:17Z"
+      - id: F-46
+        round: 3
+        reviewer: code
+        severity: minor
+        summary: Q5 Pressing the mark a stale roster shows sends nothing
+        where: attendance-mark.ts
+        status: closed
+        fixer: a0b1b214f9a30236d
+        verified_by: aa0b5e75cfd8fe44b
+        at: "2026-12-27T16:15:05Z"
+        fixed_at: "2026-12-27T16:41:48Z"
+        verified_at: "2026-12-27T16:49:17Z"
+      - id: F-47
+        round: 3
+        reviewer: a11y
+        severity: minor
+        summary: "Q6 Forced colours don't show the header buttons as disabled"
+        where: roster-page.scss
+        status: closed
+        fixer: a0b1b214f9a30236d
+        verified_by: aa0b5e75cfd8fe44b
+        at: "2026-12-27T16:15:05Z"
+        fixed_at: "2026-12-27T16:41:48Z"
+        verified_at: "2026-12-27T16:49:17Z"
+      - id: F-48
+        round: 3
+        reviewer: security
+        severity: minor
+        summary: "R2-1 A raw { in the query is logged by Tomcat's Http11Processor at INFO"
+        where: application.yaml logging.level
+        status: closed
+        fixer: orchestrator
+        verified_by: a74100084a010da49
+        at: "2026-12-27T16:27:51Z"
+        fixed_at: "2026-12-27T16:28:28Z"
+        verified_at: "2026-12-27T16:28:37Z"
+      - id: F-49
+        round: 3
+        reviewer: code
+        severity: minor
+        summary: "N6 'Nothing was changed' can be false when a second choice was waiting"
+        where: "roster-page.ts:744"
+        status: closed
+        fixer: orchestrator
+        verified_by: aa0b5e75cfd8fe44b
+        at: "2026-12-27T16:49:17Z"
+        fixed_at: "2026-12-27T16:51:30Z"
+        verified_at: "2026-12-27T16:52:37Z"
+      - id: F-50
+        round: 3
+        reviewer: design
+        severity: minor
+        summary: "R4 The choice not sent is said after 'Try again'"
+        where: "roster-page.ts:678"
+        status: closed
+        fixer: orchestrator
+        verified_by: aa0b5e75cfd8fe44b
+        at: "2026-12-27T16:58:18Z"
+        fixed_at: "2026-12-27T16:58:18Z"
+        verified_at: "2026-12-27T17:21:19Z"
+      - id: F-51
+        round: 3
+        reviewer: security
+        severity: minor
+        summary: "L1 Staff cancelling a customer's booking is not in the security log (older than 3c); carried to 4a"
+        where: "StaffBookings.java:93"
+        status: open
+        fixer: null
+        verified_by: null
+        at: "2026-12-27T17:21:19Z"
+      - id: F-52
+        round: 3
+        reviewer: code
+        severity: minor
+        summary: "L2 Privacy notice: the log row doesn't name the staff member's number of a cancelled class (older); carried to 4a"
+        where: "privacy-page.html:102"
+        status: open
+        fixer: null
+        verified_by: null
+        at: "2026-12-27T17:21:19Z"
+      - id: F-53
+        round: 3
+        reviewer: a11y
+        severity: major
+        summary: "NV1 After staff book a customer NVDA never says the result: the live region is hidden behind the closing dialog"
+        where: "roster-page.html:62"
+        status: closed
+        fixer: orchestrator
+        verified_by: nvda-f59bcc6
+        at: "2026-12-27T17:52:04Z"
+        fixed_at: "2026-12-27T17:52:04Z"
+        verified_at: "2026-12-27T19:15:46Z"
+      - id: F-54
+        round: 3
+        reviewer: gates
+        severity: major
+        summary: "CI1 Statement limits of two tests out of date; hidden here by a counter switched off in ClassWaitlistIT"
+        where: "ClassWaitlistIT.java:157"
+        status: closed
+        fixer: orchestrator
+        verified_by: a74100084a010da49
+        at: "2026-12-27T19:15:46Z"
+        fixed_at: "2026-12-27T19:15:46Z"
+        verified_at: "2026-12-27T19:15:46Z"
+      - id: F-55
+        round: 3
+        reviewer: security
+        severity: minor
+        summary: "T-1 Log privacy tests pass on an empty capture; carried to 4a"
+        where: "SearchTermLogIT.java:221, LogPiiIT.java:137"
+        status: open
+        fixer: null
+        verified_by: null
+        at: "2026-12-27T19:15:46Z"
+    reviewed_by:
+      - gates
+      - code
+      - security
+      - design
+      - a11y

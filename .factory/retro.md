@@ -84,3 +84,13 @@
 - Root causes: pictures not opened by those who took them; a scanner where the compiler could decide; the approved D3 and AC-18.9 disagree about a button in an email, and nobody saw it before the product owner's review.
 - Worked well: three builders side by side, the icons in a worktree of their own; an answer table written early for the frontend; icon names as a type; the emails rendered as pictures.
 - Improvement: when a change proposal touches a text, its criteria are searched for "only" and "word for word"; a gate's copied reports are checked for failures before they are used; test pools that open on demand go into the pack.
+
+## 3c (2026-12-26 and 27)
+- Gate: red runs were all the tests' fault: a click inside the double-click guard, a start time off the 5-minute step, the attendance test kept out of Firefox and WebKit by the orchestrator, a place measured while the fonts arrived (1 pixel for 20 ms), a worktree without the server's reports.
+- Review: 55 findings, 0 blockers, 11 major, all fixed and verified; 3 minors carried (OI-P7 and the capture guard of the log tests). The one in the way of the task: marks that moved, failed unseen or replaced each other's message while a teacher marks quickly. The fix for "the page doesn't notice the start" brought a major of its own (the page jumped by itself).
+- QA on its own stack: 30 races, about 200 hand-made requests, no wrong seat, mark or email. It found a second choice dropped while the first was saving, and search text in the log after a malformed request.
+- NVDA found what no review or scan could: after staff booked a customer the result was never said, because the live region was behind the closing dialog. The orchestrator saw that failed run an hour late, among cancelled ones.
+- GitHub was red where this Mac was green: one new test class switched Hibernate's statement counter off for every later one, so nine classes' limits passed on a count of 0. The file order decided who was blind. Now one shared counter that fails on 0.
+- Root causes: pictures with two or three people instead of a full class; a background read built with more triggers than its purpose needed; log tests that asserted on a name they never used.
+- Worked well: backend and frontend side by side with an answer table; the same reviewers through every round; mutation checks, which found tests that couldn't fail; the product owner's review, which found the gap in the privacy notice.
+- Improvement: stubs with a realistic number of people from the first picture; a fix is made smaller before it is guarded; final gates start only after the product owner's review, because its conditions change the code (two runs were thrown away).

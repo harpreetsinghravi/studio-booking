@@ -1,5 +1,5 @@
 /**
- * The icon font holds only the icons in use (OI-H2). A name that is not in it must not get as far as the page: the
+ * The icon font holds only the icons in use. A name that is not in it must not get as far as the page: the
  * compiler refuses it (IconName), and `scripts/icons/check-usage.mjs` covers what the compiler can't see.
  */
 import {
@@ -21,8 +21,8 @@ import { checkUsage } from '../scripts/icons/check-usage.mjs';
 import { check, compare, inputsHash, pipArguments, typeSource } from '../scripts/icons/icons.mjs';
 
 const ROOT = join(__dirname, '..');
-/** The list of the probe app. `star` is not in it. */
-const LISTED = ['add', 'check', 'create', 'done', 'menu', 'warning'];
+/** The list of the probe app. `star` is not in it; nothing in the probes writes `zoom_in`. */
+const LISTED = ['add', 'check', 'create', 'done', 'menu', 'warning', 'zoom_in'];
 
 interface Probe {
   /** Members of the component class. */
@@ -155,6 +155,7 @@ const fileOf = (name: string) => `src/app/probes/${name.replace(/\W+/g, '-')}.ts
 describe('icon names that are not in the font', () => {
   let app: string;
   let problems: string[];
+  let written: Set<string>;
   let compilerErrors: string[];
 
   beforeAll(() => {
@@ -169,7 +170,7 @@ describe('icon names that are not in the font', () => {
     for (const [name, [, probe]] of Object.entries(REFUSED)) writeFileSync(join(app, fileOf(name)), source(probe));
     writeFileSync(join(app, fileOf('accepted')), source(ACCEPTED));
 
-    problems = checkUsage(app, LISTED).problems;
+    ({ problems, written } = checkUsage(app, LISTED));
     const config = readConfiguration(join(app, 'tsconfig.app.json'));
     compilerErrors = performCompilation({
       rootNames: config.rootNames,
@@ -190,6 +191,34 @@ describe('icon names that are not in the font', () => {
     expect(refusedBy('accepted')).toEqual({ compiler: false, check: false });
     expect(compilerErrors.filter((file) => !file.startsWith('src/app/probes/'))).toEqual([]);
   });
+
+  // A declaration typed IconName can hold any listed name; that says nothing about which ones the app draws.
+  it('does not count a name as used because something is typed IconName', () => {
+    expect([written.has('menu'), written.has('zoom_in')]).toEqual([true, false]);
+  });
+
+  it.each([
+    ['an argument', `<p>{{ iconFor('zoom_in') }}</p>`, true],
+    ['a @let of any name', `@let glyph = 'zoom_in';<p>{{ glyph }}</p>`, true],
+    ['a @for over names', `@for (i of ['zoom_in']; track i) {<p>{{ i }}</p>}`, true],
+    ['a map', `<p>{{ { a: 'zoom_in' }['a'] }}</p>`, true],
+    ['a @switch case with an icon', `@switch (a) { @case (1) {<x [b]="'zoom_in'" />} }`, true],
+    ['an event', `<button (click)="show('zoom_in')"></button>`, true],
+    ['only a comparison', `@if (icon === 'zoom_in') {<p>x</p>}`, false],
+    ['only plain text', `<p title="zoom_in">zoom_in</p>`, false],
+  ])(
+    'counts a listed name in a template as used: %s',
+    (_, template, used) => {
+      const file = join(app, 'src/app/probes/written.html');
+      writeFileSync(file, template);
+      try {
+        expect(checkUsage(app, LISTED).written.has('zoom_in')).toBe(used);
+      } finally {
+        rmSync(file);
+      }
+    },
+    30_000,
+  );
 
   it.each(Object.entries(REFUSED))('refuses %s', (name, [by]) => {
     expect(refusedBy(name)[by]).toBe(true);
@@ -224,7 +253,7 @@ describe('the committed font', () => {
   }, 30_000);
 
   it('fails when a name was added to the list by hand or in a merge', () => {
-    const icons = [...manifest.icons, 'star'];
+    const icons = [...manifest.icons, 'not_in_the_app'];
     const changed = { ...actual, inputs: inputsHash(icons), type: typeSource(icons) };
     expect(compare(usage, { ...manifest, icons }, changed).errors).toEqual([
       'The icon font was not made from this list of icons, subset.py and requirements.txt',
@@ -247,7 +276,7 @@ describe('the committed font', () => {
     const rest = new Set(manifest.icons.filter((name) => name !== 'menu'));
     expect(compare({ problems: [], written: rest }, manifest, actual).unused).toEqual(['menu']);
     // Over a real app: a name that is listed and written nowhere.
-    expect(checkUsage(ROOT, [...manifest.icons, 'star']).written.has('star')).toBe(false);
+    expect(checkUsage(ROOT, [...manifest.icons, 'not_in_the_app']).written.has('not_in_the_app')).toBe(false);
   }, 30_000);
 
   it('is made with packages whose hashes pip checks', () => {

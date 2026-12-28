@@ -45,6 +45,9 @@ test.describe('US-04 a teacher with upcoming classes', () => {
       await dialog.getByRole('link', { name: 'See classes' }).click();
       await expect(page.getByRole('heading', { level: 1, name: 'Classes' })).toBeFocused();
       await expect(page.getByRole('dialog')).toHaveCount(0);
+      // Only that teacher's classes (change proposal 2, D2).
+      await expect(page).toHaveURL(new RegExp(`teacher=${teacher.id}$`));
+      await expect(page.getByLabel('Teacher', { exact: true })).toHaveValue(teacher.id);
     },
   );
 });
