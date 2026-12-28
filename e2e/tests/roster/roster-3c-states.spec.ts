@@ -561,15 +561,27 @@ test.describe('what is said stays in view at 320px with large text (design N4)',
 test.describe('what the search says is in view with large text (design R1)', () => {
   test.use({ expectedHttpErrors: [500] });
   const field = (page: Page) => dialog(page).getByLabel('Find a customer');
-  /** In the window, and not behind the buttons at the foot. */
+  /**
+   * In the window, and not behind the buttons at the foot. Not `all`: its first line can be read (32px letters), where
+   * the field and the whole text don't both fit. How the hint above it wraps differs between systems.
+   */
   async function expectSeen(page: Page, what: Locator, all = true) {
-    await expect(what).toBeInViewport({ ratio: all ? 1 : 0.2 });
+    const LINE = 32;
+    if (all) await expect(what).toBeInViewport({ ratio: 1 });
+    else {
+      await expect
+        .poll(async () => {
+          const { y } = (await what.boundingBox())!;
+          return y >= 0 && page.viewportSize()!.height - y >= LINE;
+        })
+        .toBe(true);
+    }
     const actions = dialog(page).locator('mat-dialog-actions');
     if ((await actions.evaluate((element) => getComputedStyle(element).position)) !== 'sticky') return;
     await expect
       .poll(async () => {
         const [text, foot] = [(await what.boundingBox())!, (await actions.boundingBox())!];
-        return (all ? text.y + text.height : text.y + 16) - foot.y;
+        return (all ? text.y + text.height : text.y + LINE) - foot.y;
       })
       .toBeLessThanOrEqual(1);
   }
@@ -593,7 +605,7 @@ test.describe('what the search says is in view with large text (design R1)', () 
         return problem(route, 500, 'internal-error');
       });
       await field(page).pressSequentially('car');
-      await expectSeen(page, dialog(page).getByText('Searching…'));
+      await expectSeen(page, dialog(page).getByText('Searching…'), height > 256);
       await expect(field(page)).toBeInViewport();
       release();
       await expectSeen(page, dialog(page).getByText('We couldn’t search. Try again.'), whole);
@@ -609,7 +621,7 @@ test.describe('what the search says is in view with large text (design R1)', () 
       // Too long for the window with large text: it starts in view, below the field.
       await expectSeen(page, dialog(page).getByText('No customer found.'), false);
       await field(page).fill('car');
-      await expectSeen(page, dialog(page).getByText('1 customer found'));
+      await expectSeen(page, dialog(page).getByText('1 customer found'), height > 256);
       // In 256px the field and a result don't both fit: the count says there is one.
       if (height > 256) await expectSeen(page, dialog(page).getByText('Cara Diaz'), whole);
       await expect(field(page)).toBeFocused();
