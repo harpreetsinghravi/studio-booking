@@ -313,4 +313,31 @@ class AccountClosureIT {
                 .isEqualTo("CONFIRMED");
         assertThat(world.outbox()).containsExactly("BOOKING_CONFIRMED PENDING");
     }
+
+    @Test
+    @DisplayName("FR-84 other accounts and links that record the closed account as their actor keep their row, without"
+            + " the id")
+    void should_takeTheIdOutOfOtherAccountsAndLinks() {
+        var ana = world.signIn(world.anaEmail);
+        tx.executeWithoutResult(status -> {
+            jdbc.sql("update accounts set created_by = ?, updated_by = ? where id = ?")
+                    .params(world.ana, world.ana, world.ben)
+                    .update();
+            jdbc.sql("""
+                            insert into account_tokens
+                                (id, account_id, purpose, token_hash, expires_at, created_by, updated_by)
+                            values (uuidv7(), ?, 'RESET_PASSWORD', sha256('actor-test'), now() + interval '1 hour',
+                                    ?, ?)""").params(world.ben, world.ana, world.ana).update();
+        });
+
+        assertThat(close(ana).status()).isEqualTo(204);
+
+        for (var table : new String[] {"accounts where id", "account_tokens where account_id"}) {
+            assertThat(world.strings(
+                            "select (created_by is null and updated_by is null)::text from " + table + " = ?",
+                            world.ben))
+                    .as(table)
+                    .containsExactly("true");
+        }
+    }
 }

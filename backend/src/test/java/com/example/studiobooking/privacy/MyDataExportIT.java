@@ -12,6 +12,9 @@ import com.example.studiobooking.support.TestAccounts;
 import com.example.studiobooking.support.TestClasses;
 import jakarta.persistence.EntityManagerFactory;
 import java.util.Map;
+import java.util.TreeSet;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -161,6 +164,177 @@ class MyDataExportIT {
                         .get(EXPORT)
                         .status())
                 .isEqualTo(401);
+    }
+
+    /**
+     * Every column of every table, as the data model has them: where the download shows it, or why it doesn't. A new
+     * column or table fails the test below until somebody decides which (FR-82).
+     */
+    private static final Map<String, Map<String, String>> IN_THE_FILE = Map.of(
+            "accounts",
+            columns(
+                    "id account.id",
+                    "name account.name",
+                    "email account.email",
+                    "phone account.phone",
+                    "status account.status",
+                    "created_at account.signedUpAt",
+                    "adult_confirmed_at account.adultConfirmedAt",
+                    "email_confirmed_at account.emailConfirmedAt",
+                    "last_sign_in_at account.lastSignInAt",
+                    "deletion_due_at account.deletionDueAt"),
+            "bookings",
+            columns(
+                    "id bookings.id",
+                    "class_id bookings.classInfo",
+                    "customer_id account.id",
+                    "status bookings.status",
+                    "source bookings.source",
+                    "booked_at bookings.bookedAt",
+                    "cancel_by bookings.cancelBy",
+                    "cancelled_at bookings.cancelledAt",
+                    "promoted_from_entry_id waitlistEntries.promotedBookingId"),
+            "waitlist_entries",
+            columns(
+                    "id waitlistEntries.id",
+                    "class_id waitlistEntries.classInfo",
+                    "customer_id account.id",
+                    "status waitlistEntries.status",
+                    "joined_at waitlistEntries.joinedAt",
+                    "ended_at waitlistEntries.endedAt"),
+            "attendance_marks",
+            columns("booking_id attendanceMarks.bookingId", "value attendanceMarks.value"));
+
+    private static final String RECORD_KEEPING = "record keeping: when the row was written and by whom (maybe staff)";
+    private static final String NOT_LISTED = "the contract's download has no such part";
+
+    private static final Map<String, Map<String, String>> LEFT_OUT = Map.ofEntries(
+            Map.entry(
+                    "accounts",
+                    Map.ofEntries(
+                            Map.entry("role", "always CUSTOMER"),
+                            Map.entry("password_hash", "secret"),
+                            Map.entry("session_epoch", "internal counter"),
+                            Map.entry("deactivated_at", "staff only"),
+                            Map.entry("last_booking_at", "not in the approved contract; the bookings show it"),
+                            Map.entry(
+                                    "inactivity_warned_at",
+                                    "not in the approved contract; 30 days before deletionDueAt"),
+                            Map.entry("updated_at", RECORD_KEEPING),
+                            Map.entry("created_by", RECORD_KEEPING),
+                            Map.entry("updated_by", RECORD_KEEPING),
+                            Map.entry("version", RECORD_KEEPING))),
+            Map.entry(
+                    "bookings",
+                    all("cancelled_by created_at updated_at created_by updated_by version", RECORD_KEEPING)),
+            Map.entry(
+                    "waitlist_entries",
+                    Map.ofEntries(
+                            Map.entry("source", "not in the approved contract"),
+                            Map.entry("queue_no", "shown as the position"),
+                            Map.entry("ended_by", RECORD_KEEPING),
+                            Map.entry("created_at", RECORD_KEEPING),
+                            Map.entry("updated_at", RECORD_KEEPING),
+                            Map.entry("created_by", RECORD_KEEPING),
+                            Map.entry("updated_by", RECORD_KEEPING),
+                            Map.entry("version", RECORD_KEEPING))),
+            Map.entry(
+                    "attendance_marks",
+                    all(
+                            "id first_marked_at first_marked_by created_at updated_at created_by updated_by version",
+                            RECORD_KEEPING)),
+            Map.entry(
+                    "account_tokens",
+                    all(
+                            "id account_id purpose token_hash new_email expires_at consumed_at superseded_at created_at"
+                                    + " updated_at created_by updated_by version",
+                            NOT_LISTED + " (single-use links; new_email is to be looked at with FR-24)")),
+            Map.entry(
+                    "email_outbox",
+                    all(
+                            "id template recipient_email payload status attempts next_attempt_at claimed_until"
+                                    + " last_error sent_at finished_at created_at updated_at created_by updated_by"
+                                    + " version",
+                            NOT_LISTED + " (emails, kept 30 days)")),
+            Map.entry(
+                    "account_closures",
+                    all(
+                            "id account_id closed_at reason exported_at created_at updated_at created_by updated_by"
+                                    + " version",
+                            "only closed accounts are in it, and they can't download")),
+            Map.entry(
+                    "classes",
+                    all(
+                            "id title description start_at duration_minutes teacher_id capacity price_usd status"
+                                    + " cancelled_at cancelled_by confirmed_count waiting_count has_history"
+                                    + " waitlist_closed_at identity_retained_until identity_removed_at created_at"
+                                    + " updated_at created_by updated_by version",
+                            "the studio's data, not the customer's; classInfo gives what a booking is for")),
+            Map.entry(
+                    "job_runs",
+                    all(
+                            "id job_name last_started_at last_succeeded_at last_succeeded_due_at last_failed_at"
+                                    + " last_error created_at updated_at created_by updated_by version",
+                            "no customer data")),
+            Map.entry(
+                    "flyway_schema_history",
+                    all(
+                            "installed_rank version description type script checksum installed_by installed_on"
+                                    + " execution_time success",
+                            "no customer data")));
+
+    private static Map<String, String> columns(String... columnAndPath) {
+        return Stream.of(columnAndPath)
+                .map(pair -> pair.split(" "))
+                .collect(Collectors.toMap(pair -> pair[0], pair -> pair[1]));
+    }
+
+    private static Map<String, String> all(String columns, String why) {
+        return Stream.of(columns.split(" ")).collect(Collectors.toMap(column -> column, column -> why));
+    }
+
+    @Test
+    @DisplayName("FR-82 every column of the database is in the download or left out for a stated reason, and every"
+            + " place named for it is really in the file")
+    void should_accountForEveryColumn() {
+        var decided = new TreeSet<String>();
+        Stream.of(IN_THE_FILE, LEFT_OUT)
+                .forEach(map -> map.forEach((table, columns) -> columns.keySet()
+                        .forEach(column -> assertThat(decided.add(table + "." + column))
+                                .as("decided twice: %s.%s", table, column)
+                                .isTrue())));
+        var stored = tx.execute(status -> jdbc.sql("""
+                        select table_name || '.' || column_name from information_schema.columns
+                        where table_schema = 'public'""").query(String.class).list());
+        assertThat(decided).containsExactlyInAnyOrderElementsOf(stored);
+
+        // A file with something in every list.
+        var pots = world.aClass("Pinch pots", "2027-01-16T10:00", 1);
+        var past = world.aClass("Raku", "2027-01-02T10:00", 4);
+        var ana = world.signIn(world.anaEmail);
+        var ben = world.signIn(world.benEmail);
+        var blocking = book(ben, pots);
+        join(ana, pots);
+        assertThat(ben.post("/api/v1/me/bookings/" + blocking + "/cancel", null).status())
+                .isEqualTo(200);
+        var attended = tx.execute(status -> classes.booking(past, world.ana));
+        assertThat(world.signIn(world.miraEmail)
+                        .exchange(
+                                "PUT",
+                                "/api/v1/staff/bookings/" + attended + "/attendance",
+                                Map.of("value", "ATTENDED"))
+                        .status())
+                .isEqualTo(200);
+        var file = ana.get(EXPORT).json();
+
+        IN_THE_FILE.values().stream()
+                .flatMap(columns -> columns.values().stream())
+                .forEach(path -> {
+                    var at = path.split("\\.");
+                    var part = file.get(at[0]);
+                    var item = part.isArray() ? part.get(0) : part;
+                    assertThat(item.propertyNames()).as(path).contains(at[1]);
+                });
     }
 
     @Test
