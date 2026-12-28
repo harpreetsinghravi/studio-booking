@@ -277,8 +277,8 @@ class EmailRenderer {
         var closed = "Your account at " + studio.name() + " is closed. Your name, email address and phone number have"
                 + " been removed from it, and any booking or waitlist place for a class that hadn’t started is"
                 + " cancelled.";
-        var again = "You can sign up again with this email address whenever you like.";
-        var unexpected = "If you didn’t expect this, call the studio.";
+        var again = "You can sign up again with this email address whenever you like, with no history.";
+        var unexpected = "If you didn’t expect this, call the studio straight away on " + studio.phone() + ".";
         var text = """
                 Hello %s,
 
