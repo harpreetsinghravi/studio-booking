@@ -410,7 +410,7 @@ test.describe('closing', () => {
   test(
     'closed: one request, a page that says so with the focus, and nothing of the person left',
     { tag: ['@AC-37.1', '@a11y', '@smoke'] },
-    async ({ page, expectAccessible }) => {
+    async ({ page, isMobile, expectAccessible }) => {
       const stubs = await stubAccount(page);
       await page.addInitScript(() => {
         if (!sessionStorage.getItem('seeded')) {
@@ -422,8 +422,13 @@ test.describe('closing', () => {
         }
       });
       await page.goto('/my/bookings');
-      await page.getByRole('banner').getByRole('button', { name: 'Ana Ruiz' }).click();
-      await page.getByRole('menuitem', { name: 'My account' }).click();
+      if (isMobile) {
+        await page.getByRole('banner').getByRole('button', { name: 'Menu', exact: true }).click();
+        await page.getByRole('banner').getByRole('link', { name: 'My account' }).click();
+      } else {
+        await page.getByRole('banner').getByRole('button', { name: 'Ana Ruiz' }).click();
+        await page.getByRole('menuitem', { name: 'My account' }).click();
+      }
       await askToClose(page);
       await answerClose(page, 'Close account');
       await expect(heading(page)).toHaveText('Your account is closed');

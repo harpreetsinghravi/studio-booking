@@ -162,16 +162,9 @@ test.describe('US-33 attendance', () => {
       await expect(page.getByRole('main')).toContainText('Attendance opens at the start');
 
       const group = page.getByRole('radiogroup', { name: 'Attendance for Ana Ruiz' });
-      await expect
-        .poll(
-          async () => {
-            await page.reload();
-            await expect(page.getByRole('heading', { name: /Booked \(1\)/ })).toBeVisible();
-            return group.count();
-          },
-          { timeout: 420_000, intervals: [10_000] },
-        )
-        .toBe(1);
+      await expect(page.getByRole('heading', { name: /Booked \(1\)/ })).toBeVisible();
+      // The page notices the start itself. Reloading meanwhile cuts requests off, which the browser logs as an error.
+      await expect(group).toHaveCount(1, { timeout: 420_000 });
       await group.getByText('No-show').click();
       await expect(page.getByRole('status').filter({ hasText: 'Ana Ruiz marked No-show.' })).toBeVisible();
       await group.getByText('Attended').click();

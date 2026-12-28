@@ -250,16 +250,9 @@ test.describe('US-36 and US-37 with a class that has been attended', () => {
 
       await page.goto(`/office/classes/${soon.id}`);
       const group = page.getByRole('radiogroup', { name: `Attendance for ${ana.name}` });
-      await expect
-        .poll(
-          async () => {
-            await page.reload();
-            await expect(page.getByRole('heading', { name: /Booked \(1\)/ })).toBeVisible();
-            return group.count();
-          },
-          { timeout: 420_000, intervals: [10_000] },
-        )
-        .toBe(1);
+      await expect(page.getByRole('heading', { name: /Booked \(1\)/ })).toBeVisible();
+      // The page notices the start itself. Reloading meanwhile cuts requests off, which the browser logs as an error.
+      await expect(group).toHaveCount(1, { timeout: 420_000 });
       await group.getByText('Attended').click();
       await expect(page.getByRole('status').filter({ hasText: 'marked Attended.' })).toBeVisible();
 
