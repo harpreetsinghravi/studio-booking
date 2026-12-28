@@ -462,7 +462,7 @@ describe('MyAccountPage (SCR-09; US-25, US-36, US-37)', () => {
       // Nothing of the person is on screen from here on, before anything else is asked.
       expect(element.querySelector('input')).toBeNull();
       await whoIs(null);
-      expect(navigateByUrl).toHaveBeenCalledWith('/account-closed', { replaceUrl: true });
+      expect(navigateByUrl).toHaveBeenCalledWith('/account-closed', { replaceUrl: true, scroll: 'manual' });
       expect(TestBed.inject(ClosureResult).outcome()).toBe('closed');
       expect(TestBed.inject(AuthStore).user()).toBeNull();
       expect(forget).toHaveBeenCalled();
@@ -495,7 +495,7 @@ describe('MyAccountPage (SCR-09; US-25, US-36, US-37)', () => {
       await lose();
       await whoIs(null);
       expect(TestBed.inject(ClosureResult).outcome()).toBe('unsure');
-      expect(navigateByUrl).toHaveBeenCalledWith('/account-closed', { replaceUrl: true });
+      expect(navigateByUrl).toHaveBeenCalledWith('/account-closed', { replaceUrl: true, scroll: 'manual' });
     });
 
     it('lost answer, still signed in: not sure, and a later busy answer doesn’t say it is open', async () => {
@@ -726,6 +726,19 @@ describe('MyAccountPage (SCR-09; US-25, US-36, US-37)', () => {
       await answer('/me/profile', problem('busy', 503), 503, 'PUT');
       await whoIs(ana);
       expect(text()).toContain('The system is busy, so your details weren’t saved.');
+    });
+
+    it('a save ends a doubt left from an earlier visit of the page', async () => {
+      await render();
+      TestBed.inject(LostAnswers).set('u1', 'account profile', true);
+      await press('Save details');
+      await answer('/me/profile', profile(ana), 200, 'PUT', '"1"');
+      await whoIs(ana);
+      await whoIs(ana);
+      await press('Save details');
+      await answer('/me/profile', problem('busy', 503), 503, 'PUT');
+      await whoIs(ana);
+      expect(text()).toContain('so your details weren’t saved');
     });
 
     it('the person’s own lost save is not “somewhere else”, and what they put back stays', async () => {

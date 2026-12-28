@@ -23,7 +23,10 @@ export function injectLeaveClosedAccount(): (outcome: ClosureOutcome) => Promise
     work.forget();
     returnClass.forget();
     auth.clear();
-    const opened = await router.navigateByUrl('/account-closed', { replaceUrl: true }).catch(() => false);
+    // The page places itself: the router's scroll to the top comes after the focus and would take the heading away.
+    const opened = await router
+      .navigateByUrl('/account-closed', { replaceUrl: true, scroll: 'manual' })
+      .catch(() => false);
     // Not there: what was said to lead to it must not let anyone else reach it later.
     if (!opened) result.set(null);
     await auth.refreshCsrfToken();

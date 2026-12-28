@@ -58,6 +58,7 @@ test(
     await expect(main).toContainText('You can’t change your email address on this site yet.');
     await expect(main).toContainText('Your 2 bookings for classes that haven’t started are cancelled');
     await expect(main).toContainText('You are taken off the waitlist you’re on.');
+    await expect(main).toContainText('We keep the address only until our last emails to you are sent');
     await expect(page.getByLabel(/New email|New password|Current password/)).toHaveCount(0);
     await page.getByRole('navigation', { name: 'On this page' }).getByRole('link', { name: 'Your data' }).click();
     await expect(page.getByRole('heading', { name: 'Your data' })).toBeFocused();
@@ -162,6 +163,7 @@ test.describe('details', () => {
         await expect(phone(page)).toHaveValue('555-9999');
         await expectAccessible();
         await expectNoSidewaysScroll(page, 'changed elsewhere');
+        await expect(box).toContainText('Your changes weren’t saved. The details we have now:');
         await box.getByRole('button', { name: 'Use the saved details' }).click();
         await expect(name(page)).toHaveValue('Ana Elsewhere');
         await expect(name(page)).toBeFocused();
@@ -281,6 +283,21 @@ test.describe('another account has signed in', () => {
     await expect(name(page)).toHaveValue('Ben Cole');
   });
 
+  test('at 320px with 200% text the box is read from its start', { tag: ['@US-25', '@a11y'] }, async ({ page }) => {
+    const stubs = await stubAccount(page);
+    await page.setViewportSize({ width: 320, height: 568 });
+    await open(page);
+    await page.evaluate(() => (document.documentElement.style.fontSize = '200%'));
+    stubs.save = (route) => {
+      stubs.user = BEN;
+      return refuse(route, 409, 'different-account');
+    };
+    await saveButton(page).click();
+    const alert = page.getByRole('alert').filter({ hasText: 'A different account is signed in' });
+    await expect(alert).toBeFocused();
+    await expectInWindow(page, alert.getByText('A different account is signed in'));
+  });
+
   test('downloading: no file, and the page says whose it is now', { tag: '@AC-36.3' }, async ({ page }) => {
     const stubs = await stubAccount(page);
     await open(page);
@@ -383,6 +400,9 @@ test.describe('closing', () => {
       await answerClose(page, 'Keep my account');
       await expect(dialog(page)).toHaveCount(0);
       await expect(closeButton(page)).toBeFocused();
+      // Nothing is left for the next person at this screen, and nothing is called wrong.
+      await expect(password(page)).toHaveValue('');
+      await expect(page.getByRole('main')).not.toContainText('Error:');
       expect(stubs.sent).toEqual([]);
     },
   );
@@ -425,6 +445,32 @@ test.describe('closing', () => {
     },
   );
 
+  test(
+    'closed, and the closed page’s file can’t be loaded: the result is shown with nothing of the person',
+    { tag: ['@US-37', '@a11y'] },
+    async ({ page, expectAccessible }) => {
+      await stubAccount(page);
+      await open(page);
+      await askToClose(page);
+      allowAborted(page);
+      let asked = 0;
+      await page.route(/\.js($|\?)/, (route) => {
+        asked++;
+        return route.abort('connectionfailed');
+      });
+      await answerClose(page, 'Close account');
+      await expect(heading(page)).toHaveText('Your account is closed');
+      await expect(heading(page)).toBeFocused();
+      await expect(page.locator('body')).not.toContainText(/ana@example|555-0100/);
+      await expect(page.locator('input')).toHaveCount(0);
+      // The closed page's file was asked for and refused: what it says is shown where the person is.
+      expect(asked).toBeGreaterThan(0);
+      await expect(page).toHaveURL(new RegExp(`${ACCOUNT_PATH}$`));
+      await expect(page).toHaveTitle('Your account is closed | Fig Street Pottery');
+      await expectAccessible();
+    },
+  );
+
   test('the page that says it is closed is for nobody else', { tag: '@US-37' }, async ({ page }) => {
     await stubAccount(page);
     await page.goto('/account-closed');
@@ -453,6 +499,7 @@ test.describe('closing', () => {
           await expect(page.getByRole('alert')).toContainText(message);
           await expect(page.getByRole('alert')).toBeFocused();
           await expect(closeButton(page)).toBeVisible();
+          await expect(password(page)).toHaveValue('');
           await expectAccessible();
           await expectNoSidewaysScroll(page, what);
         },
@@ -518,3 +565,51 @@ test.describe('closing', () => {
     },
   );
 });
+
+test('typed while the save is on its way: kept, and said to be unsaved', { tag: '@US-25' }, async ({ page }) => {
+  const stubs = await stubAccount(page);
+  await open(page);
+  let finish = () => {};
+  const held = new Promise<void>((resolve) => (finish = resolve));
+  const save = stubs.save;
+  stubs.save = async (route) => {
+    await held;
+    return save(route);
+  };
+  await phone(page).fill('555-0142');
+  await saveButton(page).click();
+  await name(page).fill('');
+  await name(page).pressSequentially('Ana Meanwhile');
+  finish();
+  await expect(page.getByRole('main')).toContainText('What you typed since isn’t saved yet.');
+  await expect(name(page)).toHaveValue('Ana Meanwhile');
+  await expect(name(page)).toBeFocused();
+});
+
+test.describe('nothing booked', () => {
+  test('one line, and no cancellations', { tag: ['@US-37', '@a11y'] }, async ({ page, expectAccessible }) => {
+    await stubAccount(page, { bookings: 0, places: 0 });
+    await open(page);
+    await expect(page.getByRole('main')).toContainText('You have no bookings or waitlist places to lose.');
+    await expect(page.getByRole('main')).not.toContainText('those cancellations');
+    await expectAccessible();
+  });
+});
+
+test(
+  'at 320px with 200% text the closed page’s heading is on screen with the focus',
+  { tag: ['@US-37', '@a11y'] },
+  async ({ page }) => {
+    await stubAccount(page);
+    await page.setViewportSize({ width: 320, height: 568 });
+    await open(page);
+    await page.evaluate(() => (document.documentElement.style.fontSize = '200%'));
+    await password(page).fill(PASSWORD);
+    await closeButton(page).press('Enter');
+    await expect(dialog(page).locator('app-confirm-dialog')).not.toHaveClass(/opening/);
+    await dialog(page).getByRole('button', { name: 'Close account' }).press('Enter');
+    await expect(heading(page)).toHaveText('Your account is closed');
+    await expect(heading(page)).toBeFocused();
+    await expect(heading(page)).toBeInViewport({ ratio: 1 });
+  },
+);

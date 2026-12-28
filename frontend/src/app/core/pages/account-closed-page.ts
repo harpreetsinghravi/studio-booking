@@ -1,7 +1,8 @@
-import { Component, DestroyRef, inject } from '@angular/core';
+import { Component, DOCUMENT, DestroyRef, ElementRef, afterNextRender, inject } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { RouterLink } from '@angular/router';
 import { SystemMessage } from '../../shared/ui/system-message/system-message';
+import { focusInView } from '../../shared/util/focus-in-view';
 import { ClosureResult } from '../auth/closure-result';
 
 export const CLOSED_TEXT = {
@@ -38,6 +39,14 @@ export class AccountClosedPage {
   protected readonly text = CLOSED_TEXT[this.outcome];
 
   constructor() {
+    const host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+    // The person was far down the page they left.
+    inject(DOCUMENT).defaultView?.scrollTo?.(0, 0);
+    // At 320px with large text the header fills the window: the heading is brought into it (WCAG 2.4.7).
+    afterNextRender(() => {
+      const heading = host.querySelector<HTMLElement>('h1');
+      if (heading) focusInView(heading);
+    });
     // Once left, it is not shown again: whoever uses the browser next has closed nothing.
     inject(DestroyRef).onDestroy(() => this.#result.set(null));
   }

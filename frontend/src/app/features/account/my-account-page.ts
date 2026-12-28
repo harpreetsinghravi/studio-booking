@@ -108,7 +108,10 @@ export class MyAccountPage implements UnsavedPage {
       if (!outcome) return;
       untracked(() => {
         this.#title.setTitle(`${CLOSED_TEXT[outcome].title} | ${this.studio.name()}`);
-        this.#afterRender(() => this.#host.nativeElement.querySelector<HTMLElement>('h1')?.focus());
+        this.#afterRender(() => {
+          const heading = this.#host.nativeElement.querySelector<HTMLElement>('h1');
+          if (heading) focusInView(heading);
+        });
       });
     });
   }
