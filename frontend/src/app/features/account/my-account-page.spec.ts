@@ -264,6 +264,17 @@ describe('MyAccountPage (SCR-09; US-25, US-36, US-37)', () => {
       expect((await take('/me/profile', 'PUT')).request.headers.get('If-Match')).toBe('"3"');
     });
 
+    it('412: a field that wasn’t touched takes the newer value', async () => {
+      await render();
+      await type('account-phone', '555-0142');
+      await press('Save details');
+      await answer('/me/profile', problem('stale-version', 412), 412, 'PUT');
+      await answer('/me/profile', profile(ana, { name: 'Ana Elsewhere' }), 200, 'GET', '"3"');
+      await whoIs(ana);
+      expect(input('account-name').value).toBe('Ana Elsewhere');
+      expect(input('account-phone').value).toBe('555-0142');
+    });
+
     it.each([
       ['no answer', 0],
       ['a server error', 500],

@@ -11,6 +11,7 @@ import {
 } from '../../support/booking-stubs';
 import { cancelledByCustomer, mine, stubMyBookings, waiting } from '../../support/my-bookings-stubs';
 import { ROSTER_PATH, stubRoster } from '../../support/roster-stubs';
+import { ACCOUNT_PATH, PASSWORD, stubAccount } from '../../support/account-stubs';
 import { ADMIN_STATE, expect, test } from '../../fixtures';
 
 // Visual regression (G7): run only inside the Playwright image via `scripts/gate.sh e2e`, so baselines and
@@ -233,6 +234,29 @@ test.describe('visual', { tag: ['@visual'] }, () => {
       await page.goto(ROSTER_PATH);
       await expect(page.getByRole('main')).toContainText('Nobody was booked on it.');
       await expect(page).toHaveScreenshot('class-roster-cancelled.png', { fullPage: true });
+    });
+  });
+
+  // SCR-09, from fixed answers.
+  test.describe('My account', () => {
+    test.beforeEach(({ page }) => page.clock.setFixedTime(NOW));
+
+    test('My account', async ({ page }) => {
+      await stubAccount(page);
+      await page.goto(ACCOUNT_PATH);
+      await expect(page.getByRole('main')).toContainText('Your 2 bookings');
+      await expect(page.getByRole('contentinfo')).toContainText('Fig Street Pottery');
+      await expect(page).toHaveScreenshot('my-account.png', { fullPage: true });
+    });
+
+    test('the question before closing an account', async ({ page }) => {
+      await stubAccount(page);
+      await page.goto(ACCOUNT_PATH);
+      await page.getByLabel('Enter your password to confirm').fill(PASSWORD);
+      await page.getByRole('button', { name: 'Close my account…' }).click();
+      await expect(page.locator('app-confirm-dialog')).not.toHaveClass(/(^| )opening( |$)/);
+      await page.mouse.move(-1, -1);
+      await expect(page).toHaveScreenshot('account-close-question.png');
     });
   });
 

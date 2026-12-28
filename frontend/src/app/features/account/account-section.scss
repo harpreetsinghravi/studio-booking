@@ -28,6 +28,19 @@ p {
 }
 
 // A live region stays in the page while empty, so that what arrives in it is announced.
+dl {
+  margin: 0 0 var(--space-3);
+}
+
+dt {
+  font-weight: 700;
+}
+
+dd {
+  margin: 0 0 var(--space-2);
+}
+
+// A live region stays in the page while empty, so that what arrives in it is announced.
 .status:empty {
   margin: 0;
 }

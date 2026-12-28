@@ -12,6 +12,7 @@ import {
 import { listedClass } from '../../support/class-list';
 import { activeCustomer, type Customer } from '../../support/customers';
 import { newestMailTo } from '../../support/mailpit';
+import { startingSoon } from '../../support/studio-time';
 import { ADMIN_STATE, expect, signInAs, test } from '../../fixtures';
 
 // US-32, US-33, US-24 and AC-20.2 against the real API, and the teacher filter (change proposal 2, D2). The states a
@@ -141,32 +142,6 @@ test.describe('US-24 and US-32: booking for a customer and the waitlist', () => 
     );
   });
 });
-
-const STEP = 5 * 60_000;
-/** Enough to create the class and book it before it starts: a booking after the start is refused. */
-const MARGIN = 90_000;
-
-/**
- * The next studio wall-clock start a real class can have (whole 5 minutes) that leaves the margin: the only way a real
- * class gets to its start in a test. America/New_York is a whole number of hours from UTC, so the step is the same.
- */
-function startingSoon(): { date: string; time: string } {
-  const start = Math.ceil((Date.now() + MARGIN) / STEP) * STEP;
-  const parts = Object.fromEntries(
-    new Intl.DateTimeFormat('en-CA', {
-      timeZone: 'America/New_York',
-      year: 'numeric',
-      month: '2-digit',
-      day: '2-digit',
-      hour: '2-digit',
-      minute: '2-digit',
-      hourCycle: 'h23',
-    })
-      .formatToParts(new Date(start))
-      .map((part) => [part.type, part.value]),
-  );
-  return { date: `${parts['year']}-${parts['month']}-${parts['day']}`, time: `${parts['hour']}:${parts['minute']}` };
-}
 
 test.describe('US-33 attendance', () => {
   // The test waits for the class to start: up to six and a half minutes. In every desktop browser: the gate runs Firefox
