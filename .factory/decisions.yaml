@@ -361,3 +361,15 @@ decisions:
     answer: null
     agree: null
     resolved_at: null
+  - id: ACC-4a
+    category: acceptance
+    question: "Accept increment 4a (US-25, US-36, US-37: details, data download, closing the account)?"
+    agent: product-owner
+    prediction: accept with conditions
+    confidence: 0.87
+    reversibility: easy
+    impact: low
+    predicted_at: "2026-12-28T23:42:08Z"
+    answer: null
+    agree: null
+    resolved_at: null

@@ -4620,3 +4620,504 @@ slices:
       - security
       - design
       - a11y
+  - slice: 4a
+    author: "a325fc8d2c8d7784b,a714053299870c2a9"
+    round: 2
+    started: "2026-12-28T03:43:18Z"
+    closed: "2026-12-28T23:51:54Z"
+    skipped_kinds: []
+    findings:
+      - id: F-1
+        round: 1
+        reviewer: design
+        severity: major
+        summary: D1 The password stays in the field after Keep my account and after refusals
+        where: "close-account.ts:177"
+        status: closed
+        fixer: ae76d21fa059091b5
+        verified_by: a22428670fda6e9ac
+        at: "2026-12-28T03:45:46Z"
+        fixed_at: "2026-12-28T04:33:18Z"
+        verified_at: "2026-12-28T04:35:04Z"
+      - id: F-2
+        round: 1
+        reviewer: design
+        severity: major
+        summary: D2 The page says the email address is erased before it is
+        where: "close-account.html:6"
+        status: closed
+        fixer: ae76d21fa059091b5
+        verified_by: a22428670fda6e9ac
+        at: "2026-12-28T03:45:46Z"
+        fixed_at: "2026-12-28T04:33:18Z"
+        verified_at: "2026-12-28T04:35:04Z"
+      - id: F-3
+        round: 1
+        reviewer: design
+        severity: minor
+        summary: "D3 Changed bookings: what changed isn't said"
+        where: bookings-changed
+        status: closed
+        fixer: ae76d21fa059091b5
+        verified_by: a22428670fda6e9ac
+        at: "2026-12-28T03:45:46Z"
+        fixed_at: "2026-12-28T04:33:18Z"
+        verified_at: "2026-12-28T04:35:04Z"
+      - id: F-4
+        round: 1
+        reviewer: design
+        severity: minor
+        summary: D4 The heading of the different-account box is above the screen
+        where: "my-account-page.ts:81"
+        status: closed
+        fixer: ae76d21fa059091b5
+        verified_by: a22428670fda6e9ac
+        at: "2026-12-28T03:45:46Z"
+        fixed_at: "2026-12-28T04:33:18Z"
+        verified_at: "2026-12-28T04:35:04Z"
+      - id: F-5
+        round: 1
+        reviewer: design
+        severity: minor
+        summary: "D5 Call the studio to change an email: staff can't"
+        where: page
+        status: closed
+        fixer: ae76d21fa059091b5
+        verified_by: a22428670fda6e9ac
+        at: "2026-12-28T03:45:46Z"
+        fixed_at: "2026-12-28T04:33:18Z"
+        verified_at: "2026-12-28T04:35:04Z"
+      - id: F-6
+        round: 1
+        reviewer: design
+        severity: minor
+        summary: D6 Success line touches the focus ring
+        where: saved
+        status: closed
+        fixer: ae76d21fa059091b5
+        verified_by: a22428670fda6e9ac
+        at: "2026-12-28T03:45:46Z"
+        fixed_at: "2026-12-28T04:33:18Z"
+        verified_at: "2026-12-28T04:35:04Z"
+      - id: F-7
+        round: 1
+        reviewer: design
+        severity: minor
+        summary: D7 Closing text with nothing booked
+        where: "close-account.ts:44"
+        status: closed
+        fixer: ae76d21fa059091b5
+        verified_by: a22428670fda6e9ac
+        at: "2026-12-28T03:45:46Z"
+        fixed_at: "2026-12-28T04:33:18Z"
+        verified_at: "2026-12-28T04:35:04Z"
+      - id: F-8
+        round: 1
+        reviewer: design
+        severity: minor
+        summary: "D8 'you leave their waitlists' reads wrong"
+        where: close-question
+        status: closed
+        fixer: ae76d21fa059091b5
+        verified_by: a22428670fda6e9ac
+        at: "2026-12-28T03:45:46Z"
+        fixed_at: "2026-12-28T04:33:18Z"
+        verified_at: "2026-12-28T04:35:04Z"
+      - id: F-9
+        round: 1
+        reviewer: design
+        severity: minor
+        summary: "D9 'Nothing was saved. Saved now' contradicts itself"
+        where: changed-elsewhere
+        status: closed
+        fixer: ae76d21fa059091b5
+        verified_by: a22428670fda6e9ac
+        at: "2026-12-28T03:45:46Z"
+        fixed_at: "2026-12-28T04:33:18Z"
+        verified_at: "2026-12-28T04:35:04Z"
+      - id: F-10
+        round: 1
+        reviewer: design
+        severity: minor
+        summary: D10 Email and password block reads as part of the form
+        where: page
+        status: closed
+        fixer: ae76d21fa059091b5
+        verified_by: a22428670fda6e9ac
+        at: "2026-12-28T03:45:46Z"
+        fixed_at: "2026-12-28T04:33:18Z"
+        verified_at: "2026-12-28T04:35:04Z"
+      - id: F-11
+        round: 1
+        reviewer: design
+        severity: minor
+        summary: D11 My account looks like a button in the menu
+        where: menu-390
+        status: closed
+        fixer: ae76d21fa059091b5
+        verified_by: a22428670fda6e9ac
+        at: "2026-12-28T03:45:46Z"
+        fixed_at: "2026-12-28T04:33:18Z"
+        verified_at: "2026-12-28T04:35:04Z"
+      - id: F-12
+        round: 1
+        reviewer: design
+        severity: minor
+        summary: D12 Name error missing in a picture
+        where: field-errors-1280
+        status: closed
+        fixer: ae76d21fa059091b5
+        verified_by: a22428670fda6e9ac
+        at: "2026-12-28T03:45:46Z"
+        fixed_at: "2026-12-28T04:33:18Z"
+        verified_at: "2026-12-28T04:35:04Z"
+      - id: F-13
+        round: 1
+        reviewer: security
+        severity: major
+        summary: "R1 Replay after a restore fails open: starts with closed accounts back when the log is missing or damaged"
+        where: "ClosureStartup.java:50"
+        status: closed
+        fixer: aa161ff7e0b21595b
+        verified_by: a24c3346ea64a195c
+        at: "2026-12-28T03:55:17Z"
+        fixed_at: "2026-12-28T04:35:13Z"
+        verified_at: "2026-12-28T04:38:35Z"
+      - id: F-14
+        round: 1
+        reviewer: security
+        severity: minor
+        summary: R2 Replay can email the erased person
+        where: "AccountClosure.java:68"
+        status: closed
+        fixer: aa161ff7e0b21595b
+        verified_by: a24c3346ea64a195c
+        at: "2026-12-28T03:55:17Z"
+        fixed_at: "2026-12-28T04:35:13Z"
+        verified_at: "2026-12-28T04:38:35Z"
+      - id: F-15
+        round: 1
+        reviewer: security
+        severity: minor
+        summary: R3 The download is not complete against the privacy notice
+        where: MyWaitlistEntry.java
+        status: closed
+        fixer: aa161ff7e0b21595b
+        verified_by: a24c3346ea64a195c
+        at: "2026-12-28T03:55:17Z"
+        fixed_at: "2026-12-28T04:35:13Z"
+        verified_at: "2026-12-28T04:38:35Z"
+      - id: F-16
+        round: 1
+        reviewer: code
+        severity: minor
+        summary: R4 Data model still says 30 days for the outbox address
+        where: "data-model.md:302"
+        status: closed
+        fixer: aa161ff7e0b21595b
+        verified_by: a24c3346ea64a195c
+        at: "2026-12-28T03:55:17Z"
+        fixed_at: "2026-12-28T04:35:13Z"
+        verified_at: "2026-12-28T04:38:35Z"
+      - id: F-17
+        round: 1
+        reviewer: code
+        severity: minor
+        summary: R5 Clearing actor columns in accounts and tokens is unproven
+        where: "CustomerAccounts.java:83"
+        status: closed
+        fixer: aa161ff7e0b21595b
+        verified_by: a24c3346ea64a195c
+        at: "2026-12-28T03:55:17Z"
+        fixed_at: "2026-12-28T04:35:13Z"
+        verified_at: "2026-12-28T04:38:35Z"
+      - id: F-18
+        round: 1
+        reviewer: code
+        severity: major
+        summary: "M1 Account closed, but the page stays with details and password when the closed page can't load"
+        where: "leave-closed-account.ts:25"
+        status: closed
+        fixer: ae76d21fa059091b5
+        verified_by: a3a7f5e753b198d1c
+        at: "2026-12-28T03:58:00Z"
+        fixed_at: "2026-12-28T04:33:18Z"
+        verified_at: "2026-12-28T04:47:51Z"
+      - id: F-19
+        round: 1
+        reviewer: code
+        severity: major
+        summary: "M2 After a 409 and a failed check Try again opens the other person's form without a warning"
+        where: "my-account-store.ts:189"
+        status: closed
+        fixer: ae76d21fa059091b5
+        verified_by: a3a7f5e753b198d1c
+        at: "2026-12-28T03:58:00Z"
+        fixed_at: "2026-12-28T04:33:18Z"
+        verified_at: "2026-12-28T04:47:51Z"
+      - id: F-20
+        round: 1
+        reviewer: code
+        severity: major
+        summary: "M3 Nothing was changed is claimed when it isn't known"
+        where: "my-account-page.html:43"
+        status: closed
+        fixer: ae76d21fa059091b5
+        verified_by: a3a7f5e753b198d1c
+        at: "2026-12-28T03:58:00Z"
+        fixed_at: "2026-12-28T04:33:18Z"
+        verified_at: "2026-12-28T04:47:51Z"
+      - id: F-21
+        round: 1
+        reviewer: code
+        severity: major
+        summary: M4 Text typed while a save runs is thrown away
+        where: "account-details.ts:184"
+        status: closed
+        fixer: ae76d21fa059091b5
+        verified_by: a3a7f5e753b198d1c
+        at: "2026-12-28T03:58:00Z"
+        fixed_at: "2026-12-28T04:33:18Z"
+        verified_at: "2026-12-28T04:47:51Z"
+      - id: F-22
+        round: 1
+        reviewer: code
+        severity: minor
+        summary: "m1 to m3 Saved values compared and merged wrongly after a lost answer; field errors hidden in doubt"
+        where: "my-account-store.ts:262"
+        status: closed
+        fixer: ae76d21fa059091b5
+        verified_by: a3a7f5e753b198d1c
+        at: "2026-12-28T03:58:00Z"
+        fixed_at: "2026-12-28T04:33:18Z"
+        verified_at: "2026-12-28T04:47:51Z"
+      - id: F-23
+        round: 1
+        reviewer: code
+        severity: minor
+        summary: "m4 A staff session: load error instead of access refused"
+        where: "my-account-store.ts:150"
+        status: closed
+        fixer: ae76d21fa059091b5
+        verified_by: a3a7f5e753b198d1c
+        at: "2026-12-28T03:58:00Z"
+        fixed_at: "2026-12-28T04:33:18Z"
+        verified_at: "2026-12-28T04:47:51Z"
+      - id: F-24
+        round: 1
+        reviewer: code
+        severity: minor
+        summary: m5 Any 2xx counts as closed
+        where: "my-account-store.ts:324"
+        status: closed
+        fixer: ae76d21fa059091b5
+        verified_by: a3a7f5e753b198d1c
+        at: "2026-12-28T03:58:00Z"
+        fixed_at: "2026-12-28T04:33:18Z"
+        verified_at: "2026-12-28T04:47:51Z"
+      - id: F-25
+        round: 1
+        reviewer: code
+        severity: minor
+        summary: m7 A closure answered after another person signed in drops that person
+        where: "my-account-store.ts:325"
+        status: closed
+        fixer: ae76d21fa059091b5
+        verified_by: a3a7f5e753b198d1c
+        at: "2026-12-28T03:58:00Z"
+        fixed_at: "2026-12-28T04:33:18Z"
+        verified_at: "2026-12-28T04:47:51Z"
+      - id: F-26
+        round: 1
+        reviewer: code
+        severity: minor
+        summary: m9 Nine rules without a failing test
+        where: my-account-store.ts
+        status: closed
+        fixer: ae76d21fa059091b5
+        verified_by: a3a7f5e753b198d1c
+        at: "2026-12-28T03:58:00Z"
+        fixed_at: "2026-12-28T04:33:19Z"
+        verified_at: "2026-12-28T04:47:51Z"
+      - id: F-27
+        round: 1
+        reviewer: design
+        severity: minor
+        summary: N1 No hint that the dialog goes on below
+        where: zero-question-320-200
+        status: closed
+        fixer: ae76d21fa059091b5
+        verified_by: a22428670fda6e9ac
+        at: "2026-12-28T04:35:04Z"
+        fixed_at: "2026-12-28T04:55:23Z"
+        verified_at: "2026-12-28T04:56:51Z"
+      - id: F-28
+        round: 1
+        reviewer: design
+        severity: minor
+        summary: "N2 'you leave their waitlists' in notice and terms"
+        where: "privacy-page.html:237"
+        status: closed
+        fixer: ae76d21fa059091b5
+        verified_by: a22428670fda6e9ac
+        at: "2026-12-28T04:35:05Z"
+        fixed_at: "2026-12-28T04:55:24Z"
+        verified_at: "2026-12-28T04:56:51Z"
+      - id: F-29
+        round: 1
+        reviewer: design
+        severity: minor
+        summary: N3 Known waiting time not said after a lost closure
+        where: "my-account-store.ts:515"
+        status: closed
+        fixer: ae76d21fa059091b5
+        verified_by: a22428670fda6e9ac
+        at: "2026-12-28T04:35:05Z"
+        fixed_at: "2026-12-28T04:55:24Z"
+        verified_at: "2026-12-28T04:56:51Z"
+      - id: F-30
+        round: 1
+        reviewer: design
+        severity: minor
+        summary: N4 Closed page says the same twice
+        where: closed
+        status: closed
+        fixer: ae76d21fa059091b5
+        verified_by: a22428670fda6e9ac
+        at: "2026-12-28T04:35:05Z"
+        fixed_at: "2026-12-28T04:55:24Z"
+        verified_at: "2026-12-28T04:56:51Z"
+      - id: F-31
+        round: 1
+        reviewer: design
+        severity: minor
+        summary: N5 Skeleton not where the form appears
+        where: loading-1280
+        status: closed
+        fixer: ae76d21fa059091b5
+        verified_by: a22428670fda6e9ac
+        at: "2026-12-28T04:35:05Z"
+        fixed_at: "2026-12-28T04:55:24Z"
+        verified_at: "2026-12-28T04:56:51Z"
+      - id: F-32
+        round: 1
+        reviewer: code
+        severity: minor
+        summary: N1 A database error in the start-up check stops a normal start
+        where: "ClosureStartup.java:88"
+        status: closed
+        fixer: orchestrator
+        verified_by: a24c3346ea64a195c
+        at: "2026-12-28T04:38:35Z"
+        fixed_at: "2026-12-28T04:38:35Z"
+        verified_at: "2026-12-28T04:57:03Z"
+      - id: F-33
+        round: 1
+        reviewer: code
+        severity: minor
+        summary: N2 Off-host copy and empty-log confirmation not recorded as release conditions
+        where: runbook.md
+        status: closed
+        fixer: orchestrator
+        verified_by: a24c3346ea64a195c
+        at: "2026-12-28T04:38:35Z"
+        fixed_at: "2026-12-28T04:38:35Z"
+        verified_at: "2026-12-28T04:57:03Z"
+      - id: F-34
+        round: 1
+        reviewer: gates
+        severity: major
+        summary: "SpotBugs: accountClosed missing from the exclusion for line breaks in emails"
+        where: spotbugs-exclude.xml
+        status: closed
+        fixer: orchestrator
+        verified_by: a24c3346ea64a195c
+        at: "2026-12-28T04:38:35Z"
+        fixed_at: "2026-12-28T04:38:35Z"
+        verified_at: "2026-12-28T04:57:03Z"
+      - id: F-35
+        round: 2
+        reviewer: code
+        severity: minor
+        summary: "n1 The next person's page can stay on Loading after a pending closure"
+        where: "my-account-store.ts:467"
+        status: closed
+        fixer: ae76d21fa059091b5
+        verified_by: a3a7f5e753b198d1c
+        at: "2026-12-28T04:47:51Z"
+        fixed_at: "2026-12-28T04:55:24Z"
+        verified_at: "2026-12-28T04:57:43Z"
+      - id: F-36
+        round: 2
+        reviewer: code
+        severity: minor
+        summary: "n2 The name is kept until the last email too, not only the address"
+        where: "close-account.html:8"
+        status: closed
+        fixer: ae76d21fa059091b5
+        verified_by: a3a7f5e753b198d1c
+        at: "2026-12-28T04:47:51Z"
+        fixed_at: "2026-12-28T04:55:24Z"
+        verified_at: "2026-12-28T04:57:43Z"
+      - id: F-37
+        round: 2
+        reviewer: code
+        severity: minor
+        summary: Q1 A second press after a lost closure forgets the doubt
+        where: close-account.ts
+        status: closed
+        fixer: ae43dfc9c32ca1e4a
+        verified_by: a3a7f5e753b198d1c
+        at: "2026-12-28T05:48:22Z"
+        fixed_at: "2026-12-28T22:56:46Z"
+        verified_at: "2026-12-28T23:06:08Z"
+      - id: F-38
+        round: 2
+        reviewer: a11y
+        severity: minor
+        summary: Q2 In WebKit the focused error summary can be off screen
+        where: error-summary.ts
+        status: closed
+        fixer: ae43dfc9c32ca1e4a
+        verified_by: a3a7f5e753b198d1c
+        at: "2026-12-28T05:48:22Z"
+        fixed_at: "2026-12-28T22:56:46Z"
+        verified_at: "2026-12-28T23:06:08Z"
+      - id: F-39
+        round: 2
+        reviewer: gates
+        severity: major
+        summary: G1 Cancelling or leaving behind a closure answers 404 instead of 401 session-ended (1 in 20 of the mixed operations test)
+        where: "CustomerBookings.java:188"
+        status: closed
+        fixer: orchestrator
+        verified_by: a24c3346ea64a195c
+        at: "2026-12-28T22:41:51Z"
+        fixed_at: "2026-12-28T22:41:51Z"
+        verified_at: "2026-12-28T22:45:10Z"
+      - id: F-40
+        round: 2
+        reviewer: code
+        severity: minor
+        summary: "S1 Booking or joining behind the own closure can answer 409 (seats-available, class-full) before 401; carried to 4b (OI-Q14)"
+        where: "SeatRequests.java:81"
+        status: open
+        fixer: null
+        verified_by: null
+        at: "2026-12-28T22:45:10Z"
+      - id: F-41
+        round: 2
+        reviewer: code
+        severity: minor
+        summary: "S2 After a lost closure another page still says signed out, not 'not sure it was closed'; carried to 4b (OI-Q15)"
+        where: "my-account-store.ts:295"
+        status: open
+        fixer: null
+        verified_by: null
+        at: "2026-12-28T23:06:08Z"
+    reviewed_by:
+      - gates
+      - code
+      - security
+      - design
+      - a11y

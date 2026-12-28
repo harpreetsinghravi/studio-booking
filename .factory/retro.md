@@ -94,3 +94,12 @@
 - Root causes: pictures with two or three people instead of a full class; a background read built with more triggers than its purpose needed; log tests that asserted on a name they never used.
 - Worked well: backend and frontend side by side with an answer table; the same reviewers through every round; mutation checks, which found tests that couldn't fail; the product owner's review, which found the gap in the privacy notice.
 - Improvement: stubs with a realistic number of people from the first picture; a fix is made smaller before it is guarded; final gates start only after the product owner's review, because its conditions change the code (two runs were thrown away).
+
+## 4a (2026-12-27 and 28), My account
+- Gate: first run against the real server green (396 of 396). Later red runs: a real race (cancelling behind one's own closure answered 404), found by the test of mixed operations in 1 of 20 repetitions; SpotBugs, which the local fast gate doesn't run; two tests of our own (the wide header's button on a phone, a page reloaded while requests were under way).
+- Review: 41 findings, no blocker, 9 major, all fixed and verified, 2 minors carried (OI-Q14, OI-Q15); the majors were of three kinds: whose page is this and what do we know after a lost answer (four), promises about erasing that weren't exact (two: a password left in the field, an address said to be gone), and a restore that reported success with an empty or missing closure log.
+- QA on its own stack: closures with every mix, 80 races, a search of database, logs and browser proved on planted data, a download checked field by field, the runbook followed. Two minor findings.
+- Root causes: flags instead of one stated question ("whose page, what is in doubt"); a guard that tested a state the container never has; mobile tests first run in the final gate.
+- Worked well: the draft pull request on the first day (NVDA passed at once and found nothing late); one test that reads every column of every table; the product owner's review before the final runs; a second reviewer for the orchestrator's own fixes.
+- Improvement: the first real-server run includes the phone project; SpotBugs in the local gate before the first push; a safety check is tried in the built image, not only in a unit test; the reviewer's confirmation is entered only after it was given (the orchestrator had entered three of its own fixes too early).
+
