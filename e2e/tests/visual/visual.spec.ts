@@ -272,6 +272,8 @@ test.describe('visual', { tag: ['@visual'] }, () => {
       await stubRoster(page, { waiting: 2 });
       await page.goto(ROSTER_PATH);
       await expect(page.getByRole('heading', { name: 'Waitlist (2)' })).toBeVisible();
+      // Down to the people who wait: the picture is of them.
+      await page.getByRole('table').last().getByRole('row').last().scrollIntoViewIfNeeded();
       await picture(page, 'class-roster-waitlist');
     });
 

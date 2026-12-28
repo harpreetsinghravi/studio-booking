@@ -88,6 +88,11 @@ class MyDataExportIT {
         book(ben, glazing);
         var entry = join(ana, glazing);
         book(ben, pots);
+        tx.executeWithoutResult(status -> jdbc.sql(
+                        "update accounts set phone = '555-0142', created_at = :at, adult_confirmed_at = :at where id = :id")
+                .param("at", java.time.OffsetDateTime.parse("2026-12-01T14:30:00Z"))
+                .param("id", world.ana)
+                .update());
 
         var answer = ana.get(EXPORT);
 
@@ -114,6 +119,9 @@ class MyDataExportIT {
                         "deletionDueAt");
         assertThat(account.get("name").asString()).isEqualTo("Ana Ruiz");
         assertThat(account.get("email").asString()).isEqualTo(world.anaEmail);
+        assertThat(account.get("phone").asString()).isEqualTo("555-0142");
+        assertThat(account.get("signedUpAt").asString()).isEqualTo("2026-12-01T14:30:00Z");
+        assertThat(account.get("adultConfirmedAt").asString()).isEqualTo("2026-12-01T14:30:00Z");
         assertThat(account.get("lastSignInAt").asString()).isEqualTo("2027-01-04T15:00:00Z");
         assertThat(file.get("bookings")).hasSize(3);
         assertThat(file.get("bookings").valueStream().map(b -> b.get("source").asString()))
