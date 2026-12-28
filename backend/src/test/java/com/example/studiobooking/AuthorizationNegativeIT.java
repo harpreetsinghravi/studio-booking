@@ -266,7 +266,11 @@ class AuthorizationNegativeIT {
                 Map.entry("markAttendance", this::everyStaffMemberMarksAnyConfirmedBooking),
                 Map.entry("searchCustomers", this::theSearchFindsNoStaffAndNoUnconfirmed),
                 Map.entry("bookForCustomer", this::staffBookOnlyActiveCustomers),
-                Map.entry("addToWaitlistForCustomer", this::staffWaitlistOnlyActiveCustomers));
+                Map.entry("addToWaitlistForCustomer", this::staffWaitlistOnlyActiveCustomers),
+                Map.entry("getMyProfile", this::theProfileIsTheCallersOwn),
+                Map.entry("updateMyProfile", this::anothersProfileCantBeChanged),
+                Map.entry("downloadMyData", this::theExportIsTheCallersOwn),
+                Map.entry("closeMyAccount", this::anothersAccountCantBeClosed));
         var implemented = implemented();
         var tests = new ArrayList<DynamicTest>();
         for (var op : contract()) {
@@ -280,6 +284,53 @@ class AuthorizationNegativeIT {
             }
         }
         return tests;
+    }
+
+    private void theProfileIsTheCallersOwn() {
+        var other = stranger();
+
+        var answer = signedIn("CUSTOMER").get("/api/v1/me/profile?accountId=" + other);
+
+        assertThat(answer.status()).isEqualTo(200);
+        assertThat(answer.json().get("id").asString()).isNotEqualTo(other.toString());
+    }
+
+    private void anothersProfileCantBeChanged() {
+        var other = stranger();
+
+        var answer = signedIn("CUSTOMER")
+                .namingAccount(other)
+                .exchange("PUT", "/api/v1/me/profile", Map.of("name", "Mallory"), Map.of("If-Match", "\"0\""));
+
+        assertThat(answer.status()).isEqualTo(409);
+        assertThat(nameOf(other)).isEqualTo("Eve Novak");
+    }
+
+    private void theExportIsTheCallersOwn() {
+        var other = stranger();
+
+        var answer = signedIn("CUSTOMER").get("/api/v1/me/data-export?accountId=" + other);
+
+        assertThat(answer.status()).isEqualTo(200);
+        assertThat(answer.body()).doesNotContain(other.toString(), "Eve Novak");
+    }
+
+    private void anothersAccountCantBeClosed() {
+        var other = stranger();
+
+        var answer = signedIn("CUSTOMER")
+                .namingAccount(other)
+                .post("/api/v1/me/closure", Map.of("password", TestAccounts.PASSWORD));
+
+        assertThat(answer.status()).isEqualTo(409);
+        assertThat(nameOf(other)).isEqualTo("Eve Novak");
+    }
+
+    private String nameOf(UUID account) {
+        return tx.execute(status -> jdbc.sql("select name from accounts where id = :id")
+                .param("id", account)
+                .query(String.class)
+                .single());
     }
 
     private UUID stranger() {

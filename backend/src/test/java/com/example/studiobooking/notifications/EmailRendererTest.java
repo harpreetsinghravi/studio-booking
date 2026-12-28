@@ -522,4 +522,16 @@ class EmailRendererTest {
         assertThat(email.text()).contains(shown);
         assertThat(email.html()).contains(shown);
     }
+
+    @Test
+    @DisplayName("FR-85 the account-closed email says what happened, with the name escaped and no link")
+    void should_renderTheClosure() {
+        var email = renderer.render(EmailTemplate.ACCOUNT_CLOSED, Map.of("name", "Ana <Ruiz>"));
+
+        assertThat(email.subject()).startsWith("Your account at ").endsWith(" is closed");
+        assertThat(email.text())
+                .contains("Hello Ana <Ruiz>,", "is closed.", "sign up again", "call the studio")
+                .doesNotContain("#token=");
+        assertThat(email.html()).contains("Ana &lt;Ruiz&gt;").doesNotContain("<Ruiz>", "#token=");
+    }
 }

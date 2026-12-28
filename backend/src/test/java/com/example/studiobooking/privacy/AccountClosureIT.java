@@ -144,14 +144,15 @@ class AccountClosureIT {
     }
 
     @Test
-    @DisplayName("AC-37.1 a class that has started keeps its booking Confirmed; one a second ahead is cancelled")
+    @DisplayName("AC-37.1 at the closing instant a class that starts then keeps its booking; one a second later is"
+            + " cancelled")
     void should_judgeAheadAtTheClosingInstant() {
-        var started = world.aClass("Raku", "2027-01-04T10:00", 4);
-        var next = world.aClass("Glazing", "2027-01-04T10:05", 4);
-        var onStart = tx.execute(status -> classes.booking(started, world.ana));
+        var starting = world.aClass("Raku", "2027-01-04T10:05:00", 4);
+        var next = world.aClass("Glazing", "2027-01-04T10:05:01", 4);
+        var onStart = tx.execute(status -> classes.booking(starting, world.ana));
         var ahead = tx.execute(status -> classes.booking(next, world.ana));
         var ana = world.signIn(world.anaEmail);
-        clock.set(TestClasses.studioTime("2027-01-04T10:05").toInstant().minus(Duration.ofSeconds(1)));
+        clock.set(TestClasses.studioTime("2027-01-04T10:05:00").toInstant());
 
         assertThat(close(ana).status()).isEqualTo(204);
 

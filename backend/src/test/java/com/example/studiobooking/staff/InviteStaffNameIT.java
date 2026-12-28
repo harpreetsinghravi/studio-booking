@@ -90,11 +90,13 @@ class InviteStaffNameIT {
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("accepted")
-    @DisplayName("AC-03.2 real names in any script are accepted and stored as typed, counted in characters")
+    @DisplayName(
+            "AC-03.2 real names in any script are accepted and stored as typed (accents composed), counted in characters")
     void should_accept(String what, String name) {
         var answer = invite(name);
 
         assertThat(answer.status()).as(answer.body()).isEqualTo(201);
-        assertThat(answer.json().get("name").asString()).isEqualTo(name.strip());
+        assertThat(answer.json().get("name").asString())
+                .isEqualTo(java.text.Normalizer.normalize(name.strip(), java.text.Normalizer.Form.NFC));
     }
 }

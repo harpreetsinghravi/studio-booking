@@ -278,6 +278,12 @@ export function customer(data) {
   jar.set(BASE_URL, 'SESSION', me.session);
   jar.set(BASE_URL, 'XSRF-TOKEN', me.xsrf);
 
+  // My account (SCR-09) reads the profile.
+  const profile = http.get(`${BASE_URL}/api/v1/me/profile`, {
+    tags: { type: 'read', name: 'GET /me/profile' },
+  });
+  check(profile, { 'profile 200': (r) => r.status === 200, 'profile has ETag': (r) => !!r.headers['Etag'] });
+
   const page = Math.random() < 0.3 ? 0 : Math.floor(Math.random() * 20);
   const list = http.get(`${BASE_URL}/api/v1/classes?page=${page}&size=20`, {
     tags: { type: 'read', name: 'GET /classes' },
