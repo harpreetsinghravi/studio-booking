@@ -16,6 +16,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.function.Supplier;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.RepeatedTest;
@@ -60,6 +61,12 @@ class ClosureVsBookingConcurrencyIT {
     private UUID pots;
     private ApiSession ana;
     private ApiSession mira;
+
+    /** The clock belongs to the whole test context: the next class must find it running. */
+    @AfterEach
+    void restoreClock() {
+        clock.reset();
+    }
 
     @BeforeEach
     void setUp() {

@@ -12,6 +12,7 @@ import com.example.studiobooking.support.TestAccounts;
 import com.example.studiobooking.support.TestClasses;
 import jakarta.persistence.EntityManagerFactory;
 import java.util.Map;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -49,6 +50,12 @@ class MyDataExportIT {
     EntityManagerFactory entityManagers;
 
     private PrivacyWorld world;
+
+    /** The clock belongs to the whole test context: the next class must find it running. */
+    @AfterEach
+    void restoreClock() {
+        clock.reset();
+    }
 
     @BeforeEach
     void setUp() {

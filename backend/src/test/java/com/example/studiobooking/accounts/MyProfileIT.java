@@ -15,6 +15,7 @@ import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -58,6 +59,12 @@ class MyProfileIT {
     private UUID ana;
     private String anaEmail;
     private ApiSession session;
+
+    /** The clock belongs to the whole test context: the next class must find it running. */
+    @AfterEach
+    void restoreClock() {
+        clock.reset();
+    }
 
     @BeforeEach
     void setUp() {

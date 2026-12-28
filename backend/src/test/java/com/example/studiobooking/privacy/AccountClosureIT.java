@@ -14,6 +14,7 @@ import com.example.studiobooking.support.TestClasses;
 import java.time.Duration;
 import java.util.Map;
 import java.util.UUID;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -46,6 +47,12 @@ class AccountClosureIT {
     TransactionTemplate tx;
 
     private PrivacyWorld world;
+
+    /** The clock belongs to the whole test context: the next class must find it running. */
+    @AfterEach
+    void restoreClock() {
+        clock.reset();
+    }
 
     @BeforeEach
     void setUp() {

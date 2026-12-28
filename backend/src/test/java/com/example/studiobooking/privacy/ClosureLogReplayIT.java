@@ -77,6 +77,12 @@ class ClosureLogReplayIT {
 
     private PrivacyWorld world;
 
+    /** The clock belongs to the whole test context: the next class must find it running. */
+    @AfterEach
+    void restoreClock() {
+        clock.reset();
+    }
+
     @BeforeEach
     void setUp() throws IOException {
         Files.createDirectories(DIRECTORY);
