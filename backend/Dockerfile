@@ -24,7 +24,8 @@ RUN --mount=type=cache,target=/root/.m2 \
 FROM eclipse-temurin:25-jre-alpine
 # Upstream base images lag Alpine security fixes: apply them at build time (CI rebuilds per commit and nightly).
 RUN apk upgrade --no-cache \
-    && addgroup -S -g 10001 app && adduser -S -u 10001 -G app app
+    && addgroup -S -g 10001 app && adduser -S -u 10001 -G app app \
+    && mkdir -p /var/lib/studio-booking/closure-log && chown app:app /var/lib/studio-booking/closure-log
 WORKDIR /app
 # Least-changing layers first, so rebuilds reuse cached dependency layers.
 COPY --from=build /workspace/extracted/dependencies/ ./

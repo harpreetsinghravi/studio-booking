@@ -55,6 +55,7 @@ class EmailRenderer {
             case BOOKING_CANCELLED -> bookingCancelled(payload);
             case WAITLIST_CLOSED -> waitlistClosed(payload);
             case CLASS_CANCELLED -> classCancelled(payload);
+            case ACCOUNT_CLOSED -> accountClosed(payload);
         };
     }
 
@@ -267,6 +268,40 @@ class EmailRenderer {
     /** To the booked and the waiting alike (FR-51, AC-31.1). */
     private RenderedEmail classCancelled(Map<String, String> payload) {
         return classNotice(payload, "Class cancelled", "The studio has cancelled this class.", "");
+    }
+
+    /** To the address held until now (FR-85). The one email about everything a closure cancels (FR-49). */
+    private RenderedEmail accountClosed(Map<String, String> payload) {
+        var name = payload.getOrDefault("name", "");
+        var subject = headerValue("Your account at " + studio.name() + " is closed");
+        var closed = "Your account at " + studio.name() + " is closed. Your name, email address and phone number have"
+                + " been removed from it, and any booking or waitlist place for a class that hadn’t started is"
+                + " cancelled.";
+        var again = "You can sign up again with this email address whenever you like.";
+        var unexpected = "If you didn’t expect this, call the studio.";
+        var text = """
+                Hello %s,
+
+                %s
+
+                %s
+
+                %s
+
+                %s
+
+                %s
+                """.formatted(plain(name), plain(closed), again, unexpected, questions(), footerText());
+        return email(
+                subject,
+                text,
+                "Account closed",
+                List.of(
+                        paragraph("Hello " + name + ","),
+                        paragraph(closed),
+                        paragraph(again),
+                        paragraph(unexpected),
+                        layout.contactParagraph(questions())));
     }
 
     /**

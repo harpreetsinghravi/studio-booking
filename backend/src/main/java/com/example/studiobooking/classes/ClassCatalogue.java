@@ -4,6 +4,7 @@ import com.example.studiobooking.accounts.TeachingStaff;
 import com.example.studiobooking.common.error.NotFoundException;
 import com.example.studiobooking.common.web.PageResponse;
 import java.time.Clock;
+import java.time.Instant;
 import java.util.Collection;
 import java.util.Map;
 import java.util.Set;
@@ -67,6 +68,14 @@ public class ClassCatalogue {
         return found.stream()
                 .map(each -> views.reference(each, names.getOrDefault(each.getTeacherId(), "")))
                 .collect(Collectors.toMap(ClassRef::id, Function.identity()));
+    }
+
+    /**
+     * Which of these classes start after {@code at}, as plain values: nothing of a class is kept in the persistence
+     * context, so it can be asked before the class lock. For the {@code booking} module.
+     */
+    public Set<UUID> startingAfter(Collection<UUID> ids, Instant at) {
+        return ids.isEmpty() ? Set.of() : classes.idsStartingAfter(ids, at);
     }
 
     static NotFoundException notFound() {

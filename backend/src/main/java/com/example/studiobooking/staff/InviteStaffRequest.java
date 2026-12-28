@@ -1,6 +1,7 @@
 package com.example.studiobooking.staff;
 
 import com.example.studiobooking.accounts.dto.StaffRole;
+import com.example.studiobooking.common.validation.ComposedText;
 import com.example.studiobooking.common.validation.MaxCharacters;
 import com.example.studiobooking.common.validation.NewEmail;
 import com.example.studiobooking.common.validation.VisibleText;
@@ -34,6 +35,11 @@ record InviteStaffRequest(
         String email,
 
         @NotNull(message = "Choose a role") StaffRole role) {
+
+    // Before validation, so that the length is counted on what is stored.
+    InviteStaffRequest {
+        name = ComposedText.of(name);
+    }
 
     @Override
     public String toString() {

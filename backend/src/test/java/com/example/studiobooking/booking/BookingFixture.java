@@ -10,6 +10,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 
 import com.example.studiobooking.accounts.Role;
 import com.example.studiobooking.support.MutableClock;
+import com.example.studiobooking.support.TestAccounts;
 import com.example.studiobooking.support.TestPrincipals;
 import java.util.UUID;
 import org.springframework.http.MediaType;
@@ -118,6 +119,21 @@ record BookingFixture(MockMvc mvc, MutableClock clock, JdbcClient jdbc, Transact
                 .header("X-Account-Id", customer)
                 .with(TestPrincipals.signedInAt(customer, Role.CUSTOMER, clock.instant()))
                 .with(csrf()));
+    }
+
+    /** Closing needs the password; each call from an address of its own, so the per-address limit stays out of it. */
+    Answer close(UUID customer) {
+        var address = "10." + (customer.hashCode() & 0xff) + "." + ((customer.hashCode() >>> 8) & 0xff) + ".7";
+        return send(post("/api/v1/me/closure")
+                .header("X-Account-Id", customer)
+                .with(request -> {
+                    request.setRemoteAddr(address);
+                    return request;
+                })
+                .with(TestPrincipals.signedInAt(customer, Role.CUSTOMER, clock.instant()))
+                .with(csrf())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"password\":\"" + TestAccounts.PASSWORD + "\"}"));
     }
 
     Answer roster(UUID teacher, UUID classId) {

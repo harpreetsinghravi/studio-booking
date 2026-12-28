@@ -61,6 +61,9 @@ services:
       APP_LOGIN_IP_LIMIT: ${APP_LOGIN_IP_LIMIT:-30}
       APP_CONFIRMATION_EMAIL_LIMIT: ${APP_CONFIRMATION_EMAIL_LIMIT:-5}
       SESSION_COOKIE_SECURE: ${SESSION_COOKIE_SECURE:-false}
+      APP_REPLAY_CLOSURES: ${APP_REPLAY_CLOSURES:-false}
+    volumes:
+      - closure-log:/var/lib/studio-booking/closure-log
     depends_on:
       db:
         condition: service_healthy
@@ -97,3 +100,4 @@ services:
 
 volumes:
   db-data:
+  closure-log:

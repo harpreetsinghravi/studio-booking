@@ -2,6 +2,7 @@ package com.example.studiobooking.common.time;
 
 import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.time.ZonedDateTime;
@@ -61,6 +62,11 @@ public final class StudioTime {
                         + ". Choose another time.")
                 : new ClassStart.Repeated("This time happens twice on " + day + " because clocks go back at " + at
                         + ". Choose another time.");
+    }
+
+    /** The calendar date at the studio at this moment. */
+    public LocalDate date(Instant instant) {
+        return instant.atZone(zone).toLocalDate();
     }
 
     /** The studio wall-clock form of an instant, as the contract writes it (StudioLocalDateTime). */

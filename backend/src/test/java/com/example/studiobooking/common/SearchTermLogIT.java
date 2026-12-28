@@ -40,6 +40,8 @@ import org.springframework.test.web.servlet.client.RestTestClient;
 @TestPropertySource(properties = "app.login.ip-limit=100000")
 class SearchTermLogIT {
 
+    private static final String MARKER = "log-capture-marker";
+
     private static final List<String> TALKATIVE = List.of(
             "com.example.studiobooking",
             "org.springframework.security",
@@ -212,12 +214,17 @@ class SearchTermLogIT {
     }
 
     private static void release(ListAppender<ILoggingEvent> logs) {
+        // The last line of the capture: it proves that the capture was on, so that "nowhere" means something.
+        LoggerFactory.getLogger(SearchTermLogIT.class).info(MARKER);
         ((Logger) LoggerFactory.getLogger(Logger.ROOT_LOGGER_NAME)).detachAppender(logs);
         TALKATIVE.forEach(name -> ((Logger) LoggerFactory.getLogger(name)).setLevel(null));
     }
 
     /** Message, stack trace and MDC of everything but the test's own client. */
     private static void assertNowhere(ListAppender<ILoggingEvent> logs, String... values) {
+        assertThat(logs.list)
+                .as("the marker was captured")
+                .anyMatch(event -> event.getFormattedMessage().equals(MARKER));
         assertThat(logs.list)
                 .filteredOn(event -> !event.getLoggerName().startsWith("org.springframework.web.client")
                         && !event.getLoggerName().startsWith("org.springframework.test"))

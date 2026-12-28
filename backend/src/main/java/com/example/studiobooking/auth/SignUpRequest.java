@@ -1,5 +1,6 @@
 package com.example.studiobooking.auth;
 
+import com.example.studiobooking.common.validation.ComposedText;
 import com.example.studiobooking.common.validation.MaxCharacters;
 import com.example.studiobooking.common.validation.NewEmail;
 import com.example.studiobooking.common.validation.VisibleText;
@@ -35,6 +36,11 @@ record SignUpRequest(
 
         @AdultConfirmed @Schema(requiredMode = Schema.RequiredMode.REQUIRED)
         Boolean adultConfirmed) {
+
+    // Before validation, so that the length is counted on what is stored.
+    SignUpRequest {
+        name = ComposedText.of(name);
+    }
 
     static final String PHONE = "^[0-9 +()-]{7,20}$";
 

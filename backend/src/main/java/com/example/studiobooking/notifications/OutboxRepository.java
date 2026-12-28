@@ -49,7 +49,8 @@ class OutboxRepository {
         return jdbc.sql("""
                         update email_outbox
                         set status = 'FAILED', finished_at = :now, claimed_until = null, last_error = 'ClaimExpired',
-                            payload = payload - 'link', updated_at = :now
+                            recipient_email = case when payload ->> 'erase' is null then recipient_email else '' end,
+                            payload = case when payload ->> 'erase' is null then payload - 'link' else '{}'::jsonb end, updated_at = :now
                         where id in (
                             select id from email_outbox
                             where status = 'PENDING' and attempts >= :max
@@ -116,7 +117,8 @@ class OutboxRepository {
         jdbc.sql("""
                         update email_outbox
                         set status = 'SKIPPED', finished_at = :now, claimed_until = null, last_error = :reason,
-                            updated_at = :now
+                            recipient_email = case when payload ->> 'erase' is null then recipient_email else '' end,
+                            payload = case when payload ->> 'erase' is null then payload else '{}'::jsonb end, updated_at = :now
                         where id = :id and status = 'PENDING'""")
                 .param("now", ts(now))
                 .param("reason", reason)
@@ -130,7 +132,9 @@ class OutboxRepository {
         jdbc.sql("""
                         update email_outbox
                         set status = 'SENT', sent_at = :now, finished_at = :now, claimed_until = null,
-                            last_error = null, payload = payload - 'link', updated_at = :now
+                            last_error = null,
+                            recipient_email = case when payload ->> 'erase' is null then recipient_email else '' end,
+                            payload = case when payload ->> 'erase' is null then payload - 'link' else '{}'::jsonb end, updated_at = :now
                         where id = :id""").param("now", ts(now)).param("id", id).update();
     }
 
@@ -156,7 +160,9 @@ class OutboxRepository {
         return jdbc.sql("""
                         update email_outbox
                         set status = 'FAILED', finished_at = :now, claimed_until = null,
-                            last_error = left(:error, 200), payload = payload - 'link', updated_at = :now
+                            last_error = left(:error, 200),
+                            recipient_email = case when payload ->> 'erase' is null then recipient_email else '' end,
+                            payload = case when payload ->> 'erase' is null then payload - 'link' else '{}'::jsonb end, updated_at = :now
                         where id = :id and status = 'PENDING'""")
                         .param("now", ts(now))
                         .param("error", error)

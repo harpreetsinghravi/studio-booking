@@ -118,6 +118,20 @@ class Account extends BaseEntity {
         this.adultConfirmedAt = now;
     }
 
+    /** The customer corrects their own details (FR-23). An unchanged value changes nothing, the version included. */
+    void correctDetails(String newName, @Nullable String newPhone) {
+        if (role != Role.CUSTOMER) {
+            throw new IllegalStateException("Only a customer corrects these details");
+        }
+        this.name = newName.strip();
+        this.phone = blankAsNull(newPhone);
+    }
+
+    @Nullable
+    String getPhone() {
+        return phone;
+    }
+
     boolean isUnconfirmedCustomer() {
         return role == Role.CUSTOMER && status == AccountStatus.UNCONFIRMED;
     }

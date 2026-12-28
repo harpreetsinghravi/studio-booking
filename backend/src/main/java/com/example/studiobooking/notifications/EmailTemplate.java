@@ -20,5 +20,7 @@ public enum EmailTemplate {
     /** The waitlist closed without a seat (FR-50). Payload: name, classTitle, teacherName, startAt. */
     WAITLIST_CLOSED,
     /** The studio cancelled the class (FR-51). Payload: name, classTitle, teacherName, startAt. */
-    CLASS_CANCELLED
+    CLASS_CANCELLED,
+    /** The account was closed (FR-85). Payload: name. */
+    ACCOUNT_CLOSED
 }

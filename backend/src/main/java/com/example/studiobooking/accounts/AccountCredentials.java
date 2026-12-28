@@ -51,6 +51,22 @@ public class AccountCredentials {
         return new LoginOutcome.Authenticated(toSession(account));
     }
 
+    /** The address the sign-in limits count under, for a password asked for again (closing an account). */
+    @Transactional(readOnly = true)
+    public Optional<String> emailOfSignedIn(UUID id) {
+        return accounts.findById(id).filter(Account::maySignIn).map(Account::getEmail);
+    }
+
+    /** Whether this is the password of the account. No activity is recorded and no hash is upgraded. */
+    @Transactional(readOnly = true)
+    public boolean passwordMatches(UUID id, String rawPassword) {
+        var hash = accounts.findById(id)
+                .filter(Account::maySignIn)
+                .map(Account::getPasswordHash)
+                .orElse(null);
+        return passwordEncoder.matches(rawPassword, hash == null ? dummyHash : hash) && hash != null;
+    }
+
     /**
      * The account behind a session if it may still hold one: an Active one. Every other account, and one that is gone,
      * answers empty, which ends its sessions (ADR-004 §5).

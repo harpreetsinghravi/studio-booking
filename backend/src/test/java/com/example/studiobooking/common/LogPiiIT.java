@@ -151,7 +151,10 @@ class LogPiiIT {
         }
     }
 
+    /** Everything captured so far; a marker logged now must be in it, so that "not there" means something. */
     private String everythingLogged() {
+        var marker = "log-capture-marker-" + System.nanoTime();
+        LoggerFactory.getLogger(LogPiiIT.class).info(marker);
         var text = new StringBuilder();
         for (var event : logs.list) {
             if (event.getLoggerName().startsWith("org.springframework.web.client")
@@ -165,6 +168,7 @@ class LogPiiIT {
                         .append('\n');
             }
         }
+        assertThat(text.toString()).as("the marker was captured").contains(marker);
         return text.toString();
     }
 

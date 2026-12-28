@@ -51,6 +51,11 @@ public final class SecurityLog {
         afterCommit(() -> log.info("event={} outcome=success actor={} account={}", event, actorId, accountId));
     }
 
+    /** Something committed happened to one account, by its owner or by the system. */
+    public static void changed(String event, UUID accountId) {
+        afterCommit(() -> log.info("event={} outcome=success account={}", event, accountId));
+    }
+
     /** A staff action on a class that reaches its customers. Written once it is committed. */
     public static void changedClass(String event, UUID actorId, UUID classId) {
         afterCommit(() -> log.info("event={} outcome=success actor={} class={}", event, actorId, classId));

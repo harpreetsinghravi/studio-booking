@@ -7,6 +7,7 @@ import java.util.Optional;
 import java.util.UUID;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -52,4 +53,23 @@ interface BookingRepository extends JpaRepository<Booking, UUID> {
 
     /** The roster of a class, in booking order, served by ix_bookings_class_id_status. */
     List<Booking> findByClassIdAndStatusOrderByBookedAtAscIdAsc(UUID classId, BookingStatus status);
+
+    /** The classes of this customer's Confirmed bookings, as plain values (see {@link #classIdOf}). */
+    @Query("select b.classId from Booking b where b.customerId = :customerId"
+            + " and b.status = com.example.studiobooking.booking.BookingStatus.CONFIRMED")
+    List<UUID> confirmedClassIds(@Param("customerId") UUID customerId);
+
+    List<Booking> findByCustomerIdAndStatus(UUID customerId, BookingStatus status);
+
+    /**
+     * Removes the link to a customer and their id from every "who did it" column, on others' bookings too (a seat
+     * promoted by their cancellation records them). The status isn't set, so no seat count moves.
+     */
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query(
+            value = "update bookings set customer_id = nullif(customer_id, :id), created_by = nullif(created_by, :id),"
+                    + " updated_by = nullif(updated_by, :id), cancelled_by = nullif(cancelled_by, :id)"
+                    + " where customer_id = :id or created_by = :id or updated_by = :id or cancelled_by = :id",
+            nativeQuery = true)
+    int forget(@Param("id") UUID customerId);
 }
