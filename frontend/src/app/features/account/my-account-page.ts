@@ -10,13 +10,19 @@ import {
   untracked,
   viewChild,
 } from '@angular/core';
-import { Router } from '@angular/router';
+import { MatButtonModule } from '@angular/material/button';
+import { Title } from '@angular/platform-browser';
+import { Router, RouterLink } from '@angular/router';
 import { AuthStore } from '../../core/auth/auth-store';
 import { ClosureResult } from '../../core/auth/closure-result';
+import { injectLeaveClosedAccount } from '../../core/auth/leave-closed-account';
+import { CLOSED_TEXT } from '../../core/pages/account-closed-page';
 import { StudioStore } from '../../core/studio/studio-store';
 import { type UnsavedPage, UnsavedWork } from '../../core/unsaved/unsaved-work';
 import { ErrorState } from '../../shared/ui/error-state/error-state';
 import { SlowNotice } from '../../shared/ui/slow-notice/slow-notice';
+import { SystemMessage } from '../../shared/ui/system-message/system-message';
+import { focusInView } from '../../shared/util/focus-in-view';
 import { AccountDetails } from './account-details';
 import { CloseAccount } from './close-account';
 import { MyAccountStore } from './my-account-store';
@@ -30,7 +36,7 @@ interface Section {
 /** SCR-09 My account: details, data download and closing the account (US-25, US-36, US-37). */
 @Component({
   selector: 'app-my-account-page',
-  imports: [AccountDetails, YourData, CloseAccount, ErrorState, SlowNotice],
+  imports: [AccountDetails, YourData, CloseAccount, ErrorState, SlowNotice, SystemMessage, MatButtonModule, RouterLink],
   providers: [MyAccountStore],
   host: { '(window:beforeunload)': 'warnBeforeUnload($event)' },
   templateUrl: './my-account-page.html',
@@ -44,7 +50,17 @@ export class MyAccountPage implements UnsavedPage {
   readonly #injector = inject(Injector);
   readonly #host = inject<ElementRef<HTMLElement>>(ElementRef);
 
-  protected readonly account = inject(MyAccountStore).open(this.auth);
+  readonly #title = inject(Title);
+  readonly #leave = injectLeaveClosedAccount();
+
+  protected readonly account = inject(MyAccountStore).open({
+    user: this.auth.user,
+    isCustomer: this.auth.isCustomer,
+    refresh: () => this.auth.refresh(),
+    clear: () => this.auth.clear(),
+    closed: this.#leave,
+  });
+  protected readonly closedText = CLOSED_TEXT;
   protected readonly view = this.account.view;
   /** The forms are made anew for each account and load: nothing typed outlives either. */
   protected readonly forms = computed(() => [this.account.generation()]);
@@ -66,8 +82,8 @@ export class MyAccountPage implements UnsavedPage {
     effect(() => {
       const user = this.auth.user();
       untracked(() => {
-        // After closing, the page that says so is on its way (injectLeaveClosedAccount).
-        if (this.#closure.outcome()) return;
+        // After closing, the page that says so is on its way (injectLeaveClosedAccount), or shown here.
+        if (this.#closure.outcome() || this.account.ended()) return;
         if (!user) void this.#router.navigate(['/signed-out'], { queryParams: { return: '/my/account' } });
         else if (user.role !== 'CUSTOMER') {
           void this.#router.navigateByUrl(this.auth.isStaff() ? '/office/forbidden' : '/forbidden', {
@@ -78,8 +94,22 @@ export class MyAccountPage implements UnsavedPage {
     });
     effect(() => {
       if (this.notice()) {
-        untracked(() => afterNextRender(() => this.noticeBox()?.nativeElement.focus(), { injector: this.#injector }));
+        untracked(() =>
+          this.#afterRender(() => {
+            const box = this.noticeBox()?.nativeElement;
+            if (box) focusInView(box);
+          }),
+        );
       }
+    });
+    // Where the closed page can't be opened, this is it: its title and focus too. A navigation replaces both.
+    effect(() => {
+      const outcome = this.account.ended();
+      if (!outcome) return;
+      untracked(() => {
+        this.#title.setTitle(`${CLOSED_TEXT[outcome].title} | ${this.studio.name()}`);
+        this.#afterRender(() => this.#host.nativeElement.querySelector<HTMLElement>('h1')?.focus());
+      });
     });
   }
 
@@ -107,5 +137,9 @@ export class MyAccountPage implements UnsavedPage {
   protected async retry(): Promise<void> {
     this.#host.nativeElement.querySelector<HTMLElement>('h1')?.focus();
     await this.account.retry();
+  }
+
+  #afterRender(run: () => void): void {
+    afterNextRender(run, { injector: this.#injector });
   }
 }

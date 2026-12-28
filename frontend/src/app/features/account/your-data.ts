@@ -12,9 +12,11 @@ import {
   viewChild,
 } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
+import { MatIconModule } from '@angular/material/icon';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { StudioStore } from '../../core/studio/studio-store';
 import { ErrorSummary } from '../../shared/ui/error-summary/error-summary';
+import { AppIcon } from '../../shared/ui/icon/app-icon';
 import { clearIfStillSaid } from '../../shared/util/clear-if-still-said';
 import type { DownloadResult, MyAccount } from './my-account-store';
 
@@ -23,7 +25,7 @@ const BUSY = 'Preparing your file…';
 /** "Your data": a copy of what is kept about the person, as a file (US-36, AC-36.1, AC-36.2). */
 @Component({
   selector: 'app-your-data',
-  imports: [MatButtonModule, MatProgressBarModule, ErrorSummary],
+  imports: [MatButtonModule, MatIconModule, MatProgressBarModule, AppIcon, ErrorSummary],
   templateUrl: './your-data.html',
   styleUrl: './account-section.scss',
 })

@@ -7,7 +7,8 @@ import { ReturnClass } from './return-class';
 
 /**
  * After closing the account (SCR-09): the session is over, nothing of the person is kept in this tab or in storage, and
- * the page that says what is known takes the place of My account in the history. Call from an injection context.
+ * the page that says what is known takes the place of My account in the history. Where that page can't be opened, the
+ * caller shows what it would say. Call from an injection context.
  */
 export function injectLeaveClosedAccount(): (outcome: ClosureOutcome) => Promise<void> {
   const auth = inject(AuthStore);
@@ -22,7 +23,9 @@ export function injectLeaveClosedAccount(): (outcome: ClosureOutcome) => Promise
     work.forget();
     returnClass.forget();
     auth.clear();
-    await router.navigateByUrl('/account-closed', { replaceUrl: true });
+    const opened = await router.navigateByUrl('/account-closed', { replaceUrl: true }).catch(() => false);
+    // Not there: what was said to lead to it must not let anyone else reach it later.
+    if (!opened) result.set(null);
     await auth.refreshCsrfToken();
   };
 }

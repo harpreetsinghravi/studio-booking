@@ -80,6 +80,17 @@ describe('DeactivateStaffDialog', () => {
     expect(focusList).toHaveBeenCalled();
   });
 
+  // PD-51: one text for the whole app, so only the dialog's own "busy" text may be taken away.
+  it('leaves what was announced meanwhile where it is', async () => {
+    let finish: (done: object) => void = () => undefined;
+    store.deactivate.mockReturnValue(new Promise((resolve) => (finish = resolve)));
+    await press();
+    void TestBed.inject(LiveAnnouncer).announce('Booking cancelled.');
+    finish({ ...mira, status: 'DEACTIVATED', email: null });
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    expect(document.querySelector('.cdk-live-announcer-element')?.textContent).toBe('Booking cancelled.');
+  });
+
   it.each([
     [refused(422, 'self-deactivation'), 'You can’t deactivate yourself while you’re the only admin.'],
     [refused(422, 'last-admin'), 'Mira Chen is the only admin. Make someone else an admin first.'],

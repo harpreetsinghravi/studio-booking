@@ -3,10 +3,18 @@
 
   <p>Closing your account can’t be undone. When you close it:</p>
   <ul>
-    <li>Your name, email address and phone number are erased straight away.</li>
-    <li>{{ bookings() }}</li>
-    <li>{{ places() }}</li>
-    <li>We don’t email you about those cancellations. We send one email to say that your account is closed.</li>
+    <li>
+      Your name, email address and phone number are erased from your account straight away. We keep the address only
+      until our last emails to you are sent, usually within a day.
+    </li>
+    @if (nothingAhead()) {
+      <li>You have no bookings or waitlist places to lose.</li>
+      <li>We send one email to say that your account is closed.</li>
+    } @else {
+      <li>{{ bookings() }}</li>
+      <li>{{ places() }}</li>
+      <li>We don’t email you about those cancellations. We send one email to say that your account is closed.</li>
+    }
   </ul>
   <h3>What the studio keeps</h3>
   <p>
@@ -17,8 +25,10 @@
   <p>You can sign up again later with the same email address, with no history.</p>
   <p>Want a copy first? Download your data above before you close: afterwards there is nothing to download.</p>
 
-  @if (changed()) {
-    <p class="changed" tabindex="-1">{{ messages.changed }}</p>
+  @if (changed(); as facts) {
+    <app-outcome #changedBox heading="This has changed" tone="warn">
+      <p>{{ facts }}</p>
+    </app-outcome>
   }
 
   @if (summaryItems().length > 0) {
@@ -27,7 +37,7 @@
 
   @if (result(); as outcome) {
     @if (outcome.kind === 'unsure') {
-      <app-outcome heading="We’re not sure your account was closed" tone="warn">
+      <app-outcome #unsure heading="We’re not sure your account was closed" tone="warn">
         @if (outcome.signedIn) {
           <p>We lost the connection while closing it. You’re still signed in, so it may still be open.</p>
           <p>Try again in a moment. If it has been closed, you’ll be signed out, and an email will say so.</p>

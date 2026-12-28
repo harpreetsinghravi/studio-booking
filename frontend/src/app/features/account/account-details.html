@@ -8,8 +8,23 @@
 
     @if (result(); as outcome) {
       @if (outcome.kind === 'changed') {
-        <app-outcome heading="Your details were changed somewhere else" tone="warn">
-          <p>Nothing was saved. Saved now:</p>
+        <app-outcome
+          [heading]="
+            outcome.cause === 'own' ? 'Your earlier save went through' : 'Your details were changed somewhere else'
+          "
+          tone="warn"
+        >
+          @switch (outcome.cause) {
+            @case ('elsewhere') {
+              <p>Your changes weren’t saved. The details we have now:</p>
+            }
+            @case ('own') {
+              <p>This last press didn’t save anything. The details we have now:</p>
+            }
+            @case ('unconfirmed') {
+              <p>We couldn’t confirm whether your changes were saved. The details we have now:</p>
+            }
+          }
           <dl>
             <dt>Name</dt>
             <dd>{{ outcome.current.name }}</dd>
@@ -21,7 +36,7 @@
         </app-outcome>
       } @else if (outcome.kind === 'unsure') {
         <app-outcome heading="We’re not sure your details were saved" tone="warn">
-          <p>Check your connection, then press Save details again. We’ll check first what is saved.</p>
+          <p>Check your connection, then press Save details again.</p>
         </app-outcome>
       }
     }
@@ -71,16 +86,16 @@
         <mat-progress-bar mode="indeterminate" aria-label="Saving your details" />
       }
     </form>
-    <p class="status" role="status">{{ status() }}</p>
-
-    <h3>Email address and password</h3>
-    <p>You sign in with <app-email-text [email]="saved.email" />.</p>
-    <p>
-      You can’t change your email address on this site yet.
-      @if (studio.details(); as details) {
-        If you need to, call the studio on <a class="nowrap" [href]="telHref(details.phone)">{{ details.phone }}</a>.
+    <p class="status" role="status">
+      @if (status()) {
+        <mat-icon aria-hidden="true" [appIcon]="'check_circle'" />
+        <span>{{ status() }}</span>
       }
     </p>
+
+    <h3 class="apart">Email address and password</h3>
+    <p>You sign in with <app-email-text [email]="saved.email" />.</p>
+    <p>You can’t change your email address on this site yet.</p>
     <p>To choose a new password, <a routerLink="/forgot-password">ask for a reset link</a>.</p>
   }
 </section>

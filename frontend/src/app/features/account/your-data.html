@@ -1,8 +1,8 @@
 <section aria-labelledby="your-data">
   <h2 id="your-data" tabindex="-1">Your data</h2>
   <p>
-    Download a copy of what we hold about you: your name, email address, phone number, when you signed up, your
-    bookings, your waitlist places and your attendance.
+    Download a copy of your information: your name, email address, phone number, when you signed up, your bookings, your
+    waitlist places and your attendance.
   </p>
   <p id="download-about">A JSON file, usually a few KB. It opens in any text editor.</p>
 
@@ -23,5 +23,10 @@
   @if (busy()) {
     <mat-progress-bar mode="indeterminate" aria-label="Preparing your file" />
   }
-  <p class="status" role="status">{{ done() }}</p>
+  <p class="status" role="status">
+    @if (done()) {
+      <mat-icon aria-hidden="true" [appIcon]="'check_circle'" />
+      <span>{{ done() }}</span>
+    }
+  </p>
 </section>

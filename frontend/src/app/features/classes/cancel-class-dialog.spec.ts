@@ -1,3 +1,4 @@
+import { LiveAnnouncer } from '@angular/cdk/a11y';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
@@ -109,6 +110,20 @@ describe('CancelClassDialog (SCR-13; US-31)', () => {
     await press();
     await press();
     expect(store.cancel).toHaveBeenCalledTimes(1);
+  });
+
+  // PD-51: one text for the whole app, so only the dialog's own "busy" text may be taken away.
+  it('leaves what was announced meanwhile where it is', async () => {
+    const { store, press, later, settle } = await setup();
+    let finish: (done: object) => void = () => undefined;
+    store.cancel.mockReturnValue(new Promise((resolve) => (finish = resolve)));
+    await later();
+    await press();
+    void TestBed.inject(LiveAnnouncer).announce('Booking cancelled.');
+    finish({ cancelledBookings: 8, cancelledWaitlistEntries: 2 });
+    await settle();
+    await vi.advanceTimersByTimeAsync(300);
+    expect(document.querySelector('.cdk-live-announcer-element')?.textContent).toBe('Booking cancelled.');
   });
 
   it('counts the cancelling as under way until it is answered (SCR-17)', async () => {

@@ -23,7 +23,7 @@ import { RouterLink, RouterLinkActive } from '@angular/router';
       <p class="who">Signed in as {{ name() }}</p>
       <a
         #account="routerLinkActive"
-        class="quiet-button account-link"
+        class="account-link"
         routerLink="/my/account"
         routerLinkActive="current"
         ariaCurrentWhenActive="page"

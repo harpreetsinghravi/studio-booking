@@ -10,6 +10,7 @@ import { ReturnClass } from '../../core/auth/return-class';
 import { errorInterceptor } from '../../core/http/error-interceptor';
 import { Notifier } from '../../core/notifications/notifier';
 import { StudioStore } from '../../core/studio/studio-store';
+import { LostAnswers } from '../../core/http/lost-answers';
 import { UnsavedWork } from '../../core/unsaved/unsaved-work';
 import { URL_KEPT_MS } from '../../shared/util/save-file';
 import { MyAccountPage } from './my-account-page';
@@ -376,6 +377,16 @@ describe('MyAccountPage (SCR-09; US-25, US-36, US-37)', () => {
       expect(text()).toContain('Nothing was downloaded.');
     });
 
+    it('saves no file of another account while the session still names this one', async () => {
+      await render();
+      await download(exportOf(ben));
+      await whoIs(ana);
+      await whoIs(ana);
+      await loads(ana);
+      expect(saved).toEqual([]);
+      expect(text()).toContain('Nothing was downloaded. Try again.');
+    });
+
     it('saves nothing when another account signed in while the file was made', async () => {
       await render();
       await download(exportOf(ana));
@@ -430,7 +441,9 @@ describe('MyAccountPage (SCR-09; US-25, US-36, US-37)', () => {
       await render();
       await askToClose(ahead(1, 0));
       expect(dialog()).toBeNull();
-      expect(text()).toContain('Your bookings have changed.');
+      expect(text()).toContain('This has changed');
+      expect(text()).toContain('You now have 1 booking and no waitlist places. Closing gives them up.');
+      expect(input('close-password').value).toBe('');
       expect(text()).toContain('Your booking for a class that hasn’t started is cancelled');
     });
 
@@ -446,6 +459,9 @@ describe('MyAccountPage (SCR-09; US-25, US-36, US-37)', () => {
       expect(sent[0].request.body).toEqual({ password: 'terracotta glaze kiln 22' });
       sent[0].flush(null, { status: 204, statusText: 'x' });
       await settle();
+      // Nothing of the person is on screen from here on, before anything else is asked.
+      expect(element.querySelector('input')).toBeNull();
+      await whoIs(null);
       expect(navigateByUrl).toHaveBeenCalledWith('/account-closed', { replaceUrl: true });
       expect(TestBed.inject(ClosureResult).outcome()).toBe('closed');
       expect(TestBed.inject(AuthStore).user()).toBeNull();
@@ -488,10 +504,7 @@ describe('MyAccountPage (SCR-09; US-25, US-36, US-37)', () => {
       await whoIs(ana);
       expect(text()).toContain('We’re not sure your account was closed');
       expect(text()).toContain('it may still be open');
-      await press('Close my account…');
-      await answer('/me/booking-items', ahead());
-      await whoIs(ana);
-      await choose('Close account');
+      await confirmClose();
       await answer('/me/closure', problem('busy', 503), 503, 'POST');
       await whoIs(ana);
       expect(text()).not.toContain('so your account is still open');
@@ -502,10 +515,7 @@ describe('MyAccountPage (SCR-09; US-25, US-36, US-37)', () => {
       await render();
       await lose();
       await whoIs(ana);
-      await press('Close my account…');
-      await answer('/me/booking-items', ahead());
-      await whoIs(ana);
-      await choose('Close account');
+      await confirmClose();
       await answer('/me/closure', problem('session-ended', 401), 401, 'POST');
       expect(TestBed.inject(ClosureResult).outcome()).toBe('unsure');
       expect(navigate).not.toHaveBeenCalled();
@@ -541,6 +551,376 @@ describe('MyAccountPage (SCR-09; US-25, US-36, US-37)', () => {
       await loads(ben);
       expect(closures()).toHaveLength(0);
       expect(text()).toContain('You’re now signed in as Ben Cole.');
+    });
+  });
+
+  // Round 1: whose page is this, and what do we know (M1 to M3, m1 to m7, D1, D3, D7, and the rules of m9).
+  describe('what the page knows', () => {
+    const ok = { status: 204, statusText: 'x' };
+    const offline = () => new ProgressEvent('error');
+
+    async function sendClosure() {
+      await confirmClose();
+      return take('/me/closure', 'POST');
+    }
+    async function loseClosure() {
+      (await sendClosure()).error(offline());
+      await settle();
+    }
+    /** A save whose answer is lost, read back as `saved` with `etag`. */
+    async function loseSave(saved: Partial<MyProfile>, etag: string) {
+      await press('Save details');
+      (await take('/me/profile', 'PUT')).error(offline());
+      await settle();
+      await answer('/me/profile', profile(ana, saved), 200, 'GET', etag);
+      await whoIs(ana);
+    }
+    const box = () => element.querySelector('[role="alert"].switched')?.textContent?.replace(/\s+/g, ' ') ?? '';
+
+    it('shows the result in place where the closed page can’t be opened', async () => {
+      await render();
+      navigateByUrl.mockRejectedValue(new TypeError('Failed to fetch dynamically imported module'));
+      (await sendClosure()).flush(null, ok);
+      await settle();
+      await whoIs(null);
+      expect(text()).toContain('Your account is closed');
+      expect(text()).not.toMatch(/Ana|555-0100|ana@example/);
+      expect(element.querySelector('input')).toBeNull();
+      expect(document.activeElement?.tagName).toBe('H1');
+      expect(TestBed.inject(ClosureResult).outcome()).toBeNull();
+      expect(navigate).not.toHaveBeenCalled();
+    });
+
+    it.each([200, 202])('a %i to a closure is not “closed”', async (status) => {
+      await render();
+      (await sendClosure()).flush({}, { status, statusText: 'x' });
+      await settle();
+      await whoIs(ana);
+      expect(text()).toContain('We’re not sure your account was closed');
+      expect(navigateByUrl).not.toHaveBeenCalled();
+    });
+
+    it('another person signed in while the closure was pending: they stay, and it is the other account’s', async () => {
+      await render();
+      const sent = await sendClosure();
+      sent.flush(null, ok);
+      await settle();
+      await whoIs(ben);
+      await whoIs(ben);
+      await loads(ben);
+      expect(box()).toContain('The other account was closed.');
+      expect(box()).not.toContain('Nothing was changed');
+      expect(TestBed.inject(AuthStore).user()?.id).toBe('u2');
+      expect(TestBed.inject(ClosureResult).outcome()).toBeNull();
+      expect(navigateByUrl).not.toHaveBeenCalled();
+    });
+
+    it('409, nobody can be named, Try again finds Ben: the box says so before anything is typed', async () => {
+      await render();
+      await type('account-phone', '555-0142');
+      await press('Save details');
+      await answer('/me/profile', problem('different-account', 409), 409, 'PUT');
+      await answer('/auth/me', null, 500);
+      expect(text()).toContain('We couldn’t load your account');
+      await press('Try again');
+      await whoIs(ben);
+      await loads(ben);
+      expect(box()).toContain('A different account is signed in');
+      expect(box()).toContain('Nothing was changed.');
+      expect(document.activeElement?.classList).toContain('switched');
+    });
+
+    it('409, nobody can be named, Try again finds the same person: checked again', async () => {
+      await render();
+      await press('Save details');
+      await answer('/me/profile', problem('different-account', 409), 409, 'PUT');
+      await answer('/auth/me', null, 500);
+      await press('Try again');
+      await whoIs(ana);
+      await loads(ana);
+      expect(box()).toContain('Your account was checked again');
+    });
+
+    it('a lost closure, another account, nobody named: the load error claims nothing', async () => {
+      await render();
+      await loseClosure();
+      await whoIs(ben);
+      await answer('/auth/me', null, 500);
+      expect(text()).toContain('We couldn’t confirm whether the account that was on this page was closed. Try again.');
+      expect(text()).not.toContain('Nothing was changed');
+    });
+
+    it('the load error of a page opened again after a lost closure claims nothing', async () => {
+      await render();
+      TestBed.inject(LostAnswers).set('u1', 'account closure', true);
+      fixture.destroy();
+      fixture = TestBed.createComponent(MyAccountPage);
+      element = fixture.nativeElement;
+      document.body.append(element);
+      await answer('/me/profile', null, 500);
+      expect(text()).toContain('We couldn’t confirm whether your account was closed. Try again.');
+      expect(text()).not.toContain('Nothing was changed');
+    });
+
+    it('not sure it closed, then Ben is found at the next press', async () => {
+      await render();
+      await loseClosure();
+      await whoIs(ana);
+      await type('close-password', 'terracotta glaze kiln 22');
+      await press('Close my account…');
+      await answer('/me/booking-items', ahead());
+      await whoIs(ben);
+      await loads(ben);
+      expect(dialog()).toBeNull();
+      expect(box()).toContain('We couldn’t confirm whether the other account was closed.');
+      expect(box()).not.toContain('Nothing was changed');
+    });
+
+    it('a save in doubt, then 409', async () => {
+      await render();
+      await type('account-name', 'Ana New');
+      await loseSave({}, '"1"');
+      await press('Save details');
+      await answer('/me/profile', problem('different-account', 409), 409, 'PUT');
+      await whoIs(ben);
+      await loads(ben);
+      expect(box()).toContain('We couldn’t confirm whether the other account’s details were saved.');
+      expect(box()).not.toContain('Nothing was changed');
+    });
+
+    it('a closure in doubt, then 409 with the same person: no “Nothing was changed”', async () => {
+      await render();
+      await loseClosure();
+      await whoIs(ana);
+      await confirmClose();
+      await answer('/me/closure', problem('different-account', 409), 409, 'POST');
+      await whoIs(ana);
+      await loads(ana);
+      expect(box()).toContain('We couldn’t confirm whether your account was closed.');
+      expect(box()).not.toContain('Nothing was changed');
+    });
+
+    it('a save still on its way when the account changes, then answered: said as the other account’s', async () => {
+      await render();
+      await press('Save details');
+      const put = await take('/me/profile', 'PUT');
+      const refreshed = TestBed.inject(AuthStore).refresh();
+      await whoIs(ben);
+      await refreshed;
+      await loads(ben);
+      expect(box()).toContain('We couldn’t confirm whether the other account’s details were saved.');
+      put.flush(profile(ana), { headers: { ETag: '"1"' } });
+      await settle();
+      expect(box()).toContain('The other account’s details were saved.');
+    });
+
+    it('a save that lands clears the doubt: the next refusal says nothing was changed', async () => {
+      await render();
+      await type('account-name', 'Ana New');
+      await loseSave({}, '"1"');
+      await press('Save details');
+      await answer('/me/profile', profile(ana, { name: 'Ana New' }), 200, 'PUT', '"2"');
+      await whoIs(ana);
+      await whoIs(ana);
+      await press('Save details');
+      await answer('/me/profile', problem('busy', 503), 503, 'PUT');
+      await whoIs(ana);
+      expect(text()).toContain('The system is busy, so your details weren’t saved.');
+    });
+
+    it('the person’s own lost save is not “somewhere else”, and what they put back stays', async () => {
+      await render();
+      await type('account-phone', '555-0199');
+      await loseSave({}, '"1"');
+      await type('account-phone', '555-0100');
+      await press('Save details');
+      await answer('/me/profile', problem('stale-version', 412), 412, 'PUT');
+      await answer('/me/profile', profile(ana, { phone: '555-0199' }), 200, 'GET', '"2"');
+      await whoIs(ana);
+      expect(text()).toContain('Your earlier save went through');
+      expect(text()).not.toContain('somewhere else');
+      expect(input('account-phone').value).toBe('555-0100');
+      // The version moved, so nothing is in doubt any more.
+      await press('Save details');
+      await answer('/me/profile', problem('busy', 503), 503, 'PUT');
+      await whoIs(ana);
+      expect(text()).toContain('so your details weren’t saved');
+    });
+
+    it('412 says that the changes weren’t saved; after a lost answer it doesn’t know', async () => {
+      await render();
+      await type('account-name', 'Ana Typed');
+      await press('Save details');
+      await answer('/me/profile', problem('stale-version', 412), 412, 'PUT');
+      await answer('/me/profile', profile(ana, { name: 'Ana Elsewhere' }), 200, 'GET', '"3"');
+      await whoIs(ana);
+      expect(text()).toContain('Your changes weren’t saved. The details we have now:');
+      await loseSave({ name: 'Ana Third' }, '"4"');
+      expect(text()).toContain('We couldn’t confirm whether your changes were saved.');
+      expect(text()).not.toContain('Your changes weren’t saved.');
+    });
+
+    it('in doubt, what the server says about a field is shown', async () => {
+      await render();
+      await type('account-name', 'Ana New');
+      await loseSave({}, '"1"');
+      expect(text()).toContain('Check your connection, then press Save details again.');
+      expect(text()).not.toContain('check first');
+      await press('Save details');
+      const errors = [{ field: 'phone', code: 'phone', message: 'Enter a phone number like 555-0142' }];
+      await answer('/me/profile', { ...problem('validation', 400), errors }, 400, 'PUT');
+      await whoIs(ana);
+      expect(text()).toContain('Enter a phone number like 555-0142');
+      expect(text()).not.toContain('not sure');
+    });
+
+    it('a name that comes back composed is the name that was sent', async () => {
+      await render();
+      const typed = 'Ana Rui\u0301z';
+      await type('account-name', typed);
+      await press('Save details');
+      (await take('/me/profile', 'PUT')).error(offline());
+      await settle();
+      await answer('/me/profile', profile(ana, { name: typed.normalize('NFC') }), 200, 'GET', '"2"');
+      await whoIs(ana);
+      await whoIs(ana);
+      expect(text()).toContain('Details saved.');
+      expect(text()).not.toContain('somewhere else');
+    });
+
+    it('keeps what was typed while the save was on its way', async () => {
+      await render();
+      await type('account-phone', '555-0142');
+      await press('Save details');
+      const put = await take('/me/profile', 'PUT');
+      await type('account-name', 'Ana Typed Meanwhile');
+      input('account-name').focus();
+      put.flush(profile(ana, { phone: '555-0142' }), { headers: { ETag: '"2"' } });
+      await settle();
+      await whoIs(ana);
+      await whoIs({ ...ana, name: 'Ana From The Server' });
+      expect(input('account-name').value).toBe('Ana Typed Meanwhile');
+      expect(document.activeElement).toBe(input('account-name'));
+      expect(TestBed.inject(UnsavedWork).page?.unsavedChanges()).toBe('your changes to your details');
+      // Who is signed in was asked again after the save: the header names the person as the server does now.
+      expect(TestBed.inject(AuthStore).user()?.name).toBe('Ana From The Server');
+    });
+
+    it('a staff session from another window: the refused page, not a load error to try again', async () => {
+      await render();
+      fixture.destroy();
+      fixture = TestBed.createComponent(MyAccountPage);
+      element = fixture.nativeElement;
+      document.body.append(element);
+      await answer('/me/profile', problem('forbidden', 403), 403);
+      await whoIs({ ...ben, role: 'TEACHER' });
+      expect(navigateByUrl).toHaveBeenCalledWith('/office/forbidden', { skipLocationChange: true });
+      expect(text()).not.toContain('We couldn’t load your account');
+    });
+
+    it.each([
+      ['staff', { ...ben, role: 'TEACHER' } as CurrentUser],
+      ['nobody', null],
+    ])('%s: nothing of the customer stays on screen', async (_who, user) => {
+      await render();
+      const refreshed = TestBed.inject(AuthStore).refresh();
+      await whoIs(user);
+      await refreshed;
+      await settle();
+      expect(element.querySelector('input')).toBeNull();
+      expect(text()).not.toContain('ana@example.com');
+    });
+
+    it('loading another account: nothing of the last one is on screen meanwhile', async () => {
+      await render();
+      const refreshed = TestBed.inject(AuthStore).refresh();
+      await whoIs(ben);
+      await refreshed;
+      await settle();
+      expect(element.querySelector('input')).toBeNull();
+      expect(text()).not.toContain('ana@example.com');
+    });
+
+    it('a profile of somebody else is never shown, at the load or read back', async () => {
+      await render();
+      await type('account-name', 'Ana Typed');
+      await press('Save details');
+      (await take('/me/profile', 'PUT')).error(offline());
+      await settle();
+      await answer('/me/profile', profile(ben), 200, 'GET', '"2"');
+      await whoIs(ana);
+      expect(text()).not.toContain('ben@example.com');
+      expect(input('account-name').value).toBe('Ana Typed');
+      expect(text()).toContain('We’re not sure your details were saved');
+      fixture.destroy();
+      fixture = TestBed.createComponent(MyAccountPage);
+      element = fixture.nativeElement;
+      document.body.append(element);
+      await loads(ana);
+      fixture.destroy();
+      fixture = TestBed.createComponent(MyAccountPage);
+      element = fixture.nativeElement;
+      document.body.append(element);
+      await answer('/me/profile', profile(ben), 200, 'GET', '"1"');
+      await answer('/me/booking-items', ahead());
+      await whoIs(ana);
+      expect(element.querySelector('input')).toBeNull();
+      expect(text()).not.toContain('ben@example.com');
+    });
+
+    it('a count that comes late for the person before changes nothing', async () => {
+      await render();
+      await type('close-password', 'terracotta glaze kiln 22');
+      await press('Close my account…');
+      const late = await take('/me/booking-items');
+      const refreshed = TestBed.inject(AuthStore).refresh();
+      await whoIs(ben);
+      await refreshed;
+      await loads(ben);
+      late.flush(ahead(5, 0));
+      await settle();
+      expect(dialog()).toBeNull();
+      expect(text()).not.toContain('5 bookings');
+    });
+
+    it('nothing booked: one line and no cancellations', async () => {
+      await render();
+      expect(text()).toContain('You have no bookings or waitlist places to lose.');
+      expect(text()).not.toContain('those cancellations');
+      await askToClose();
+      expect(dialog()?.textContent).not.toContain('waitlists');
+      await choose('Keep my account');
+    });
+
+    it('Keep my account empties and hides the password, without an error', async () => {
+      await render();
+      await type('close-password', 'terracotta glaze kiln 22');
+      element.querySelector<HTMLButtonElement>('[aria-label="Show password"]')?.click();
+      await settle();
+      await askToClose();
+      await choose('Keep my account');
+      expect(input('close-password').value).toBe('');
+      expect(input('close-password').type).toBe('password');
+      expect(text()).not.toContain('Enter your password Error');
+      expect(text()).not.toContain('Error:');
+    });
+
+    it.each([
+      ['wrong-password', 422],
+      ['sign-in-locked', 422],
+      ['busy', 503],
+      ['internal', 500],
+    ])('the password is gone after %s', async (slug, status) => {
+      await render();
+      await confirmClose();
+      await answer('/me/closure', problem(slug, status), status, 'POST');
+      await whoIs(ana);
+      expect(input('close-password').value).toBe('');
+      expect(input('close-password').type).toBe('password');
+      expect(text()).not.toContain('Error: Enter your password');
+      await press('Close my account…');
+      expect(text()).toContain('Error: Enter your password');
+      expect(closures()).toHaveLength(0);
     });
   });
 

@@ -10,6 +10,7 @@ import {
 } from '../../api/sdk.gen';
 import type { CurrentUser, FieldError, MyDataExport, MyProfile, UpdateMyProfileRequest } from '../../api/types.gen';
 import { ActionsUnderWay } from '../../core/auth/actions-under-way';
+import type { ClosureOutcome } from '../../core/auth/closure-result';
 import { ApiError, unwrap } from '../../core/http/api-error';
 import { LostAnswers } from '../../core/http/lost-answers';
 import { isBusy, isOutcomeUnknown } from '../../core/http/outcome';
@@ -22,6 +23,8 @@ export interface AccountSession {
   refresh(): Promise<boolean>;
   /** The server has said that the session is over. */
   clear(): void;
+  /** The account is closed, or may be: the person is forgotten here and the page that says so is opened. */
+  closed(outcome: ClosureOutcome): Promise<void>;
 }
 
 export interface Loaded {
@@ -44,7 +47,7 @@ export interface AccountView {
 
 /**
  * Another account was found signed in, or the server refused a change as not this account's. `same`: it turned out to
- * be the same person after all.
+ * be the same person after all. `about` is what is known of what was being done for the account that was on screen.
  */
 export interface Switched {
   readonly same: boolean;
@@ -56,8 +59,17 @@ export type SaveResult =
   | { readonly kind: 'saved'; readonly checked?: boolean }
   /** The record already holds what was typed, and nothing says that this press saved it. */
   | { readonly kind: 'already' }
-  /** Changed somewhere else: `previous` is what this page had. */
-  | { readonly kind: 'changed'; readonly previous: MyProfile; readonly current: MyProfile }
+  /**
+   * The saved record is not the one this page had. `previous` is what to merge against: the page's record, or what the
+   * person's own earlier try had sent, where that is what is saved now (`own`). `unconfirmed`: a try got no answer, so
+   * whether it was saved before the record changed again is not known.
+   */
+  | {
+      readonly kind: 'changed';
+      readonly cause: 'elsewhere' | 'own' | 'unconfirmed';
+      readonly previous: MyProfile;
+      readonly current: MyProfile;
+    }
   | { readonly kind: 'fields'; readonly errors: readonly FieldError[] }
   | { readonly kind: 'busy' }
   | { readonly kind: 'failed' }
@@ -88,6 +100,30 @@ const CLOSURE = 'account closure';
 const FILE_NAME = /filename="?(studio-booking-my-data-\d{4}-\d{2}-\d{2}\.json)"?/;
 const LOADING: AccountView = { status: 'loading', loaded: null, ahead: null };
 
+/** Whose change a sentence speaks of. */
+interface Subject {
+  readonly account: string;
+  readonly details: string;
+}
+
+const YOURS: Subject = { account: 'your account', details: 'your details' };
+const THE_OTHER: Subject = { account: 'the other account', details: 'the other account’s details' };
+/** Where nobody can say who is signed in by now. */
+const THAT_WAS_HERE: Subject = {
+  account: 'the account that was on this page',
+  details: 'the details of the account that was on this page',
+};
+
+const SAVED = 'The other account’s details were saved.';
+const CLOSED = 'The other account was closed.';
+const NOTHING_DOWNLOADED = 'Nothing was downloaded.';
+
+/** Saves that got no answer: each was sent against the version `etag`, so none can land once that has moved on. */
+interface LostSave {
+  readonly etag: string;
+  readonly sent: readonly UpdateMyProfileRequest[];
+}
+
 /** What the sections of the page are handed. */
 export type MyAccount = ReturnType<MyAccountStore['open']>;
 
@@ -107,10 +143,64 @@ export class MyAccountStore {
     const userId = computed(() => (session.isCustomer() ? (session.user()?.id ?? null) : null));
     const view = signal<AccountView>(LOADING);
     const switched = signal<Switched | null>(null);
+    /** Set once the account is closed, or may be: nothing of it is shown any more. */
+    const ended = signal<ClosureOutcome | null>(null);
     /** Counts the accounts and loads the page has had: the forms are made anew for each. */
     const generation = signal(0);
+    // What is known: whose page this is, who was here before and has not been spoken of yet (the server didn't say
+    // who is signed in), and what was sent for an account and is not settled.
     let owner: string | null = null;
+    let before: string | null = null;
+    const underWay = new Set<string>();
+    const lostSaves = new Map<string, LostSave>();
     let reads = 0;
+
+    /** Sent and not answered yet, or answered by nothing that says what became of it. */
+    const inDoubt = (user: string, change: string): boolean =>
+      underWay.has(`${change} ${user}`) || this.#lostAnswers.has(user, change);
+
+    /** What is not known about an account's changes, or null where everything sent for it is settled. */
+    const unconfirmed = (user: string, whose: Subject): string | null =>
+      [
+        inDoubt(user, CLOSURE) ? `We couldn’t confirm whether ${whose.account} was closed.` : null,
+        inDoubt(user, PROFILE) ? `We couldn’t confirm whether ${whose.details} were saved.` : null,
+      ]
+        .filter(Boolean)
+        .join(' ') || null;
+
+    /** What the box says about the account that was here before: "nothing" only where nothing is in doubt. */
+    const about = (user: string, download = false, settled?: string): string => {
+      const known = settled ?? unconfirmed(user, THE_OTHER);
+      if (download) return known ? `${NOTHING_DOWNLOADED} ${known}` : NOTHING_DOWNLOADED;
+      return known ?? NOTHING_CHANGED;
+    };
+
+    /** The same, where it turned out to be the same person. */
+    const aboutSame = (user: string, download = false): string => {
+      const doubt = unconfirmed(user, YOURS);
+      const nothing = download ? NOTHING_DOWNLOADED : NOTHING_CHANGED;
+      if (!doubt) return `${nothing} Try again.`;
+      return download ? `${NOTHING_DOWNLOADED} ${doubt}` : doubt;
+    };
+
+    /** Under "We couldn't load your account". */
+    const loadMessage = computed((): string => {
+      if (view().status !== 'failed') return '';
+      // The box above has already said what is known.
+      if (switched()) return 'Try again.';
+      const user = owner ?? before;
+      const doubt = user ? unconfirmed(user, owner ? YOURS : THAT_WAS_HERE) : null;
+      return `${doubt ?? NOTHING_CHANGED} Try again.`;
+    });
+
+    /** A read of the saved record settles lost saves: what they sent is there, or their version has moved on. */
+    const settleSave = (user: string, loaded: Loaded): void => {
+      const lost = lostSaves.get(user);
+      if (!lost) return;
+      if (loaded.etag === lost.etag && !lost.sent.every((sent) => shows(loaded.profile, sent))) return;
+      lostSaves.delete(user);
+      this.#lostAnswers.set(user, PROFILE, false);
+    };
 
     const readProfile = async (): Promise<Loaded> => {
       const { data, etag } = await unwrap(getMyProfile());
@@ -146,23 +236,43 @@ export class MyAccountStore {
         if (!answered) view.set({ ...LOADING, status: 'failed' });
         else if (userId() !== user) follow(userId());
         else if (loaded.profile.id !== user) view.set({ ...LOADING, status: 'failed' });
-        else view.set({ status: 'ready', loaded, ahead });
+        else {
+          settleSave(user, loaded);
+          view.set({ status: 'ready', loaded, ahead });
+        }
       } catch (error) {
         if (read !== reads) return;
+        // Refused: another window may have signed in as staff, whom the page leaves for the refused page (SCR-09).
+        if (error instanceof ApiError && error.status === 403) {
+          await session.refresh();
+          follow(userId());
+          if (read !== reads) return;
+        }
         const reference = error instanceof ApiError ? error.correlationId : undefined;
         view.set({ ...LOADING, status: 'failed', reference });
       }
     };
 
-    /** Signed out, or not a customer any more: the page leaves, and nothing more is read. */
-    const follow = (user: string | null): void => {
-      if (user === owner) return;
-      const before = owner;
-      owner = user;
+    /** Drops what is on screen, and whatever is still being read for it. */
+    const blank = (status: AccountView['status']): void => {
       reads++;
       generation.update((value) => value + 1);
-      view.set(LOADING);
-      if (before && user) switched.set({ same: false, about: NOTHING_CHANGED });
+      view.set({ ...LOADING, status });
+    };
+
+    /** Signed out, or not a customer any more: the page leaves, and nothing more is read. */
+    const follow = (user: string | null): void => {
+      if (ended() || (user === owner && !(user && before))) return;
+      const previous = owner ?? before;
+      owner = user;
+      blank('loading');
+      if (user) {
+        before = null;
+        if (previous) {
+          const same = previous === user;
+          switched.set({ same, about: same ? aboutSame(user) : about(previous) });
+        }
+      }
       void load();
     };
 
@@ -181,33 +291,34 @@ export class MyAccountStore {
     };
 
     /**
-     * The server refused a change as not the signed-in account's (409 `different-account`): the page and everything
-     * typed go, and the server is asked who is signed in. `about` says what this means for the other account.
+     * The page is not this session's: the server refused a change as not the signed-in account's (409
+     * `different-account`), or another account turned up with an answer. The page and everything typed go, and the
+     * server is asked who is signed in.
      */
-    const refused = async (user: string, about: string, same = `${NOTHING_CHANGED} Try again.`): Promise<void> => {
+    const refused = async (user: string, download = false, settled?: string): Promise<void> => {
       const answered = await session.refresh();
       if (!answered) {
         // Nobody can be named, so no form is offered: whoever's it would be is not known.
-        reads++;
+        before = user;
         owner = null;
-        generation.update((value) => value + 1);
-        view.set({ ...LOADING, status: 'failed' });
+        switched.set(null);
+        blank('failed');
         return;
       }
       follow(userId());
       if (!owner) return;
-      if (owner !== user) switched.set({ same: false, about });
+      if (owner !== user) switched.set({ same: false, about: about(user, download, settled) });
       else {
-        switched.set({ same: true, about: same });
+        switched.set({ same: true, about: aboutSame(user, download) });
         generation.update((value) => value + 1);
         await load();
       }
     };
 
     /** The page turned out to be another account's without a change being refused. */
-    const movedOn = (about: string): void => {
+    const movedOn = (user: string, download = false, settled?: string): void => {
       const now = switched();
-      if (now && !now.same && owner) switched.set({ same: false, about });
+      if (now && !now.same && owner) switched.set({ same: false, about: about(user, download, settled) });
     };
 
     const isOver = (error: unknown): boolean => error instanceof ApiError && error.status === 401;
@@ -216,62 +327,70 @@ export class MyAccountStore {
       const user = base.profile.id;
       if (owner !== user) return { kind: 'gone' };
       const changes = !shows(base.profile, request);
+      const earlier = lostSaves.get(user);
+      const doubtedBefore = this.#lostAnswers.has(user, PROFILE);
       const keep = (loaded: Loaded) => view.update((value) => ({ ...value, loaded }));
+      const key = `${PROFILE} ${user}`;
+      underWay.add(key);
       try {
         const answer = await unwrap(
           updateMyProfile({ headers: { 'X-Account-Id': user, 'If-Match': base.etag }, body: request }),
         );
         if (!isProfile(answer.data) || !answer.etag) throw new ApiError(200, null);
-        this.#lostAnswers.set(user, PROFILE, false);
+        underWay.delete(key);
+        const saved = { profile: answer.data, etag: answer.etag };
+        if (lostSaves.has(user)) settleSave(user, saved);
+        else this.#lostAnswers.set(user, PROFILE, false);
         if ((await still(user)) === false) {
-          movedOn(NOTHING_UNSURE.saved);
+          movedOn(user, false, SAVED);
           return { kind: 'gone' };
         }
-        keep({ profile: answer.data, etag: answer.etag });
+        keep(saved);
         return { kind: 'saved' };
       } catch (error) {
+        underWay.delete(key);
         if (isOver(error)) return { kind: 'gone' };
         const unknown = isOutcomeUnknown(error) && !isBusy(error);
         if (error instanceof ApiError && error.isDifferentAccount) {
-          await refused(user, NOTHING_CHANGED);
+          await refused(user);
           return { kind: 'gone' };
         }
         if (unknown || (error instanceof ApiError && error.status === 412)) {
+          if (unknown) {
+            const sent = earlier?.etag === base.etag ? [...earlier.sent, request] : [request];
+            lostSaves.set(user, { etag: base.etag, sent });
+            this.#lostAnswers.set(user, PROFILE, true);
+          }
           let current: Loaded | null = null;
           try {
             current = await readProfile();
           } catch (failure) {
             if (isOver(failure)) return { kind: 'gone' };
           }
-          if ((await still(user)) === false || (current && current.profile.id !== user)) {
-            movedOn(NOTHING_UNSURE.save);
+          // Somebody else's record says nothing about this one.
+          if (current && current.profile.id !== user) current = null;
+          if (current) settleSave(user, current);
+          const result = judge({ request, base, current, changes, unknown, earlier, doubtedBefore });
+          if (current && (result.kind === 'saved' || result.kind === 'already')) {
+            this.#lostAnswers.set(user, PROFILE, lostSaves.has(user));
+          }
+          if ((await still(user)) === false) {
+            movedOn(user, false, result.kind === 'saved' ? SAVED : undefined);
             return { kind: 'gone' };
           }
-          if (!current) {
-            this.#lostAnswers.set(user, PROFILE, true);
-            return { kind: 'unsure' };
-          }
-          keep(current);
-          if (shows(current.profile, request)) {
-            this.#lostAnswers.set(user, PROFILE, false);
-            // A new version that holds what was sent, and differs from before, is this request's work.
-            return unknown && changes && current.etag !== base.etag
-              ? { kind: 'saved', checked: true }
-              : { kind: 'already' };
-          }
-          if (current.etag !== base.etag) return { kind: 'changed', previous: base.profile, current: current.profile };
-          this.#lostAnswers.set(user, PROFILE, true);
-          return { kind: 'unsure' };
+          if (current) keep(current);
+          return result;
         }
         if ((await still(user)) === false) {
-          movedOn(NOTHING_CHANGED);
+          movedOn(user);
           return { kind: 'gone' };
         }
-        // An earlier try may still land: a refusal of this one does not say that nothing was saved.
-        if (this.#lostAnswers.has(user, PROFILE)) return { kind: 'unsure' };
+        // What the server says about a field holds whatever became of an earlier try.
         if (error instanceof ApiError && error.status === 400 && error.fieldErrors.length > 0) {
           return { kind: 'fields', errors: error.fieldErrors };
         }
+        // An earlier try may still land: a refusal of this one does not say that nothing was saved.
+        if (this.#lostAnswers.has(user, PROFILE)) return { kind: 'unsure' };
         return { kind: isBusy(error) ? 'busy' : 'failed' };
       }
     };
@@ -279,18 +398,17 @@ export class MyAccountStore {
     const download = async (): Promise<DownloadResult> => {
       const user = owner;
       if (!user) return { kind: 'gone' };
-      const NOTHING = 'Nothing was downloaded.';
       try {
         const { data, response } = await downloadMyDataAnswer();
         const now = await still(user);
         if (now === null) return { kind: 'failed', offline: false };
         if (!now) {
-          movedOn(NOTHING);
+          movedOn(user, true);
           return { kind: 'gone' };
         }
         // The file is this account's, whoever was signed in while it was made.
         if (data.account.id !== user) {
-          await refused(user, NOTHING, `${NOTHING} Try again.`);
+          await refused(user, true);
           return { kind: 'gone' };
         }
         const name = FILE_NAME.exec(response)?.[1] ?? 'studio-booking-my-data.json';
@@ -299,7 +417,7 @@ export class MyAccountStore {
       } catch (error) {
         if (isOver(error)) return { kind: 'gone' };
         if ((await still(user)) === false) {
-          movedOn(NOTHING);
+          movedOn(user, true);
           return { kind: 'gone' };
         }
         const failed = error instanceof ApiError ? error : null;
@@ -318,60 +436,88 @@ export class MyAccountStore {
 
     const close = async (password: string, user: string): Promise<CloseResult> => {
       if (owner !== user) return { kind: 'gone' };
-      const unconfirmed = 'We couldn’t confirm whether the other account was closed.';
-      return this.#actions.during(async (): Promise<CloseResult> => {
-        try {
-          await unwrap(closeMyAccount({ headers: { 'X-Account-Id': user }, body: { password } }));
-          // Nothing may follow the session's end here: it is this account's, and it is closed.
-          owner = null;
-          reads++;
-          this.#lostAnswers.set(user, CLOSURE, false);
-          return { kind: 'closed' };
-        } catch (error) {
-          const doubted = this.#lostAnswers.has(user, CLOSURE);
-          if (isOver(error)) {
-            if (doubted) {
-              owner = null;
-              return { kind: 'maybe' };
-            }
-            session.clear();
-            await this.#router.navigate(['/signed-out'], { queryParams: { return: '/my/account' } });
-            return { kind: 'gone' };
-          }
-          if (error instanceof ApiError && error.isDifferentAccount) {
-            await refused(user, NOTHING_CHANGED);
-            return { kind: 'gone' };
-          }
-          if (isOutcomeUnknown(error) && !isBusy(error)) {
-            const after = await readSession();
-            if (after === 'over') {
-              this.#lostAnswers.set(user, CLOSURE, true);
-              owner = null;
-              return { kind: 'maybe' };
-            }
-            if (after !== null && after !== user) {
-              await refused(user, unconfirmed);
-              return { kind: 'gone' };
-            }
-            this.#lostAnswers.set(user, CLOSURE, true);
-            return { kind: 'unsure', signedIn: after === user };
-          }
-          if ((await still(user)) === false) {
-            movedOn(NOTHING_CHANGED);
-            return { kind: 'gone' };
-          }
-          const failed = error instanceof ApiError ? error : null;
-          // The password was compared, so the account is there.
-          if (failed?.status === 422 && failed.problem?.type.endsWith('/wrong-password')) {
-            return { kind: 'wrong-password' };
-          }
-          if (doubted) return { kind: 'unsure', signedIn: true };
-          if (failed && isLimit(failed)) {
-            return { kind: 'too-many', retryAfter: failed.retryAfter, retryAt: failed.problem?.retryAt ?? undefined };
-          }
-          return { kind: isBusy(error) ? 'busy' : 'failed' };
+      const result = await this.#actions.during(() => sendClosure(password, user));
+      // Outside the action, so that the session's end is not reported as having cut one off. Also where the person has
+      // gone elsewhere meanwhile: the account is closed, or may be.
+      if (result.kind === 'closed') void session.closed('closed');
+      if (result.kind === 'maybe') void session.closed('unsure');
+      return result;
+    };
+
+    /** The account is closed, or may be: nothing of it stays on screen, from this moment. */
+    const end = (outcome: ClosureOutcome): void => {
+      owner = null;
+      before = null;
+      switched.set(null);
+      ended.set(outcome);
+      blank('loading');
+    };
+
+    const sendClosure = async (password: string, user: string): Promise<CloseResult> => {
+      const doubted = this.#lostAnswers.has(user, CLOSURE);
+      const key = `${CLOSURE} ${user}`;
+      underWay.add(key);
+      try {
+        const sent = await closeMyAccount({ headers: { 'X-Account-Id': user }, body: { password } });
+        await unwrap(Promise.resolve(sent));
+        // Only 204 says that it is closed: any other success is an answer nobody can read.
+        if (sent.error !== undefined || sent.response.status !== 204) throw new ApiError(200, null);
+        underWay.delete(key);
+        this.#lostAnswers.set(user, CLOSURE, false);
+        reads++;
+        view.set(LOADING);
+        // Someone else may have signed in while this was under way: they are not the one whose account is closed.
+        const now = await readSession();
+        const another = [now, session.user()?.id].some((id) => id && id !== 'over' && id !== user);
+        if (another) {
+          await refused(user, false, CLOSED);
+          return { kind: 'gone' };
         }
-      });
+        end('closed');
+        return { kind: 'closed' };
+      } catch (error) {
+        underWay.delete(key);
+        if (isOver(error)) {
+          if (doubted) {
+            end('unsure');
+            return { kind: 'maybe' };
+          }
+          session.clear();
+          await this.#router.navigate(['/signed-out'], { queryParams: { return: '/my/account' } });
+          return { kind: 'gone' };
+        }
+        if (error instanceof ApiError && error.isDifferentAccount) {
+          await refused(user);
+          return { kind: 'gone' };
+        }
+        if (isOutcomeUnknown(error) && !isBusy(error)) {
+          this.#lostAnswers.set(user, CLOSURE, true);
+          const after = await readSession();
+          if (after === 'over') {
+            end('unsure');
+            return { kind: 'maybe' };
+          }
+          if (after !== null && after !== user) {
+            await refused(user);
+            return { kind: 'gone' };
+          }
+          return { kind: 'unsure', signedIn: after === user };
+        }
+        if ((await still(user)) === false) {
+          movedOn(user);
+          return { kind: 'gone' };
+        }
+        const failed = error instanceof ApiError ? error : null;
+        // The password was compared, so the account is there.
+        if (failed?.status === 422 && failed.problem?.type.endsWith('/wrong-password')) {
+          return { kind: 'wrong-password' };
+        }
+        if (doubted) return { kind: 'unsure', signedIn: true };
+        if (failed && isLimit(failed)) {
+          return { kind: 'too-many', retryAfter: failed.retryAfter, retryAt: failed.problem?.retryAt ?? undefined };
+        }
+        return { kind: isBusy(error) ? 'busy' : 'failed' };
+      }
     };
 
     /** Whose session it is, read without the global handling of a 401; `over` when there is none, null if unread. */
@@ -387,6 +533,8 @@ export class MyAccountStore {
     return {
       view: view.asReadonly(),
       switched: switched.asReadonly(),
+      ended: ended.asReadonly(),
+      loadMessage,
       generation: generation.asReadonly(),
       save,
       download,
@@ -421,11 +569,34 @@ function isLimit(error: ApiError): boolean {
   return type.endsWith('/sign-in-locked') || type.endsWith('/rate-limited');
 }
 
-/** What is said about the account that was on screen, when it is found to be another one's after a save. */
-const NOTHING_UNSURE = {
-  saved: 'The other account’s details were saved.',
-  save: 'We couldn’t confirm whether the other account’s details were saved.',
-} as const;
+/** What a save that was not simply answered came to, from the record read afterwards (`current`). */
+function judge(save: {
+  request: UpdateMyProfileRequest;
+  base: Loaded;
+  current: Loaded | null;
+  changes: boolean;
+  unknown: boolean;
+  earlier: LostSave | undefined;
+  doubtedBefore: boolean;
+}): SaveResult {
+  const { request, base, current, changes, unknown, earlier, doubtedBefore } = save;
+  const doubted = unknown || doubtedBefore;
+  // Refused, and no earlier try is open: nothing was saved, whether or not the record can be read.
+  if (!current) return { kind: doubted ? 'unsure' : 'failed' };
+  const moved = current.etag !== base.etag;
+  if (shows(current.profile, request)) {
+    // A new version that holds what was sent, and differs from before, is this request's work.
+    return unknown && changes && moved ? { kind: 'saved', checked: true } : { kind: 'already' };
+  }
+  if (!moved) return { kind: doubted ? 'unsure' : 'failed' };
+  const own = earlier?.sent.find((sent) => shows(current.profile, sent));
+  if (own) {
+    const previous = { ...base.profile, name: own.name, phone: own.phone };
+    return { kind: 'changed', cause: 'own', previous, current: current.profile };
+  }
+  const cause = doubted ? 'unconfirmed' : 'elsewhere';
+  return { kind: 'changed', cause, previous: base.profile, current: current.profile };
+}
 
 function isProfile(value: unknown): value is MyProfile {
   const profile = value as Partial<MyProfile> | null;
@@ -433,5 +604,9 @@ function isProfile(value: unknown): value is MyProfile {
 }
 
 function shows(profile: MyProfile, request: UpdateMyProfileRequest): boolean {
-  return profile.name === request.name && (profile.phone ?? null) === (request.phone ?? null);
+  // The server composes names (NFC), so what was typed decomposed comes back composed.
+  return (
+    profile.name.normalize('NFC') === request.name.normalize('NFC') &&
+    (profile.phone ?? null) === (request.phone ?? null)
+  );
 }

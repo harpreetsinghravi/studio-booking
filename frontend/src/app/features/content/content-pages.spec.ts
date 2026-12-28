@@ -185,6 +185,15 @@ describe('content pages (SCR-10)', () => {
     expect(text).toContain('The site can’t yet change your email address.');
     expect(text).toContain('when staff cancelled a class, by the staff member’s number');
     expect(text).toContain('A list of closed accounts');
+    // What is stored but not in the download is named, with how to get it.
+    expect(text).toContain('Also stored but not in the file: whether you or the studio’s staff made a waitlist place');
+    expect(text).toContain('when you last booked and, if we have warned you that your account is going unused');
+    expect(text).toContain('You can ask for them by email.');
+    expect(text).toContain('confirmed your email address, when you last signed in, when you last booked');
+    // Closing: what goes at once, and what is kept for the last emails.
+    expect(text).toContain('erased from your account straight away. We keep the address only until our last emails');
+    expect(text).toContain('when you sign out or close your account');
+    expect(text).not.toContain('Email or call the studio for that');
   });
 
   it('says in the terms how an account is closed', async () => {
@@ -192,6 +201,7 @@ describe('content pages (SCR-10)', () => {
     const text = element.querySelector('#closing')?.parentElement?.textContent?.replace(/\s+/g, ' ');
     expect(text).toContain('You can close your account at any time on My account, with your password.');
     expect(text).toContain('even inside 24 hours');
+    expect(text).toContain('erased from your account straight away. We keep the address only until our last emails');
     expect(element.textContent).toContain('Draft of 28 December 2026');
   });
 

@@ -14,19 +14,19 @@ import {
 import { FormField, type ValidationError, form, validate } from '@angular/forms/signals';
 import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
+import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { RouterLink } from '@angular/router';
 import type { MyProfile } from '../../api/types.gen';
 import { AuthStore } from '../../core/auth/auth-store';
-import { StudioStore } from '../../core/studio/studio-store';
 import { EmailText } from '../../shared/ui/email-text/email-text';
 import { ErrorSummary } from '../../shared/ui/error-summary/error-summary';
 import { Field } from '../../shared/ui/field/field';
+import { AppIcon } from '../../shared/ui/icon/app-icon';
 import { Outcome } from '../../shared/ui/outcome/outcome';
 import { type ErrorSummaryItem, FieldErrors } from '../../shared/util/field-errors';
 import { injectFormSubmit } from '../../shared/util/form-submit';
-import { telHref } from '../../shared/util/tel-href';
 import { textLength } from '../../shared/util/text-length';
 import type { MyAccount, SaveResult } from './my-account-store';
 
@@ -60,6 +60,8 @@ const toModel = (profile: MyProfile | undefined): Model => ({
     MatInputModule,
     MatButtonModule,
     MatProgressBarModule,
+    MatIconModule,
+    AppIcon,
     EmailText,
     ErrorSummary,
     Field,
@@ -71,7 +73,6 @@ const toModel = (profile: MyProfile | undefined): Model => ({
 export class AccountDetails implements OnInit {
   readonly account = input.required<MyAccount>();
 
-  protected readonly studio = inject(StudioStore);
   readonly #auth = inject(AuthStore);
   readonly #injector = inject(Injector);
   readonly #submit = injectFormSubmit();
@@ -115,16 +116,17 @@ export class AccountDetails implements OnInit {
   });
   protected readonly status = computed(() => {
     const result = this.result();
-    if (result?.kind === 'saved') {
-      return result.checked ? 'Details saved. No answer came back at first, so we checked.' : 'Details saved.';
+    if (result?.kind !== 'saved' && result?.kind !== 'already') return '';
+    let said = 'Your saved details are already as you typed them.';
+    if (result.kind === 'saved') {
+      said = result.checked ? 'Details saved. No answer came back at first, so we checked.' : 'Details saved.';
     }
-    return result?.kind === 'already' ? 'Your saved details are already as you typed them.' : '';
+    // Typed while it was being saved: it is still in the fields, and not saved.
+    return this.unsavedChanges() ? `${said} What you typed since isn’t saved yet.` : said;
   });
   private readonly summary = viewChild(ErrorSummary);
   private readonly outcome = viewChild(Outcome);
   private readonly nameInput = viewChild<ElementRef<HTMLInputElement>>('nameInput');
-
-  protected readonly telHref = telHref;
 
   constructor() {
     inject(DestroyRef).onDestroy(() => (this.#left = true));
@@ -159,9 +161,11 @@ export class AccountDetails implements OnInit {
     this.result.set(null);
     this.account().settle();
     let result: SaveResult | undefined;
+    let sent = { name: '', phone: '' };
     const accepted = await this.#submit(this.model, this.detailsForm, 'Saving your details…', async (fields) => {
       const value = fields().value();
       const request = { name: value.name.trim(), phone: value.phone.trim() || null };
+      sent = { name: request.name, phone: request.phone ?? '' };
       result = await this.account().save(request, loaded);
       if (result.kind !== 'fields') return undefined;
       const targets = { name: fields.name, phone: fields.phone };
@@ -181,19 +185,12 @@ export class AccountDetails implements OnInit {
     switch (result.kind) {
       case 'saved':
       case 'already':
-        this.model.set(toModel(this.profile()));
+        this.#takeSaved(sent, toModel(this.profile()));
         // The header names the person.
         void this.#auth.refresh();
         return;
       case 'changed': {
-        const { previous, current } = result;
-        const was = toModel(previous);
-        const now = toModel(current);
-        // What the person didn't touch takes the newer value; what they changed stays as typed.
-        this.model.update(({ name, phone }) => ({
-          name: name.trim() === was.name ? now.name : name,
-          phone: phone.trim() === was.phone ? now.phone : phone,
-        }));
+        this.#takeSaved(toModel(result.previous), toModel(result.current));
         this.#afterRender(() => this.outcome()?.focus());
         return;
       }
@@ -210,6 +207,14 @@ export class AccountDetails implements OnInit {
     this.submitAttempted.set(false);
     this.result.set(null);
     this.#afterRender(() => this.nameInput()?.nativeElement.focus());
+  }
+
+  /** What the person didn't touch since `was` takes the value of `now`; what they changed stays as typed. */
+  #takeSaved(was: Model, now: Model): void {
+    this.model.update(({ name, phone }) => ({
+      name: name.trim() === was.name ? now.name : name,
+      phone: phone.trim() === was.phone ? now.phone : phone,
+    }));
   }
 
   #afterRender(run: () => void): void {

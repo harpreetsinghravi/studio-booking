@@ -8,7 +8,7 @@ export const CLOSED_TEXT = {
   closed: {
     title: 'Your account is closed',
     message:
-      'We’ve erased your name, email address and phone number, and we’re sending you an email to confirm it. You can sign up again at any time, with no history.',
+      'Your account is closed and your details are erased from it. We’re sending one last email to confirm it; then that copy of your address goes too. You can sign up again at any time, with no history.',
   },
   unsure: {
     title: 'We’re not sure your account was closed',

@@ -38,8 +38,21 @@
       width: 100%;
       text-align: center;
     }
-    .account-link {
-      margin-bottom: var(--space-2);
+  }
+  // A link among links: set like the ones above it (public-shell .nav-link). Sign out stays a button.
+  .narrow .account-link {
+    display: flex;
+    align-items: center;
+    min-height: var(--hit);
+    margin-bottom: var(--space-2);
+    padding-inline-start: var(--space-3);
+    border-inline-start: 4px solid transparent;
+    color: var(--c-ink);
+    font-weight: 600;
+    text-decoration: none;
+    &:hover,
+    &[aria-current='page'] {
+      border-inline-start-color: var(--c-accent);
     }
   }
   .who {
