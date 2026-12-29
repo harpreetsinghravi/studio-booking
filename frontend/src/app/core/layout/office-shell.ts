@@ -1,14 +1,26 @@
 import { BreakpointObserver } from '@angular/cdk/layout';
-import { Component, DOCUMENT, ElementRef, computed, inject, linkedSignal, viewChild } from '@angular/core';
+import {
+  Component,
+  DOCUMENT,
+  ElementRef,
+  computed,
+  effect,
+  inject,
+  linkedSignal,
+  untracked,
+  viewChild,
+} from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
+import { MatDialog } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 import { MatListModule } from '@angular/material/list';
 import { MatSidenavModule } from '@angular/material/sidenav';
-import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { map } from 'rxjs';
 import { AuthStore } from '../auth/auth-store';
 import { StudioStore } from '../studio/studio-store';
+import { UnsavedWork } from '../unsaved/unsaved-work';
 import { focusHeadingOnNavigation } from './focus-heading-on-navigation';
 import { OFFICE_NAV } from './nav-items';
 import { injectSignOut } from './sign-out';
@@ -47,14 +59,19 @@ export class OfficeShell {
       .pipe(map((state) => state.matches)),
     { initialValue: false },
   );
-  /** Open by default on larger screens; resets whenever the size class changes. */
-  protected readonly navOpen = linkedSignal(() => !this.isHandset());
+  /** Nobody can be named: no name and no way to another page, only Sign out. */
+  protected readonly unread = this.auth.identityUnread;
+  /** Open by default on larger screens; resets whenever the size class changes, or what it holds is taken away. */
+  protected readonly navOpen = linkedSignal(() => {
+    const unread = this.unread();
+    return !this.isHandset() && !unread;
+  });
   protected readonly groups = computed(() =>
     OFFICE_NAV.filter((group) => !group.role || this.auth.hasRole(group.role)),
   );
   protected readonly identity = computed(() => {
     const user = this.auth.user();
-    return user ? `${user.name}, ${ROLE_LABEL[user.role]}` : '';
+    return user && !this.unread() ? `${user.name}, ${ROLE_LABEL[user.role]}` : '';
   });
   /** DI-04: Sign out is in the toolbar and in the handset drawer. */
   protected readonly signOut = injectSignOut();
@@ -65,6 +82,26 @@ export class OfficeShell {
 
   constructor() {
     focusHeadingOnNavigation();
+    this.#leaveForProfileWhenUnread();
+  }
+
+  /**
+   * Found out after the person had gone on to another page: that page was loaded for them, and would now change things
+   * as somebody else. As where the session is found to be another's (session-return), it is left and nothing kept.
+   */
+  #leaveForProfileWhenUnread(): void {
+    const router = inject(Router);
+    const work = inject(UnsavedWork);
+    const dialog = inject(MatDialog);
+    effect(() => {
+      if (!this.unread()) return;
+      untracked(() => {
+        if (router.url.startsWith('/office/profile')) return;
+        work.page?.discard();
+        dialog.closeAll();
+        void router.navigateByUrl('/office/profile');
+      });
+    });
   }
 
   /** The drawer closes after any choice, including the current page (which starts no navigation). */

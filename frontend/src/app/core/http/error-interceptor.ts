@@ -52,7 +52,10 @@ export const errorInterceptor: HttpInterceptorFn = (req, next) => {
   return next(req).pipe(
     catchError((error: unknown) => {
       if (error instanceof HttpErrorResponse && !SELF_HANDLED.some((url) => req.url.startsWith(url))) {
-        if (error.status === 401 && !OWN_SESSION_END.test(req.url)) {
+        if (error.status === 401 && auth.signedOutHere()) {
+          // The end of this session is the sign-out's doing, and the sign-out leads on by itself.
+          auth.noteRefusedWhileSigningOut();
+        } else if (error.status === 401 && !OWN_SESSION_END.test(req.url)) {
           const hadSession = auth.isAuthenticated();
           auth.clear();
           if (LINK_PAGE_CALLS.test(req.url)) return throwError(() => error);

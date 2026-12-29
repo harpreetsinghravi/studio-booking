@@ -1,5 +1,5 @@
 import { inject } from '@angular/core';
-import { CanActivateFn, CanMatchFn, Router } from '@angular/router';
+import { CanActivateChildFn, CanActivateFn, CanMatchFn, Router } from '@angular/router';
 import type { Role } from '../../api/types.gen';
 import { AuthStore } from './auth-store';
 import { ClosureResult } from './closure-result';
@@ -45,6 +45,19 @@ export function roleGuard(role: Role): CanMatchFn {
     return router.createUrlTree([auth.isStaff() ? '/office/forbidden' : '/forbidden']);
   };
 }
+
+/**
+ * Back office while nobody can be named (AuthStore.identityUnread): a page may change something, and would do it as
+ * whoever is signed in by now. So the session is read before any page but the profile is opened; when it is, the same
+ * address is judged afresh by all the guards, and when it isn't, the profile says so.
+ */
+export const sessionReadGuard: CanActivateChildFn = async (_route, state) => {
+  const auth = inject(AuthStore);
+  const router = inject(Router);
+  if (!auth.identityUnread() || state.url.startsWith('/office/profile')) return true;
+  await auth.refresh();
+  return router.parseUrl(auth.identityUnread() ? '/office/profile' : state.url);
+};
 
 /** "Your account is closed" is only for the person who has just closed it: anyone else is shown the schedule. */
 export const closedAccountGuard: CanActivateFn = () =>

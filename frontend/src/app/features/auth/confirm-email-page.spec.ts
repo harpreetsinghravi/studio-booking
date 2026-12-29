@@ -28,6 +28,7 @@ describe('ConfirmEmailPage (SCR-05; US-34)', () => {
     isCustomer: () => user()?.role === 'CUSTOMER',
     refresh: vi.fn().mockResolvedValue(true),
     clear: vi.fn(),
+    signedOutHere: () => false,
   };
 
   async function settle() {

@@ -5,6 +5,7 @@ import { By } from '@angular/platform-browser';
 import { Router, provideRouter } from '@angular/router';
 import { of } from 'rxjs';
 import { AuthStore } from '../auth/auth-store';
+import { UnsavedWork } from '../unsaved/unsaved-work';
 import { Notifier } from '../notifications/notifier';
 import { StudioStore } from '../studio/studio-store';
 import { OfficeShell } from './office-shell';
@@ -27,6 +28,7 @@ function setup(user: { name: string; role: 'ADMIN' | 'TEACHER' | 'CUSTOMER' } | 
     isAuthenticated: signal(user !== null),
     isStaff: signal(user !== null && user.role !== 'CUSTOMER'),
     isCustomer: signal(user?.role === 'CUSTOMER'),
+    identityUnread: signal(false),
     hasRole: (role: string) => user?.role === role,
     signOut: vi.fn().mockResolvedValue(undefined),
   };
@@ -191,6 +193,50 @@ describe('OfficeShell (G2)', () => {
     await fixture.whenStable();
     expect(auth.signOut).toHaveBeenCalled();
     expect(navigate).toHaveBeenCalledWith('/sign-in', { state: { signedOut: true } });
+  });
+
+  describe.each([
+    ['the desk', false],
+    ['a handset', true],
+  ])('while nobody can be named, at %s (r3)', (_width, handset) => {
+    async function render() {
+      const auth = setup({ name: 'Mira Chen', role: 'ADMIN' });
+      TestBed.overrideProvider(BreakpointObserver, { useValue: { observe: () => of({ matches: handset }) } });
+      const navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+      const fixture = TestBed.createComponent(OfficeShell);
+      await fixture.whenStable();
+      auth.identityUnread.set(true);
+      await fixture.whenStable();
+      return { auth, navigate, fixture, root: fixture.nativeElement as HTMLElement };
+    }
+
+    it('names nobody and offers no other page, only Sign out', async () => {
+      const { auth, fixture, root } = await render();
+      expect(root.textContent).not.toContain('Mira Chen');
+      expect(root.querySelector('nav')).toBeNull();
+      expect([...root.querySelectorAll('a[href]')].map((a) => a.getAttribute('href'))).toEqual(['#main-content']);
+      expect(root.querySelector('header button.toolbar-button')?.textContent).toContain('Sign out');
+      if (handset) expect(root.querySelector('.drawer-signout')?.textContent).toContain('Sign out');
+      auth.identityUnread.set(false);
+      await fixture.whenStable();
+      expect(root.querySelector('header .identity')?.textContent).toBe('Mira Chen, Admin');
+      expect(root.querySelector('nav[aria-label="Back office"]')).not.toBeNull();
+    });
+
+    it('leaves a page it was found out on for the profile, keeping nothing of its entries', async () => {
+      const discard = vi.fn();
+      const auth = setup({ name: 'Mira Chen', role: 'ADMIN' });
+      TestBed.overrideProvider(BreakpointObserver, { useValue: { observe: () => of({ matches: handset }) } });
+      const navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+      TestBed.inject(UnsavedWork).register({ unsavedChanges: () => 'your new class', discard });
+      const fixture = TestBed.createComponent(OfficeShell);
+      await fixture.whenStable();
+      expect(navigate).not.toHaveBeenCalled();
+      auth.identityUnread.set(true);
+      await fixture.whenStable();
+      expect(discard).toHaveBeenCalled();
+      expect(navigate).toHaveBeenCalledWith('/office/profile');
+    });
   });
 
   it('names each nav group and adds no nested navigation landmark (A-08)', async () => {

@@ -77,10 +77,10 @@ export class SignInPage {
 
   /**
    * Set where this page was reached by signing out (AC-02.4). Read from the history entry: the shell changes from
-   * the back office's to the public one, and its outlet makes this page after the navigation has ended.
+   * the back office's to the public one, and its outlet makes this page after the navigation has ended. Taken out of
+   * the entry once read: Back or a reload would say it again, maybe to somebody else.
    */
-  protected readonly signedOut =
-    (inject(Location).getState() as Record<string, unknown> | null)?.[SIGNED_OUT] === true ? SIGNED_OUT_MESSAGE : null;
+  protected readonly signedOut = takeSignedOut(inject(Location));
 
   constructor() {
     // Said by the announcer: a live region that arrives with its text is not read out.
@@ -180,4 +180,14 @@ export class SignInPage {
     }
     return { kind: 'unavailable', message: SIGN_IN_MESSAGES.unavailable };
   }
+}
+
+/** True once: whether this history entry was reached by signing out. The rest of its state is the router's. */
+function takeSignedOut(location: Location): string | null {
+  const state = location.getState() as Record<string, unknown> | null;
+  if (state?.[SIGNED_OUT] !== true) return null;
+  const rest = { ...state };
+  delete rest[SIGNED_OUT];
+  location.replaceState(location.path(true), '', rest);
+  return SIGNED_OUT_MESSAGE;
 }

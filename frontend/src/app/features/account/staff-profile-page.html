@@ -1,7 +1,7 @@
 <h1 tabindex="-1">Your profile</h1>
 
 @if (auth.user(); as user) {
-  @if (profile.switched(); as switched) {
+  @if (notice(); as switched) {
     <div
       #noticeBox
       class="switched"
@@ -27,7 +27,9 @@
         @if (switched.who === 'other') {
           <p>You’re now signed in as {{ user.name }}.</p>
         }
-        <p>{{ switched.about }}</p>
+        @if (switched.about) {
+          <p>{{ switched.about }}</p>
+        }
         @if (switched.who === 'other') {
           <p>Whatever you now do on this page is for {{ user.name }}’s account.</p>
         } @else if (switched.who === 'unread') {
@@ -41,7 +43,7 @@
   }
 
   <!-- Where nobody can be named, no name is shown and there is nothing to change. -->
-  @let named = profile.switched()?.who !== 'unread';
+  @let named = !auth.identityUnread();
   @if (named) {
     <p class="who">Signed in as {{ user.name }} ({{ role() }}), <app-email-text [email]="user.email" /></p>
     @if (user.role === 'ADMIN') {

@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { ActivatedRouteSnapshot, Router, RouterStateSnapshot, UrlTree, provideRouter } from '@angular/router';
 import { AuthStore } from './auth-store';
-import { authGuard, customerGuard, guestGuard, roleGuard, safeReturnUrl, staffGuard } from './guards';
+import { authGuard, customerGuard, guestGuard, roleGuard, safeReturnUrl, staffGuard, sessionReadGuard } from './guards';
 
 describe('safeReturnUrl', () => {
   it.each([
@@ -66,6 +66,43 @@ describe('guards', () => {
   beforeEach(() => {
     auth = { isAuthenticated: () => false, isStaff: () => false, homeUrl: () => '/', hasRole: () => false };
     TestBed.configureTestingModule({ providers: [provideRouter([]), { provide: AuthStore, useValue: auth }] });
+  });
+
+  describe('the back office while nobody can be named (r3)', () => {
+    const open = (address: string) =>
+      run(() => sessionReadGuard({} as ActivatedRouteSnapshot, { url: address } as RouterStateSnapshot));
+    let unread: boolean;
+    let readable: boolean;
+    const refresh = vi.fn(async () => {
+      if (readable) unread = false;
+      return readable;
+    });
+
+    beforeEach(() => {
+      unread = true;
+      readable = false;
+      refresh.mockClear();
+      Object.assign(auth, { identityUnread: () => unread, refresh });
+    });
+
+    it('opens the profile without asking', async () => {
+      expect(await open('/office/profile')).toBe(true);
+      expect(refresh).not.toHaveBeenCalled();
+    });
+
+    it.each(['/office/classes/new', '/office/classes/c1', '/office/staff'])(
+      'stays on the profile instead of %s while the session can’t be read',
+      async (address) => {
+        expect(url(await open(address))).toBe('/office/profile');
+        expect(refresh).toHaveBeenCalled();
+      },
+    );
+
+    it('judges the same address afresh once the session is read', async () => {
+      readable = true;
+      expect(url(await open('/office/classes/new'))).toBe('/office/classes/new');
+      expect(await open('/office/classes/new')).toBe(true);
+    });
   });
 
   it('sends signed-out users to sign in, keeping the return path (AC-02.6)', () => {

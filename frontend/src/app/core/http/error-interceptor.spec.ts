@@ -17,6 +17,8 @@ describe('errorInterceptor', () => {
     refresh: vi.fn(() => Promise.resolve()),
     isAuthenticated: vi.fn(() => false),
     isStaff: vi.fn(() => false),
+    signedOutHere: vi.fn(() => false),
+    noteRefusedWhileSigningOut: vi.fn(),
   };
 
   beforeEach(() => {
@@ -37,6 +39,7 @@ describe('errorInterceptor', () => {
     vi.clearAllMocks();
     auth.isAuthenticated.mockReturnValue(false);
     auth.isStaff.mockReturnValue(false);
+    auth.signedOutHere.mockReturnValue(false);
   });
 
   afterEach(() => backend.verify());
@@ -68,6 +71,15 @@ describe('errorInterceptor', () => {
       expect(router.navigate).not.toHaveBeenCalled();
     },
   );
+
+  it('leaves a 401 to the sign-out that caused it: nothing cleared, nowhere gone (r1)', async () => {
+    auth.isAuthenticated.mockReturnValue(true);
+    auth.signedOutHere.mockReturnValue(true);
+    await fail('/api/v1/me/booking-items', 401);
+    expect(auth.noteRefusedWhileSigningOut).toHaveBeenCalled();
+    expect(auth.clear).not.toHaveBeenCalled();
+    expect(router.navigate).not.toHaveBeenCalled();
+  });
 
   it('does not redirect when the start-up session check returns 401', async () => {
     await fail('/api/v1/auth/me', 401);

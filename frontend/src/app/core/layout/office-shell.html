@@ -15,10 +15,14 @@
       <mat-icon aria-hidden="true" [appIcon]="'menu'" />
     </button>
   }
-  <a class="brand" routerLink="/office/classes">{{ studio.name() }}</a>
+  @if (unread()) {
+    <span class="brand">{{ studio.name() }}</span>
+  } @else {
+    <a class="brand" routerLink="/office/classes">{{ studio.name() }}</a>
+  }
   <span class="spacer"></span>
   <span class="identity">{{ identity() }}</span>
-  @if (!isHandset()) {
+  @if (!isHandset() && !unread()) {
     <a matButton class="toolbar-button" routerLink="/office/profile" routerLinkActive ariaCurrentWhenActive="page"
       >Profile</a
     >
@@ -37,41 +41,45 @@
     (closedStart)="navOpen.set(false)"
     (closed)="returnFocusToMenu()"
   >
-    <nav aria-label="Back office">
-      @for (group of groups(); track group.heading) {
-        <h2 class="group-heading" [id]="'nav-group-' + $index">{{ group.heading }}</h2>
-        <!-- role="group" replaces mat-nav-list's own "navigation", which would nest unnamed landmarks. -->
-        <mat-nav-list role="group" [attr.aria-labelledby]="'nav-group-' + $index">
-          @for (item of group.items; track item.path) {
-            <a
-              mat-list-item
-              [routerLink]="item.path"
-              routerLinkActive
-              #link="routerLinkActive"
-              [routerLinkActiveOptions]="{ exact: item.exact ?? false }"
-              [activated]="link.isActive"
-              [attr.aria-current]="link.isActive ? 'page' : null"
-              (click)="closeDrawer()"
-            >
-              <mat-icon matListItemIcon aria-hidden="true" [appIcon]="item.icon" />
-              <span matListItemTitle>{{ item.label }}</span>
-            </a>
-          }
-        </mat-nav-list>
-      }
-    </nav>
+    @if (!unread()) {
+      <nav aria-label="Back office">
+        @for (group of groups(); track group.heading) {
+          <h2 class="group-heading" [id]="'nav-group-' + $index">{{ group.heading }}</h2>
+          <!-- role="group" replaces mat-nav-list's own "navigation", which would nest unnamed landmarks. -->
+          <mat-nav-list role="group" [attr.aria-labelledby]="'nav-group-' + $index">
+            @for (item of group.items; track item.path) {
+              <a
+                mat-list-item
+                [routerLink]="item.path"
+                routerLinkActive
+                #link="routerLinkActive"
+                [routerLinkActiveOptions]="{ exact: item.exact ?? false }"
+                [activated]="link.isActive"
+                [attr.aria-current]="link.isActive ? 'page' : null"
+                (click)="closeDrawer()"
+              >
+                <mat-icon matListItemIcon aria-hidden="true" [appIcon]="item.icon" />
+                <span matListItemTitle>{{ item.label }}</span>
+              </a>
+            }
+          </mat-nav-list>
+        }
+      </nav>
+    }
     @if (isHandset()) {
       <div class="drawer-footer">
-        <p class="drawer-identity">{{ identity() }}</p>
-        <a
-          matButton
-          class="drawer-profile"
-          routerLink="/office/profile"
-          routerLinkActive
-          ariaCurrentWhenActive="page"
-          (click)="closeDrawer()"
-          >Profile</a
-        >
+        @if (!unread()) {
+          <p class="drawer-identity">{{ identity() }}</p>
+          <a
+            matButton
+            class="drawer-profile"
+            routerLink="/office/profile"
+            routerLinkActive
+            ariaCurrentWhenActive="page"
+            (click)="closeDrawer()"
+            >Profile</a
+          >
+        }
         <button matButton="outlined" type="button" class="drawer-signout" (click)="signOut()">Sign out</button>
       </div>
     }

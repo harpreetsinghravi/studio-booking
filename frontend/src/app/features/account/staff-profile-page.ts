@@ -41,6 +41,8 @@ export class StaffProfilePage {
   protected readonly profile = inject(StaffProfileStore).open({
     user: this.auth.user,
     isStaff: this.auth.isStaff,
+    unread: this.auth.identityUnread,
+    markUnread: () => this.auth.noteIdentityUnread(),
     refresh: () => this.auth.refresh(),
     clear: () => this.auth.clear(),
   });
@@ -48,6 +50,15 @@ export class StaffProfilePage {
   protected readonly role = computed(() => {
     const user = this.auth.user();
     return user ? ROLE[user.role] : '';
+  });
+  /**
+   * The box above the page. While nobody can be named it says so, also on a page opened since (nothing is known there
+   * of what was being done).
+   */
+  protected readonly notice = computed(() => {
+    const switched = this.profile.switched();
+    if (!this.auth.identityUnread()) return switched;
+    return { who: 'unread' as const, about: switched?.who === 'unread' ? switched.about : null };
   });
   private readonly noticeBox = viewChild<ElementRef<HTMLElement>>('noticeBox');
 
@@ -64,7 +75,7 @@ export class StaffProfilePage {
       });
     });
     effect(() => {
-      if (!this.profile.switched()) return;
+      if (!this.notice()) return;
       untracked(() =>
         afterNextRender(
           () => {

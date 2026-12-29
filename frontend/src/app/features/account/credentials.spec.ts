@@ -618,6 +618,48 @@ describe('Staff profile (SCR-16, US-35)', () => {
     expect(reload).toHaveBeenCalledOnce();
   });
 
+  async function nobodyCanBeNamed() {
+    await render();
+    await typePasswords();
+    await press('Change password');
+    await whoIs(mira);
+    await offline('/auth/password-change', 'POST');
+    await whoIs(olu);
+    await offline('/auth/me', 'GET');
+  }
+
+  it('keeps saying that nobody can be told on a page opened anew, until the session is read (r3)', async () => {
+    await nobodyCanBeNamed();
+    expect(TestBed.inject(AuthStore).identityUnread()).toBe(true);
+    element.remove();
+    const again = TestBed.createComponent(StaffProfilePage);
+    element = again.nativeElement;
+    document.body.append(element);
+    await settle();
+    expect(text()).toContain('We can’t tell who is signed in');
+    expect(text()).not.toContain('Mira Chen');
+    expect(element.querySelector('input')).toBeNull();
+    const read = TestBed.inject(AuthStore).refresh();
+    await whoIs(mira);
+    await read;
+    await settle();
+    expect(TestBed.inject(AuthStore).identityUnread()).toBe(false);
+    expect(text()).toContain('Signed in as Mira Chen');
+    expect(element.querySelector('input')).not.toBeNull();
+    expect(text()).not.toContain('We can’t tell who is signed in');
+  });
+
+  it('says the same person was found again once a later read succeeds (r3)', async () => {
+    await nobodyCanBeNamed();
+    const read = TestBed.inject(AuthStore).refresh();
+    await whoIs(mira);
+    await read;
+    await settle();
+    expect(text()).toContain('Your account was checked again');
+    expect(text()).toContain('We couldn’t confirm whether your password was changed.');
+    expect(element.querySelector('input')).not.toBeNull();
+  });
+
   it('follows to the person the server names after a lost answer', async () => {
     await render();
     await typePasswords();

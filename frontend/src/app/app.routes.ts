@@ -8,6 +8,7 @@ import {
   customerGuard,
   guestGuard,
   roleGuard,
+  sessionReadGuard,
   staffGuard,
 } from './core/auth/guards';
 import { ClosureResult } from './core/auth/closure-result';
@@ -142,6 +143,7 @@ export const routes: Routes = [
     path: 'office',
     loadComponent: () => import('./core/layout/office-shell').then((m) => m.OfficeShell),
     canActivate: [authGuard, staffGuard],
+    canActivateChild: [sessionReadGuard],
     children: [
       // The class list is the staff home (navigation.md §2).
       { path: '', pathMatch: 'full', redirectTo: 'classes' },

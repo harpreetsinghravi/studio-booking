@@ -69,6 +69,18 @@ describe('SignInPage', () => {
     expect(announce.mock.calls.some(([said]) => said === 'You’ve been signed out.')).toBe(after);
   });
 
+  it('says it once: the entry keeps the router’s state, and Back or a reload finds no message (r2)', async () => {
+    const location = TestBed.inject(Location);
+    location.replaceState('/sign-in', '', { signedOut: true, navigationId: 3 });
+    const first = TestBed.createComponent(SignInPage);
+    await first.whenStable();
+    expect(first.nativeElement.textContent).toContain('You’ve been signed out.');
+    expect(location.getState()).toEqual({ navigationId: 3 });
+    const again = TestBed.createComponent(SignInPage);
+    await again.whenStable();
+    expect(again.nativeElement.textContent).not.toContain('You’ve been signed out.');
+  });
+
   const summaryText = () => element.querySelector('app-error-summary')?.textContent ?? '';
   const submitButton = () => element.querySelector<HTMLButtonElement>('button[type=submit]');
 

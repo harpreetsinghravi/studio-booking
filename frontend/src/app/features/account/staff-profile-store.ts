@@ -12,6 +12,9 @@ import { OTHER_PASSWORD_UNSURE, type PasswordResult, changeOwnPassword } from '.
 export interface StaffSession {
   readonly user: Signal<CurrentUser | null>;
   readonly isStaff: Signal<boolean>;
+  /** Nobody can say who is signed in, since the session named somebody else (AuthStore.identityUnread). */
+  readonly unread: Signal<boolean>;
+  markUnread(): void;
   refresh(): Promise<boolean>;
   clear(): void;
 }
@@ -27,6 +30,8 @@ export interface StaffSwitched {
 }
 
 export type StaffProfile = ReturnType<StaffProfileStore['open']>;
+
+const OWN_PASSWORD_UNSURE = 'We couldn’t confirm whether your password was changed.';
 
 /** The staff member's own profile (SCR-16, US-35). Provided by the page; everything belongs to one person. */
 @Service({ autoProvided: false })
@@ -61,6 +66,15 @@ export class StaffProfileStore {
     effect(() => {
       const user = userId();
       untracked(() => follow(user));
+    });
+
+    // A later read found the page's own person after all: the box no longer says that nobody can be told.
+    effect(() => {
+      const unread = session.unread();
+      untracked(() => {
+        if (unread || switched()?.who !== 'unread' || userId() !== owner) return;
+        switched.set({ who: 'same', about: OWN_PASSWORD_UNSURE });
+      });
     });
 
     const still = async (user: string): Promise<boolean | null> => {
@@ -102,9 +116,10 @@ export class StaffProfileStore {
             if (owner !== user || (answered && userId() !== user)) return;
             // The page is still this person's by name, and its form is not left filled: the lost answer is said.
             generation.update((value) => value + 1);
+            if (!answered) session.markUnread();
             switched.set(
               answered
-                ? { who: 'same', about: 'We couldn’t confirm whether your password was changed.' }
+                ? { who: 'same', about: OWN_PASSWORD_UNSURE }
                 : {
                     who: 'unread',
                     about: 'We couldn’t confirm whether the password of the account that was on this page was changed.',

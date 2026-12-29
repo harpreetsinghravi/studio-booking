@@ -43,6 +43,14 @@ export class AuthStore {
    * the session ends stays where it is, because the sign-out leads on by itself.
    */
   readonly signedOutHere = this.#signedOutHere.asReadonly();
+  /** A request was refused with 401 while this tab was signing out: a sign-out that then fails reads the session. */
+  #refusedWhileSigningOut = false;
+  readonly #identityUnread = signal(false);
+  /**
+   * The session named somebody else and then nobody could say who. Until a read of it succeeds, `user` may not be the
+   * person a request would be made as, so nobody is named and no other back-office page is opened.
+   */
+  readonly identityUnread = this.#identityUnread.asReadonly();
   readonly user = this.#user.asReadonly();
   readonly isAuthenticated = computed(() => this.#user() !== null);
   /** Teacher or admin: the back-office area. UX only; the API enforces access (FR-81). */
@@ -66,6 +74,14 @@ export class AuthStore {
     return () => {
       if (this.#ended === handler) this.#ended = null;
     };
+  }
+
+  noteIdentityUnread(): void {
+    if (this.#user()) this.#identityUnread.set(true);
+  }
+
+  noteRefusedWhileSigningOut(): void {
+    this.#refusedWhileSigningOut = true;
   }
 
   hasRole(role: Role): boolean {
@@ -134,12 +150,14 @@ export class AuthStore {
    */
   async signOut(): Promise<void> {
     this.#signedOutHere.set(true);
+    this.#refusedWhileSigningOut = false;
     try {
       await unwrap(logout());
     } catch (error) {
       if (!(error instanceof ApiError) || error.status !== 401) {
         await this.refreshCsrfToken(); // a stale token is one cause: the next attempt then succeeds
-        const answered = !isOutcomeUnknown(error) || (await this.refresh());
+        const inDoubt = isOutcomeUnknown(error) || this.#refusedWhileSigningOut;
+        const answered = !inDoubt || (await this.refresh());
         if (!answered || this.isAuthenticated()) {
           this.#signedOutHere.set(false);
           throw answered ? error : new SignOutUnconfirmed();
@@ -166,6 +184,7 @@ export class AuthStore {
   #end(): void {
     const user = this.#user();
     this.#noteEnd();
+    this.#identityUnread.set(false);
     this.#user.set(null);
     if (user) this.#ended?.(user.id);
   }
@@ -177,6 +196,7 @@ export class AuthStore {
    */
   #found(user: CurrentUser): void {
     this.#signedOutHere.set(false);
+    this.#identityUnread.set(false);
     this.#endedDuringAction.set(false);
     this.#closureDoubted.set(false);
     this.#passwordDoubted.set(false);
@@ -197,8 +217,9 @@ export class AuthStore {
 
   #set(user: CurrentUser | null): void {
     this.#changes++;
-    if (user) this.#found(user);
-    else this.#user.set(null);
+    if (user) return this.#found(user);
+    this.#identityUnread.set(false);
+    this.#user.set(null);
   }
 }
 

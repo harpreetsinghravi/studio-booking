@@ -267,6 +267,41 @@ test.describe('email and password on My account', { tag: '@smoke' }, () => {
     },
   );
 
+  test(
+    'signed out is said once: not after a reload, nor on going back after somebody else’s session',
+    { tag: ['@US-02', '@AC-02.4'] },
+    async ({ page }) => {
+      const stubs = await stubAccount(page);
+      await page.route('**/api/v1/auth/logout', (route) => {
+        stubs.user = null;
+        return route.fulfill({ status: 204, body: '' });
+      });
+      await page.route('**/api/v1/auth/login', (route) => {
+        stubs.user = BEN;
+        return route.fulfill({ json: BEN });
+      });
+      await openAccount(page);
+      await signOutFromHeader(page, ANA.name);
+      await expect(main(page)).toContainText('You’ve been signed out.');
+      await page.reload();
+      await expect(heading(page)).toHaveText('Sign in');
+      await expect(main(page)).not.toContainText('You’ve been signed out.');
+
+      await page.getByLabel('Email address').fill(BEN.email);
+      await page.getByLabel('Password', { exact: true }).fill(PASSWORD);
+      await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+      await expect(page).toHaveURL(/\/my\/bookings$/);
+      // Ben’s session ends by itself, and coming back to the tab finds it gone.
+      stubs.user = null;
+      await page.evaluate(() => void document.dispatchEvent(new Event('visibilitychange')));
+      await expect(heading(page)).toHaveText('You’ve been signed out');
+      await page.evaluate(() => history.go(-2));
+      await expect(page).toHaveURL(/\/sign-in$/);
+      await expect(heading(page)).toHaveText('Sign in');
+      await expect(main(page)).not.toContainText('You’ve been signed out.');
+    },
+  );
+
   test('another account in the browser: nothing sent, forms emptied', { tag: '@US-35' }, async ({ page }) => {
     const stubs = await stubAccount(page);
     await openAccount(page);
@@ -643,7 +678,19 @@ test.describe('the staff profile', { tag: '@smoke' }, () => {
         if (stubs.user === OLU) unreadable = true;
         return route.fallback();
       });
-      await openProfile(page);
+      await page.route('**/api/v1/staff/teachers', (route) => route.fulfill({ json: { content: [] } }));
+      // By way of the class list, so that Back has an office page to go to.
+      await page.goto('/office/classes');
+      await expect(heading(page)).toHaveText('Classes');
+      const banner = page.getByRole('banner');
+      const menu = banner.getByRole('button', { name: 'Menu' });
+      if (await menu.isVisible()) {
+        await menu.click();
+        await page.locator('#office-nav').getByRole('link', { name: 'Profile' }).click();
+      } else {
+        await banner.getByRole('link', { name: 'Profile' }).click();
+      }
+      await expect(heading(page)).toHaveText('Your profile');
       await changePassword(page);
       const box = page.getByRole('alert');
       await expect(box).toContainText('We can’t tell who is signed in');
@@ -653,6 +700,25 @@ test.describe('the staff profile', { tag: '@smoke' }, () => {
       await expect(main(page).locator('form')).toHaveCount(0);
       await expectAccessible();
       await expectNoSidewaysScroll(page, 'nobody can be named');
+      // The shell names nobody and offers no other page; Sign out stays.
+      await expect(page.locator('body')).not.toContainText(MIRA.name);
+      await expect(page.getByRole('link', { name: /Classes|Profile|View schedule/ })).toHaveCount(0);
+      await expect(banner.getByRole('button', { name: 'Sign out' })).toBeVisible();
+      // By the width, not by what is on screen: the check above resizes the window.
+      if (page.viewportSize()!.width < 860) {
+        await menu.click();
+        const drawer = page.locator('#office-nav');
+        await expect(drawer.getByRole('button', { name: 'Sign out' })).toBeVisible();
+        await expect(drawer.getByRole('link')).toHaveCount(0);
+        await expect(drawer).not.toContainText(MIRA.name);
+        await page.keyboard.press('Escape');
+      }
+      // Back does not open the list while the session can’t be read.
+      await page.goBack();
+      await expect(page).toHaveURL(new RegExp(`${PROFILE_PATH}$`));
+      await expect(box).toContainText('We can’t tell who is signed in');
+      await expect(main(page).locator('form')).toHaveCount(0);
+      expect(stubs.sent.map((call) => call.path)).toEqual(['/auth/password-change']);
       unreadable = false;
       await page.getByRole('button', { name: 'Load the page again' }).click();
       await expect(main(page)).toContainText(`Signed in as ${OLU.name}`);
