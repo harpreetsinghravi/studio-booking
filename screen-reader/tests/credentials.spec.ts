@@ -99,5 +99,6 @@ test('an email change is said', { tag: '@AC-34.1' }, async ({ page, listening })
   await page.locator('#account-new-email').fill(NEW_EMAIL);
   const said = await listening.heard(() => page.getByRole('button', { name: 'Send confirmation link' }).click());
   expect(said).toMatch(/got your request/);
-  expect(said).toMatch(/keep signing in with ana@example\.com until then/);
+  // NVDA speaks an address as words: "ana at example dot com".
+  expect(said).toMatch(/keep signing in with ana(@| at )example(\.| dot )com until then/);
 });
