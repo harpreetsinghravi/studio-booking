@@ -78,7 +78,7 @@ class ClosureStartup implements SmartLifecycle {
             }
         }
         log.warn(
-                "closure-replay done logged={} closed={} unreadable={}. Restart without APP_REPLAY_CLOSURES.",
+                "closure-replay done logged={} closed={} unreadable={}. Then take APP_REPLAY_CLOSURES out of the env file and run `up -d api`.",
                 logged.closures().size(),
                 closed,
                 logged.unreadable());

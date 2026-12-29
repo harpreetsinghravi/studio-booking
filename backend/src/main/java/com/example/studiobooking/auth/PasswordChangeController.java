@@ -4,14 +4,12 @@ import com.example.studiobooking.accounts.PasswordChanges;
 import com.example.studiobooking.common.security.AppUserPrincipal;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletRequest;
-import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
-import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.core.context.SecurityContextHolder;
-import org.springframework.security.web.context.SecurityContextRepository;
+import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -21,7 +19,8 @@ import org.springframework.web.bind.annotation.RestController;
 /**
  * Contract tag "auth": a signed-in user changes their password (FR-25). Every other session of the account ends at its
  * next request; this one goes on under the new epoch and a new session id, so that a copy of the old cookie ends too.
- * The CSRF token stays: it is the same user.
+ * The CSRF token stays: it is the same user. A session that has ended while the change ran (sign-out in another tab)
+ * stays ended: the password is changed, and nobody is signed in again.
  */
 @RestController
 @RequestMapping("/api/v1/auth")
@@ -30,12 +29,10 @@ class PasswordChangeController {
 
     private final PasswordChanges changes;
     private final ReenteredPassword current;
-    private final SecurityContextRepository contexts;
 
-    PasswordChangeController(PasswordChanges changes, ReenteredPassword current, SecurityContextRepository contexts) {
+    PasswordChangeController(PasswordChanges changes, ReenteredPassword current) {
         this.changes = changes;
         this.current = current;
-        this.contexts = contexts;
     }
 
     @PostMapping("/password-change")
@@ -43,36 +40,33 @@ class PasswordChangeController {
     void changePassword(
             @Valid @RequestBody ChangePasswordRequest body,
             @AuthenticationPrincipal AppUserPrincipal principal,
-            HttpServletRequest request,
-            HttpServletResponse response) {
+            HttpServletRequest request) {
         changes.requireAcceptable(body.newPassword());
         current.requireCurrent(principal.id(), body.currentPassword(), request.getRemoteAddr());
         var epoch = changes.change(principal.sessionEpoch(), body.newPassword());
-        keepSignedIn(principal, epoch, request, response);
+        keepSignedIn(principal, epoch, request);
     }
 
-    /** Package-private for tests. */
-    void keepSignedIn(AppUserPrincipal principal, int epoch, HttpServletRequest request, HttpServletResponse response) {
+    /**
+     * Writes into the session that is there, and never makes one: not by {@code getSession(true)}, and not by the
+     * context repository, which creates a session when it finds none. Package-private for tests.
+     */
+    void keepSignedIn(AppUserPrincipal principal, int epoch, HttpServletRequest request) {
         var renewed = new AppUserPrincipal(principal.id(), principal.roles(), epoch, principal.authenticatedAt());
         var context = SecurityContextHolder.createEmptyContext();
         context.setAuthentication(
                 UsernamePasswordAuthenticationToken.authenticated(renewed, null, renewed.authorities()));
         SecurityContextHolder.setContext(context);
+        var session = request.getSession(false);
+        if (session == null) {
+            return;
+        }
         try {
-            store(context, request, response);
-        } catch (IllegalStateException endedMeanwhile) {
-            // Another request of this session met the new epoch and ended it between two of these calls. The password
-            // is changed: the answer says so, with a new session.
-            store(context, request, response);
-        }
-    }
-
-    private void store(SecurityContext context, HttpServletRequest request, HttpServletResponse response) {
-        if (request.getSession(false) == null) {
-            request.getSession(true);
-        } else {
+            // In this order: a request that comes with the old id before the change of id finds the new epoch there.
+            session.setAttribute(HttpSessionSecurityContextRepository.SPRING_SECURITY_CONTEXT_KEY, context);
             request.changeSessionId();
+        } catch (IllegalStateException endedMeanwhile) {
+            // Ended between these calls. It stays ended.
         }
-        contexts.saveContext(context, request, response);
     }
 }

@@ -148,6 +148,34 @@ class RetentionLimitsIT {
     }
 
     @Test
+    @DisplayName("A record that fails beside a backlog: both are said, and the day's limit is not taken twice")
+    void should_takeOneLimitADayAlsoBesideAFailure() {
+        var ids = cohort(8, "2027-02-01T02:00");
+        ids.sort(java.util.Comparator.comparing(UUID::toString));
+        sql("create function refuse_one() returns trigger language plpgsql as"
+                + " $$ begin raise exception 'refused'; end $$");
+        sql("create trigger refuse_one before update on accounts for each row when (old.id = '" + ids.getFirst()
+                + "') execute function refuse_one()");
+        try {
+            var day = LocalDate.parse("2029-01-01");
+
+            var first = daily(day).orElseThrow();
+
+            assertThat(first.count("warn")).isEqualTo(3);
+            assertThat(first.failures()).hasSize(2).last().isEqualTo("warn:Backlog");
+            assertThat(job()).startsWith("warn:").contains(",warn:Backlog").endsWith("served=2029-01-01");
+            assertThat(daily(day)).isEmpty();
+        } finally {
+            sql("drop trigger refuse_one on accounts");
+            sql("drop function refuse_one()");
+        }
+    }
+
+    private void sql(String statement) {
+        tx.executeWithoutResult(status -> jdbc.sql(statement).update());
+    }
+
+    @Test
     @DisplayName("More due than the closure limit (days missed, an import): the longest due first, none for good")
     void should_shrinkABacklogOfClosuresEveryDay(CapturedOutput output) {
         var due = cohort(30, "2027-02-01T02:00");

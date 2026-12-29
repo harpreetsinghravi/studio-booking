@@ -39,7 +39,8 @@ import org.springframework.transaction.support.TransactionTemplate;
  * The {@code daily-run} job (ADR-002): at 03:00 studio time, and after a start that missed that slot, the eight steps
  * of retention in their order. All rules compare against the time of the run itself. Each unit of work is its own short
  * transaction that reads again what it decides on, so a run can be stopped anywhere and run again. A step or a unit
- * that fails doesn't stop the others; the run is then recorded as failed and its slot stays unserved. The
+ * that fails doesn't stop the others; the run is then recorded as failed and its slot stays unserved (unless a step
+ * carried work over, below). The
  * {@code job_runs} row is held locked for the whole run, so a second instance does nothing. Logs hold counts and ids,
  * never a name or an address (NFR-16).
  *
@@ -227,11 +228,11 @@ class DailyRun {
 
     private void record(JdbcClient job, Report report) {
         var finished = ts(clock.instant());
-        if (report.failures().contains(SLOT_IN_THE_FUTURE)
-                || !report.failures().isEmpty()
-                        && report.failures().stream().allMatch(failure -> failure.endsWith(BACKLOG))) {
-            // Failed, so that somebody looks, but served: the next full run is tomorrow's, not the next restart's. A
-            // success time from the future goes, or it would hide a job that no longer runs.
+        if (report.failures().stream()
+                .anyMatch(failure -> failure.equals(SLOT_IN_THE_FUTURE) || failure.endsWith(BACKLOG))) {
+            // Failed, so that somebody looks, but served, also when something else failed beside it: the next run is
+            // tomorrow's, not the next start's, or each start would take another full limit. A success time from the
+            // future goes, or it would hide a job that no longer runs.
             job.sql("""
                             update job_runs set last_failed_at = :now, last_error = left(:error, 200),
                                 last_succeeded_due_at = :slot,
@@ -360,8 +361,8 @@ class DailyRun {
                 report.failures().add(name + HELD);
                 log.error(
                         "daily-run step held step={} eligible={} limit={}. Nothing was done in this step. Check the"
-                                + " server’s clock and the database, then raise APP_RETENTION_{} and restart"
-                                + " (docs/ops/runbook.md)",
+                                + " server’s clock and the database, then raise APP_RETENTION_{} and run"
+                                + " `up -d api` (docs/ops/runbook.md)",
                         name,
                         ids.size(),
                         limit,
