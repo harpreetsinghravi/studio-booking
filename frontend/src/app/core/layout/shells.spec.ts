@@ -94,7 +94,7 @@ describe('PublicShell (G1)', () => {
     button?.click();
     await fixture.whenStable();
     expect(auth.signOut).toHaveBeenCalled();
-    expect(navigate).toHaveBeenCalledWith('/sign-in');
+    expect(navigate).toHaveBeenCalledWith('/sign-in', { state: { signedOut: true } });
   });
 
   // D6: below 860px the open "Menu" holds the name and a plain button, not a menu inside a menu. CSS shows one of the two.
@@ -190,7 +190,7 @@ describe('OfficeShell (G2)', () => {
     signOut?.click();
     await fixture.whenStable();
     expect(auth.signOut).toHaveBeenCalled();
-    expect(navigate).toHaveBeenCalledWith('/sign-in');
+    expect(navigate).toHaveBeenCalledWith('/sign-in', { state: { signedOut: true } });
   });
 
   it('names each nav group and adds no nested navigation landmark (A-08)', async () => {

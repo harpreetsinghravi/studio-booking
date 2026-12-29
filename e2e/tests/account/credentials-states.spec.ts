@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 import { ACCOUNT_PATH, PASSWORD, profileOf, stubAccount } from '../../support/account-stubs';
-import { ANA, BEN, NOW, problem } from '../../support/booking-stubs';
+import { ANA, BEN, CLASS_PATH, NOW, classDetails, problem } from '../../support/booking-stubs';
 import {
   CONFIRM_PATH,
   MIRA,
@@ -31,9 +31,6 @@ const next = (page: Page) => page.getByLabel('New password', { exact: true });
 const again = (page: Page) => page.getByLabel('Confirm new password');
 const changeButton = (page: Page) => page.getByRole('button', { name: 'Change password' });
 const confirmButton = (page: Page) => page.getByRole('button', { name: 'Confirm this address' });
-
-/** A browser reports an aborted request itself; where the test aborts one on purpose, that is the point of it. */
-const allowAborted = (page: Page) => page.removeAllListeners('console');
 
 async function openAccount(page: Page): Promise<void> {
   await page.goto(ACCOUNT_PATH);
@@ -81,8 +78,8 @@ test.describe('email and password on My account', { tag: '@smoke' }, () => {
     await openAccount(page);
     await newEmail(page).fill(NEW_EMAIL);
     await sendLink(page).click();
-    await expect(page.getByRole('status').filter({ hasText: 'We’ve sent a confirmation link to' })).toContainText(
-      'You’ll keep signing in with ana@example.com until you confirm.',
+    await expect(page.getByRole('status').filter({ hasText: 'We’ve got your request.' })).toContainText(
+      'You’ll keep signing in with ana@example.com until then.',
     );
     await expect(main(page)).toContainText(`A confirmation link for ${NEW_EMAIL} hasn’t been used yet.`);
     await expect(newEmail(page)).toHaveValue('');
@@ -105,7 +102,7 @@ test.describe('email and password on My account', { tag: '@smoke' }, () => {
     await sendLink(page).click();
     await newEmail(page).fill('second@example.com');
     release();
-    await expect(page.getByRole('status').filter({ hasText: 'We’ve sent' })).toBeVisible();
+    await expect(page.getByRole('status').filter({ hasText: 'We’ve got your request.' })).toBeVisible();
     await expect(newEmail(page)).toHaveValue('second@example.com');
   });
 
@@ -131,20 +128,23 @@ test.describe('email and password on My account', { tag: '@smoke' }, () => {
     }
   });
 
-  test('a lost answer about a link: not sure', { tag: ['@US-34', '@a11y'] }, async ({ page, expectAccessible }) => {
-    allowAborted(page);
-    const stubs = await stubAccount(page);
-    stubs.email = (route) => route.abort();
-    await openAccount(page);
-    await newEmail(page).fill(NEW_EMAIL);
-    await sendLink(page).click();
-    const box = page.getByRole('group', { name: /We’re not sure the link was sent/ });
-    await expect(box).toBeFocused();
-    await expect(box).toContainText(`Check the inbox of ${NEW_EMAIL}`);
-    await expect(main(page)).not.toContainText('Nothing was changed');
-    await expect(newEmail(page)).toHaveValue(NEW_EMAIL);
-    await expectAccessible();
-  });
+  test(
+    'a lost answer about a link: not sure',
+    { tag: ['@US-34', '@a11y'] },
+    async ({ page, abort, expectAccessible }) => {
+      const stubs = await stubAccount(page);
+      stubs.email = (route) => abort(route);
+      await openAccount(page);
+      await newEmail(page).fill(NEW_EMAIL);
+      await sendLink(page).click();
+      const box = page.getByRole('group', { name: /We’re not sure the link was sent/ });
+      await expect(box).toBeFocused();
+      await expect(box).toContainText(`Check the inbox of ${NEW_EMAIL}`);
+      await expect(main(page)).not.toContainText('Nothing was changed');
+      await expect(newEmail(page)).toHaveValue(NEW_EMAIL);
+      await expectAccessible();
+    },
+  );
 
   test(
     'the password is changed: fields emptied',
@@ -215,10 +215,9 @@ test.describe('email and password on My account', { tag: '@smoke' }, () => {
   test.describe('lost password answers', () => {
     test.use({ expectedHttpErrors: [422] });
 
-    test('not sure, then what to try', { tag: ['@US-35', '@a11y'] }, async ({ page, expectAccessible }) => {
-      allowAborted(page);
+    test('not sure, then what to try', { tag: ['@US-35', '@a11y'] }, async ({ page, abort, expectAccessible }) => {
       const stubs = await stubAccount(page);
-      stubs.password = (route) => route.abort();
+      stubs.password = (route) => abort(route);
       await openAccount(page);
       await changePassword(page);
       const box = page.getByRole('group', { name: /We’re not sure your password was changed/ });
@@ -232,18 +231,21 @@ test.describe('email and password on My account', { tag: '@smoke' }, () => {
       await expectAccessible();
     });
 
-    test('with the session gone: the signed-out page says which password', { tag: '@US-35' }, async ({ page }) => {
-      allowAborted(page);
-      const stubs = await stubAccount(page);
-      stubs.password = (route) => {
-        stubs.user = null;
-        return route.abort();
-      };
-      await openAccount(page);
-      await changePassword(page);
-      await expect(heading(page)).toHaveText('You’ve been signed out');
-      await expect(main(page)).toContainText('Sign in with your new password. If it’s refused, use your old one.');
-    });
+    test(
+      'with the session gone: the signed-out page says which password',
+      { tag: '@US-35' },
+      async ({ page, abort }) => {
+        const stubs = await stubAccount(page);
+        stubs.password = (route) => {
+          stubs.user = null;
+          return abort(route);
+        };
+        await openAccount(page);
+        await changePassword(page);
+        await expect(heading(page)).toHaveText('You’ve been signed out');
+        await expect(main(page)).toContainText('Sign in with your new password. If it’s refused, use your old one.');
+      },
+    );
   });
 
   test('another account in the browser: nothing sent, forms emptied', { tag: '@US-35' }, async ({ page }) => {
@@ -261,12 +263,81 @@ test.describe('email and password on My account', { tag: '@smoke' }, () => {
   });
 
   test(
+    'a closure in doubt is said on a class page too, where nothing else would leave it (OI-Q15)',
+    { tag: ['@US-37', '@a11y'] },
+    async ({ page, abort, expectAccessible }) => {
+      const stubs = await stubAccount(page);
+      await page.route('**/api/v1/classes/c1', (route) => route.fulfill({ json: classDetails() }));
+      await page.route('**/api/v1/me/class-states/c1', (route) =>
+        route.fulfill({ json: { classId: 'c1', booking: null, waitlistEntry: null } }),
+      );
+      stubs.close = (route) => abort(route);
+      await page.goto(CLASS_PATH);
+      await expect(heading(page)).toBeVisible();
+      const header = page.getByRole('banner');
+      const menu = header.getByRole('button', { name: 'Menu', exact: true });
+      if (await menu.isVisible()) {
+        await menu.click();
+        await header.getByRole('link', { name: 'My account' }).click();
+      } else {
+        await header.getByRole('button', { name: ANA.name }).click();
+        await page.getByRole('menuitem', { name: 'My account' }).click();
+      }
+      await page.getByLabel('Enter your password to confirm').fill(PASSWORD);
+      await page.getByRole('button', { name: 'Close my account…' }).click();
+      const dialog = page.getByRole('dialog');
+      await expect(dialog.locator('app-confirm-dialog')).not.toHaveClass(/(^| )opening( |$)/);
+      await dialog.getByRole('button', { name: 'Close account' }).click();
+      await expect(main(page)).toContainText('We’re not sure your account was closed');
+      // Within the app, so that what is known of the lost answer is still there.
+      await page.goBack();
+      await expect(page).toHaveURL(new RegExp(`${CLASS_PATH}$`));
+      await expect(heading(page)).toHaveText(classDetails().title);
+      // The server has closed it after all: coming back to the tab finds no session.
+      stubs.user = null;
+      await page.evaluate(() => void document.dispatchEvent(new Event('visibilitychange')));
+      await expect(heading(page)).toHaveText('We’re not sure your account was closed');
+      await expectAccessible();
+    },
+  );
+
+  test(
+    'confirmed in another tab: this one names the new address when it comes back',
+    { tag: '@US-34' },
+    async ({ page }) => {
+      const stubs = await stubAccount(page);
+      stubs.profiles[ANA.id] = profileOf(ANA, { pendingEmail: NEW_EMAIL });
+      await openAccount(page);
+      await expect(main(page)).toContainText('hasn’t been used yet');
+      stubs.profiles[ANA.id] = profileOf(ANA, { email: NEW_EMAIL, version: 2 });
+      stubs.user = { ...ANA, email: NEW_EMAIL };
+      await page.evaluate(() => void document.dispatchEvent(new Event('visibilitychange')));
+      await expect(main(page)).not.toContainText('hasn’t been used yet');
+      await expect(page.locator('input[autocomplete="username"]')).toHaveValue(NEW_EMAIL);
+    },
+  );
+
+  test(
+    'a forgotten current password: the way on, and the way back without signing out',
+    { tag: ['@US-35', '@a11y'] },
+    async ({ page, expectAccessible }) => {
+      await stubAccount(page);
+      await openAccount(page);
+      await main(page).getByRole('link', { name: 'Forgot your password?' }).click();
+      await expect(heading(page)).toHaveText('Reset your password');
+      await expect(main(page)).toContainText('signs you out everywhere, here too');
+      await expectAccessible();
+      await main(page).getByRole('link', { name: 'Back to My account' }).click();
+      await expect(page).toHaveURL(new RegExp(`${ACCOUNT_PATH}$`));
+    },
+  );
+
+  test(
     'a closure in doubt is said on My bookings too, when the session is found gone (OI-Q15)',
     { tag: ['@US-37', '@a11y'] },
-    async ({ page, expectAccessible }) => {
-      allowAborted(page);
+    async ({ page, abort, expectAccessible }) => {
       const stubs = await stubAccount(page);
-      stubs.close = (route) => route.abort();
+      stubs.close = (route) => abort(route);
       await openAccount(page);
       await page.getByLabel('Enter your password to confirm').fill(PASSWORD);
       await page.getByRole('button', { name: 'Close my account…' }).click();
@@ -341,7 +412,7 @@ test.describe('the email-change link', { tag: '@smoke' }, () => {
 
   for (const [state, title] of [
     ['EXPIRED', 'This link has expired'],
-    ['USED', 'This link no longer works'],
+    ['USED', 'This link has already been used'],
     ['SUPERSEDED', 'This link no longer works'],
     ['INVALID', 'We can’t use this link'],
   ] as const) {
@@ -355,6 +426,14 @@ test.describe('the email-change link', { tag: '@smoke' }, () => {
       await expectNoSidewaysScroll(page, title);
     });
   }
+
+  test('without a link the page shows itself and asks nothing', { tag: '@US-34' }, async ({ page }) => {
+    const stubs = await stubLink(page);
+    await page.goto('/confirm-email');
+    await expect(heading(page)).toHaveText('Open the link in your email again');
+    await expect(page).toHaveURL(/\/confirm-email$/);
+    expect(stubs.sent).toEqual([]);
+  });
 
   test('a cut-off link is judged without a request', { tag: '@US-34' }, async ({ page }) => {
     const stubs = await stubLink(page);
@@ -401,9 +480,29 @@ test.describe('the email-change link', { tag: '@smoke' }, () => {
     });
   });
 
-  test('a lost answer: not sure', { tag: ['@US-34', '@a11y'] }, async ({ page, expectAccessible }) => {
-    allowAborted(page);
-    await stubLink(page, { confirm: (route) => route.abort() });
+  test('at 320px with 200% text the busy button keeps its word whole', { tag: '@US-34' }, async ({ page }) => {
+    await stubLink(page, { confirm: () => new Promise<void>(() => undefined) });
+    await page.setViewportSize({ width: 320, height: 640 });
+    await page.goto(CONFIRM_PATH);
+    await page.evaluate(() => (document.documentElement.style.fontSize = '200%'));
+    await confirmButton(page).click();
+    const busy = page.getByRole('button', { name: 'Confirming…' });
+    // One line of text: the word's own box is not taller than a line.
+    const lines = await busy.evaluate((button) => {
+      const walker = document.createTreeWalker(button, NodeFilter.SHOW_TEXT);
+      for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+        if (!node.textContent?.includes('Confirming')) continue;
+        const range = document.createRange();
+        range.selectNodeContents(node);
+        return new Set([...range.getClientRects()].map((rect) => Math.round(rect.top))).size;
+      }
+      return 0;
+    });
+    expect(lines).toBe(1);
+  });
+
+  test('a lost answer: not sure', { tag: ['@US-34', '@a11y'] }, async ({ page, abort, expectAccessible }) => {
+    await stubLink(page, { confirm: (route) => abort(route) });
     await page.goto(CONFIRM_PATH);
     await confirmButton(page).click();
     await expect(heading(page)).toHaveText('We’re not sure your new address was confirmed');
@@ -482,9 +581,8 @@ test.describe('the staff profile', { tag: '@smoke' }, () => {
     });
   });
 
-  test('a lost answer: not sure', { tag: ['@US-35', '@a11y'] }, async ({ page, expectAccessible }) => {
-    allowAborted(page);
-    await stubLink(page, { user: MIRA, password: (route) => route.abort() });
+  test('a lost answer: not sure', { tag: ['@US-35', '@a11y'] }, async ({ page, abort, expectAccessible }) => {
+    await stubLink(page, { user: MIRA, password: (route) => abort(route) });
     await openProfile(page);
     await changePassword(page);
     await expect(page.getByRole('group', { name: /We’re not sure your password was changed/ })).toBeFocused();
@@ -515,5 +613,6 @@ test.describe('the staff profile', { tag: '@smoke' }, () => {
     await openProfile(page);
     await main(page).getByRole('button', { name: 'Sign out' }).click();
     await expect(page).toHaveURL(/\/sign-in$/);
+    await expect(main(page)).toContainText('You’ve been signed out.');
   });
 });

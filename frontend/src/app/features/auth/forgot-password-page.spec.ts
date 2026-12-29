@@ -11,12 +11,14 @@ import { ForgotPasswordStore } from './forgot-password-store';
 
 describe('ForgotPasswordPage', () => {
   const store = { requestLink: vi.fn() };
-  const auth = { isAuthenticated: signal(false), refreshCsrfToken: vi.fn() };
+  const auth = { isAuthenticated: signal(false), isStaff: signal(false), refreshCsrfToken: vi.fn() };
   let fixture: ReturnType<typeof TestBed.createComponent<ForgotPasswordPage>>;
   let element: HTMLElement;
 
   beforeEach(async () => {
     vi.clearAllMocks();
+    auth.isAuthenticated.set(false);
+    auth.isStaff.set(false);
     TestBed.configureTestingModule({
       imports: [ForgotPasswordPage],
       providers: [
@@ -44,6 +46,28 @@ describe('ForgotPasswordPage', () => {
     await fixture.whenStable();
   }
   const summary = () => element.querySelector('app-error-summary')?.textContent ?? '';
+
+  it.each([
+    [false, 'Back to My account', '/my/account'],
+    [true, 'Back to your profile', '/office/profile'],
+  ])(
+    'leads somebody signed in back to where they came from, without signing them out (staff: %s)',
+    async (staff, text, href) => {
+      auth.isAuthenticated.set(true);
+      auth.isStaff.set(staff);
+      fixture.componentRef.setInput('from', 'account');
+      await fixture.whenStable();
+      const back = [...element.querySelectorAll('a')].find((a) => a.textContent?.trim() === text);
+      expect(back?.getAttribute('href')).toBe(href);
+      expect(element.textContent).not.toContain('Back to sign in');
+      expect(element.textContent).toContain('signs you out everywhere, here too');
+      store.requestLink.mockResolvedValue(undefined);
+      await fill('ana@example.com');
+      await send();
+      expect(element.textContent).toContain(text);
+      expect(element.textContent).not.toContain('Back to sign in');
+    },
+  );
 
   it('asks for an email address', async () => {
     await send();

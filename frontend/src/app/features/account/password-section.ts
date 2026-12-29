@@ -16,6 +16,7 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
+import { RouterLink } from '@angular/router';
 import { ErrorSummary } from '../../shared/ui/error-summary/error-summary';
 import { Field } from '../../shared/ui/field/field';
 import { AppIcon } from '../../shared/ui/icon/app-icon';
@@ -46,9 +47,12 @@ export const PASSWORD_MESSAGES = {
   done: 'Password changed. Your other sessions were signed out.',
   emailCancelled: 'Your email change was cancelled. Ask for it again if you still want it.',
   emailMaybeCancelled: 'If an email change was waiting to be confirmed, it has been cancelled.',
+  forgot: 'Forgot your password?',
 } as const;
 
 const EMPTY = { current: '', next: '', confirm: '' };
+/** The way on without the current password (SCR-06). `from` brings the person back here. */
+const FORGOT = { route: '/forgot-password', query: { from: 'account' }, text: PASSWORD_MESSAGES.forgot } as const;
 const TARGETS: Readonly<Record<string, string>> = {
   currentPassword: 'current-password',
   newPassword: 'new-password',
@@ -62,6 +66,7 @@ const TARGETS: Readonly<Record<string, string>> = {
   selector: 'app-password-section',
   imports: [
     FormField,
+    RouterLink,
     MatFormFieldModule,
     MatInputModule,
     MatButtonModule,
@@ -83,11 +88,14 @@ export class PasswordSection {
   /** A new press: what the page said above has been read. */
   readonly pressed = input<() => void>(() => undefined);
   readonly phone = input<string>();
+  /** A customer's waiting change of address goes with the old password (FR-25). Staff have none. */
+  readonly cancelsEmailChange = input(false);
 
   readonly #injector = inject(Injector);
   readonly #submit = injectFormSubmit();
   #left = false;
 
+  protected readonly forgot = FORGOT;
   protected readonly min = MIN;
   protected readonly max = MAX;
   protected readonly model = signal(EMPTY);
@@ -139,7 +147,8 @@ export class PasswordSection {
         return [
           {
             targetId: 'current-password',
-            message: result.earlier ? PASSWORD_MESSAGES.wrongAfterLost : PASSWORD_MESSAGES.wrong,
+            message: result.earlier ? PASSWORD_MESSAGES.wrongAfterLost : `${PASSWORD_MESSAGES.wrong}.`,
+            link: FORGOT,
           },
         ];
       case 'fields':
@@ -157,7 +166,7 @@ export class PasswordSection {
         const state = result.earlier
           ? 'We’re not sure your password was changed. There have been too many tries.'
           : 'Too many tries. Your password hasn’t been changed.';
-        return [{ message: `${state} ${tryAgain(result)}` }];
+        return [{ message: `${state} ${tryAgain(result)}`, link: FORGOT }];
       }
     }
     if (result || !this.submitAttempted()) return [];

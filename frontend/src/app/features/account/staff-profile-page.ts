@@ -53,8 +53,12 @@ export class StaffProfilePage {
     effect(() => {
       const user = this.auth.user();
       untracked(() => {
-        if (!user) void this.#router.navigate(['/signed-out'], { queryParams: { return: '/office/profile' } });
-        else if (!this.auth.isStaff()) void this.#router.navigateByUrl('/forbidden', { skipLocationChange: true });
+        if (!user) {
+          // Signing out on this page leads to sign-in by itself.
+          if (!this.auth.signedOutHere()) {
+            void this.#router.navigate(['/signed-out'], { queryParams: { return: '/office/profile' } });
+          }
+        } else if (!this.auth.isStaff()) void this.#router.navigateByUrl('/forbidden', { skipLocationChange: true });
       });
     });
     effect(() => {

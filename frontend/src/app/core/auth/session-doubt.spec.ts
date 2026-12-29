@@ -16,6 +16,11 @@ class Empty {}
 /** OI-Q15: what a session's end may have been the doing of is known where the session is, for every page. */
 describe('a session that ends with a change of one’s own in doubt', () => {
   let auth: AuthStore;
+  const ANA = { id: 'u1', name: 'Ana', email: 'a@example.com', role: 'CUSTOMER', status: 'ACTIVE' };
+  async function answerMe() {
+    const backend = TestBed.inject(HttpTestingController);
+    (await vi.waitFor(() => backend.expectOne((request) => request.url.endsWith('/auth/me')))).flush(ANA);
+  }
 
   async function signedIn() {
     TestBed.configureTestingModule({
@@ -88,6 +93,42 @@ describe('a session that ends with a change of one’s own in doubt', () => {
     TestBed.inject(HttpTestingController)
       .match((request) => request.url.endsWith('/auth/csrf'))
       .forEach((request) => request.flush(null));
+  });
+
+  it.each(['a re-read', 'the start-up check'])(
+    'ends both doubts when %s finds somebody signed in, so that the next end is said again',
+    async (how) => {
+      await signedIn();
+      TestBed.inject(LostAnswers).set('u1', CLOSURE_CHANGE, true);
+      TestBed.inject(LostAnswers).set('u1', PASSWORD_CHANGE, true);
+      auth.clear();
+      const found = how === 'a re-read' ? auth.refresh() : auth.init();
+      if (how !== 'a re-read') {
+        const backend = TestBed.inject(HttpTestingController);
+        (await vi.waitFor(() => backend.expectOne((r) => r.url.endsWith('/auth/csrf')))).flush(null);
+      }
+      await answerMe();
+      await found;
+      expect(auth.closureDoubted()).toBe(false);
+      expect(auth.passwordDoubted()).toBe(false);
+      // Still unanswered: the second end of a session says so too.
+      auth.clear();
+      expect(auth.closureDoubted()).toBe(true);
+      expect(auth.passwordDoubted()).toBe(true);
+    },
+  );
+
+  it('ends the doubt at a sign-in', async () => {
+    await signedIn();
+    TestBed.inject(LostAnswers).set('u1', PASSWORD_CHANGE, true);
+    auth.clear();
+    expect(auth.passwordDoubted()).toBe(true);
+    const signing = auth.signIn({ email: ANA.email, password: 'x' });
+    const backend = TestBed.inject(HttpTestingController);
+    (await vi.waitFor(() => backend.expectOne((r) => r.url.endsWith('/auth/login')))).flush(ANA);
+    (await vi.waitFor(() => backend.expectOne((r) => r.url.endsWith('/auth/csrf')))).flush(null);
+    await signing;
+    expect(auth.passwordDoubted()).toBe(false);
   });
 
   it('does not return to the page of an emailed link', () => {

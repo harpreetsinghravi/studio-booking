@@ -60,7 +60,7 @@ async function signInStatus(baseURL: string, email: string, password = TEST_PASS
 
 const me = async (api: APIRequestContext) => (await api.get('/api/v1/auth/me')).status();
 
-const sent = (page: Page) => page.getByRole('status').filter({ hasText: 'We’ve sent a confirmation link to' });
+const sent = (page: Page) => page.getByRole('status').filter({ hasText: 'We’ve got your request.' });
 
 const confirm = (page: Page) => page.getByRole('button', { name: 'Confirm this address' });
 
@@ -75,7 +75,7 @@ test.describe('US-34 change the email address', () => {
       const address = uniqueEmail('ana-new');
       await toMyAccount(page, ana);
       await askForChange(page, address);
-      await expect(sent(page)).toContainText(`You’ll keep signing in with ${ana.email} until you confirm.`);
+      await expect(sent(page)).toContainText(`You’ll keep signing in with ${ana.email} until then.`);
       await expectAccessible();
 
       const link = await changeLink(address);

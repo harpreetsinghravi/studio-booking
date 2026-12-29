@@ -93,9 +93,10 @@ export class EmailSection {
   /** The same words over the hourly limit, where nothing goes out (AC-34.1, NFR-12). */
   protected readonly status = computed(() => {
     const result = this.result();
-    if (result?.kind !== 'sent') return '';
+    // Gone once the address is another than the one the sentence names: confirmed in another tab, or elsewhere.
+    if (result?.kind !== 'sent' || result.current !== this.profile()?.email) return '';
     const checked = result.checked ? 'No answer came back at first, so we checked. ' : '';
-    return `${checked}We’ve sent a confirmation link to ${result.to}. You’ll keep signing in with ${result.current} until you confirm. If nothing arrives in a few minutes, try again in an hour.`;
+    return `${checked}We’ve got your request. If an email arrives at ${result.to}, open its link to confirm. You’ll keep signing in with ${result.current} until then. If nothing arrives in a few minutes, check the address and your spam folder, or try again in an hour.`;
   });
   protected readonly again = computed(() => {
     const result = this.result();

@@ -69,7 +69,7 @@ test(
     const button = page.getByRole('button', { name: 'Confirm this address' });
     await expect(button).toBeVisible();
     const before = await listening.readTo(/Confirm this address/);
-    expect(before).toMatch(/sign in with this address from now on/);
+    expect(before).toMatch(/The account this link was made for will use the address our email was sent to/);
     const said = await listening.heard(() => button.click());
     expect(said).toMatch(/Your new email address is confirmed/);
   },
@@ -98,6 +98,6 @@ test('an email change is said', { tag: '@AC-34.1' }, async ({ page, listening })
   await listening.open('/my/account', 'My account');
   await page.locator('#account-new-email').fill(NEW_EMAIL);
   const said = await listening.heard(() => page.getByRole('button', { name: 'Send confirmation link' }).click());
-  expect(said).toMatch(/sent a confirmation link/);
-  expect(said).toMatch(/until you confirm/);
+  expect(said).toMatch(/got your request/);
+  expect(said).toMatch(/keep signing in with ana@example\.com until then/);
 });

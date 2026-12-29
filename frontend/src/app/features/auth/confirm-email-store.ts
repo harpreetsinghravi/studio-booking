@@ -13,8 +13,10 @@ export type ConfirmStatus =
   | 'ready'
   | 'confirmed'
   | 'expired'
-  /** Used, replaced or cancelled. */
-  | 'dead'
+  /** Used: the address it was sent to was confirmed. */
+  | 'used'
+  /** Replaced by a newer link, or cancelled by a password change: it confirmed nothing. */
+  | 'replaced'
   | 'taken'
   | 'invalid'
   /** The check didn't get through. */
@@ -31,8 +33,8 @@ export const CONFIRM_MESSAGES = {
 
 const PROBLEM_STATES: Readonly<Record<string, ConfirmStatus>> = {
   'link-expired': 'expired',
-  'link-used': 'dead',
-  'link-superseded': 'dead',
+  'link-used': 'used',
+  'link-superseded': 'replaced',
   'link-invalid': 'invalid',
   'email-in-use': 'taken',
 };
@@ -40,8 +42,8 @@ const PROBLEM_STATES: Readonly<Record<string, ConfirmStatus>> = {
 const STATES: Readonly<Record<LinkCheckResponse['state'], ConfirmStatus>> = {
   VALID: 'ready',
   EXPIRED: 'expired',
-  USED: 'dead',
-  SUPERSEDED: 'dead',
+  USED: 'used',
+  SUPERSEDED: 'replaced',
   INVALID: 'invalid',
 };
 
@@ -104,7 +106,8 @@ export class ConfirmEmailStore {
       if (isOutcomeUnknown(error) && !isBusy(error)) {
         this.#unanswered = token;
         const found = await this.#look(token);
-        if (found === 'dead') return set('confirmed');
+        // Only "used" proves it: a link replaced meanwhile changed nothing.
+        if (found === 'used') return set('confirmed');
         // Still unused is no proof: the request may yet arrive.
         return set(found === 'ready' || found === null ? 'unsure' : found);
       }

@@ -8,6 +8,9 @@ import { Notifier } from '../notifications/notifier';
 import { askToLeave } from '../unsaved/ask-to-leave';
 import { UnsavedWork } from '../unsaved/unsaved-work';
 
+/** Key of the navigation state that the sign-in page reads. */
+export const SIGNED_OUT = 'signedOut';
+export const SIGNED_OUT_MESSAGE = 'You’ve been signed out.';
 export const SIGN_OUT_FAILED = 'We couldn’t sign you out. You’re still signed in. Try again.';
 export const SIGN_OUT_UNCONFIRMED = 'We couldn’t confirm that you’re signed out. Check your connection and try again.';
 
@@ -24,6 +27,7 @@ export function injectSignOut(): () => Promise<void> {
   const returnClass = inject(ReturnClass);
   return async () => {
     const person = auth.user()?.id;
+    const staff = auth.isStaff();
     const lost = work.page?.unsavedChanges();
     if (lost && !(await firstValueFrom(askToLeave(dialog, lost)))) return;
     // Someone else signed in in another tab while the question was open: they did not ask to be signed out (S3).
@@ -38,6 +42,9 @@ export function injectSignOut(): () => Promise<void> {
     work.page?.discard();
     work.forget();
     returnClass.forget();
-    await router.navigateByUrl('/sign-in');
+    // Staff are told on the page they land on (AC-02.4). Navigation state: not in the address, gone with the next page.
+    await (staff
+      ? router.navigateByUrl('/sign-in', { state: { [SIGNED_OUT]: true } })
+      : router.navigateByUrl('/sign-in'));
   };
 }

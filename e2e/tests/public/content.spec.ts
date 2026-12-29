@@ -78,7 +78,9 @@ test.describe('US-40 what the legal pages say', () => {
         '24 months after the class, then anonymized',
         'no password was ever chosen: deleted 7 days after the latest sign-up',
         'deleted after 24 months without a sign-in or booking, after an email that warns you 30 days before',
-        'server logs, email records and backups: 30 days',
+        'email records: 30 days',
+        'The job doesn’t delete server logs or backups',
+        'only the newest 14 are kept, however old they are',
         'once a day, at 3:00 AM New York time',
       ]) {
         await expect(main).toContainText(text);

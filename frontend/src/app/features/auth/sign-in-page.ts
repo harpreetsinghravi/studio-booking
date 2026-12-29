@@ -1,3 +1,5 @@
+import { LiveAnnouncer } from '@angular/cdk/a11y';
+import { Location } from '@angular/common';
 import {
   Component,
   DestroyRef,
@@ -17,6 +19,7 @@ import { MatInputModule } from '@angular/material/input';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { Router, RouterLink } from '@angular/router';
 import { AuthStore } from '../../core/auth/auth-store';
+import { SIGNED_OUT, SIGNED_OUT_MESSAGE } from '../../core/layout/sign-out';
 import { safeReturnUrl } from '../../core/auth/guards';
 import { ApiError } from '../../core/http/api-error';
 import { StudioStore } from '../../core/studio/studio-store';
@@ -71,6 +74,19 @@ export class SignInPage {
   readonly #destroyRef = inject(DestroyRef);
   readonly #studio = inject(StudioStore);
   readonly #submit = injectFormSubmit();
+
+  /**
+   * Set where this page was reached by signing out (staff, AC-02.4). Read from the history entry: the shell changes from
+   * the back office's to the public one, and its outlet makes this page after the navigation has ended.
+   */
+  protected readonly signedOut =
+    (inject(Location).getState() as Record<string, unknown> | null)?.[SIGNED_OUT] === true ? SIGNED_OUT_MESSAGE : null;
+
+  constructor() {
+    // Said by the announcer: a live region that arrives with its text is not read out.
+    const announcer = inject(LiveAnnouncer);
+    if (this.signedOut) afterNextRender(() => void announcer.announce(SIGNED_OUT_MESSAGE));
+  }
 
   /** Same-site path to return to after signing in (`?return=`, withComponentInputBinding). */
   readonly return = input<string>();

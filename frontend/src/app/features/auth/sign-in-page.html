@@ -1,6 +1,10 @@
 <section class="card" aria-labelledby="sign-in-title">
   <h1 id="sign-in-title" class="title" tabindex="-1">Sign in</h1>
 
+  @if (signedOut) {
+    <p class="notice">{{ signedOut }}</p>
+  }
+
   @if (notice(); as text) {
     <p class="notice">{{ text }}</p>
   }

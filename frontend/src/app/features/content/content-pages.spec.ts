@@ -114,7 +114,9 @@ describe('content pages (SCR-10)', () => {
     expect(text).toContain('No screen reader user has tried the site');
     // What NVDA has read of My account, and what it hasn't (screen-reader/tests/account.spec.ts).
     expect(text).toContain('in My account, reading the page through, the question before closing an account');
-    expect(text).toContain('saving your details, changing your email address or password and downloading your data have not been');
+    expect(text).toContain(
+      'saving your details, changing your email address or password and downloading your data have not been',
+    );
   });
 
   // What screen-reader/tests reads, and no more: change both together.
@@ -247,12 +249,19 @@ describe('content pages (SCR-10)', () => {
       '24 months after the class, then anonymized',
       'no password was ever chosen: deleted 7 days after the latest sign-up',
       'deleted after 24 months without a sign-in or booking, after an email that warns you 30 days before',
-      'server logs, email records and backups: 30 days',
+      'email records: 30 days',
+      // Only what is true: nothing deletes logs or backups by age yet (OI-R8).
+      'The job doesn’t delete server logs or backups, and nothing else yet deletes them because of their age.',
+      'only the newest 14 are kept, however old they are',
+      'can still be in a backup until that backup is removed',
       'once a day, at 3:00 AM New York time',
     ]) {
       expect(text).toContain(period);
     }
     expect(element.textContent).not.toContain('switched on');
+    expect(text).not.toContain('backups: 30 days');
+    const logs = [...element.querySelectorAll('tbody tr')].find((row) => row.textContent?.includes('Server logs'));
+    expect(logs?.querySelector('[data-label="How long"]')?.textContent).toContain('No set time yet');
   });
 
   it('states the terms of booking (AC-40.3)', async () => {

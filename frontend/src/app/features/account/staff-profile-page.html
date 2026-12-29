@@ -10,17 +10,29 @@
       aria-labelledby="switched-heading switched-text"
       data-restored-focus
     >
-      <p class="switched-heading" id="switched-heading">A different account is signed in</p>
+      <p class="switched-heading" id="switched-heading">
+        {{ switched.who === 'same' ? 'Your account was checked again' : 'A different account is signed in' }}
+      </p>
       <div id="switched-text">
-        <p>You’re now signed in as {{ user.name }}.</p>
+        @if (switched.who === 'other') {
+          <p>You’re now signed in as {{ user.name }}.</p>
+        }
         <p>{{ switched.about }}</p>
-        <p>Whatever you now do on this page is for {{ user.name }}’s account.</p>
+        @if (switched.who === 'other') {
+          <p>Whatever you now do on this page is for {{ user.name }}’s account.</p>
+        } @else if (switched.who === 'unread') {
+          <p>We couldn’t check who is signed in now. Load the page again to see.</p>
+        }
       </div>
     </div>
   }
 
   <p class="who">Signed in as {{ user.name }} ({{ role() }}), <app-email-text [email]="user.email" /></p>
-  <p>To change your name, email or role, ask the studio owner.</p>
+  @if (user.role === 'ADMIN') {
+    <p>Your name, email and role can’t be changed here. Another admin can change your role.</p>
+  } @else {
+    <p>To change your name, email or role, ask the studio owner.</p>
+  }
 
   <div class="sections">
     @for (form of forms(); track form) {

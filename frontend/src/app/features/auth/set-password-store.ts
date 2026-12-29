@@ -93,7 +93,7 @@ export class SetPasswordStore {
     this.#status.set('checking');
     let found: LinkCheckResponse;
     try {
-      ({ data: found } = await unwrap(checkLink({ body: { token } })));
+      found = await this.#look(token);
     } catch {
       if (mine === this.#latest) this.#status.set('unavailable');
       return;
@@ -141,11 +141,23 @@ export class SetPasswordStore {
     }
   }
 
+  /**
+   * A 401 says that the session this browser held is over (the interceptor has forgotten it): the check, which changes
+   * nothing, is sent again without it.
+   */
+  async #look(token: string): Promise<LinkCheckResponse> {
+    const call = async () => (await unwrap(checkLink({ body: { token } }))).data;
+    return call().catch((error: unknown) => {
+      if (error instanceof ApiError && error.status === 401) return call();
+      throw error;
+    });
+  }
+
   /** A link that is now used says that the unanswered save happened. */
   async #verify(token: string, error: ApiError, mine: number): Promise<PasswordRefusal> {
     let state: LinkState;
     try {
-      ({ state } = await readBack(error, async () => (await unwrap(checkLink({ body: { token } }))).data));
+      ({ state } = await readBack(error, () => this.#look(token)));
     } catch {
       return { fieldErrors: [], message: UNCONFIRMED };
     }

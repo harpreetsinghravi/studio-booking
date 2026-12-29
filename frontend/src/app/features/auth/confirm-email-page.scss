@@ -25,3 +25,11 @@ mat-progress-bar {
 .next {
   margin-top: var(--space-4);
 }
+
+// At 320px with 200% text "Confirming…" must not be cut in two either: the button's side padding goes.
+@media (max-width: 360px) {
+  .submit {
+    padding-inline: var(--space-1);
+    letter-spacing: 0;
+  }
+}

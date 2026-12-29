@@ -5,6 +5,7 @@ import { Router, provideRouter } from '@angular/router';
 import { client } from '../../api/client.gen';
 import type { CurrentUser, MyProfile } from '../../api/types.gen';
 import { AuthStore } from '../../core/auth/auth-store';
+import { csrfInterceptor } from '../../core/http/csrf-interceptor';
 import { errorInterceptor } from '../../core/http/error-interceptor';
 import { LostAnswers, PASSWORD_CHANGE } from '../../core/http/lost-answers';
 import { StudioStore } from '../../core/studio/studio-store';
@@ -67,6 +68,15 @@ const offline = async (match: string, method: string) => {
   (await take(match, method)).error(new ProgressEvent('error'));
   await settle();
 };
+/** A refused token is dropped: the next call of any kind waits for a new one. */
+async function newToken() {
+  await settle();
+  for (const request of backend.match((r) => r.url.endsWith('/auth/csrf'))) {
+    document.cookie = 'XSRF-TOKEN=ana-token; Path=/';
+    request.flush(null);
+  }
+  await settle();
+}
 const whoIs = (user: CurrentUser | null) =>
   user ? answer('/auth/me', user) : answer('/auth/me', problem('unauthenticated', 401), 401);
 /** The record read again around a change. */
@@ -75,9 +85,10 @@ const record = (user: CurrentUser, over: Partial<MyProfile> = {}, etag = '"1"') 
 const sent = (path: string) => backend.match((request) => request.url.endsWith(path) && request.method === 'POST');
 
 async function setUp(user: CurrentUser) {
+  document.cookie = 'XSRF-TOKEN=ana-token; Path=/';
   TestBed.configureTestingModule({
     providers: [
-      provideHttpClient(withInterceptors([errorInterceptor])),
+      provideHttpClient(withInterceptors([csrfInterceptor, errorInterceptor])),
       provideHttpClientTesting(),
       provideRouter([]),
       {
@@ -119,6 +130,7 @@ async function typePasswords(current = OLD_PASSWORD, next = NEW_PASSWORD, confir
 afterEach(() => {
   vi.restoreAllMocks();
   document.body.replaceChildren();
+  document.cookie = 'XSRF-TOKEN=; Path=/; Max-Age=0';
 });
 
 describe('My account: email and password (US-34, US-35)', () => {
@@ -176,11 +188,59 @@ describe('My account: email and password (US-34, US-35)', () => {
       await settle();
       await whoIs(ana);
       await record(ana, { pendingEmail: NEW });
-      expect(text()).toContain(`We’ve sent a confirmation link to ${NEW}.`);
-      expect(text()).toContain('You’ll keep signing in with ana@example.com until you confirm.');
-      expect(text()).toContain('try again in an hour');
+      expect(text()).toContain(`We’ve got your request. If an email arrives at ${NEW}, open its link to confirm.`);
+      expect(text()).toContain('You’ll keep signing in with ana@example.com until then.');
+      expect(text()).toContain('check the address and your spam folder, or try again in an hour');
+      expect(text()).toContain('Your address changes as soon as that link is used, by anyone who has the email.');
+      expect(text()).toContain('Wrong address? Send a link to the right one');
+      expect(text()).toContain('Nothing changes until that link is used.');
       expect(text()).toContain(`A confirmation link for ${NEW} hasn’t been used yet.`);
       expect(input('account-new-email').value).toBe('');
+    });
+
+    it('takes only 202 as accepted', async () => {
+      await render();
+      (await send()).flush(null, { status: 200, statusText: 'x' });
+      await settle();
+      await record(ana);
+      await whoIs(ana);
+      expect(text()).toContain('We’re not sure the link was sent');
+      expect(text()).not.toContain('We’ve got your request');
+    });
+
+    it('says of the account before that a link was asked for it, where another is signed in by the answer', async () => {
+      await render();
+      (await send()).flush(null, { status: 202, statusText: 'x' });
+      await settle();
+      await whoIs(ben);
+      await record(ben);
+      await answer('/me/booking-items', {
+        content: [],
+        page: { number: 0, size: 100, totalElements: 0, totalPages: 0 },
+      });
+      await whoIs(ben);
+      expect(text()).toContain('A confirmation link was asked for the other account.');
+    });
+
+    it('takes nothing from a record of another account', async () => {
+      await render();
+      (await send()).flush(null, { status: 202, statusText: 'x' });
+      await settle();
+      await whoIs(ana);
+      await record(ben, { pendingEmail: NEW });
+      expect(text()).not.toContain('ben@example.com');
+      expect(text()).not.toContain('hasn’t been used yet');
+    });
+
+    it('reads the record again where the session names another address: confirmed in another tab', async () => {
+      await render({ pendingEmail: NEW });
+      const refreshed = TestBed.inject(AuthStore).refresh();
+      await whoIs({ ...ana, email: NEW });
+      await refreshed;
+      await record(ana, { email: NEW });
+      expect(text()).not.toContain('hasn’t been used yet');
+      expect(element.querySelector<HTMLInputElement>('input[autocomplete="username"]')!.value).toBe(NEW);
+      expect(input('account-new-email').closest('section')?.textContent).toContain(`You sign in with ${NEW}`);
     });
 
     it('keeps what was typed while it was on its way, and asks before that is left', async () => {
@@ -235,6 +295,12 @@ describe('My account: email and password (US-34, US-35)', () => {
       await render();
       (await send()).flush(problem(slug, status), { status, statusText: 'x' });
       await settle();
+      // An email change names its account, so a refused token is replaced and the change sent once more.
+      if (slug === 'csrf-token') {
+        await newToken();
+        (await take('/me/email-change', 'POST')).flush(problem(slug, status), { status, statusText: 'x' });
+        await newToken();
+      }
       await whoIs(ana);
       expect(text()).toContain(message);
       expect(input('account-new-email').value).toBe(NEW);
@@ -251,7 +317,7 @@ describe('My account: email and password (US-34, US-35)', () => {
       await settle();
       await record(ana, { pendingEmail: after });
       await whoIs(ana);
-      expect(text().includes('We’ve sent a confirmation link')).toBe(known);
+      expect(text().includes('We’ve got your request')).toBe(known);
       expect(text().includes('We’re not sure the link was sent')).toBe(!known);
       expect(text()).not.toContain('Nothing was changed');
     });
@@ -306,7 +372,7 @@ describe('My account: email and password (US-34, US-35)', () => {
     };
     const refuse = async (post: TestRequest, status: number, body: object) => {
       post.flush(body, { status, statusText: 'x' });
-      await settle();
+      await newToken();
       await whoIs(ana);
     };
 
@@ -332,7 +398,7 @@ describe('My account: email and password (US-34, US-35)', () => {
       await changed(post);
       expect(passwords()).toEqual(['', '', '']);
       expect(text()).toContain('Password changed. Your other sessions were signed out.');
-      expect(text()).not.toContain('email change');
+      expect(text()).not.toContain('Your email change');
       await type('account-phone', '555-0142');
       await press('Save details');
       expect((await take('/me/profile', 'PUT')).request.headers.get('If-Match')).toBe('"2"');
@@ -346,7 +412,7 @@ describe('My account: email and password (US-34, US-35)', () => {
       await render({ pendingEmail: pending });
       await changed(await change({ pendingEmail: pending }), after);
       if (message) expect(text()).toContain(message);
-      else expect(text()).not.toContain('email change');
+      else expect(text()).not.toMatch(/Your email change|it has been cancelled/);
     });
 
     it('says only what would follow where the record could not be read first', async () => {
@@ -397,6 +463,64 @@ describe('My account: email and password (US-34, US-35)', () => {
       expect(passwords()).toEqual(['', '', '']);
     });
 
+    it('sends the token read before asking who is signed in, and once only', async () => {
+      await render();
+      await typePasswords();
+      await press('Change password');
+      await record(ana);
+      // Somebody else signs in between the question and the change: the token in the browser rotates.
+      const me = await take('/auth/me');
+      document.cookie = 'XSRF-TOKEN=ben-token; Path=/';
+      me.flush(ana);
+      await settle();
+      const post = await take('/auth/password-change', 'POST');
+      expect(post.request.headers.get('X-XSRF-TOKEN')).toBe('ana-token');
+      post.flush(problem('csrf-token', 403), { status: 403, statusText: 'x' });
+      await settle();
+      await whoIs(ana);
+      expect(sent('/auth/password-change')).toHaveLength(0);
+      expect(text()).toContain('It hasn’t been changed.');
+    });
+
+    it('takes only 204 as changed', async () => {
+      await render();
+      (await change()).flush(null, { status: 200, statusText: 'x' });
+      await settle();
+      await whoIs(ana);
+      expect(text()).toContain('We’re not sure your password was changed');
+      expect(text()).not.toContain('Password changed.');
+    });
+
+    it('claims nothing where another account is signed in by the time of the answer', async () => {
+      await render();
+      (await change()).flush(null, { status: 204, statusText: 'x' });
+      await settle();
+      await whoIs(ben);
+      await record(ben);
+      await answer('/me/booking-items', {
+        content: [],
+        page: { number: 0, size: 100, totalElements: 0, totalPages: 0 },
+      });
+      await whoIs(ben);
+      expect(text()).toContain('We couldn’t confirm whether the other account’s password was changed.');
+      expect(text()).not.toContain('password was changed. Whatever you now do on this page is for Ana');
+    });
+
+    it('warns above the button what a change does, and offers the way on without the old password', async () => {
+      await render();
+      expect(text()).toContain(
+        'Changing it signs you out on your other devices and cancels an email change that is waiting.',
+      );
+      expect(button('Change password').getAttribute('aria-describedby')).toBe('password-consequence');
+      const forgot = () =>
+        [...element.querySelectorAll('a')].filter((a) => a.textContent?.trim() === 'Forgot your password?');
+      expect(forgot().map((a) => a.getAttribute('href'))).toEqual(['/forgot-password?from=account']);
+      await refuse(await change(), 422, problem('wrong-password', 422));
+      expect(forgot()).toHaveLength(2);
+      await refuse(await change(), 422, problem('rate-limited', 422));
+      expect(element.querySelector('app-error-summary a[href="/forgot-password?from=account"]')).not.toBeNull();
+    });
+
     it('after a lost answer says it may have changed, and then that the old password may be the wrong one', async () => {
       await render();
       (await change()).error(new ProgressEvent('error'));
@@ -405,6 +529,7 @@ describe('My account: email and password (US-34, US-35)', () => {
       expect(passwords()).toEqual(['', '', '']);
       expect(text()).toContain('We’re not sure your password was changed');
       expect(text()).toContain('sign in with the new one');
+      expect(text()).toContain('the new one is probably in place');
       expect(text()).not.toContain('hasn’t been changed');
       await refuse(await change(), 422, problem('wrong-password', 422));
       expect(text()).toContain('Your earlier change may have gone through');
@@ -465,6 +590,67 @@ describe('Staff profile (SCR-16, US-35)', () => {
     expect(passwords()).toEqual(['', '', '']);
   });
 
+  it('empties the form and says the doubt where nobody can be named after a lost answer', async () => {
+    await render();
+    await typePasswords();
+    await press('Change password');
+    await whoIs(mira);
+    await offline('/auth/password-change', 'POST');
+    await whoIs(olu);
+    await offline('/auth/me', 'GET');
+    expect(passwords()).toEqual(['', '', '']);
+    expect(text()).toContain(
+      'We couldn’t confirm whether the password of the account that was on this page was changed.',
+    );
+    expect(text()).toContain('We couldn’t check who is signed in now.');
+  });
+
+  it('follows to the person the server names after a lost answer', async () => {
+    await render();
+    await typePasswords();
+    await press('Change password');
+    await whoIs(mira);
+    await offline('/auth/password-change', 'POST');
+    await whoIs(olu);
+    await whoIs(olu);
+    expect(passwords()).toEqual(['', '', '']);
+    expect(text()).toContain('You’re now signed in as Olu Adeyemi.');
+    expect(text()).toContain('We couldn’t confirm whether the other account’s password was changed.');
+  });
+
+  it('empties the form and says the doubt where the same person turns out to be signed in', async () => {
+    await render();
+    await typePasswords();
+    await press('Change password');
+    await whoIs(mira);
+    await offline('/auth/password-change', 'POST');
+    await whoIs(olu);
+    await whoIs(mira);
+    expect(passwords()).toEqual(['', '', '']);
+    expect(text()).toContain('Your account was checked again');
+    expect(text()).toContain('We couldn’t confirm whether your password was changed.');
+  });
+
+  it('does not send somebody who signs out here to "You’ve been signed out"', async () => {
+    await render();
+    const out = TestBed.inject(AuthStore).signOut();
+    await answer('/auth/logout', null, 204, 'POST');
+    await newToken();
+    await out;
+    expect(navigate).not.toHaveBeenCalledWith(['/signed-out'], expect.anything());
+  });
+
+  it('tells an admin what another admin can do, not to ask the studio owner', async () => {
+    await setUp(olu);
+    element = TestBed.createComponent(StaffProfilePage).nativeElement;
+    document.body.append(element);
+    await settle();
+    expect(text()).toContain('Another admin can change your role.');
+    expect(text()).not.toContain('studio owner');
+    expect(text()).toContain('Changing it signs you out on your other devices.');
+    expect(text()).not.toContain('email change');
+  });
+
   it('says of the person before only what is known', async () => {
     await render();
     await typePasswords();
@@ -476,6 +662,7 @@ describe('Staff profile (SCR-16, US-35)', () => {
     expect(text()).toContain('We couldn’t confirm whether the other account’s password was changed.');
     post.flush(null, { status: 204, statusText: 'x' });
     await settle();
-    expect(text()).toContain('The other account’s password was changed.');
+    expect(text()).toContain('We couldn’t confirm whether the other account’s password was changed.');
+    expect(text()).not.toContain('The other account’s password was changed.');
   });
 });

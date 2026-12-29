@@ -27,7 +27,8 @@ const HEADINGS: Readonly<Record<ConfirmStatus, string>> = {
   ready: 'Confirm your new email address',
   confirmed: 'Your new email address is confirmed',
   expired: 'This link has expired',
-  dead: 'This link no longer works',
+  used: 'This link has already been used',
+  replaced: 'This link no longer works',
   taken: 'This email address is already in use',
   invalid: 'We can’t use this link',
   unchecked: 'We couldn’t check your link',
@@ -36,7 +37,7 @@ const HEADINGS: Readonly<Record<ConfirmStatus, string>> = {
 };
 
 /** The states that end here: the way on is the account, or signing in. */
-const ENDED: readonly ConfirmStatus[] = ['confirmed', 'expired', 'dead', 'taken', 'invalid', 'no-link'];
+const ENDED: readonly ConfirmStatus[] = ['confirmed', 'expired', 'used', 'replaced', 'taken', 'invalid', 'no-link'];
 
 /**
  * SCR-05, the page of an email-change link. Opening it only checks the link; only the button uses it. The token arrives

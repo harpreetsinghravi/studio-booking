@@ -4,21 +4,41 @@
 
   @switch (status()) {
     @case ('ready') {
-      <p class="lead">You’ll sign in with this address from now on.</p>
+      @if (!auth.isStaff()) {
+        <p class="lead">
+          The account this link was made for will use the address our email was sent to. The old address stops working
+          for sign-in. Nobody is signed out.
+        </p>
+      }
     }
     @case ('unsure') {
       <p class="lead">
-        Try signing in with the new address. If that doesn’t work, your old address still does: press the button again.
+        Try signing in with the new address. If that doesn’t work, your old address still does{{
+          auth.isStaff() ? '.' : ': press the button again.'
+        }}
       </p>
     }
     @case ('confirmed') {
       <p class="lead">Sign in with it from now on.</p>
+      @if (auth.isCustomer() && auth.user(); as user) {
+        <p>
+          You’re signed in as {{ user.name }}. The address that changed is that of the account the link was made for,
+          which may be another one.
+        </p>
+      }
     }
     @case ('expired') {
       <p class="lead">Confirmation links work for 24 hours. Your old address still works.</p>
+      <p>To try again, ask for a new link under Email in My account.</p>
     }
-    @case ('dead') {
-      <p class="lead">If you asked for a newer link, use the latest email.</p>
+    @case ('used') {
+      <p class="lead">The address it was sent to was confirmed. Try signing in with it.</p>
+    }
+    @case ('replaced') {
+      <p class="lead">
+        A newer link or a password change replaced this one. If you asked for a newer link, use the latest email.
+        Otherwise ask again in My account.
+      </p>
     }
     @case ('taken') {
       <p class="lead">Another account was confirmed with it first. Your old address still works.</p>

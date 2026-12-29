@@ -101,8 +101,12 @@ export class MyAccountPage implements UnsavedPage {
       untracked(() => {
         // After closing, the page that says so is on its way (injectLeaveClosedAccount), or shown here.
         if (this.#closure.outcome() || this.account.ended()) return;
-        if (!user) void this.#router.navigate(['/signed-out'], { queryParams: { return: '/my/account' } });
-        else if (user.role !== 'CUSTOMER') {
+        if (!user) {
+          // Signing out on this page leads to sign-in by itself.
+          if (!this.auth.signedOutHere()) {
+            void this.#router.navigate(['/signed-out'], { queryParams: { return: '/my/account' } });
+          }
+        } else if (user.role !== 'CUSTOMER') {
           void this.#router.navigateByUrl(this.auth.isStaff() ? '/office/forbidden' : '/forbidden', {
             skipLocationChange: true,
           });

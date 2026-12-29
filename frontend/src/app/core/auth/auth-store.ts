@@ -37,6 +37,12 @@ export class AuthStore {
   readonly closureDoubted = this.#closureDoubted.asReadonly();
   /** The same with a change of password: it may be the new one that signs in (SCR-17). */
   readonly passwordDoubted = this.#passwordDoubted.asReadonly();
+  readonly #signedOutHere = signal(false);
+  /**
+   * The person is signing out, or has just done so, in this tab: a page that leaves for "You've been signed out" when
+   * the session ends stays where it is, because the sign-out leads on by itself.
+   */
+  readonly signedOutHere = this.#signedOutHere.asReadonly();
   readonly user = this.#user.asReadonly();
   readonly isAuthenticated = computed(() => this.#user() !== null);
   /** Teacher or admin: the back-office area. UX only; the API enforces access (FR-81). */
@@ -74,7 +80,7 @@ export class AuthStore {
     try {
       await unwrap(getCsrfToken());
       const { data } = await unwrap(getCurrentUser());
-      this.#user.set(data);
+      this.#found(data);
     } catch (error) {
       if (!(error instanceof ApiError) || error.status !== 401) {
         console.error('Session check failed', error);
@@ -93,10 +99,7 @@ export class AuthStore {
     const before = this.#changes;
     try {
       const { data } = await unwrap(getCurrentUser());
-      if (before === this.#changes) {
-        this.#endedDuringAction.set(false);
-        this.#user.set(data);
-      }
+      if (before === this.#changes) this.#found(data);
       return true;
     } catch (error) {
       const signedOut = error instanceof ApiError && error.status === 401;
@@ -130,13 +133,17 @@ export class AuthStore {
    * {@link SignOutUnconfirmed} when the read gets no answer either (S4).
    */
   async signOut(): Promise<void> {
+    this.#signedOutHere.set(true);
     try {
       await unwrap(logout());
     } catch (error) {
       if (!(error instanceof ApiError) || error.status !== 401) {
         await this.refreshCsrfToken(); // a stale token is one cause: the next attempt then succeeds
-        if (isOutcomeUnknown(error) && !(await this.refresh())) throw new SignOutUnconfirmed();
-        if (this.isAuthenticated()) throw error;
+        const answered = !isOutcomeUnknown(error) || (await this.refresh());
+        if (!answered || this.isAuthenticated()) {
+          this.#signedOutHere.set(false);
+          throw answered ? error : new SignOutUnconfirmed();
+        }
       }
     }
     this.#set(null);
@@ -163,6 +170,19 @@ export class AuthStore {
     if (user) this.#ended?.(user.id);
   }
 
+  /**
+   * The one rule for the doubts: one starts when a session that was open ends while a change of that person's that ends
+   * sessions is unanswered (#noteEnd), and ends when somebody is found signed in, however (here). So the next end is
+   * judged afresh, and is said again where the change is still unanswered.
+   */
+  #found(user: CurrentUser): void {
+    this.#signedOutHere.set(false);
+    this.#endedDuringAction.set(false);
+    this.#closureDoubted.set(false);
+    this.#passwordDoubted.set(false);
+    this.#user.set(user);
+  }
+
   /** Asked only of a session that was open: a second sign of the same end changes nothing. */
   #noteEnd(): void {
     const user = this.#user();
@@ -177,12 +197,8 @@ export class AuthStore {
 
   #set(user: CurrentUser | null): void {
     this.#changes++;
-    if (user) {
-      this.#endedDuringAction.set(false);
-      this.#closureDoubted.set(false);
-      this.#passwordDoubted.set(false);
-    }
-    this.#user.set(user);
+    if (user) this.#found(user);
+    else this.#user.set(null);
   }
 }
 

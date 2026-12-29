@@ -14,10 +14,11 @@ import type { CurrentUser, FieldError, MyDataExport, MyProfile, UpdateMyProfileR
 import { ActionsUnderWay } from '../../core/auth/actions-under-way';
 import type { ClosureOutcome } from '../../core/auth/closure-result';
 import { ApiError, unwrap } from '../../core/http/api-error';
+import { CsrfToken } from '../../core/http/csrf-token';
 import { CLOSURE_CHANGE, EMAIL_CHANGE, LostAnswers, PASSWORD_CHANGE } from '../../core/http/lost-answers';
 import { isBusy, isOutcomeUnknown } from '../../core/http/outcome';
 import { saveFile } from '../../shared/util/save-file';
-import { type EmailCancelled, type PasswordResult, changeOwnPassword } from './password-change';
+import { type EmailCancelled, OTHER_PASSWORD_UNSURE, type PasswordResult, changeOwnPassword } from './password-change';
 import { type Wait, isLimit, waitOf } from './wait';
 
 /** Who is signed in. The page hands this over (the auth store): stores don't import each other. */
@@ -149,7 +150,6 @@ const THAT_WAS_HERE: Subject = {
 const SAVED = 'The other account’s details were saved.';
 const CLOSED = 'The other account was closed.';
 const NOTHING_DOWNLOADED = 'Nothing was downloaded.';
-const PASSWORD_CHANGED = 'The other account’s password was changed.';
 const LINK_ASKED = 'A confirmation link was asked for the other account.';
 
 /** Saves that got no answer: each was sent against the version `etag`, so none can land once that has moved on. */
@@ -169,6 +169,7 @@ export type MyAccount = ReturnType<MyAccountStore['open']>;
 export class MyAccountStore {
   readonly #lostAnswers = inject(LostAnswers);
   readonly #actions = inject(ActionsUnderWay);
+  readonly #csrf = inject(CsrfToken);
   readonly #document = inject(DOCUMENT);
   readonly #router = inject(Router);
   readonly #destroyRef = inject(DestroyRef);
@@ -316,6 +317,18 @@ export class MyAccountStore {
     effect(() => {
       const user = userId();
       untracked(() => follow(user));
+    });
+
+    // The address changes by a link, often in another tab: once the session names another one than the record on the
+    // page, the record is read again (not the other way round, so a failed read is not repeated).
+    const address = computed(() => session.user()?.email.toLowerCase());
+    effect(() => {
+      const signedIn = address();
+      untracked(() => {
+        const shown = view().loaded?.profile;
+        if (!signedIn || !shown || shown.id !== userId() || shown.email.toLowerCase() === signedIn) return;
+        void reread(shown.id);
+      });
     });
 
     // With a closure in doubt, the session's end may be its doing, whichever request finds it: a sign-in could not
@@ -531,10 +544,10 @@ export class MyAccountStore {
       const waiting = await reread(user);
       const key = `${PASSWORD_CHANGE} ${user}`;
       // In doubt only while the request itself is on its way: what comes before and after it is known.
-      const send = async () => {
+      const send = async (headers: Record<string, string>) => {
         underWay.add(key);
         try {
-          return await changePassword({ body: { currentPassword, newPassword } });
+          return await changePassword({ body: { currentPassword, newPassword }, headers });
         } finally {
           underWay.delete(key);
         }
@@ -544,6 +557,7 @@ export class MyAccountStore {
         {
           lost: this.#lostAnswers,
           actions: this.#actions,
+          csrf: this.#csrf,
           still: async () => {
             const answer = await still(user);
             if (answer === false) movedOn(user);
@@ -555,7 +569,7 @@ export class MyAccountStore {
             await this.#router.navigate(['/signed-out'], { queryParams: { return: '/my/account' } });
           },
           refused: () => refused(user),
-          changedElsewhere: () => movedOn(user, false, PASSWORD_CHANGED),
+          changedElsewhere: () => movedOn(user, false, OTHER_PASSWORD_UNSURE),
         },
         send,
       );

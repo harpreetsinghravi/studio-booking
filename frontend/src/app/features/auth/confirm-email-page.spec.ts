@@ -25,6 +25,7 @@ describe('ConfirmEmailPage (SCR-05; US-34)', () => {
     user,
     isAuthenticated: () => user() !== null,
     isStaff: () => user()?.role === 'TEACHER',
+    isCustomer: () => user()?.role === 'CUSTOMER',
     refresh: vi.fn().mockResolvedValue(true),
     clear: vi.fn(),
   };
@@ -86,7 +87,10 @@ describe('ConfirmEmailPage (SCR-05; US-34)', () => {
   }
   const links = () => [...element.querySelectorAll('a')].map((a) => a.textContent?.trim());
 
-  beforeEach(() => user.set(null));
+  beforeEach(() => {
+    user.set(null);
+    auth.refresh.mockClear();
+  });
   afterEach(() => {
     backend?.verify();
     vi.restoreAllMocks();
@@ -98,7 +102,9 @@ describe('ConfirmEmailPage (SCR-05; US-34)', () => {
     expect(navigateByUrl).toHaveBeenCalledWith('/confirm-email', { replaceUrl: true });
     expect(heading()).toBe('Confirm your new email address');
     await state('VALID');
-    expect(text()).toContain('You’ll sign in with this address from now on.');
+    expect(text()).toContain(
+      'The account this link was made for will use the address our email was sent to. The old address stops working for sign-in. Nobody is signed out.',
+    );
     backend.expectNone((request) => request.url.endsWith('/email-confirmations'));
     button('Confirm this address').click();
     button('Confirm this address').click();
@@ -110,21 +116,24 @@ describe('ConfirmEmailPage (SCR-05; US-34)', () => {
     expect(heading()).toBe('Your new email address is confirmed');
     expect(element.querySelector('h1')).toBe(document.activeElement);
     expect(links()).toEqual(['Sign in']);
+    expect(auth.refresh).toHaveBeenCalledTimes(1);
+    expect(text()).not.toContain('You’re signed in as');
     expect(TestBed.inject(Title).getTitle()).toBe('Your new email address is confirmed | Fig Street Pottery');
     expect(TestBed.inject(Title).getTitle() + text()).not.toContain(TOKEN);
     expect(JSON.stringify({ ...localStorage }) + JSON.stringify({ ...sessionStorage })).not.toContain(TOKEN);
   });
 
   it.each([
-    ['EXPIRED', 'This link has expired'],
-    ['USED', 'This link no longer works'],
-    ['SUPERSEDED', 'This link no longer works'],
-    ['INVALID', 'We can’t use this link'],
-  ])('a %s link: says so, with no button', async (value, title) => {
+    ['USED', 'This link has already been used', 'The address it was sent to was confirmed. Try signing in with it.'],
+    ['SUPERSEDED', 'This link no longer works', 'A newer link or a password change replaced this one.'],
+    ['EXPIRED', 'This link has expired', 'To try again, ask for a new link under Email in My account.'],
+    ['INVALID', 'We can’t use this link', 'It may be incomplete.'],
+  ])('a %s link: says so, with no button', async (value, title, body) => {
     user.set({ id: 'u1', name: 'Ana', email: 'a@x.com', role: 'CUSTOMER', status: 'ACTIVE' });
     await render();
     await state(value);
     expect(heading()).toBe(title);
+    expect(text()).toContain(body);
     expect(element.querySelector('button')).toBeNull();
     expect(links()).toEqual(['Go to my account']);
   });
@@ -165,7 +174,7 @@ describe('ConfirmEmailPage (SCR-05; US-34)', () => {
   it.each([
     [409, 'email-in-use', 'This email address is already in use'],
     [422, 'link-expired', 'This link has expired'],
-    [422, 'link-used', 'This link no longer works'],
+    [422, 'link-used', 'This link has already been used'],
     [422, 'link-superseded', 'This link no longer works'],
     [422, 'link-invalid', 'We can’t use this link'],
   ])('a %i %s at the press', async (status, slug, title) => {
@@ -197,6 +206,7 @@ describe('ConfirmEmailPage (SCR-05; US-34)', () => {
     expect(text()).toContain('A member of staff is signed in here.');
     expect(button('Confirm this address')).toBeUndefined();
     expect(button('Sign out')).toBeTruthy();
+    expect(text()).not.toContain('will use the address');
   });
 
   it('somebody signed in is told that the link may be another account’s', async () => {
@@ -229,6 +239,43 @@ describe('ConfirmEmailPage (SCR-05; US-34)', () => {
     await press('Confirm this address');
     await refuse(422, 'link-used');
     expect(heading()).toBe('Your new email address is confirmed');
+  });
+
+  it.each([
+    ['SUPERSEDED', 'This link no longer works'],
+    ['EXPIRED', 'This link has expired'],
+  ])('after a lost answer, a link that is %s now confirmed nothing', async (value, title) => {
+    await render();
+    await state('VALID');
+    await press('Confirm this address');
+    await answer('/email-confirmations', 502, null);
+    await state(value);
+    expect(heading()).toBe(title);
+    expect(text()).not.toContain('is confirmed');
+  });
+
+  it('drops the late answer about a link that another one has replaced', async () => {
+    await render();
+    await state('VALID');
+    await press('Confirm this address');
+    const late = await take('/email-confirmations');
+    fragment.next(`token=${'f'.repeat(43)}`);
+    await settle();
+    await state('VALID');
+    late.flush({ outcome: 'CONFIRMED', purpose: 'CHANGE_EMAIL' });
+    await settle();
+    expect(heading()).toBe('Confirm your new email address');
+    expect(button('Confirm this address')).toBeTruthy();
+  });
+
+  it('keeps the warning about whose account it was after confirming with someone signed in', async () => {
+    user.set({ id: 'u2', name: 'Ben Cole', email: 'b@x.com', role: 'CUSTOMER', status: 'ACTIVE' });
+    await render();
+    await state('VALID');
+    await press('Confirm this address');
+    await answer('/email-confirmations', 200, { outcome: 'CONFIRMED', purpose: 'CHANGE_EMAIL' });
+    expect(text()).toContain('You’re signed in as Ben Cole.');
+    expect(text()).toContain('the account the link was made for, which may be another one');
   });
 
   it('after a lost answer that can’t be read back, not sure', async () => {

@@ -1,4 +1,14 @@
-import { Component, ElementRef, Injector, afterNextRender, computed, inject, signal, viewChild } from '@angular/core';
+import {
+  Component,
+  ElementRef,
+  Injector,
+  afterNextRender,
+  computed,
+  inject,
+  input,
+  signal,
+  viewChild,
+} from '@angular/core';
 import { FormField, form } from '@angular/forms/signals';
 import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
@@ -48,6 +58,15 @@ export class ForgotPasswordPage {
   protected readonly auth = inject(AuthStore);
   /** Signed in: "Back to sign in" must end that session first, or it returns to it. */
   protected readonly signOut = injectSignOut();
+  /** `account`: reached from the password section of one's own account (withComponentInputBinding). */
+  readonly from = input<string>();
+  /** Where "back" leads for somebody who came from their own account and is still signed in; null otherwise. */
+  protected readonly backTo = computed(() => {
+    if (this.from() !== 'account' || !this.auth.isAuthenticated()) return null;
+    return this.auth.isStaff()
+      ? { route: '/office/profile', text: 'Back to your profile' }
+      : { route: '/my/account', text: 'Back to My account' };
+  });
   protected readonly studioPhone = computed(() => this.#studio.details()?.phone);
   protected readonly telHref = telHref;
 

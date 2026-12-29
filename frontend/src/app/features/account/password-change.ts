@@ -1,6 +1,7 @@
 import type { FieldError } from '../../api/types.gen';
 import type { ActionsUnderWay } from '../../core/auth/actions-under-way';
 import { ApiError, unwrap } from '../../core/http/api-error';
+import type { CsrfToken } from '../../core/http/csrf-token';
 import { type LostAnswers, PASSWORD_CHANGE } from '../../core/http/lost-answers';
 import { isBusy, isOutcomeUnknown } from '../../core/http/outcome';
 import { type Wait, isLimit, waitOf } from './wait';
@@ -21,10 +22,14 @@ export type PasswordResult =
   /** The page is another person's by now, or the session is over: nothing to say here. */
   | { readonly kind: 'gone' };
 
+/** Said where the page was another person's by the time the change was accepted: nobody can say into which session. */
+export const OTHER_PASSWORD_UNSURE = 'We couldn’t confirm whether the other account’s password was changed.';
+
 /** What the change needs from the page it is on: whose it is, and the server's word on who is signed in. */
 export interface PasswordPage {
   readonly lost: LostAnswers;
   readonly actions: ActionsUnderWay;
+  readonly csrf: CsrfToken;
   /** Asks the server: false when the page is another person's (or nobody's) by now, null when it didn't say. */
   still(): Promise<boolean | null>;
   /** Whose session it is, read without the global handling of a 401. */
@@ -32,26 +37,28 @@ export interface PasswordPage {
   /** The session is over, or somebody else's: the page deals with it. */
   ended(): Promise<void>;
   refused(): Promise<void>;
-  /** Changed, but the page is another person's by now: said there. */
+  /** Accepted, but the page is another person's by now: said there, as unknown. */
   changedElsewhere(): void;
 }
 
 /**
  * Changing the signed-in person's password (US-35). The request names no account (AC-35.3), so who is signed in is asked
- * first: another account's form must not be sent into this session.
+ * first: another account's form must not be sent into this session. The CSRF token is read before that question and
+ * sent with the change, so that a sign-in between the two gets it refused (csrfInterceptor doesn't send it again).
  */
 export async function changeOwnPassword(
   userId: string,
   page: PasswordPage,
-  send: () => Parameters<typeof unwrap>[0],
+  send: (headers: Record<string, string>) => Parameters<typeof unwrap>[0],
 ): Promise<PasswordResult> {
   const earlier = page.lost.has(userId, PASSWORD_CHANGE);
+  const token = await page.csrf.held();
   const before = await page.still();
   if (before === false) return { kind: 'gone' };
   if (before === null) return { kind: earlier ? 'unsure' : 'failed' };
   try {
     await page.actions.during(async () => {
-      const sent = await send();
+      const sent = await send(token ? { 'X-XSRF-TOKEN': token } : {});
       await unwrap(Promise.resolve(sent));
       // Only 204 says that it is changed: any other success is an answer nobody can read.
       if (sent.error !== undefined || sent.response?.status !== 204) throw new ApiError(200, null);

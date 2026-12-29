@@ -1,6 +1,7 @@
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { LiveAnnouncer } from '@angular/cdk/a11y';
+import { Location } from '@angular/common';
 import { HarnessLoader } from '@angular/cdk/testing';
 import { TestbedHarnessEnvironment } from '@angular/cdk/testing/testbed';
 import { provideAppInitializer, signal } from '@angular/core';
@@ -58,6 +59,15 @@ describe('SignInPage', () => {
     await new Promise((resolve) => setTimeout(resolve));
     await fixture.whenStable();
   }
+
+  it.each([true, false])('says after signing out that it happened (signed out: %s)', async (after) => {
+    vi.spyOn(TestBed.inject(Location), 'getState').mockReturnValue(after ? { signedOut: true } : null);
+    const announce = vi.spyOn(TestBed.inject(LiveAnnouncer), 'announce');
+    const page = TestBed.createComponent(SignInPage);
+    await page.whenStable();
+    expect(page.nativeElement.textContent.includes('You’ve been signed out.')).toBe(after);
+    expect(announce.mock.calls.some(([said]) => said === 'You’ve been signed out.')).toBe(after);
+  });
 
   const summaryText = () => element.querySelector('app-error-summary')?.textContent ?? '';
   const submitButton = () => element.querySelector<HTMLButtonElement>('button[type=submit]');

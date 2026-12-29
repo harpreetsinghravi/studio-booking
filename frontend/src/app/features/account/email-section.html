@@ -6,7 +6,8 @@
     @if (saved.pendingEmail) {
       <p>
         A confirmation link for <app-email-text [email]="saved.pendingEmail" /> hasn’t been used yet. Your address
-        changes when you use it.
+        changes as soon as that link is used, by anyone who has the email. Wrong address? Send a link to the right one:
+        when it goes out, the earlier link stops working.
       </p>
     }
 
@@ -27,7 +28,7 @@
       <app-field
         label="New email"
         controlId="account-new-email"
-        hint="We’ll send a link there. Nothing changes until you use it."
+        hint="We’ll send a link there. Nothing changes until that link is used."
       >
         <mat-form-field>
           <input
