@@ -192,6 +192,13 @@ export class MyAccountStore {
     const underWay = new Set<string>();
     const lostSaves = new Map<string, LostSave>();
     let reads = 0;
+    // The record's re-reads, numbered as they start: the last one taken, and the last one that was out when a change of
+    // address was accepted. An answer at or below either is older than the page and changes nothing.
+    let rereads = 0;
+    let taken = 0;
+    let outdated = 0;
+    /** Counts the addresses asked for, to know whether one was since the password changed. */
+    let asked = 0;
 
     /** Sent and not answered yet, or answered by nothing that says what became of it. */
     const inDoubt = (user: string, change: string): boolean =>
@@ -461,6 +468,7 @@ export class MyAccountStore {
      * the form was filled, the new version is taken; otherwise the form keeps its version, so that a save is compared.
      */
     const reread = async (user: string): Promise<Loaded | null> => {
+      const turn = ++rereads;
       let now: Loaded;
       try {
         now = await readProfile();
@@ -468,6 +476,8 @@ export class MyAccountStore {
         return null;
       }
       if (now.profile.id !== user || owner !== user) return null;
+      if (turn <= Math.max(taken, outdated)) return now;
+      taken = turn;
       view.update((value) => {
         const was = value.loaded;
         if (!was) return value;
@@ -483,6 +493,7 @@ export class MyAccountStore {
       const shown = view().loaded?.profile;
       if (!user || !shown) return { kind: 'gone' };
       const to = newEmail.toLowerCase();
+      asked++;
       const doubted = this.#lostAnswers.has(user, EMAIL_CHANGE);
       // What waits now, to tell afterwards whether this press is what made the address wait.
       const before = await reread(user);
@@ -493,6 +504,8 @@ export class MyAccountStore {
         await unwrap(Promise.resolve(sent));
         if (sent.error !== undefined || sent.response.status !== 202) throw new ApiError(200, null);
         underWay.delete(key);
+        // What is out was asked before this: it may not show the address as waiting.
+        outdated = rereads;
         this.#lostAnswers.set(user, EMAIL_CHANGE, false);
         if ((await still(user)) === false) {
           movedOn(user, false, LINK_ASKED);
@@ -575,16 +588,29 @@ export class MyAccountStore {
         },
         send,
       );
-      if (result.kind === 'unsure') {
-        linksInDoubt.update((value) => value + 1);
-        // Not waited for: where the record can't be read, nothing is claimed of the address that was waiting.
-        void reread(user).then((now) => now ?? forgetWaiting(user));
-      }
-      if (result.kind !== 'changed') return result;
-      const now = await reread(user);
-      if (!now) forgetWaiting(user);
+      if (result.kind !== 'changed' && result.kind !== 'unsure') return result;
+      // Before the record is read: what is asked for while that read is out is newer than this change.
       linksInDoubt.update((value) => value + 1);
-      return { kind: 'changed', emailCancelled: cancelled(waiting, now) };
+      if (result.kind === 'unsure') {
+        // Not waited for: the doubt is said at once.
+        void rereadAfterPassword(user);
+        return result;
+      }
+      const askedBefore = asked;
+      const now = await rereadAfterPassword(user);
+      // Asked for again meanwhile: nobody is told to ask again.
+      return { kind: 'changed', emailCancelled: asked === askedBefore ? cancelled(waiting, now) : 'no' };
+    };
+
+    /**
+     * The record after the password changed, or may have. Where it can't be read, and no later read has been taken,
+     * nothing is claimed of the address that was waiting.
+     */
+    const rereadAfterPassword = async (user: string): Promise<Loaded | null> => {
+      const turn = rereads + 1;
+      const now = await reread(user);
+      if (!now && taken < turn) forgetWaiting(user);
+      return now;
     };
 
     /** The page stops saying that a link waits: neither that it does nor that it doesn't is known from what it has. */

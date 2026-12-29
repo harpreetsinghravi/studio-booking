@@ -494,6 +494,80 @@ describe('My account: email and password (US-34, US-35)', () => {
       });
     });
 
+    // r6: the record read after the password changed is still out when the next address is asked for.
+    describe('a link asked for while the record is still being read after a password change (r6)', () => {
+      const request = `If an email arrives at ${NEW}, open its link to confirm.`;
+      const waits = `A confirmation link for ${NEW} hasn’t been used yet.`;
+
+      /** Changes the password and gives back the read of the record that follows, unanswered. */
+      async function passwordChanged() {
+        const post = await change({ pendingEmail: 'old@example.com' });
+        post.flush(null, { status: 204, statusText: 'x' });
+        await settle();
+        await whoIs(ana);
+        return take('/me/profile');
+      }
+      async function ask() {
+        await type('account-new-email', NEW);
+        await press('Send confirmation link');
+        await record(ana);
+        return take('/me/email-change', 'POST');
+      }
+      async function accepted(post: TestRequest) {
+        post.flush(null, { status: 202, statusText: 'x' });
+        await settle();
+        await whoIs(ana);
+        return take('/me/profile');
+      }
+      const read = async (request: TestRequest, pendingEmail: string | null) => {
+        request.flush(profile(ana, { pendingEmail }), { headers: { ETag: '"2"' } });
+        await settle();
+      };
+      const fail = async (request: TestRequest) => {
+        request.error(new ProgressEvent('error'));
+        await settle();
+      };
+
+      describe.each(['before the link is accepted', 'between that and its record', 'after its record'])(
+        'the old read answered %s',
+        (when) => {
+          it.each(['as it was before the request', 'not at all'])('keeps what the request says: %s', async (how) => {
+            await render({ pendingEmail: 'old@example.com' });
+            const old = await passwordChanged();
+            const answerOld = () => (how === 'not at all' ? fail(old) : read(old, null));
+            const post = await ask();
+            if (when === 'before the link is accepted') await answerOld();
+            const latest = await accepted(post);
+            if (when === 'between that and its record') await answerOld();
+            await read(latest, NEW);
+            if (when === 'after its record') await answerOld();
+            expect(text()).toContain(request);
+            expect(text()).toContain(waits);
+            expect(text()).toContain('Password changed.');
+            expect(text()).not.toContain('old@example.com');
+            expect(text()).not.toContain('Your email change was cancelled');
+          });
+        },
+      );
+
+      it('drops an answer that the password overtook once the record shows nothing waiting', async () => {
+        await render();
+        const email = await ask();
+        // The address is accepted after the password has changed, and its record is read before that change's is.
+        const post = await change();
+        const latest = await accepted(email);
+        post.flush(null, { status: 204, statusText: 'x' });
+        await settle();
+        await whoIs(ana);
+        const after = await take('/me/profile');
+        await read(latest, NEW);
+        expect(text()).toContain(request);
+        await read(after, null);
+        expect(text()).not.toContain(request);
+        expect(text()).not.toContain(waits);
+      });
+    });
+
     it('says only what would follow where the record could not be read first', async () => {
       await render();
       await typePasswords();

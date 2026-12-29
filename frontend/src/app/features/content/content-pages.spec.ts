@@ -247,7 +247,7 @@ describe('content pages (SCR-10)', () => {
     const text = element.querySelector('#retention')?.parentElement?.textContent?.replace(/\s+/g, ' ') ?? '';
     for (const period of [
       '24 months after the class, then anonymized',
-      'no password was ever chosen: deleted 7 days after the latest sign-up',
+      'customer sign-ups for which no password was ever chosen: deleted 7 days after the latest sign-up',
       'customer accounts: deleted after about 24 months without a sign-in or booking, after an email that warns you 30 days before',
       'If unusually many class records or unfinished sign-ups are due at once, the job leaves them for a person to check first.',
       'Unused accounts over the day’s limit follow on the next days. Either way, it can then take longer.',

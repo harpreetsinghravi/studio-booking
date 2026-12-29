@@ -76,7 +76,7 @@ test.describe('US-40 what the legal pages say', () => {
       const main = page.getByRole('main');
       for (const text of [
         '24 months after the class, then anonymized',
-        'no password was ever chosen: deleted 7 days after the latest sign-up',
+        'customer sign-ups for which no password was ever chosen: deleted 7 days after the latest sign-up',
         'customer accounts: deleted after about 24 months without a sign-in or booking, after an email that warns you 30 days before',
         'Unused accounts over the day’s limit follow on the next days.',
         'email records: 30 days',

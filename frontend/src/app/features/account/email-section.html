@@ -15,7 +15,7 @@
       <app-error-summary [items]="summaryItems()" />
     }
 
-    @if (result(); as outcome) {
+    @if (said(); as outcome) {
       @if (outcome.kind === 'unsure') {
         <app-outcome heading="We’re not sure the link was sent" tone="warn">
           <p>Check the inbox of <app-email-text [email]="outcome.to" />, and its spam folder.</p>

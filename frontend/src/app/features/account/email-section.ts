@@ -85,6 +85,17 @@ export class EmailSection {
     source: () => this.account().linksInDoubt(),
     computation: () => null,
   });
+  /** The password changed, or may have, while this was on its way. */
+  readonly #overtaken = signal(false);
+  /**
+   * The result as far as it is said. One overtaken by a password change holds only while the record shows the address
+   * waiting, whenever that is read.
+   */
+  protected readonly said = computed(() => {
+    const result = this.result();
+    if (!this.#overtaken() || (result?.kind !== 'sent' && result?.kind !== 'unsure')) return result;
+    return this.profile()?.pendingEmail?.toLowerCase() === result.to.trim().toLowerCase() ? result : null;
+  });
   protected readonly summaryItems = computed((): readonly ErrorSummaryItem[] => {
     const result = this.result();
     switch (result?.kind) {
@@ -100,7 +111,7 @@ export class EmailSection {
   });
   /** The same words over the hourly limit, where nothing goes out (AC-34.1, NFR-12). */
   protected readonly status = computed(() => {
-    const result = this.result();
+    const result = this.said();
     // Gone once the address is another than the one the sentence names: confirmed in another tab, or elsewhere.
     if (result?.kind !== 'sent' || result.current !== this.profile()?.email) return '';
     const checked = result.checked ? 'No answer came back at first, so we checked. ' : '';
@@ -160,12 +171,8 @@ export class EmailSection {
       this.#afterRender(() => this.summary()?.focus());
       return;
     }
-    // A password changed while this was on its way: said only where the record shows the address waiting all the same.
-    const overtaken =
-      (result.kind === 'sent' || result.kind === 'unsure') &&
-      this.account().linksInDoubt() !== passwordsBefore &&
-      this.profile()?.pendingEmail?.toLowerCase() !== sent.trim().toLowerCase();
-    this.result.set(overtaken ? null : result);
+    this.#overtaken.set(this.account().linksInDoubt() !== passwordsBefore);
+    this.result.set(result);
     if (result.kind === 'sent') {
       this.submitAttempted.set(false);
       // What was typed since it was sent stays.
