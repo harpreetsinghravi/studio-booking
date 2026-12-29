@@ -16,6 +16,7 @@ import { injectSignOut } from '../../core/layout/sign-out';
 import { StudioStore } from '../../core/studio/studio-store';
 import { EmailText } from '../../shared/ui/email-text/email-text';
 import { focusInView } from '../../shared/util/focus-in-view';
+import { RELOAD_PAGE } from '../../shared/util/reload-page';
 import { PasswordSection } from './password-section';
 import { StaffProfileStore } from './staff-profile-store';
 
@@ -35,6 +36,7 @@ export class StaffProfilePage {
   readonly #router = inject(Router);
   readonly #injector = inject(Injector);
   protected readonly signOut = injectSignOut();
+  protected readonly reload = inject(RELOAD_PAGE);
 
   protected readonly profile = inject(StaffProfileStore).open({
     user: this.auth.user,

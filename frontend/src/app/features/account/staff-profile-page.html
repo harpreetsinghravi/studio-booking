@@ -11,7 +11,17 @@
       data-restored-focus
     >
       <p class="switched-heading" id="switched-heading">
-        {{ switched.who === 'same' ? 'Your account was checked again' : 'A different account is signed in' }}
+        @switch (switched.who) {
+          @case ('same') {
+            Your account was checked again
+          }
+          @case ('other') {
+            A different account is signed in
+          }
+          @case ('unread') {
+            We can’t tell who is signed in
+          }
+        }
       </p>
       <div id="switched-text">
         @if (switched.who === 'other') {
@@ -24,24 +34,33 @@
           <p>We couldn’t check who is signed in now. Load the page again to see.</p>
         }
       </div>
+      @if (switched.who === 'unread') {
+        <button matButton="outlined" type="button" (click)="reload()">Load the page again</button>
+      }
     </div>
   }
 
-  <p class="who">Signed in as {{ user.name }} ({{ role() }}), <app-email-text [email]="user.email" /></p>
-  @if (user.role === 'ADMIN') {
-    <p>Your name, email and role can’t be changed here. Another admin can change your role.</p>
-  } @else {
-    <p>To change your name, email or role, ask the studio owner.</p>
+  <!-- Where nobody can be named, no name is shown and there is nothing to change. -->
+  @let named = profile.switched()?.who !== 'unread';
+  @if (named) {
+    <p class="who">Signed in as {{ user.name }} ({{ role() }}), <app-email-text [email]="user.email" /></p>
+    @if (user.role === 'ADMIN') {
+      <p>Your name, email and role can’t be changed here. Another admin can change your role.</p>
+    } @else {
+      <p>To change your name, email or role, ask the studio owner.</p>
+    }
   }
 
   <div class="sections">
-    @for (form of forms(); track form) {
-      <app-password-section
-        heading="Change password"
-        [email]="user.email"
-        [change]="profile.setPassword"
-        [pressed]="profile.settle"
-      />
+    @if (named) {
+      @for (form of forms(); track form) {
+        <app-password-section
+          heading="Change password"
+          [email]="user.email"
+          [change]="profile.setPassword"
+          [pressed]="profile.settle"
+        />
+      }
     }
 
     <section aria-labelledby="sign-out">

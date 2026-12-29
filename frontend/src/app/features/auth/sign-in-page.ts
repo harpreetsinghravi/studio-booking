@@ -76,7 +76,7 @@ export class SignInPage {
   readonly #submit = injectFormSubmit();
 
   /**
-   * Set where this page was reached by signing out (staff, AC-02.4). Read from the history entry: the shell changes from
+   * Set where this page was reached by signing out (AC-02.4). Read from the history entry: the shell changes from
    * the back office's to the public one, and its outlet makes this page after the navigation has ended.
    */
   protected readonly signedOut =

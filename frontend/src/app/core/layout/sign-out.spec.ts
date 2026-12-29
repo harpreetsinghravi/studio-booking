@@ -58,12 +58,12 @@ describe('sign out with a half-filled form (E-05)', () => {
     expect(auth.signOut).toHaveBeenCalled();
     expect(page.discard).toHaveBeenCalled();
     expect(work.take('u1')).toBeUndefined();
-    expect(navigate).toHaveBeenCalledWith('/sign-in');
+    expect(navigate).toHaveBeenCalledWith('/sign-in', { state: { signedOut: true } });
   });
 
-  it('tells the sign-in page that a member of staff has signed out (AC-02.4)', async () => {
+  it.each([true, false])('tells the sign-in page that the person has signed out (staff: %s)', async (staff) => {
     const { signOut, isStaff, navigate } = setup(true);
-    isStaff.set(true);
+    isStaff.set(staff);
     await signOut();
     expect(navigate).toHaveBeenCalledWith('/sign-in', { state: { signedOut: true } });
   });

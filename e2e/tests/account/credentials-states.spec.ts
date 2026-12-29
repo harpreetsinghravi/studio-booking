@@ -12,6 +12,7 @@ import {
   stubLink,
 } from '../../support/credential-stubs';
 import { expectNoSidewaysScroll, expectReadable } from '../../support/layout';
+import { signOutFromHeader } from '../../support/sign-out';
 import { expect, test } from '../../fixtures';
 
 // US-34 and US-35 (SCR-05, SCR-09, SCR-16) and OI-Q15, in the states a real server can't be brought into from a browser.
@@ -247,6 +248,24 @@ test.describe('email and password on My account', { tag: '@smoke' }, () => {
       },
     );
   });
+
+  test(
+    'a customer who signs out is told so on the sign-in page, and it is announced',
+    { tag: ['@US-02', '@AC-02.4', '@a11y'] },
+    async ({ page, expectAccessible }) => {
+      const stubs = await stubAccount(page);
+      await page.route('**/api/v1/auth/logout', (route) => {
+        stubs.user = null;
+        return route.fulfill({ status: 204, body: '' });
+      });
+      await openAccount(page);
+      await signOutFromHeader(page, ANA.name);
+      await expect(page).toHaveURL(/\/sign-in$/);
+      await expect(main(page)).toContainText('You’ve been signed out.');
+      await expect(page.locator('.cdk-live-announcer-element')).toHaveText('You’ve been signed out.');
+      await expectAccessible();
+    },
+  );
 
   test('another account in the browser: nothing sent, forms emptied', { tag: '@US-35' }, async ({ page }) => {
     const stubs = await stubAccount(page);
@@ -605,6 +624,39 @@ test.describe('the staff profile', { tag: '@smoke' }, () => {
       await expectEmptied(page);
       expect(stubs.sent).toEqual([]);
       await expectAccessible();
+    },
+  );
+
+  test(
+    'nobody can be named after a lost answer: no name, no form, load the page again',
+    { tag: ['@US-35', '@a11y'] },
+    async ({ page, abort, expectAccessible }) => {
+      let unreadable = false;
+      const stubs = await stubLink(page, { user: MIRA });
+      stubs.password = (route) => {
+        // The session names another member of staff once, and then can't be read.
+        stubs.user = OLU;
+        return abort(route);
+      };
+      await page.route('**/api/v1/auth/me', async (route) => {
+        if (unreadable) return abort(route);
+        if (stubs.user === OLU) unreadable = true;
+        return route.fallback();
+      });
+      await openProfile(page);
+      await changePassword(page);
+      const box = page.getByRole('alert');
+      await expect(box).toContainText('We can’t tell who is signed in');
+      await expect(box).toBeFocused();
+      await expect(main(page)).not.toContainText('Signed in as');
+      await expect(main(page)).not.toContainText(MIRA.name);
+      await expect(main(page).locator('form')).toHaveCount(0);
+      await expectAccessible();
+      await expectNoSidewaysScroll(page, 'nobody can be named');
+      unreadable = false;
+      await page.getByRole('button', { name: 'Load the page again' }).click();
+      await expect(main(page)).toContainText(`Signed in as ${OLU.name}`);
+      await expect(box).toHaveCount(0);
     },
   );
 

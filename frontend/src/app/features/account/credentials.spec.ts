@@ -10,6 +10,7 @@ import { errorInterceptor } from '../../core/http/error-interceptor';
 import { LostAnswers, PASSWORD_CHANGE } from '../../core/http/lost-answers';
 import { StudioStore } from '../../core/studio/studio-store';
 import { UnsavedWork } from '../../core/unsaved/unsaved-work';
+import { RELOAD_PAGE } from '../../shared/util/reload-page';
 import { MyAccountPage } from './my-account-page';
 import { StaffProfilePage } from './staff-profile-page';
 
@@ -558,7 +559,10 @@ describe('My account: email and password (US-34, US-35)', () => {
 });
 
 describe('Staff profile (SCR-16, US-35)', () => {
+  const reload = vi.fn();
   async function render() {
+    reload.mockClear();
+    TestBed.overrideProvider(RELOAD_PAGE, { useValue: reload });
     await setUp(mira);
     const fixture = TestBed.createComponent(StaffProfilePage);
     element = fixture.nativeElement;
@@ -590,7 +594,7 @@ describe('Staff profile (SCR-16, US-35)', () => {
     expect(passwords()).toEqual(['', '', '']);
   });
 
-  it('empties the form and says the doubt where nobody can be named after a lost answer', async () => {
+  it('takes the form away and says the doubt where nobody can be named after a lost answer', async () => {
     await render();
     await typePasswords();
     await press('Change password');
@@ -598,11 +602,20 @@ describe('Staff profile (SCR-16, US-35)', () => {
     await offline('/auth/password-change', 'POST');
     await whoIs(olu);
     await offline('/auth/me', 'GET');
-    expect(passwords()).toEqual(['', '', '']);
+    expect(element.querySelector('input')).toBeNull();
     expect(text()).toContain(
       'We couldn’t confirm whether the password of the account that was on this page was changed.',
     );
     expect(text()).toContain('We couldn’t check who is signed in now.');
+    // Nobody is named, nothing can be changed, and the way on is to load the page again.
+    expect(element.querySelector('.switched-heading')?.textContent?.trim()).toBe('We can’t tell who is signed in');
+    expect(text()).not.toContain('A different account is signed in');
+    expect(text()).not.toContain('Signed in as');
+    expect(text()).not.toContain('Mira Chen');
+    expect(text()).not.toContain('ask the studio owner');
+    expect(reload).not.toHaveBeenCalled();
+    await press('Load the page again');
+    expect(reload).toHaveBeenCalledOnce();
   });
 
   it('follows to the person the server names after a lost answer', async () => {

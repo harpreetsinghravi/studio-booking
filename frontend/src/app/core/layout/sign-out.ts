@@ -27,7 +27,6 @@ export function injectSignOut(): () => Promise<void> {
   const returnClass = inject(ReturnClass);
   return async () => {
     const person = auth.user()?.id;
-    const staff = auth.isStaff();
     const lost = work.page?.unsavedChanges();
     if (lost && !(await firstValueFrom(askToLeave(dialog, lost)))) return;
     // Someone else signed in in another tab while the question was open: they did not ask to be signed out (S3).
@@ -42,9 +41,7 @@ export function injectSignOut(): () => Promise<void> {
     work.page?.discard();
     work.forget();
     returnClass.forget();
-    // Staff are told on the page they land on (AC-02.4). Navigation state: not in the address, gone with the next page.
-    await (staff
-      ? router.navigateByUrl('/sign-in', { state: { [SIGNED_OUT]: true } })
-      : router.navigateByUrl('/sign-in'));
+    // Said on the page they land on (AC-02.4). Navigation state: not in the address, gone with the next page.
+    await router.navigateByUrl('/sign-in', { state: { [SIGNED_OUT]: true } });
   };
 }

@@ -75,6 +75,12 @@ describe('ForgotPasswordPage', () => {
     expect(store.requestLink).not.toHaveBeenCalled();
   });
 
+  it('asks for the address that is used to sign in', () => {
+    expect(element.querySelector('.lead')?.textContent?.trim()).toBe(
+      'Enter the email address you sign in with. We’ll send you a link.',
+    );
+  });
+
   it('tells someone who just signed up what the page does for them too (AC-16.6)', () => {
     expect(element.textContent).toContain(
       'Just signed up? Enter your address and we’ll send a new link to choose your password.',

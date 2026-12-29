@@ -120,6 +120,38 @@ describe('MyBookingsPage (SCR-08; US-20, US-21)', () => {
     await vi.waitFor(() => expect(dialog()).toBeNull());
   };
 
+  async function answerSignOut(path: string, status = 204) {
+    (await take(path)).flush(null, { status, statusText: 'x' });
+    await settle();
+  }
+
+  it('does not send somebody who signs out here to "You’ve been signed out", however slow the token is', async () => {
+    await render();
+    await lists(pageOf([dst]), pageOf([]));
+    const out = TestBed.inject(AuthStore).signOut();
+    await answerSignOut('/auth/logout');
+    // The session is over and the next token still on its way: the page has seen that nobody is signed in.
+    expect(TestBed.inject(Router).navigate).not.toHaveBeenCalled();
+    await answerSignOut('/auth/csrf');
+    await out;
+  });
+
+  it('says the session ended where it does so after a sign-out that was refused', async () => {
+    await render();
+    await lists(pageOf([dst]), pageOf([]));
+    const out = TestBed.inject(AuthStore)
+      .signOut()
+      .catch(() => 'refused');
+    await answerSignOut('/auth/logout', 429);
+    await answerSignOut('/auth/csrf');
+    expect(await out).toBe('refused');
+    TestBed.inject(AuthStore).clear();
+    await settle();
+    expect(TestBed.inject(Router).navigate).toHaveBeenCalledWith(['/signed-out'], {
+      queryParams: { return: '/my/bookings' },
+    });
+  });
+
   it('lists upcoming and past with their words; only what can be cancelled has a button (AC-20.1, 20.5)', async () => {
     await render();
     await lists(

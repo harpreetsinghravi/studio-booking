@@ -1,6 +1,16 @@
 import type { Page } from '@playwright/test';
-import { BEN, CLASS_PATH, NOW, classDetails, myBooking, problem, stubClassPage } from '../../support/booking-stubs';
+import {
+  ANA,
+  BEN,
+  CLASS_PATH,
+  NOW,
+  classDetails,
+  myBooking,
+  problem,
+  stubClassPage,
+} from '../../support/booking-stubs';
 import { expectInWindow, expectNoSidewaysScroll } from '../../support/layout';
+import { signOutFromHeader } from '../../support/sign-out';
 import { cancelledByCustomer, mine, stubMyBookings } from '../../support/my-bookings-stubs';
 import { expect, test } from '../../fixtures';
 
@@ -72,6 +82,41 @@ test.describe('US-20 My bookings', () => {
       await page.goto('/my/bookings');
       await expect(page.getByRole('status').filter({ hasText: 'Loading your bookings…' })).toBeAttached();
       await expectAccessible();
+    },
+  );
+
+  test(
+    'signing out here leads to sign-in and nowhere else, however slow the next token is',
+    { tag: ['@smoke', '@US-02'] },
+    async ({ page }) => {
+      const stubs = await stubMyBookings(page);
+      let release = () => {};
+      const held = new Promise<void>((resolve) => (release = resolve));
+      let over = false;
+      let asked = false;
+      await page.route('**/api/v1/auth/logout', (route) => {
+        over = true;
+        stubs.user = null;
+        return route.fulfill({ status: 204, body: '' });
+      });
+      await page.route('**/api/v1/auth/csrf', async (route) => {
+        if (over) {
+          asked = true;
+          await held;
+        }
+        return route.fallback();
+      });
+      const visited: string[] = [];
+      page.on('framenavigated', (frame) => visited.push(new URL(frame.url()).pathname));
+      await page.goto('/my/bookings');
+      await expect(page.getByRole('heading', { level: 1, name: 'My bookings' })).toBeVisible();
+      await signOutFromHeader(page, stubs.user!.name);
+      // The session is over and the token still on its way: the page has had every chance to leave by itself.
+      await expect.poll(() => asked).toBe(true);
+      await expect(page.getByRole('banner')).not.toContainText(ANA.name);
+      release();
+      await expect(page).toHaveURL(/\/sign-in$/);
+      expect(visited).not.toContain('/signed-out');
     },
   );
 
