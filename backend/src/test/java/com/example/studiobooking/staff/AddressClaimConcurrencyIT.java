@@ -287,4 +287,147 @@ class AddressClaimConcurrencyIT {
         assertThat(holder(email)).isEqualTo("ADMIN INVITED");
         assertThat(accounts.count()).isEqualTo(1);
     }
+
+    /** An Active customer who has asked to change to {@code newEmail}, and the token of the link sent there. */
+    private record Change(String oldEmail, ApiSession session, String token) {}
+
+    private Change asked(String newEmail) {
+        var oldEmail = TestAccounts.uniqueEmail("ana");
+        accounts.customer(oldEmail, "Ana Ruiz", true);
+        var session = new ApiSession(client);
+        assertThat(session.login(oldEmail, TestAccounts.PASSWORD).status()).isEqualTo(200);
+        assertThat(session.post("/api/v1/me/email-change", Map.of("newEmail", newEmail))
+                        .status())
+                .isEqualTo(202);
+        return new Change(oldEmail, session, outbox.latestToken(newEmail));
+    }
+
+    private Supplier<ApiSession.Answer> confirm(Change change) {
+        var session = visitor();
+        return () -> session.post("/api/v1/auth/email-confirmations", Map.of("token", change.token()));
+    }
+
+    private void assertChanged(Change change, String newEmail) {
+        assertThat(holder(newEmail)).isEqualTo("CUSTOMER ACTIVE");
+        assertThat(accounts.countByEmail(change.oldEmail())).isZero();
+    }
+
+    private void assertKept(Change change) {
+        assertThat(holder(change.oldEmail())).isEqualTo("CUSTOMER ACTIVE");
+    }
+
+    @Test
+    @DisplayName(
+            "AC-34.6 confirming a change before the use of the sign-up link: the sign-up is gone, the link invalid")
+    void should_removeTheSignUp_whenTheChangeIsFirst() throws Exception {
+        var email = signedUp();
+        var token = outbox.latestToken(email);
+        var change = asked(email);
+
+        var answers = locks().behindRowOf(email, List.of(confirm(change), use(token)));
+
+        assertThat(answers.get(0).status()).as(answers.get(0).body()).isEqualTo(200);
+        assertType(answers.get(1), 422, "link-invalid");
+        assertChanged(change, email);
+    }
+
+    @Test
+    @DisplayName("AC-34.6 the use of the link first: the confirmation is refused and the old address stays")
+    void should_refuseTheChange_whenTheLinkIsUsedFirst() throws Exception {
+        var email = signedUp();
+        var token = outbox.latestToken(email);
+        var change = asked(email);
+
+        var answers = locks().behindRowOf(email, List.of(use(token), confirm(change)));
+
+        assertThat(answers.get(0).status()).isEqualTo(204);
+        assertType(answers.get(1), 409, "email-in-use");
+        assertKept(change);
+    }
+
+    @Test
+    @DisplayName("AC-34.6 a repeated sign-up before and after the confirmation")
+    void should_decideBesideARepeatedSignUp() throws Exception {
+        var first = signedUp();
+        var change = asked(first);
+        var answers = locks().behindRowOf(first, List.of(confirm(change), signUp(first)));
+        assertThat(answers.get(0).status()).isEqualTo(200);
+        assertType(answers.get(1), 409, "email-in-use");
+        assertChanged(change, first);
+
+        var second = signedUp();
+        var later = asked(second);
+        var others = locks().behindRowOf(second, List.of(signUp(second), confirm(later)));
+        assertThat(others).extracting(ApiSession.Answer::status).containsExactly(201, 200);
+        assertChanged(later, second);
+    }
+
+    @Test
+    @DisplayName("AC-34.6 a staff invitation before and after the confirmation")
+    void should_decideBesideAnInvitation() throws Exception {
+        var first = signedUp();
+        var change = asked(first);
+        var answers = locks().behindRowOf(first, List.of(confirm(change), invite(admin, first)));
+        assertThat(answers.get(0).status()).isEqualTo(200);
+        assertType(answers.get(1), 409, "email-in-use");
+        assertChanged(change, first);
+
+        var second = signedUp();
+        var later = asked(second);
+        var others = locks().behindRowOf(second, List.of(invite(admin, second), confirm(later)));
+        assertThat(others.get(0).status()).isEqualTo(201);
+        assertType(others.get(1), 409, "email-in-use");
+        assertKept(later);
+        assertInvited(second);
+    }
+
+    @Test
+    @DisplayName("AC-34.6 a first sign-up being stored: the confirmation loses the index, runs again and removes it")
+    void should_runTheChangeAgain() throws Exception {
+        var email = TestAccounts.uniqueEmail("mira");
+        var change = asked(email);
+
+        var answers = locks().behind(() -> accounts.customer(email, "Eve Novak", false), List.of(confirm(change)));
+
+        assertThat(answers.get(0).status()).as(answers.get(0).body()).isEqualTo(200);
+        assertChanged(change, email);
+    }
+
+    @Test
+    @DisplayName("AC-34.6 two customers confirming the same address at once (x15): one holder, the loser gets 409 and"
+            + " keeps the old address")
+    void should_keepOneHolderOfTwoChanges() throws Exception {
+        for (int round = 0; round < ROUNDS; round++) {
+            clock.advance(java.time.Duration.ofHours(1));
+            var email = round % 2 == 0 ? TestAccounts.uniqueEmail("both") : signedUp();
+            var first = asked(email);
+            var second = asked(email);
+
+            var answers = LockWaits.together(List.of(confirm(first), confirm(second)));
+
+            assertThat(answers).extracting(ApiSession.Answer::status).containsExactlyInAnyOrder(200, 409);
+            assertChanged(answers.get(0).status() == 200 ? first : second, email);
+            assertKept(answers.get(0).status() == 200 ? second : first);
+        }
+    }
+
+    @Test
+    @DisplayName("AC-34.6 two customers asking for each other's address at once get 409 both, never 503")
+    void should_refuseBothCustomers() throws Exception {
+        var anaEmail = TestAccounts.uniqueEmail("ana");
+        accounts.customer(anaEmail, "Ana Ruiz", true);
+        var benEmail = TestAccounts.uniqueEmail("ben");
+        accounts.customer(benEmail, "Ben Okafor", true);
+        var ana = new ApiSession(client);
+        var ben = new ApiSession(client);
+        ana.login(anaEmail, TestAccounts.PASSWORD);
+        ben.login(benEmail, TestAccounts.PASSWORD);
+        for (int round = 0; round < ROUNDS; round++) {
+            var answers = LockWaits.together(List.<Supplier<ApiSession.Answer>>of(
+                    () -> ana.post("/api/v1/me/email-change", Map.of("newEmail", benEmail)),
+                    () -> ben.post("/api/v1/me/email-change", Map.of("newEmail", anaEmail))));
+
+            assertThat(answers).extracting(ApiSession.Answer::status).containsExactly(409, 409);
+        }
+    }
 }
