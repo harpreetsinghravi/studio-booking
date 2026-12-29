@@ -186,4 +186,27 @@ class LinkControllerTest {
 
         org.assertj.core.api.Assertions.assertThat(answer.toString()).doesNotContain("eve");
     }
+
+    @Test
+    @DisplayName("AC-34.2 the button's call changes the address and says so; CSRF applies; a malformed token is 400")
+    void should_confirmANewAddress() throws Exception {
+        var path = "/api/v1/auth/email-confirmations";
+        var body = "{\"token\":\"" + TOKEN + "\"}";
+
+        mvc.perform(post(path)
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.outcome").value("CONFIRMED"))
+                .andExpect(jsonPath("$.purpose").value("CHANGE_EMAIL"));
+        verify(emailChanges).confirm(TOKEN);
+        mvc.perform(post(path).contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isForbidden());
+        mvc.perform(post(path)
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"token\":\"short\"}"))
+                .andExpect(status().isBadRequest());
+    }
 }

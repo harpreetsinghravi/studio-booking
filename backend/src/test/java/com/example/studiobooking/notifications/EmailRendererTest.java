@@ -540,4 +540,40 @@ class EmailRendererTest {
                 .doesNotContain("#token=");
         assertThat(email.html()).contains("Ana &lt;Ruiz&gt;").doesNotContain("<Ruiz>", "#token=");
     }
+
+    @Test
+    @DisplayName("AC-39.1 the warning holds the sentence word for word, with the studio's date and a way to sign in")
+    void should_warnWithTheDate() {
+        var email = renderer.render(
+                EmailTemplate.DELETION_WARNING, Map.of("name", "Ana <Ruiz>", "deletionDueAt", "2029-01-31T08:00:00Z"));
+
+        var sentence = "Your account will be deleted on Wed 31 Jan 2029 unless you sign in or book a class";
+        org.assertj.core.api.Assertions.assertThat(email.text()).contains(sentence, "/sign-in", "Ana <Ruiz>");
+        org.assertj.core.api.Assertions.assertThat(email.html())
+                .contains(sentence, "Ana &lt;Ruiz&gt;")
+                .doesNotContain("Ana <Ruiz>");
+    }
+
+    @Test
+    @DisplayName("FR-24 the link to a new address names nobody and says it is used by choice")
+    void should_askToConfirmANewAddress() {
+        var email = renderer.render(
+                EmailTemplate.CONFIRM_EMAIL,
+                Map.of("link", "https://studio.example/confirm-email#token=abc", "validHours", "24", "changeOf", "x"));
+
+        org.assertj.core.api.Assertions.assertThat(email.subject()).startsWith("Confirm your new email address");
+        org.assertj.core.api.Assertions.assertThat(email.text())
+                .contains("https://studio.example/confirm-email#token=abc", "24 hours", "nothing changes")
+                .doesNotContain("sign up", "password", "deleted");
+    }
+
+    @Test
+    @DisplayName("The sign-up email says that an unused sign-up is deleted after 7 days")
+    void should_sayThatAnUnusedSignUpGoes() {
+        var email = renderer.render(
+                EmailTemplate.CONFIRM_EMAIL, Map.of("link", "https://studio.example/set-password#token=abc"));
+
+        org.assertj.core.api.Assertions.assertThat(email.text()).contains("deleted after 7 days");
+        org.assertj.core.api.Assertions.assertThat(email.html()).contains("deleted after 7 days");
+    }
 }
