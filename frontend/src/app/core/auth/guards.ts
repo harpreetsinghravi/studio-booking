@@ -1,5 +1,5 @@
 import { inject } from '@angular/core';
-import { CanActivateFn, CanMatchFn, Router } from '@angular/router';
+import { CanActivateChildFn, CanActivateFn, CanMatchFn, Router } from '@angular/router';
 import type { Role } from '../../api/types.gen';
 import { AuthStore } from './auth-store';
 import { ClosureResult } from './closure-result';
@@ -46,9 +46,33 @@ export function roleGuard(role: Role): CanMatchFn {
   };
 }
 
+/**
+ * Back office while nobody can be named (AuthStore.identityUnread): a page may change something, and would do it as
+ * whoever is signed in by now. So the session is read before any page but the profile is opened; when it is, the same
+ * address is judged afresh by all the guards, and when it isn't, the profile says so.
+ */
+export const sessionReadGuard: CanActivateChildFn = async (_route, state) => {
+  const auth = inject(AuthStore);
+  const router = inject(Router);
+  if (!auth.identityUnread() || state.url.startsWith('/office/profile')) return true;
+  await auth.refresh();
+  return router.parseUrl(auth.identityUnread() ? '/office/profile' : state.url);
+};
+
 /** "Your account is closed" is only for the person who has just closed it: anyone else is shown the schedule. */
 export const closedAccountGuard: CanActivateFn = () =>
   inject(ClosureResult).outcome() !== null || inject(Router).parseUrl('/');
+
+/**
+ * Where a session was found gone with an account closure in doubt (OI-Q15), whatever leads to the signed-out or sign-in
+ * page goes to the page that says so instead. Once that page is left, both are reached as ever.
+ */
+export const closureDoubtGuard: CanActivateFn = () => {
+  const router = inject(Router);
+  // Its own "Sign in" leads on: `url` is the page still shown while a navigation is judged.
+  const elsewhere = inject(ClosureResult).outcome() === 'unsure' && router.url !== '/account-closed';
+  return !elsewhere || router.parseUrl('/account-closed');
+};
 
 /** Only same-site relative paths are allowed as post-sign-in destinations (open-redirect safety, SCR-04). */
 export function safeReturnUrl(url: string | undefined | null, fallback = '/'): string {
@@ -59,6 +83,6 @@ export function safeReturnUrl(url: string | undefined | null, fallback = '/'): s
     !url.includes('\\') &&
     // Browsers drop tabs and line breaks from an address, which could turn a path into another host.
     ![...url].some((character) => character.charCodeAt(0) < 32) &&
-    !/^\/(sign-in|sign-up|signed-out|account-closed|set-password|forgot-password)(?:[/?#]|$)/.test(url);
+    !/^\/(sign-in|sign-up|signed-out|account-closed|set-password|forgot-password|confirm-email)(?:[/?#]|$)/.test(url);
   return ok ? url : fallback;
 }

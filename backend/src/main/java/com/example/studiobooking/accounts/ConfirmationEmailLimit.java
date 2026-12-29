@@ -11,4 +11,10 @@ public interface ConfirmationEmailLimit {
      * transaction that queues the email: a rollback gives the place back.
      */
     boolean takePlace(String email);
+
+    /**
+     * The same limits for the emails that confirm a change of address, in counts of their own, so that asking for a
+     * change can never block a sign-up (ADR-007).
+     */
+    boolean takeChangePlace(String email);
 }

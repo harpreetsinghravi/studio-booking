@@ -8,6 +8,9 @@ import { Notifier } from '../notifications/notifier';
 import { askToLeave } from '../unsaved/ask-to-leave';
 import { UnsavedWork } from '../unsaved/unsaved-work';
 
+/** Key of the navigation state that the sign-in page reads. */
+export const SIGNED_OUT = 'signedOut';
+export const SIGNED_OUT_MESSAGE = 'You’ve been signed out.';
 export const SIGN_OUT_FAILED = 'We couldn’t sign you out. You’re still signed in. Try again.';
 export const SIGN_OUT_UNCONFIRMED = 'We couldn’t confirm that you’re signed out. Check your connection and try again.';
 
@@ -38,6 +41,7 @@ export function injectSignOut(): () => Promise<void> {
     work.page?.discard();
     work.forget();
     returnClass.forget();
-    await router.navigateByUrl('/sign-in');
+    // Said on the page they land on (AC-02.4). Navigation state: not in the address, gone with the next page.
+    await router.navigateByUrl('/sign-in', { state: { [SIGNED_OUT]: true } });
   };
 }

@@ -73,6 +73,30 @@ describe('csrfInterceptor', () => {
     await done;
   });
 
+  it('sends a password change with the token its caller read, once, whatever the cookie holds by then', async () => {
+    setCookie('later');
+    const done = firstValueFrom(
+      http.post('/api/v1/auth/password-change', {}, { headers: { 'X-XSRF-TOKEN': 'read-before' } }),
+    ).catch((error: unknown) => error);
+    const change = backend.expectOne('/api/v1/auth/password-change');
+    expect(header(change)).toBe('read-before');
+    refuse(change);
+    expect(await done).toBeInstanceOf(HttpErrorResponse);
+    backend.expectNone(CSRF);
+    // Somebody else's newer cookie is left alone.
+    expect(document.cookie).toContain('XSRF-TOKEN=later');
+  });
+
+  it('drops the refused token of a password change, so that the next press fetches one', async () => {
+    setCookie('stale');
+    const done = firstValueFrom(
+      http.post('/api/v1/auth/password-change', {}, { headers: { 'X-XSRF-TOKEN': 'stale' } }),
+    ).catch((error: unknown) => error);
+    refuse(backend.expectOne('/api/v1/auth/password-change'));
+    await done;
+    expect(document.cookie).not.toContain('stale');
+  });
+
   it('sends the value the cookie has now, whatever header the call came with', () => {
     setCookie('now');
     http.post(LOGIN, {}, { headers: { 'X-XSRF-TOKEN': 'older' } }).subscribe();

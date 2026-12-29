@@ -1,20 +1,25 @@
 import { DOCUMENT, DestroyRef, Service, Signal, computed, effect, inject, signal, untracked } from '@angular/core';
 import { Router } from '@angular/router';
 import {
+  changePassword,
   closeMyAccount,
   downloadMyData,
   getCurrentUser,
   getMyProfile,
   listMyBookingItems,
+  requestEmailChange,
   updateMyProfile,
 } from '../../api/sdk.gen';
 import type { CurrentUser, FieldError, MyDataExport, MyProfile, UpdateMyProfileRequest } from '../../api/types.gen';
 import { ActionsUnderWay } from '../../core/auth/actions-under-way';
 import type { ClosureOutcome } from '../../core/auth/closure-result';
 import { ApiError, unwrap } from '../../core/http/api-error';
-import { LostAnswers } from '../../core/http/lost-answers';
+import { CsrfToken } from '../../core/http/csrf-token';
+import { CLOSURE_CHANGE, EMAIL_CHANGE, LostAnswers, PASSWORD_CHANGE } from '../../core/http/lost-answers';
 import { isBusy, isOutcomeUnknown } from '../../core/http/outcome';
 import { saveFile } from '../../shared/util/save-file';
+import { type EmailCancelled, OTHER_PASSWORD_UNSURE, type PasswordResult, changeOwnPassword } from './password-change';
+import { type Wait, isLimit, waitOf } from './wait';
 
 /** Who is signed in. The page hands this over (the auth store): stores don't import each other. */
 export interface AccountSession {
@@ -84,12 +89,6 @@ export type DownloadResult =
   | { readonly kind: 'failed'; readonly offline: boolean; readonly reference?: string }
   | { readonly kind: 'gone' };
 
-/** How long the server says to wait before the next try. */
-export interface Wait {
-  readonly retryAfter?: number;
-  readonly retryAt?: string;
-}
-
 export type CloseResult =
   | { readonly kind: 'closed' }
   | { readonly kind: 'wrong-password' }
@@ -102,9 +101,21 @@ export type CloseResult =
   | { readonly kind: 'maybe' }
   | { readonly kind: 'gone' };
 
+export type EmailResult =
+  /** `checked`: no answer came back at first, and the record showed the address waiting. */
+  | { readonly kind: 'sent'; readonly to: string; readonly current: string; readonly checked?: boolean }
+  /** `own`: it is the address this account signs in with by now. */
+  | { readonly kind: 'in-use'; readonly own: boolean }
+  | { readonly kind: 'fields'; readonly errors: readonly FieldError[] }
+  | ({ readonly kind: 'too-many' } & Wait)
+  | { readonly kind: 'busy' }
+  | { readonly kind: 'failed' }
+  /** No usable answer, or an earlier try had none: a link may have been sent. */
+  | { readonly kind: 'unsure'; readonly to: string; readonly wait?: Wait }
+  | { readonly kind: 'gone' };
+
 export const NOTHING_CHANGED = 'Nothing was changed.';
 const PROFILE = 'account profile';
-const CLOSURE = 'account closure';
 const FILE_NAME = /filename="?(studio-booking-my-data-\d{4}-\d{2}-\d{2}\.json)"?/;
 const LOADING: AccountView = { status: 'loading', loaded: null, ahead: null };
 
@@ -112,19 +123,34 @@ const LOADING: AccountView = { status: 'loading', loaded: null, ahead: null };
 interface Subject {
   readonly account: string;
   readonly details: string;
+  readonly password: string;
+  readonly link: string;
 }
 
-const YOURS: Subject = { account: 'your account', details: 'your details' };
-const THE_OTHER: Subject = { account: 'the other account', details: 'the other account’s details' };
+const YOURS: Subject = {
+  account: 'your account',
+  details: 'your details',
+  password: 'your password',
+  link: 'to your new address',
+};
+const THE_OTHER: Subject = {
+  account: 'the other account',
+  details: 'the other account’s details',
+  password: 'the other account’s password',
+  link: 'for the other account',
+};
 /** Where nobody can say who is signed in by now. */
 const THAT_WAS_HERE: Subject = {
   account: 'the account that was on this page',
   details: 'the details of the account that was on this page',
+  password: 'the password of the account that was on this page',
+  link: 'for the account that was on this page',
 };
 
 const SAVED = 'The other account’s details were saved.';
 const CLOSED = 'The other account was closed.';
 const NOTHING_DOWNLOADED = 'Nothing was downloaded.';
+const LINK_ASKED = 'A confirmation link was asked for the other account.';
 
 /** Saves that got no answer: each was sent against the version `etag`, so none can land once that has moved on. */
 interface LostSave {
@@ -136,13 +162,14 @@ interface LostSave {
 export type MyAccount = ReturnType<MyAccountStore['open']>;
 
 /**
- * The signed-in customer's own account (SCR-09: US-25, US-36, US-37). Provided by the page. Everything it holds, and
+ * The signed-in customer's own account (SCR-09: US-25, US-34 to US-37). Provided by the page. Everything it holds, and
  * everything it sends, belongs to the account it was loaded for (ADR-009).
  */
 @Service({ autoProvided: false })
 export class MyAccountStore {
   readonly #lostAnswers = inject(LostAnswers);
   readonly #actions = inject(ActionsUnderWay);
+  readonly #csrf = inject(CsrfToken);
   readonly #document = inject(DOCUMENT);
   readonly #router = inject(Router);
   readonly #destroyRef = inject(DestroyRef);
@@ -156,6 +183,8 @@ export class MyAccountStore {
     const ended = signal<ClosureOutcome | null>(null);
     /** Counts the accounts and loads the page has had: the forms are made anew for each. */
     const generation = signal(0);
+    /** Counts the password changes made or perhaps made: an email link asked for before may be dead by now. */
+    const linksInDoubt = signal(0);
     // What is known: whose page this is, who was here before and has not been spoken of yet (the server didn't say
     // who is signed in), and what was sent for an account and is not settled.
     let owner: string | null = null;
@@ -163,6 +192,13 @@ export class MyAccountStore {
     const underWay = new Set<string>();
     const lostSaves = new Map<string, LostSave>();
     let reads = 0;
+    // The record's re-reads, numbered as they start: the last one taken, and the last one that was out when a change of
+    // address was accepted. An answer at or below either is older than the page and changes nothing.
+    let rereads = 0;
+    let taken = 0;
+    let outdated = 0;
+    /** Counts the addresses asked for, to know whether one was since the password changed. */
+    let asked = 0;
 
     /** Sent and not answered yet, or answered by nothing that says what became of it. */
     const inDoubt = (user: string, change: string): boolean =>
@@ -171,8 +207,10 @@ export class MyAccountStore {
     /** What is not known about an account's changes, or null where everything sent for it is settled. */
     const unconfirmed = (user: string, whose: Subject): string | null =>
       [
-        inDoubt(user, CLOSURE) ? `We couldn’t confirm whether ${whose.account} was closed.` : null,
+        inDoubt(user, CLOSURE_CHANGE) ? `We couldn’t confirm whether ${whose.account} was closed.` : null,
         inDoubt(user, PROFILE) ? `We couldn’t confirm whether ${whose.details} were saved.` : null,
+        inDoubt(user, PASSWORD_CHANGE) ? `We couldn’t confirm whether ${whose.password} was changed.` : null,
+        inDoubt(user, EMAIL_CHANGE) ? `We couldn’t confirm whether a confirmation link was sent ${whose.link}.` : null,
       ]
         .filter(Boolean)
         .join(' ') || null;
@@ -290,10 +328,22 @@ export class MyAccountStore {
       untracked(() => follow(user));
     });
 
+    // The address changes by a link, often in another tab: once the session names another one than the record on the
+    // page, the record is read again (not the other way round, so a failed read is not repeated).
+    const address = computed(() => session.user()?.email.toLowerCase());
+    effect(() => {
+      const signedIn = address();
+      untracked(() => {
+        const shown = view().loaded?.profile;
+        if (!signedIn || !shown || shown.id !== userId() || shown.email.toLowerCase() === signedIn) return;
+        void reread(shown.id);
+      });
+    });
+
     // With a closure in doubt, the session's end may be its doing, whichever request finds it: a sign-in could not
     // work then, so the page says what is known instead.
     const release = session.whenSessionEnds((user) => {
-      if ((owner ?? before) !== user || !this.#lostAnswers.has(user, CLOSURE)) return;
+      if ((owner ?? before) !== user || !this.#lostAnswers.has(user, CLOSURE_CHANGE)) return;
       end('unsure');
       void session.closed('unsure');
     });
@@ -413,6 +463,165 @@ export class MyAccountStore {
       }
     };
 
+    /**
+     * The record again after a change of address or password, which can move its version. Where name and phone are as
+     * the form was filled, the new version is taken; otherwise the form keeps its version, so that a save is compared.
+     */
+    const reread = async (user: string): Promise<Loaded | null> => {
+      const turn = ++rereads;
+      let now: Loaded;
+      try {
+        now = await readProfile();
+      } catch {
+        return null;
+      }
+      if (now.profile.id !== user || owner !== user) return null;
+      if (turn <= Math.max(taken, outdated)) return now;
+      taken = turn;
+      view.update((value) => {
+        const was = value.loaded;
+        if (!was) return value;
+        const same = was.profile.name === now.profile.name && was.profile.phone === now.profile.phone;
+        const { email, pendingEmail } = now.profile;
+        return { ...value, loaded: same ? now : { etag: was.etag, profile: { ...was.profile, email, pendingEmail } } };
+      });
+      return now;
+    };
+
+    const requestEmail = async (newEmail: string): Promise<EmailResult> => {
+      const user = owner;
+      const shown = view().loaded?.profile;
+      if (!user || !shown) return { kind: 'gone' };
+      const to = newEmail.toLowerCase();
+      asked++;
+      const doubted = this.#lostAnswers.has(user, EMAIL_CHANGE);
+      // What waits now, to tell afterwards whether this press is what made the address wait.
+      const before = await reread(user);
+      const key = `${EMAIL_CHANGE} ${user}`;
+      underWay.add(key);
+      try {
+        const sent = await requestEmailChange({ headers: { 'X-Account-Id': user }, body: { newEmail } });
+        await unwrap(Promise.resolve(sent));
+        if (sent.error !== undefined || sent.response.status !== 202) throw new ApiError(200, null);
+        underWay.delete(key);
+        // What is out was asked before this: it may not show the address as waiting.
+        outdated = rereads;
+        this.#lostAnswers.set(user, EMAIL_CHANGE, false);
+        if ((await still(user)) === false) {
+          movedOn(user, false, LINK_ASKED);
+          return { kind: 'gone' };
+        }
+        const now = await reread(user);
+        return { kind: 'sent', to: newEmail, current: now?.profile.email ?? shown.email };
+      } catch (error) {
+        underWay.delete(key);
+        if (isOver(error)) return { kind: 'gone' };
+        const failed = error instanceof ApiError ? error : null;
+        if (failed?.isDifferentAccount) {
+          await refused(user);
+          return { kind: 'gone' };
+        }
+        const unknown = isOutcomeUnknown(error) && !isBusy(error);
+        if (unknown) this.#lostAnswers.set(user, EMAIL_CHANGE, true);
+        const now = unknown ? await reread(user) : null;
+        if ((await still(user)) === false) {
+          movedOn(user);
+          return { kind: 'gone' };
+        }
+        if (unknown) {
+          // Waiting now and not before: this request's work. Anything else says nothing, as it may still land.
+          const waits = now?.profile.pendingEmail?.toLowerCase() === to;
+          if (!waits || !before || before.profile.pendingEmail?.toLowerCase() === to) {
+            return { kind: 'unsure', to: newEmail };
+          }
+          this.#lostAnswers.set(user, EMAIL_CHANGE, false);
+          return { kind: 'sent', to: newEmail, current: now.profile.email, checked: true };
+        }
+        // What this answer says of the address holds, whatever became of an earlier try.
+        if (failed?.status === 409 && failed.problem?.type.endsWith('/email-in-use')) {
+          // Also said of one's own address, confirmed meanwhile: the record tells which it is.
+          const own = (await reread(user))?.profile.email.toLowerCase() === to;
+          return { kind: 'in-use', own };
+        }
+        if (failed?.status === 400 && failed.fieldErrors.length > 0) {
+          return { kind: 'fields', errors: failed.fieldErrors };
+        }
+        const wait = failed && isLimit(failed) ? waitOf(failed) : undefined;
+        if (doubted) return { kind: 'unsure', to: newEmail, wait };
+        if (wait) return { kind: 'too-many', ...wait };
+        return { kind: isBusy(error) ? 'busy' : 'failed' };
+      }
+    };
+
+    const setPassword = async (currentPassword: string, newPassword: string): Promise<PasswordResult> => {
+      const user = owner;
+      if (!user) return { kind: 'gone' };
+      const waiting = await reread(user);
+      const key = `${PASSWORD_CHANGE} ${user}`;
+      // In doubt only while the request itself is on its way: what comes before and after it is known.
+      const send = async (headers: Record<string, string>) => {
+        underWay.add(key);
+        try {
+          return await changePassword({ body: { currentPassword, newPassword }, headers });
+        } finally {
+          underWay.delete(key);
+        }
+      };
+      const result = await changeOwnPassword(
+        user,
+        {
+          lost: this.#lostAnswers,
+          actions: this.#actions,
+          csrf: this.#csrf,
+          still: async () => {
+            const answer = await still(user);
+            if (answer === false) movedOn(user);
+            return answer;
+          },
+          session: readSession,
+          ended: async () => {
+            session.clear();
+            await this.#router.navigate(['/signed-out'], { queryParams: { return: '/my/account' } });
+          },
+          refused: () => refused(user),
+          changedElsewhere: () => movedOn(user, false, OTHER_PASSWORD_UNSURE),
+        },
+        send,
+      );
+      if (result.kind !== 'changed' && result.kind !== 'unsure') return result;
+      // Before the record is read: what is asked for while that read is out is newer than this change.
+      linksInDoubt.update((value) => value + 1);
+      if (result.kind === 'unsure') {
+        // Not waited for: the doubt is said at once.
+        void rereadAfterPassword(user);
+        return result;
+      }
+      const askedBefore = asked;
+      const now = await rereadAfterPassword(user);
+      // Asked for again meanwhile: nobody is told to ask again.
+      return { kind: 'changed', emailCancelled: asked === askedBefore ? cancelled(waiting, now) : 'no' };
+    };
+
+    /**
+     * The record after the password changed, or may have. Where it can't be read, and no later read has been taken,
+     * nothing is claimed of the address that was waiting.
+     */
+    const rereadAfterPassword = async (user: string): Promise<Loaded | null> => {
+      const turn = rereads + 1;
+      const now = await reread(user);
+      if (!now && taken < turn) forgetWaiting(user);
+      return now;
+    };
+
+    /** The page stops saying that a link waits: neither that it does nor that it doesn't is known from what it has. */
+    const forgetWaiting = (user: string): void => {
+      view.update((value) => {
+        const loaded = value.loaded;
+        if (!loaded || loaded.profile.id !== user) return value;
+        return { ...value, loaded: { ...loaded, profile: { ...loaded.profile, pendingEmail: null } } };
+      });
+    };
+
     const download = async (): Promise<DownloadResult> => {
       const user = owner;
       if (!user) return { kind: 'gone' };
@@ -472,8 +681,8 @@ export class MyAccountStore {
     };
 
     const sendClosure = async (password: string, user: string): Promise<CloseResult> => {
-      const doubted = this.#lostAnswers.has(user, CLOSURE);
-      const key = `${CLOSURE} ${user}`;
+      const doubted = this.#lostAnswers.has(user, CLOSURE_CHANGE);
+      const key = `${CLOSURE_CHANGE} ${user}`;
       underWay.add(key);
       try {
         const sent = await closeMyAccount({ headers: { 'X-Account-Id': user }, body: { password } });
@@ -481,7 +690,7 @@ export class MyAccountStore {
         // Only 204 says that it is closed: any other success is an answer nobody can read.
         if (sent.error !== undefined || sent.response.status !== 204) throw new ApiError(200, null);
         underWay.delete(key);
-        this.#lostAnswers.set(user, CLOSURE, false);
+        this.#lostAnswers.set(user, CLOSURE_CHANGE, false);
         // Not where the page is already another person's: theirs stays.
         if (owner === user) {
           reads++;
@@ -512,7 +721,7 @@ export class MyAccountStore {
           return { kind: 'gone' };
         }
         if (isOutcomeUnknown(error) && !isBusy(error)) {
-          this.#lostAnswers.set(user, CLOSURE, true);
+          this.#lostAnswers.set(user, CLOSURE_CHANGE, true);
           const after = await readSession();
           if (after === 'over') {
             end('unsure');
@@ -533,10 +742,7 @@ export class MyAccountStore {
         if (failed?.status === 422 && failed.problem?.type.endsWith('/wrong-password')) {
           return { kind: 'wrong-password' };
         }
-        const wait =
-          failed && isLimit(failed)
-            ? { retryAfter: failed.retryAfter, retryAt: failed.problem?.retryAt ?? undefined }
-            : undefined;
+        const wait = failed && isLimit(failed) ? waitOf(failed) : undefined;
         // An earlier try may have closed it: the doubt stays, and so does what is known about waiting.
         if (doubted) return { kind: 'unsure', signedIn: true, wait };
         if (wait) return { kind: 'too-many', ...wait };
@@ -560,9 +766,12 @@ export class MyAccountStore {
       ended: ended.asReadonly(),
       loadMessage,
       generation: generation.asReadonly(),
+      linksInDoubt: linksInDoubt.asReadonly(),
       save,
       download,
       close,
+      requestEmail,
+      setPassword,
       /** A new press: what was said about another account has been read. */
       settle: (): void => switched.set(null),
       /** A read of the page again, for the person signed in. */
@@ -587,10 +796,12 @@ export class MyAccountStore {
   }
 }
 
-/** The sign-in lock and the per-address limit, which closing shares: both answer 422 here. */
-function isLimit(error: ApiError): boolean {
-  const type = error.problem?.type ?? '';
-  return type.endsWith('/sign-in-locked') || type.endsWith('/rate-limited');
+/** A change of address that was waiting goes with the old password (FR-25). Said only as far as it was read. */
+function cancelled(before: Loaded | null, after: Loaded | null): EmailCancelled {
+  if (before && !before.profile.pendingEmail) return 'no';
+  if (!before || !after) return 'maybe';
+  // Confirmed meanwhile is not cancelled.
+  return !after.profile.pendingEmail && after.profile.email === before.profile.email ? 'yes' : 'no';
 }
 
 /** What a save that was not simply answered came to, from the record read afterwards (`current`). */

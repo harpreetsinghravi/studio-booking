@@ -19,9 +19,6 @@ const downloadButton = (page: Page) => page.getByRole('button', { name: 'Downloa
 const closeButton = (page: Page) => page.getByRole('button', { name: 'Close my account…' });
 const dialog = (page: Page) => page.getByRole('dialog');
 
-/** A browser reports an aborted request itself; where the test aborts one on purpose, that is the point of it. */
-const allowAborted = (page: Page) => page.removeAllListeners('console');
-
 async function open(page: Page): Promise<void> {
   await page.goto(ACCOUNT_PATH);
   await expect(name(page)).toHaveValue('Ana Ruiz');
@@ -42,7 +39,7 @@ async function answerClose(page: Page, answer: 'Close account' | 'Keep my accoun
 const refuse = (route: Route, status: number, slug: string) => problem(route, status, slug);
 
 test(
-  'the page in order: details, data, closing, with no email or password form',
+  'the page in order: details, email, password, data, closing',
   { tag: ['@US-25', '@a11y'] },
   async ({ page, expectAccessible }) => {
     await stubAccount(page);
@@ -50,16 +47,16 @@ test(
     await expect(page).toHaveTitle('My account | Fig Street Pottery');
     await expect(page.getByRole('heading', { level: 2 })).toHaveText([
       'Your details',
+      'Email',
+      'Password',
       'Your data',
       'Close your account',
     ]);
     const main = page.getByRole('main');
     await expect(main).toContainText('You sign in with ana@example.com.');
-    await expect(main).toContainText('You can’t change your email address on this site yet.');
     await expect(main).toContainText('Your 2 bookings for classes that haven’t started are cancelled');
     await expect(main).toContainText('You are taken off the waitlist you’re on.');
     await expect(main).toContainText('We keep your name and email address only until our last emails to you are sent');
-    await expect(page.getByLabel(/New email|New password|Current password/)).toHaveCount(0);
     await page.getByRole('navigation', { name: 'On this page' }).getByRole('link', { name: 'Your data' }).click();
     await expect(page.getByRole('heading', { name: 'Your data' })).toBeFocused();
     await expectAccessible();
@@ -184,11 +181,10 @@ test.describe('details', () => {
       await expectAccessible();
     });
 
-    test('a lost answer that can’t be read back claims nothing', { tag: '@US-25' }, async ({ page }) => {
+    test('a lost answer that can’t be read back claims nothing', { tag: '@US-25' }, async ({ page, abort }) => {
       const stubs = await stubAccount(page);
       await open(page);
-      allowAborted(page);
-      stubs.save = (route) => route.abort('connectionreset');
+      stubs.save = (route) => abort(route, 'connectionreset');
       stubs.read = (route) => refuse(route, 500, 'internal');
       await name(page).fill('Ana New');
       await saveButton(page).click();
@@ -367,13 +363,12 @@ test.describe('download', () => {
 
     for (const [what, answer, message] of [
       ['a server error', (route: Route) => refuse(route, 500, 'internal'), 'We couldn’t prepare your file'],
-      ['a lost connection', (route: Route) => route.abort('connectionfailed'), 'We couldn’t reach the server'],
+      ['a lost connection', null, 'We couldn’t reach the server'],
     ] as const) {
-      test(`${what} is said`, { tag: ['@US-36', '@a11y'] }, async ({ page, expectAccessible }) => {
+      test(`${what} is said`, { tag: ['@US-36', '@a11y'] }, async ({ page, abort, expectAccessible }) => {
         const stubs = await stubAccount(page);
         await open(page);
-        if (what === 'a lost connection') allowAborted(page);
-        stubs.download = answer;
+        stubs.download = answer ?? ((route) => abort(route, 'connectionfailed'));
         await downloadButton(page).click();
         await expect(page.getByRole('alert')).toContainText(message);
         await expect(page.getByRole('alert')).toContainText('nothing was downloaded');
@@ -453,15 +448,14 @@ test.describe('closing', () => {
   test(
     'closed, and the closed page’s file can’t be loaded: the result is shown with nothing of the person',
     { tag: ['@US-37', '@a11y'] },
-    async ({ page, expectAccessible }) => {
+    async ({ page, abort, expectAccessible }) => {
       await stubAccount(page);
       await open(page);
       await askToClose(page);
-      allowAborted(page);
       let asked = 0;
       await page.route(/\.js($|\?)/, (route) => {
         asked++;
-        return route.abort('connectionfailed');
+        return abort(route, 'connectionfailed');
       });
       await answerClose(page, 'Close account');
       await expect(heading(page)).toHaveText('Your account is closed');
@@ -513,11 +507,10 @@ test.describe('closing', () => {
   });
 
   test.describe('the answer is lost', () => {
-    test('still signed in: not sure', { tag: ['@US-37', '@a11y'] }, async ({ page, expectAccessible }) => {
+    test('still signed in: not sure', { tag: ['@US-37', '@a11y'] }, async ({ page, abort, expectAccessible }) => {
       const stubs = await stubAccount(page);
       await open(page);
-      allowAborted(page);
-      stubs.close = (route) => route.abort('connectionreset');
+      stubs.close = (route) => abort(route, 'connectionreset');
       await askToClose(page);
       await answerClose(page, 'Close account');
       const box = page.getByRole('group', { name: /not sure your account was closed/ });
@@ -528,22 +521,25 @@ test.describe('closing', () => {
       await expectNoSidewaysScroll(page, 'not sure');
     });
 
-    test('the session is gone: claims neither', { tag: ['@US-37', '@a11y'] }, async ({ page, expectAccessible }) => {
-      const stubs = await stubAccount(page);
-      await open(page);
-      allowAborted(page);
-      stubs.close = (route) => {
-        stubs.user = null;
-        return route.abort('connectionreset');
-      };
-      await askToClose(page);
-      await answerClose(page, 'Close account');
-      await expect(heading(page)).toHaveText('We’re not sure your account was closed');
-      await expect(heading(page)).toBeFocused();
-      await expect(page.getByRole('main')).not.toContainText('We’ve erased');
-      await expect(page.getByRole('main').getByRole('link', { name: 'Sign in' })).toBeVisible();
-      await expectAccessible();
-    });
+    test(
+      'the session is gone: claims neither',
+      { tag: ['@US-37', '@a11y'] },
+      async ({ page, abort, expectAccessible }) => {
+        const stubs = await stubAccount(page);
+        await open(page);
+        stubs.close = (route) => {
+          stubs.user = null;
+          return abort(route, 'connectionreset');
+        };
+        await askToClose(page);
+        await answerClose(page, 'Close account');
+        await expect(heading(page)).toHaveText('We’re not sure your account was closed');
+        await expect(heading(page)).toBeFocused();
+        await expect(page.getByRole('main')).not.toContainText('We’ve erased');
+        await expect(page.getByRole('main').getByRole('link', { name: 'Sign in' })).toBeVisible();
+        await expectAccessible();
+      },
+    );
   });
 
   // QA Q1: the closure committed, and neither its answer nor who is signed in could be read; then the network is back.
@@ -572,13 +568,12 @@ test.describe('closing', () => {
     page.route(/\/api\/v1\/(auth\/me|me\/.*)$/, (route) => problem(route, 401, 'session-ended'));
 
   for (const [what, find] of finds) {
-    test(`not sure, then ${what} finds no session: still not sure`, { tag: '@US-37' }, async ({ page }) => {
+    test(`not sure, then ${what} finds no session: still not sure`, { tag: '@US-37' }, async ({ page, abort }) => {
       const stubs = await stubAccount(page);
       await open(page);
-      allowAborted(page);
       stubs.close = async (route) => {
-        await page.route('**/api/v1/auth/me', (me) => me.abort('connectionreset'), { times: 1 });
-        return route.abort('connectionreset');
+        await page.route('**/api/v1/auth/me', (me) => abort(me, 'connectionreset'), { times: 1 });
+        return abort(route, 'connectionreset');
       };
       await askToClose(page);
       await answerClose(page, 'Close account');
@@ -603,11 +598,10 @@ test.describe('closing', () => {
   test(
     'at 320px with 200% text the question and its outcome are on screen',
     { tag: ['@US-37', '@a11y'] },
-    async ({ page }) => {
+    async ({ page, abort }) => {
       const stubs = await stubAccount(page);
       await open(page);
-      allowAborted(page);
-      stubs.close = (route) => route.abort('connectionreset');
+      stubs.close = (route) => abort(route, 'connectionreset');
       await page.setViewportSize({ width: 320, height: 568 });
       await page.evaluate(() => (document.documentElement.style.fontSize = '200%'));
       await password(page).fill(PASSWORD);

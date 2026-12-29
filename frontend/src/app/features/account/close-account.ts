@@ -24,10 +24,9 @@ import { AppIcon } from '../../shared/ui/icon/app-icon';
 import { Outcome } from '../../shared/ui/outcome/outcome';
 import { type ErrorSummaryItem, FieldErrors } from '../../shared/util/field-errors';
 import { injectFormSubmit } from '../../shared/util/form-submit';
-import { formatStudioDate } from '../../shared/util/studio-date';
 import { textLength } from '../../shared/util/text-length';
-import { tryAgainIn } from '../../shared/util/wait-minutes';
-import type { Ahead, CloseResult, MyAccount, Wait } from './my-account-store';
+import type { Ahead, CloseResult, MyAccount } from './my-account-store';
+import { tryAgain } from './wait';
 
 export const CLOSE_MESSAGES = {
   password: 'Enter your password',
@@ -70,12 +69,6 @@ export function placesLine(ahead: Ahead | null): string {
     default:
       return `You are taken off the ${ahead?.places} waitlists you’re on.`;
   }
-}
-
-function tryAgain({ retryAfter, retryAt }: Wait): string {
-  return retryAt && !Number.isNaN(Date.parse(retryAt))
-    ? `Try again after ${formatStudioDate(retryAt, 'time')}.`
-    : tryAgainIn(retryAfter);
 }
 
 /** "Close your account" (US-37): what happens, the password, one question, and then what is known of the answer. */

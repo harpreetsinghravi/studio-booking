@@ -1,0 +1,99 @@
+<section class="card" aria-labelledby="confirm-email-title" [attr.aria-busy]="status() === 'checking'">
+  <!-- One heading for every state, so that it keeps the focus while what it says changes. -->
+  <h1 #headingElement id="confirm-email-title" class="title" tabindex="-1">{{ heading() }}</h1>
+
+  @switch (status()) {
+    @case ('ready') {
+      @if (!auth.isStaff()) {
+        <p class="lead">
+          The account this link was made for will use the address our email was sent to. The old address stops working
+          for sign-in. Nobody is signed out.
+        </p>
+      }
+    }
+    @case ('unsure') {
+      <p class="lead">
+        Try signing in with the new address. If that doesn’t work, your old address still does{{
+          auth.isStaff() ? '.' : ': press the button again.'
+        }}
+      </p>
+    }
+    @case ('confirmed') {
+      <p class="lead">Sign in with it from now on.</p>
+      @if (auth.isCustomer() && auth.user(); as user) {
+        <p>
+          You’re signed in as {{ user.name }}. The address that changed is that of the account the link was made for,
+          which may be another one.
+        </p>
+      }
+    }
+    @case ('expired') {
+      <p class="lead">Confirmation links work for 24 hours. Your old address still works.</p>
+      <p>To try again, ask for a new link under Email in My account.</p>
+    }
+    @case ('used') {
+      <p class="lead">The address it was sent to was confirmed. Try signing in with it.</p>
+    }
+    @case ('replaced') {
+      <p class="lead">
+        A newer link or a password change replaced this one. If you asked for a newer link, use the latest email.
+        Otherwise ask again in My account.
+      </p>
+    }
+    @case ('taken') {
+      <p class="lead">Another account was confirmed with it first. Your old address still works.</p>
+    }
+    @case ('invalid') {
+      <p class="lead">It may be incomplete. Open the link in the email again.</p>
+    }
+    @case ('no-link') {
+      <p class="lead">This page only works when it’s opened from the link in our email.</p>
+    }
+    @case ('unchecked') {
+      <p class="lead">Nothing was changed. Try again in a moment.</p>
+      <button matButton="filled" type="button" (click)="checkAgain()">Try again</button>
+    }
+    @default {
+      <p class="lead" role="status">Checking your link…</p>
+      <mat-progress-bar mode="indeterminate" aria-label="Checking your link" />
+    }
+  }
+
+  @if (status() === 'ready' || status() === 'unsure') {
+    @if (auth.isStaff()) {
+      <p>A member of staff is signed in here. Sign out first, then open the link in the email again.</p>
+      <button matButton="outlined" type="button" (click)="signOut()">Sign out</button>
+    } @else {
+      @if (auth.user(); as user) {
+        <p>
+          You’re signed in as {{ user.name }}. The link changes the address of the account it was made for, which may be
+          another one.
+        </p>
+      }
+      <p class="problem" role="alert">{{ problem() }}</p>
+      <button
+        matButton="filled"
+        type="button"
+        class="submit"
+        [disabled]="sending()"
+        disabledInteractive
+        (click)="confirm()"
+      >
+        {{ sending() ? 'Confirming…' : 'Confirm this address' }}
+      </button>
+      @if (sending()) {
+        <mat-progress-bar mode="indeterminate" aria-label="Confirming your address" />
+      }
+    }
+  }
+
+  @if (ended() || status() === 'unsure') {
+    <div class="next">
+      @if (auth.isAuthenticated()) {
+        <a matButton="outlined" [routerLink]="auth.isStaff() ? '/office/profile' : '/my/account'">Go to my account</a>
+      } @else {
+        <a matButton="outlined" routerLink="/sign-in">Sign in</a>
+      }
+    </div>
+  }
+</section>

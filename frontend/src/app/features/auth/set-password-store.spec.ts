@@ -43,6 +43,14 @@ describe('SetPasswordStore', () => {
     expect(store.email()).toBeNull();
   });
 
+  it('repeats the check of a link itself where the session it was sent with is over', async () => {
+    const check = store.check(TOKEN);
+    await respond('/api/v1/auth/link-checks', { type: 'x/session-ended', title: 'x', status: 401 }, 401);
+    await respond('/api/v1/auth/link-checks', { state: 'VALID', purpose: 'SET_PASSWORD', email: 'a@example.com' });
+    await check;
+    expect(store.status()).toBe('VALID');
+  });
+
   it('answers INVALID without a request when there is no token', async () => {
     await store.check('');
     expect(store.status()).toBe('INVALID');

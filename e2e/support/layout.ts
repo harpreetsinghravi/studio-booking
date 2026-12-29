@@ -23,3 +23,18 @@ export async function expectInWindow(page: Page, locator: Locator): Promise<void
   await expect(locator).toBeInViewport();
   await expect(page.locator(':focus')).toBeInViewport();
 }
+
+/** Every word of the element can be read: nothing of it is cut off by its own box. */
+export async function expectReadable(locator: Locator): Promise<void> {
+  await expect(locator).toBeVisible();
+  const cut = await locator.evaluate((element) =>
+    [element, ...element.querySelectorAll<HTMLElement>('*')]
+      .filter((part) => {
+        const style = getComputedStyle(part);
+        const hides = style.overflow !== 'visible' || style.textOverflow === 'ellipsis';
+        return hides && part.textContent?.trim() && part.scrollWidth > part.clientWidth + 1;
+      })
+      .map((part) => part.textContent?.trim()),
+  );
+  expect(cut).toEqual([]);
+}

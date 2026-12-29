@@ -1,0 +1,63 @@
+<section aria-labelledby="email-address">
+  <h2 id="email-address" tabindex="-1">Email</h2>
+
+  @if (profile(); as saved) {
+    <p>You sign in with <app-email-text [email]="saved.email" />.</p>
+    @if (saved.pendingEmail) {
+      <p>
+        A confirmation link for <app-email-text [email]="saved.pendingEmail" /> hasn’t been used yet. Your address
+        changes as soon as that link is used, by anyone who has the email. Wrong address? Send a link to the right one:
+        when it goes out, the earlier link stops working.
+      </p>
+    }
+
+    @if (summaryItems().length > 0) {
+      <app-error-summary [items]="summaryItems()" />
+    }
+
+    @if (said(); as outcome) {
+      @if (outcome.kind === 'unsure') {
+        <app-outcome heading="We’re not sure the link was sent" tone="warn">
+          <p>Check the inbox of <app-email-text [email]="outcome.to" />, and its spam folder.</p>
+          <p>You sign in with your current address until a link is confirmed. {{ again() }}</p>
+        </app-outcome>
+      }
+    }
+
+    <form class="form" novalidate (submit)="send($event)" (input)="edited()">
+      <app-field
+        label="New email"
+        controlId="account-new-email"
+        hint="We’ll send a link there. Nothing changes until that link is used."
+      >
+        <mat-form-field>
+          <input
+            matInput
+            appEmailInput
+            id="account-new-email"
+            aria-describedby="account-new-email-hint"
+            autocomplete="email"
+            [formField]="emailForm.newEmail"
+            [errorStateMatcher]="matcher"
+          />
+          @if (errors.inline(emailForm.newEmail); as message) {
+            <mat-error>{{ message }}</mat-error>
+          }
+        </mat-form-field>
+      </app-field>
+
+      <button matButton="filled" type="submit" [disabled]="emailForm().submitting()" disabledInteractive>
+        {{ emailForm().submitting() ? 'Sending…' : 'Send confirmation link' }}
+      </button>
+      @if (emailForm().submitting()) {
+        <mat-progress-bar mode="indeterminate" aria-label="Sending the link" />
+      }
+    </form>
+    <p class="status" role="status">
+      @if (status()) {
+        <mat-icon aria-hidden="true" [appIcon]="'check_circle'" />
+        <span>{{ status() }}</span>
+      }
+    </p>
+  }
+</section>

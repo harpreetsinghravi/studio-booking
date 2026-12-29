@@ -9,7 +9,12 @@ import { UnavailablePage } from './unavailable-page';
 import { StudioStore } from '../studio/studio-store';
 
 function auth(staff: boolean) {
-  return { endedDuringAction: signal(false), isStaff: signal(staff), homeUrl: signal(staff ? '/office' : '/') };
+  return {
+    endedDuringAction: signal(false),
+    passwordDoubted: signal(false),
+    isStaff: signal(staff),
+    homeUrl: signal(staff ? '/office' : '/'),
+  };
 }
 
 async function render<T>(component: new () => T, staff = false) {
@@ -55,11 +60,28 @@ describe('system pages (SCR-17)', () => {
     [true, 'For your security we signed you out. Sign in to see whether it went through.'],
   ])('says after a session that ended during an action (%s) what to do next (SCR-17)', async (during, message) => {
     TestBed.configureTestingModule({
-      providers: [provideRouter([]), { provide: AuthStore, useValue: { endedDuringAction: signal(during) } }],
+      providers: [
+        provideRouter([]),
+        { provide: AuthStore, useValue: { endedDuringAction: signal(during), passwordDoubted: signal(false) } },
+      ],
     });
     const fixture = TestBed.createComponent(SignedOutPage);
     await fixture.whenStable();
     expect((fixture.nativeElement as HTMLElement).textContent).toContain(message);
+  });
+
+  it('says which password to try where a change of it was not answered for', async () => {
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter([]),
+        { provide: AuthStore, useValue: { endedDuringAction: signal(true), passwordDoubted: signal(true) } },
+      ],
+    });
+    const fixture = TestBed.createComponent(SignedOutPage);
+    await fixture.whenStable();
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain(
+      'We couldn’t confirm whether your password was changed. Sign in with your new password. If it’s refused, use your old one.',
+    );
   });
 
   it('offers to sign in again and return to the same page, only for a same-site path', async () => {

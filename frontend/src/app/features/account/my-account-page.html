@@ -32,7 +32,7 @@
           }
           <p>{{ switched.about }}</p>
           @if (!switched.same && view().status === 'ready') {
-            <p>Whatever you now save, download or close on this page is for {{ auth.user()?.name }}’s account.</p>
+            <p>Whatever you now do on this page is for {{ auth.user()?.name }}’s account.</p>
           }
         </div>
       </div>
@@ -73,6 +73,15 @@
           <div class="sections">
             @for (form of forms(); track form) {
               <app-account-details [account]="account" />
+              <app-email-section [account]="account" />
+              <app-password-section
+                heading="Password"
+                [email]="view().loaded?.profile?.email ?? ''"
+                [change]="account.setPassword"
+                [pressed]="account.settle"
+                [phone]="studio.details()?.phone"
+                [cancelsEmailChange]="true"
+              />
               <app-your-data [account]="account" />
               <app-close-account [account]="account" />
             }

@@ -1,6 +1,8 @@
 package com.example.studiobooking.privacy;
 
+import com.example.studiobooking.accounts.AccountRetention;
 import java.io.UncheckedIOException;
+import java.time.Clock;
 import java.util.HashSet;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -11,7 +13,9 @@ import org.springframework.stereotype.Component;
  * What the closure log needs at start-up (ADR-006). Every normal start creates the file if there is none, so that a
  * restore that finds no file has the wrong volume or a lost one. With {@code APP_REPLAY_CLOSURES=true}, the logged
  * closures are applied to the restored database first, and the start fails unless all of them could be: no file, a
- * file or a line that can't be read, or a closure that fails. Then closures missing from the log are appended. Its
+ * file or a line that can't be read, or a closure that fails. A replay also takes back every pending inactivity
+ * warning, before anything else: the restored database doesn't know who has signed in since the dump. Then closures
+ * missing from the log are appended. Its
  * phase is before the web server's and the jobs' start, so nothing is served or sent before it.
  */
 @Component
@@ -24,6 +28,8 @@ class ClosureStartup implements SmartLifecycle {
     private final ClosureRecords records;
     private final ClosureExport export;
     private final AccountClosure closure;
+    private final AccountRetention retention;
+    private final Clock clock;
     private volatile boolean running;
 
     ClosureStartup(
@@ -31,12 +37,16 @@ class ClosureStartup implements SmartLifecycle {
             ClosureLog closureLog,
             ClosureRecords records,
             ClosureExport export,
-            AccountClosure closure) {
+            AccountClosure closure,
+            AccountRetention retention,
+            Clock clock) {
+        this.clock = clock;
         this.properties = properties;
         this.closureLog = closureLog;
         this.records = records;
         this.export = export;
         this.closure = closure;
+        this.retention = retention;
     }
 
     @Override
@@ -51,6 +61,10 @@ class ClosureStartup implements SmartLifecycle {
 
     /** Package-private for tests. Returns how many accounts were closed again. */
     int replay() {
+        log.warn(
+                "closure-replay warnings cleared={}: nobody is deleted for inactivity on a restored database’s word. The"
+                        + " daily run warns again, with 30 new days (at every start while APP_REPLAY_CLOSURES is set)",
+                retention.clearAllWarnings());
         if (!closureLog.exists()) {
             throw new IllegalStateException("APP_REPLAY_CLOSURES is set but there is no closure log at "
                     + closureLog.file() + ": nothing can be replayed. Is this the right closure-log volume?"
@@ -59,12 +73,12 @@ class ClosureStartup implements SmartLifecycle {
         var logged = closureLog.read();
         var closed = 0;
         for (var entry : logged.closures()) {
-            if (closure.replay(entry.accountId(), entry.closedAt())) {
+            if (closure.replay(entry.accountId(), entry.closedAt(), entry.reason())) {
                 closed++;
             }
         }
         log.warn(
-                "closure-replay done logged={} closed={} unreadable={}. Restart without APP_REPLAY_CLOSURES.",
+                "closure-replay done logged={} closed={} unreadable={}. Then take APP_REPLAY_CLOSURES out of the env file and run `up -d api`.",
                 logged.closures().size(),
                 closed,
                 logged.unreadable());
@@ -92,7 +106,7 @@ class ClosureStartup implements SmartLifecycle {
                 log.warn("closure-log created, empty. Expected on a new installation only: anywhere else, check that"
                         + " the right closure-log volume is mounted (docs/ops/runbook.md)");
             }
-            var lacking = new HashSet<>(records.exportedIds());
+            var lacking = new HashSet<>(records.exportedIds(clock.instant().minus(ClosureLog.KEPT)));
             closureLog.read().closures().forEach(entry -> lacking.remove(entry.accountId()));
             if (!lacking.isEmpty()) {
                 log.error(

@@ -4,7 +4,7 @@
 ## Wireframe
 ```
 Reset your password
-Enter the email address you signed up with. We'll send you a link.
+Enter the email address you sign in with. We'll send you a link.
  Email address [                ]
  [ Send the link ]        Back to sign in
  Just signed up? Enter your address and we'll send a new link to choose your password.

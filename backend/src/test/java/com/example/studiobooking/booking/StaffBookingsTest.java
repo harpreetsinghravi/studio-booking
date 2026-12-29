@@ -123,6 +123,11 @@ class StaffBookingsTest {
         SecurityContextHolder.clearContext();
     }
 
+    @BeforeEach
+    void theCustomerIsActive() {
+        lenient().when(customers.lockActiveCustomer(ANA)).thenReturn(true);
+    }
+
     private StaffBookings service(Instant now) {
         return new StaffBookings(
                 bookings,
@@ -232,7 +237,7 @@ class StaffBookingsTest {
     void should_refuseAnInactiveCustomer() {
         when(locks.lockForSeatChange(CLASS))
                 .thenReturn(new ClassSeatSnapshot(CLASS, 6, 0, 0, ClassStatus.SCHEDULED, START, null));
-        when(customers.recordBooking(any(), any())).thenReturn(Optional.empty());
+        when(customers.lockActiveCustomer(ANA)).thenReturn(false);
 
         assertThatThrownBy(() -> service(START.minusSeconds(3600 * 48)).book(CLASS, ANA))
                 .isInstanceOfSatisfying(

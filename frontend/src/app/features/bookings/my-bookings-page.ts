@@ -200,8 +200,12 @@ export class MyBookingsPage {
       const user = this.auth.user();
       untracked(() => {
         if (this.#question && user?.id !== this.#question.askedBy) this.#question.ref.close(false);
-        if (!user) void this.#router.navigate(['/signed-out'], { queryParams: { return: '/my/bookings' } });
-        else if (user.role !== 'CUSTOMER') void this.#router.navigateByUrl(this.auth.homeUrl());
+        if (!user) {
+          // Signing out on this page leads to sign-in by itself.
+          if (!this.auth.signedOutHere()) {
+            void this.#router.navigate(['/signed-out'], { queryParams: { return: '/my/bookings' } });
+          }
+        } else if (user.role !== 'CUSTOMER') void this.#router.navigateByUrl(this.auth.homeUrl());
       });
     });
   }

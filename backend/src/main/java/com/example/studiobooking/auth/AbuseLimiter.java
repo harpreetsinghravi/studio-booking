@@ -180,7 +180,8 @@ class AbuseLimiter implements ConfirmationEmailLimit {
     /** Public requests limited per IP address, apart from sign-in. */
     enum IpAction {
         SIGN_UP,
-        RESEND_CONFIRMATION
+        RESEND_CONFIRMATION,
+        EMAIL_CHANGE
     }
 
     @Autowired
@@ -331,24 +332,33 @@ class AbuseLimiter implements ConfirmationEmailLimit {
     }
 
     /**
-     * Takes a place for one confirmation email and gives it back if the caller's transaction is rolled back, so a
+     * Takes a place for one confirmation email, or one that confirms a new address, and gives it back if the caller's transaction is rolled back, so a
      * sign-up that fails, or runs again after losing a race, counts once.
      */
     @Override
     public boolean takePlace(String email) {
+        return takeHourlyPlace(confirmationKey(email), "confirmation-email");
+    }
+
+    @Override
+    public boolean takeChangePlace(String email) {
+        return takeHourlyPlace(changeKey(email), "email-change-email");
+    }
+
+    private boolean takeHourlyPlace(String key, String event) {
         if (!TransactionSynchronizationManager.isSynchronizationActive()) {
             throw new IllegalStateException("A place is taken inside the transaction that queues the email");
         }
-        var place = acquireConfirmationEmail(email).orElse(null);
+        var place = acquireHourly(confirmationRequests, key, confirmationLimit).orElse(null);
         if (place == null) {
-            SecurityLog.overLimit("confirmation-email");
+            SecurityLog.overLimit(event);
             return false;
         }
         TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
             @Override
             public void afterCompletion(int status) {
                 if (status == STATUS_ROLLED_BACK) {
-                    releaseConfirmationEmail(email, place);
+                    releaseHourly(confirmationRequests, key, place);
                 }
             }
         });
@@ -481,6 +491,11 @@ class AbuseLimiter implements ConfirmationEmailLimit {
         return plus > 0 && plus < at
                 ? hash("confirm-variants|" + address.substring(0, plus) + address.substring(at))
                 : hash("confirm|" + address);
+    }
+
+    /** As {@link #confirmationKey}, counted apart from it. */
+    private static String changeKey(String email) {
+        return hash("change|" + confirmationKey(email));
     }
 
     private static String ipKey(String ip) {

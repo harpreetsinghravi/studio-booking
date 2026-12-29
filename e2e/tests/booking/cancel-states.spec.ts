@@ -1,6 +1,16 @@
 import type { Page } from '@playwright/test';
-import { BEN, CLASS_PATH, NOW, classDetails, myBooking, problem, stubClassPage } from '../../support/booking-stubs';
+import {
+  ANA,
+  BEN,
+  CLASS_PATH,
+  NOW,
+  classDetails,
+  myBooking,
+  problem,
+  stubClassPage,
+} from '../../support/booking-stubs';
 import { expectInWindow, expectNoSidewaysScroll } from '../../support/layout';
+import { signOutFromHeader } from '../../support/sign-out';
 import { cancelledByCustomer, mine, stubMyBookings } from '../../support/my-bookings-stubs';
 import { expect, test } from '../../fixtures';
 
@@ -74,6 +84,105 @@ test.describe('US-20 My bookings', () => {
       await expectAccessible();
     },
   );
+
+  test(
+    'signing out here leads to sign-in and nowhere else, however slow the next token is',
+    { tag: ['@smoke', '@US-02'] },
+    async ({ page }) => {
+      const stubs = await stubMyBookings(page);
+      let release = () => {};
+      const held = new Promise<void>((resolve) => (release = resolve));
+      let over = false;
+      let asked = false;
+      await page.route('**/api/v1/auth/logout', (route) => {
+        over = true;
+        stubs.user = null;
+        return route.fulfill({ status: 204, body: '' });
+      });
+      await page.route('**/api/v1/auth/csrf', async (route) => {
+        if (over) {
+          asked = true;
+          await held;
+        }
+        return route.fallback();
+      });
+      const visited: string[] = [];
+      page.on('framenavigated', (frame) => visited.push(new URL(frame.url()).pathname));
+      await page.goto('/my/bookings');
+      await expect(page.getByRole('heading', { level: 1, name: 'My bookings' })).toBeVisible();
+      await signOutFromHeader(page, stubs.user!.name);
+      // The session is over and the token still on its way: the page has had every chance to leave by itself.
+      await expect.poll(() => asked).toBe(true);
+      await expect(page.getByRole('banner')).not.toContainText(ANA.name);
+      release();
+      await expect(page).toHaveURL(/\/sign-in$/);
+      expect(visited).not.toContain('/signed-out');
+    },
+  );
+
+  for (const order of ['before', 'after'] as const) {
+    test(
+      `signing out while the list loads goes to sign-in only, its 401 arriving ${order} the sign-out’s answer`,
+      { tag: ['@smoke', '@US-02'] },
+      async ({ page }) => {
+        const stubs = await stubMyBookings(page);
+        const gate = () => {
+          let open = () => {};
+          const held = new Promise<void>((resolve) => (open = resolve));
+          return { held, open };
+        };
+        const list = gate();
+        const logout = gate();
+        const token = gate();
+        const asked = { logout: false, token: false };
+        let refused = 0;
+        let over = false;
+        await page.route('**/api/v1/me/booking-items**', async (route) => {
+          await list.held;
+          await problem(route, 401, 'session-ended');
+          refused += 1;
+        });
+        await page.route('**/api/v1/auth/logout', async (route) => {
+          asked.logout = true;
+          over = true;
+          stubs.user = null;
+          await logout.held;
+          await route.fulfill({ status: 204, body: '' });
+        });
+        await page.route('**/api/v1/auth/csrf', async (route) => {
+          if (over) {
+            asked.token = true;
+            await token.held;
+          }
+          return route.fallback();
+        });
+        const visited: string[] = [];
+        page.on('framenavigated', (frame) => {
+          const address = new URL(frame.url());
+          visited.push(address.pathname + address.search);
+        });
+        await page.goto('/my/bookings');
+        await expect(page.getByRole('heading', { level: 1, name: 'My bookings' })).toBeVisible();
+        await signOutFromHeader(page, ANA.name);
+        await expect.poll(() => asked.logout).toBe(true);
+        if (order === 'after') {
+          logout.open();
+          await expect.poll(() => asked.token).toBe(true);
+        }
+        list.open();
+        await expect.poll(() => refused).toBeGreaterThan(0);
+        if (order === 'before') {
+          // Long enough for the page to have left by itself, had it been going to.
+          await page.evaluate(() => new Promise((resolve) => setTimeout(resolve, 0)));
+          logout.open();
+          await expect.poll(() => asked.token).toBe(true);
+        }
+        token.open();
+        await expect(page.getByRole('main')).toContainText('You’ve been signed out.');
+        expect(visited.filter((path) => path.startsWith('/signed-out') || path.includes('return='))).toEqual([]);
+      },
+    );
+  }
 
   test('shows older bookings page by page', { tag: ['@US-20'] }, async ({ page }) => {
     const past = Array.from({ length: 23 }, (_, i) =>

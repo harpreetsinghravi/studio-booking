@@ -69,8 +69,12 @@ class SecurityConfig {
                         // Sign-up is for people without a session (contract x-roles: VISITOR).
                         .requestMatchers(HttpMethod.POST, "/api/v1/auth/sign-up")
                         .anonymous()
-                        // A new sign-up link: no session, or a customer's. Staff have no such link.
-                        .requestMatchers(HttpMethod.POST, "/api/v1/auth/email-confirmations/resend")
+                        // A new sign-up link, and the link to a new address: no session, or a customer's. Staff have no
+                        // such links.
+                        .requestMatchers(
+                                HttpMethod.POST,
+                                "/api/v1/auth/email-confirmations",
+                                "/api/v1/auth/email-confirmations/resend")
                         .access(AuthorizationManagers.anyOf(
                                 AuthenticatedAuthorizationManager.anonymous(),
                                 AuthorityAuthorizationManager.hasRole("CUSTOMER")))
@@ -80,6 +84,8 @@ class SecurityConfig {
                         .requestMatchers(HttpMethod.POST, "/api/v1/auth/logout")
                         .authenticated()
                         .requestMatchers(HttpMethod.GET, "/api/v1/auth/me")
+                        .authenticated()
+                        .requestMatchers(HttpMethod.POST, "/api/v1/auth/password-change")
                         .authenticated()
                         // Role areas. Services repeat the rule with @PreAuthorize (defence in depth, FR-81).
                         .requestMatchers("/api/v1/admin/**")

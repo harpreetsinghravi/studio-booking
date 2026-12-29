@@ -35,7 +35,12 @@ describe('SetPasswordPage', () => {
   };
   const fragment$ = new BehaviorSubject<string | null>('token=tok-123');
   const shell = { setPlainHeader: vi.fn() };
-  const auth = { user: signal(null), isAuthenticated: signal(false), signOut: vi.fn().mockResolvedValue(undefined) };
+  const auth = {
+    user: signal(null),
+    isAuthenticated: signal(false),
+    isStaff: () => false,
+    signOut: vi.fn().mockResolvedValue(undefined),
+  };
   let element: HTMLElement;
   let loader: HarnessLoader;
   let fixture: ReturnType<typeof TestBed.createComponent<SetPasswordPage>>;

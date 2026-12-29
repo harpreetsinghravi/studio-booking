@@ -16,13 +16,16 @@ class CustomerProfiles {
 
     private final AccountRepository accounts;
 
-    CustomerProfiles(AccountRepository accounts) {
+    private final AccountTokens tokens;
+
+    CustomerProfiles(AccountRepository accounts, AccountTokens tokens) {
         this.accounts = accounts;
+        this.tokens = tokens;
     }
 
     @Transactional(readOnly = true)
     public MyProfile own() {
-        return accounts.findById(CurrentActor.id()).map(MyProfile::of).orElseThrow(SessionEndedException::new);
+        return accounts.findById(CurrentActor.id()).map(this::view).orElseThrow(SessionEndedException::new);
     }
 
     /**
@@ -36,6 +39,10 @@ class CustomerProfiles {
             throw new PreconditionFailedException();
         }
         account.correctDetails(name, phone);
-        return MyProfile.of(accounts.saveAndFlush(account));
+        return view(accounts.saveAndFlush(account));
+    }
+
+    private MyProfile view(Account account) {
+        return MyProfile.of(account, tokens.pendingEmail(account.requireId()).orElse(null));
     }
 }

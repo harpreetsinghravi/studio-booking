@@ -18,7 +18,7 @@
         <Class name="com.example.studiobooking.common.web.CorrelationIdFilter"/>
         <Bug pattern="HRS_REQUEST_PARAMETER_TO_HTTP_HEADER"/>
     </Match>
-    <!-- Written by a JPQL update (AccountRepository.recordSignIn); mapped so Hibernate validates the column. -->
+    <!-- Written with SQL (AccountActivity); mapped so Hibernate validates the column. -->
     <Match>
         <Class name="com.example.studiobooking.accounts.Account"/>
         <Field name="lastSignInAt"/>
@@ -61,6 +61,8 @@
             <Method name="booked"/>
             <Method name="classNotice"/>
             <Method name="accountClosed"/>
+            <Method name="confirmNewAddress"/>
+            <Method name="deletionWarning"/>
         </Or>
         <Bug pattern="VA_FORMAT_STRING_USES_NEWLINE"/>
     </Match>

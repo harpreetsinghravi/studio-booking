@@ -23,6 +23,13 @@ p {
   margin: 0 0 var(--space-3);
 }
 
+// A link on its own line, tall enough to hit (WCAG 2.5.8).
+.forgot a {
+  display: inline-block;
+  min-block-size: 24px;
+  color: var(--mat-sys-primary);
+}
+
 .form {
   max-width: var(--app-form-max-width);
 }
@@ -59,11 +66,6 @@ dd {
 // A live region stays in the page while empty, so that what arrives in it is announced.
 .status:not(:has(span)) {
   margin: 0;
-}
-
-// Not part of the form above it.
-h3.apart {
-  margin-top: var(--space-6);
 }
 
 mat-progress-bar {

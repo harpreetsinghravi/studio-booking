@@ -7,7 +7,10 @@ package com.example.studiobooking.notifications;
 public enum EmailTemplate {
     /** Staff invitation and first-admin invitation (FR-73, FR-74). Payload: name, roleLabel, link, validHours. */
     SET_PASSWORD,
-    /** The sign-up link of a new customer, to choose a password (FR-09, FR-14). Payload: link, validHours. */
+    /**
+     * The sign-up link of a new customer, to choose a password (FR-09, FR-14). Payload: link, validHours. With
+     * changeOf it is the link that confirms a new address instead (FR-24).
+     */
     CONFIRM_EMAIL,
     /** A reset link for an Active account (FR-20). Payload: name, link, validMinutes. */
     RESET_PASSWORD,
@@ -22,5 +25,7 @@ public enum EmailTemplate {
     /** The studio cancelled the class (FR-51). Payload: name, classTitle, teacherName, startAt. */
     CLASS_CANCELLED,
     /** The account was closed (FR-85). Payload: name. */
-    ACCOUNT_CLOSED
+    ACCOUNT_CLOSED,
+    /** The account will be deleted for inactivity (FR-87). Payload: name, deletionDueAt, accountId. */
+    DELETION_WARNING
 }

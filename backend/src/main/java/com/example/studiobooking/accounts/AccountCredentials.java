@@ -26,9 +26,12 @@ public class AccountCredentials {
     private final AccountRepository accounts;
     private final PasswordEncoder passwordEncoder;
     private final Clock clock;
+    private final AccountActivity activity;
     private final String dummyHash;
 
-    AccountCredentials(AccountRepository accounts, PasswordEncoder passwordEncoder, Clock clock) {
+    AccountCredentials(
+            AccountRepository accounts, AccountActivity activity, PasswordEncoder passwordEncoder, Clock clock) {
+        this.activity = activity;
         this.accounts = accounts;
         this.passwordEncoder = passwordEncoder;
         this.clock = clock;
@@ -47,7 +50,10 @@ public class AccountCredentials {
         if (passwordEncoder.upgradeEncoding(hash)) {
             accounts.replacePasswordHash(id, hash, passwordEncoder.encode(rawPassword));
         }
-        accounts.recordSignIn(id, clock.instant());
+        // Gone while the password was being compared: closed, so there is nothing to sign in to.
+        if (!activity.signIn(id, clock.instant())) {
+            return new LoginOutcome.Rejected();
+        }
         return new LoginOutcome.Authenticated(toSession(account));
     }
 

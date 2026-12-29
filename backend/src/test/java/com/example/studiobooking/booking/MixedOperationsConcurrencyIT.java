@@ -3,6 +3,7 @@ package com.example.studiobooking.booking;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.example.studiobooking.accounts.Role;
+import com.example.studiobooking.privacy.DailyRunTrigger;
 import com.example.studiobooking.support.IntegrationTest;
 import com.example.studiobooking.support.MutableClock;
 import com.example.studiobooking.support.TestAccounts;
@@ -25,6 +26,7 @@ import org.junit.jupiter.api.RepetitionInfo;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.ApplicationContext;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.jdbc.datasource.DataSourceTransactionManager;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -37,7 +39,9 @@ import org.springframework.transaction.support.TransactionTemplate;
  * cancel, join (each own and by staff), leave, capacity changes, and the promotions they cause. Mid-run the clock passes the
  * cut-off and the closure job runs, twice; in every other run the class is cancelled. A reader checks the invariants
  * on consistent snapshots while they run. Four of the customers close their accounts on the way, one booked and one
- * waiting at the start among them; what their other requests get after that is 401. The seed of a run is logged; the
+ * waiting at the start among them; what their other requests get after that is 401. Two more are due to be deleted for
+ * inactivity, and the daily run comes by twice while others book for them: whoever is booked first stays, and nothing
+ * names whoever goes. The seed of a run is logged; the
  * operations of a seed are the same, their interleaving is not.
  */
 @IntegrationTest
@@ -122,6 +126,9 @@ class MixedOperationsConcurrencyIT {
     @Autowired
     PasswordEncoder encoder;
 
+    @Autowired
+    ApplicationContext context;
+
     @RepeatedTest(20)
     @DisplayName("NFR-04 mixed operations keep every invariant, during the run and at its end")
     void should_keepTheInvariants(RepetitionInfo run) throws Exception {
@@ -148,6 +155,16 @@ class MixedOperationsConcurrencyIT {
                         .param("hash", hash)
                         .param("id", id)
                         .update()));
+
+        // Long unused and warned: to the daily run they are due, until somebody books them.
+        var unused = List.of(customers.get(20), customers.get(CAPACITY + 2));
+        tx.executeWithoutResult(status -> {
+            jdbc.sql("update accounts set email_confirmed_at = '2024-01-01', last_sign_in_at = null,"
+                            + " last_booking_at = null, inactivity_warned_at = '2026-12-01',"
+                            + " deletion_due_at = '2026-12-31' where id in (:ids)")
+                    .param("ids", unused)
+                    .update();
+        });
 
         var operations = new ArrayList<Callable<Optional<BookingFixture.Answer>>>();
         for (int i = 0; i < OPERATIONS; i++) {
@@ -186,6 +203,12 @@ class MixedOperationsConcurrencyIT {
             closure.closeDue();
             return Optional.empty();
         });
+        for (var at : new int[] {random.nextInt(OPERATIONS / 3), random.nextInt(OPERATIONS)}) {
+            operations.add(at, () -> {
+                DailyRunTrigger.run(context);
+                return Optional.empty();
+            });
+        }
         var closures = new ArrayList<BookingFixture.Answer>();
         for (var customer : leaving) {
             operations.add(random.nextInt(OPERATIONS), () -> {
@@ -247,6 +270,21 @@ class MixedOperationsConcurrencyIT {
             }
         }
 
+        DailyRunTrigger.run(context);
+        // Due to be deleted until somebody booked them: gone, or booked and no longer warned. Never gone once booked,
+        // and nothing is left that names one who went.
+        var stayed = tx.execute(status -> jdbc.sql("select id from accounts where id in (:ids)")
+                .param("ids", unused)
+                .query(UUID.class)
+                .list());
+        assertThat(tx.<Long>execute(status -> jdbc.sql("select count(*) from accounts where id in (:ids)"
+                                + " and (deletion_due_at is not null or last_booking_at is null)")
+                        .param("ids", unused)
+                        .query(Long.class)
+                        .single()))
+                .as("seed %s: whoever stayed was booked", seed)
+                .isZero();
+        var gone = unused.stream().filter(id -> !stayed.contains(id)).toList();
         assertThat(snapshots).isGreaterThanOrEqualTo(SNAPSHOTS);
         assertThat(broken).as("seed %s", seed).isEmpty();
         closure.closeDue();
@@ -296,7 +334,10 @@ class MixedOperationsConcurrencyIT {
                                 + "      or created_by in (:ids) or updated_by in (:ids) or ended_by in (:ids))"
                                 + " + (select count(*) from email_outbox where created_by in (:ids)"
                                 + "      or updated_by in (:ids))")
-                        .param("ids", leaving)
+                        .param(
+                                "ids",
+                                java.util.stream.Stream.concat(leaving.stream(), gone.stream())
+                                        .toList())
                         .query(Long.class)
                         .single()))
                 .as("seed %s: nothing names a closed account", seed)

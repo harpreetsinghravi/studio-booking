@@ -1,5 +1,7 @@
 import { DOCUMENT, Service, inject } from '@angular/core';
 import { Observable, finalize, share } from 'rxjs';
+import { getCsrfToken } from '../../api/sdk.gen';
+import { unwrap } from './api-error';
 
 const COOKIE = /(?:^|;\s*)XSRF-TOKEN=([^;]+)/;
 
@@ -20,6 +22,12 @@ export class CsrfToken {
       this.expire();
       return null;
     }
+  }
+
+  /** The token to hand over with a change that is bound to it (csrfInterceptor); fetched where there is none. */
+  async held(): Promise<string | null> {
+    if (!this.value()) await unwrap(getCsrfToken()).catch(() => undefined);
+    return this.value();
   }
 
   /** Drops the cookie, so that the next fetch issues a new token that the page and the cookie jar agree on. */

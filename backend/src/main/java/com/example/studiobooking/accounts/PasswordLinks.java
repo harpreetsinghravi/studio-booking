@@ -99,6 +99,10 @@ class PasswordLinks {
             case CHANGE_EMAIL -> throw new IllegalStateException("A change of address sets no password");
         }
         link.consume(now);
+        if (link.getPurpose() == LinkPurpose.RESET_PASSWORD) {
+            // A change of address that somebody else started can't be confirmed any more (FR-21, AC-34.5).
+            tokens.supersedeOpen(account.requireId(), LinkPurpose.CHANGE_EMAIL);
+        }
         events.publishEvent(new PasswordSetByLink(
                 account.requireId(), Objects.requireNonNull(account.getEmail()), link.getPurpose()));
     }

@@ -100,6 +100,11 @@ class WaitlistTest {
                 Clock.fixed(now, ZoneOffset.UTC));
     }
 
+    @org.junit.jupiter.api.BeforeEach
+    void theAccountIsActive() {
+        org.mockito.Mockito.lenient().when(activity.lockActiveCustomer(ANA)).thenReturn(true);
+    }
+
     private void seats(int confirmed, ClassStatus status) {
         when(locks.lockForSeatChange(CLASS))
                 .thenReturn(new ClassSeatSnapshot(CLASS, 1, confirmed, 0, status, START, null));

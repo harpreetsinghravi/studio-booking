@@ -103,3 +103,11 @@
 - Worked well: the draft pull request on the first day (NVDA passed at once and found nothing late); one test that reads every column of every table; the product owner's review before the final runs; a second reviewer for the orchestrator's own fixes.
 - Improvement: the first real-server run includes the phone project; SpotBugs in the local gate before the first push; a safety check is tried in the built image, not only in a unit test; the reviewer's confirmation is entered only after it was given (the orchestrator had entered three of its own fixes too early).
 
+
+## 4b (2026-12-28 and 29), the daily run, email and password
+- Gate: the first full run was green but for the pictures; the final one too (1,725 browser tests, both halves; GitHub and NVDA green on the same commit). One NVDA test expected "@" where it says "at".
+- Review: 38 findings, no blocker, 13 major, 36 fixed and verified, 2 carried to 4c by CR-4 (D1, D6). The serious ones: a stop switch that no compose file passed on, a restore that led into the deletions, a limit that blocked the job for good, a clock fault that ended it silently, a page that let somebody act while nobody could be named, and operating instructions that had never worked after a real deployment.
+- QA on its own stack: no major; an old message left above "your email change was cancelled", and three sentences in the notice.
+- Root causes: a limit tested at its edge and not over the days after it; load data below every limit; a runbook rehearsed with files prepared for the rehearsal.
+- Worked well: a second reviewer for the backend, who found what the first and the fixer had missed; critics who walk through cases day by day; the pictures of the emails before the merge.
+- Improvement: instructions are run from the files a deployment leaves behind; limits are tested over days; the Mac is kept awake (one review took eleven hours over night); after a cleared session the running agents must be in the note.

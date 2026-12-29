@@ -4,6 +4,10 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Set;
+import java.util.TreeSet;
+import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -95,5 +99,35 @@ class ComposeConfigTest {
                 .contains("APP_CONFIRMATION_EMAIL_LIMIT: ${APP_CONFIRMATION_EMAIL_LIMIT:-5}");
         assertThat(read("docker-compose.yml")).contains("APP_PROBLEMS_BASE_URI: ${APP_PROBLEMS_BASE_URI:-");
         assertThat(read(".env.example")).contains("APP_PROBLEMS_BASE_URI=");
+    }
+
+    /** Fixed by the image and the volume beside it: a compose file that changed it would lose the log. */
+    private static final Set<String> NOT_PASSED_ON = Set.of("APP_CLOSURE_LOG_DIR");
+
+    private static Set<String> variables(String text, String pattern) {
+        return Pattern.compile(pattern)
+                .matcher(text)
+                .results()
+                .map(found -> found.group(1))
+                .collect(Collectors.toCollection(TreeSet::new));
+    }
+
+    @Test
+    @DisplayName("Every APP_* setting the API reads, the stop switch included, reaches it in both compose files")
+    void should_passEverySettingToTheApi() throws Exception {
+        var read = variables(read("backend/src/main/resources/application.yaml"), "\\$\\{(APP_[A-Z0-9_]+)");
+        var named = variables(read("docs/ops/runbook.md") + read(".env.example"), "\\b(APP_[A-Z0-9_]*[A-Z0-9])\\b");
+
+        assertThat(read).contains("APP_JOBS_ENABLED", "APP_REPLAY_CLOSURES", "APP_RETENTION_MAX_CLOSURES");
+        assertThat(read).as("named to the operator but read by nothing").containsAll(named);
+        read.removeAll(NOT_PASSED_ON);
+        for (var file : new String[] {"docker-compose.yml", "docker-compose.prod.yml"}) {
+            var compose = read(file);
+            var api = compose.substring(compose.indexOf("\n  api:\n"));
+            api = api.substring(0, api.indexOf("volumes:"));
+            assertThat(variables(api, "(?m)^      (APP_[A-Z0-9_]+): \\$\\{\\1[:}]"))
+                    .as(file)
+                    .containsAll(read);
+        }
     }
 }

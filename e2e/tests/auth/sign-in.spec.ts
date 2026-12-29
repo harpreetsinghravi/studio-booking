@@ -138,6 +138,7 @@ test.describe('US-02 sign in and out', () => {
         await page.getByRole('banner').getByRole('button', { name: 'Sign out' }).click();
       }
       await expect(page.getByRole('heading', { level: 1, name: 'Sign in' })).toBeVisible();
+      await expect(page.getByRole('main')).toContainText('You’ve been signed out.');
 
       await page.goto('/office');
       await expect(page).toHaveURL(/\/sign-in\?return=%2Foffice/);

@@ -153,4 +153,61 @@ class StudioTimeTest {
                         new StudioTime(java.time.ZoneId.of("America/New_York")).attendanceWindowEnd(start))
                 .isEqualTo(closes);
     }
+
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.CsvSource({
+        // FR-89: 7 calendar days; the week that loses an hour, the week that gains one.
+        "2027-01-04T15:00:00Z, 2027-01-11T15:00:00Z",
+        "2027-03-10T08:00:00Z, 2027-03-17T07:00:00Z",
+        "2027-11-03T07:00:00Z, 2027-11-10T08:00:00Z",
+        // 02:30 on Sun 14 Mar does not exist: forward by the gap. 01:30 on Sun 7 Nov twice: the earlier one.
+        "2027-03-07T07:30:00Z, 2027-03-14T07:30:00Z",
+        "2027-10-31T05:30:00Z, 2027-11-07T05:30:00Z"
+    })
+    void should_keepAnUnfinishedSignUpSevenCalendarDays(java.time.Instant from, java.time.Instant due) {
+        org.assertj.core.api.Assertions.assertThat(
+                        new StudioTime(java.time.ZoneId.of("America/New_York")).unconfirmedDeletionDue(from))
+                .isEqualTo(due);
+    }
+
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.CsvSource({
+        // FR-87: 23 calendar months; a day the target month doesn't have becomes its last one.
+        "2027-02-01T15:00:00Z, 2029-01-01T15:00:00Z",
+        "2027-03-31T07:00:00Z, 2029-02-28T08:00:00Z",
+        "2026-03-31T07:00:00Z, 2028-02-29T08:00:00Z",
+        "2027-02-28T15:00:00Z, 2029-01-28T15:00:00Z"
+    })
+    void should_warnAfter23CalendarMonths(java.time.Instant activity, java.time.Instant due) {
+        org.assertj.core.api.Assertions.assertThat(
+                        new StudioTime(java.time.ZoneId.of("America/New_York")).inactivityWarningDue(activity))
+                .isEqualTo(due);
+    }
+
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.CsvSource({
+        // FR-88: 30 calendar days at the same studio time, across the spring change.
+        "2029-01-01T08:00:00Z, 2029-01-31T08:00:00Z",
+        "2029-03-01T08:00:00Z, 2029-03-31T07:00:00Z"
+    })
+    void should_deleteThirtyCalendarDaysAfterTheWarning(java.time.Instant warned, java.time.Instant due) {
+        org.assertj.core.api.Assertions.assertThat(
+                        new StudioTime(java.time.ZoneId.of("America/New_York")).inactivityDeletionDue(warned))
+                .isEqualTo(due);
+    }
+
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.CsvSource({
+        "2027-01-12T07:59:59Z, 2027-01-11T08:00:00Z",
+        "2027-01-12T08:00:00Z, 2027-01-12T08:00:00Z",
+        "2027-03-14T06:59:59Z, 2027-03-13T08:00:00Z",
+        "2027-03-14T07:00:00Z, 2027-03-14T07:00:00Z",
+        "2027-11-07T08:00:00Z, 2027-11-07T08:00:00Z",
+        "2027-11-07T07:59:59Z, 2027-11-06T07:00:00Z"
+    })
+    void should_nameTheSlotOfTheDailyRun(java.time.Instant now, java.time.Instant slot) {
+        org.assertj.core.api.Assertions.assertThat(
+                        new StudioTime(java.time.ZoneId.of("America/New_York")).latestDailyRun(now))
+                .isEqualTo(slot);
+    }
 }

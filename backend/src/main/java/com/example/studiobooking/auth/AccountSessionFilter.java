@@ -12,7 +12,9 @@ import java.time.Clock;
 import java.time.Duration;
 import java.util.Optional;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
 import org.springframework.web.filter.OncePerRequestFilter;
 import org.springframework.web.servlet.HandlerExceptionResolver;
 
@@ -63,7 +65,12 @@ public final class AccountSessionFilter extends OncePerRequestFilter {
             if (current.isPresent()) {
                 refresh(principal, current.get());
             } else {
-                endSession(request);
+                var renewed = found.flatMap(account -> renewedMeanwhile(request, account));
+                if (renewed.isPresent()) {
+                    refresh(renewed.get(), found.get());
+                } else {
+                    endSession(request);
+                }
             }
         }
         chain.doFilter(request, response);
@@ -72,6 +79,30 @@ public final class AccountSessionFilter extends OncePerRequestFilter {
     private boolean stillValid(AppUserPrincipal principal, SessionAccount account) {
         var age = Duration.between(principal.authenticatedAt(), clock.instant());
         return account.sessionEpoch() == principal.sessionEpoch() && age.compareTo(ABSOLUTE_LIMIT) <= 0;
+    }
+
+    /**
+     * The session may have been given the new epoch while this request was on its way: a password change in another
+     * tab. Then it isn't this request's stale copy that decides, and the session must not be ended.
+     */
+    private Optional<AppUserPrincipal> renewedMeanwhile(HttpServletRequest request, SessionAccount account) {
+        var session = request.getSession(false);
+        if (session == null) {
+            return Optional.empty();
+        }
+        try {
+            var held = session.getAttribute(HttpSessionSecurityContextRepository.SPRING_SECURITY_CONTEXT_KEY);
+            var authentication = held instanceof SecurityContext context ? context.getAuthentication() : null;
+            if (authentication != null
+                    && authentication.getPrincipal() instanceof AppUserPrincipal principal
+                    && principal.id().equals(account.id())
+                    && stillValid(principal, account)) {
+                return Optional.of(principal);
+            }
+            return Optional.empty();
+        } catch (IllegalStateException alreadyEnded) {
+            return Optional.empty();
+        }
     }
 
     private static void refresh(AppUserPrincipal principal, SessionAccount account) {

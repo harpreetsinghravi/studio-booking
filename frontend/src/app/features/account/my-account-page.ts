@@ -25,6 +25,8 @@ import { SystemMessage } from '../../shared/ui/system-message/system-message';
 import { focusInView } from '../../shared/util/focus-in-view';
 import { AccountDetails } from './account-details';
 import { CloseAccount } from './close-account';
+import { EmailSection } from './email-section';
+import { PasswordSection } from './password-section';
 import { MyAccountStore } from './my-account-store';
 import { YourData } from './your-data';
 
@@ -33,14 +35,25 @@ interface Section {
   readonly title: string;
 }
 
-/** SCR-09 My account: details, data download and closing the account (US-25, US-36, US-37). */
+/** SCR-09 My account: details, email, password, data download and closing (US-25, US-34 to US-37). */
 @Component({
   selector: 'app-my-account-page',
-  imports: [AccountDetails, YourData, CloseAccount, ErrorState, SlowNotice, SystemMessage, MatButtonModule, RouterLink],
+  imports: [
+    AccountDetails,
+    EmailSection,
+    PasswordSection,
+    YourData,
+    CloseAccount,
+    ErrorState,
+    SlowNotice,
+    SystemMessage,
+    MatButtonModule,
+    RouterLink,
+  ],
   providers: [MyAccountStore],
   host: { '(window:beforeunload)': 'warnBeforeUnload($event)' },
   templateUrl: './my-account-page.html',
-  styleUrl: './my-account-page.scss',
+  styleUrls: ['./switched.scss', './my-account-page.scss'],
 })
 export class MyAccountPage implements UnsavedPage {
   protected readonly auth = inject(AuthStore);
@@ -68,10 +81,13 @@ export class MyAccountPage implements UnsavedPage {
   /** Said once what it speaks of has been read, or couldn't be. */
   protected readonly notice = computed(() => (this.view().status === 'loading' ? null : this.account.switched()));
   private readonly details = viewChild(AccountDetails);
+  private readonly email = viewChild(EmailSection);
   private readonly noticeBox = viewChild<ElementRef<HTMLElement>>('noticeBox');
 
   protected readonly sections: readonly Section[] = [
     { id: 'your-details', title: 'Your details' },
+    { id: 'email-address', title: 'Email' },
+    { id: 'password', title: 'Password' },
     { id: 'your-data', title: 'Your data' },
     { id: 'close-your-account', title: 'Close your account' },
   ];
@@ -85,8 +101,12 @@ export class MyAccountPage implements UnsavedPage {
       untracked(() => {
         // After closing, the page that says so is on its way (injectLeaveClosedAccount), or shown here.
         if (this.#closure.outcome() || this.account.ended()) return;
-        if (!user) void this.#router.navigate(['/signed-out'], { queryParams: { return: '/my/account' } });
-        else if (user.role !== 'CUSTOMER') {
+        if (!user) {
+          // Signing out on this page leads to sign-in by itself.
+          if (!this.auth.signedOutHere()) {
+            void this.#router.navigate(['/signed-out'], { queryParams: { return: '/my/account' } });
+          }
+        } else if (user.role !== 'CUSTOMER') {
           void this.#router.navigateByUrl(this.auth.isStaff() ? '/office/forbidden' : '/forbidden', {
             skipLocationChange: true,
           });
@@ -118,11 +138,12 @@ export class MyAccountPage implements UnsavedPage {
   }
 
   unsavedChanges(): string | null {
-    return this.details()?.unsavedChanges() ?? null;
+    return this.details()?.unsavedChanges() ?? this.email()?.unsavedChanges() ?? null;
   }
 
   discard(): void {
     this.details()?.discard();
+    this.email()?.discard();
   }
 
   protected warnBeforeUnload(event: BeforeUnloadEvent): void {

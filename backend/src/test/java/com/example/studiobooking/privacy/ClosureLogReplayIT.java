@@ -275,7 +275,8 @@ class ClosureLogReplayIT {
         export.exportPending();
 
         assertThat(Files.readAllLines(LOG))
-                .containsExactly("{\"accountId\":\"" + id + "\",\"closedAt\":\"2027-01-04T15:00:00Z\"}");
+                .containsExactly(
+                        "{\"accountId\":\"" + id + "\",\"closedAt\":\"2027-01-04T15:00:00Z\",\"reason\":\"CUSTOMER\"}");
         assertThat(world.one("select (exported_at is not null)::text from account_closures"))
                 .isEqualTo("true");
     }

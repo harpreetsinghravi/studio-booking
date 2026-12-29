@@ -24,6 +24,7 @@ import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.mock.web.MockHttpSession;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
 
 /** ADR-004 §5 and NFR-11: the per-request account check, with a fixed clock. */
 class AccountSessionFilterTest {
@@ -154,5 +155,43 @@ class AccountSessionFilterTest {
         SecurityContextHolder.clearContext();
 
         assertThat(ended(run())).isFalse();
+    }
+
+    /** The order of a password change in another tab: this request was let in before, and is checked after. */
+    private MockHttpServletRequest runWithSessionHolding(int epochInSession) throws Exception {
+        var principal = new AppUserPrincipal(id, Role.TEACHER.authorityNames(), epochInSession, SIGNED_IN);
+        var held = SecurityContextHolder.createEmptyContext();
+        held.setAuthentication(
+                UsernamePasswordAuthenticationToken.authenticated(principal, null, principal.authorities()));
+        var request = new MockHttpServletRequest();
+        request.getSession(true).setAttribute(HttpSessionSecurityContextRepository.SPRING_SECURITY_CONTEXT_KEY, held);
+        filter.doFilter(request, new MockHttpServletResponse(), new MockFilterChain());
+        return request;
+    }
+
+    @Test
+    @DisplayName("FR-25 a request in flight does not end the session a password change has just renewed")
+    void should_keepASessionRenewedMeanwhile() throws Exception {
+        accounts.put(id, account(Role.TEACHER, 1));
+
+        var request = runWithSessionHolding(1);
+
+        assertThat(ended(request)).isFalse();
+        assertThat(request.getSession(false)).isNotNull();
+        assertThat(((MockHttpSession) request.getSession(false)).isInvalid()).isFalse();
+        var principal = (AppUserPrincipal)
+                SecurityContextHolder.getContext().getAuthentication().getPrincipal();
+        assertThat(principal.sessionEpoch()).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("FR-25 a session that still holds the old epoch is ended")
+    void should_endASessionStillHoldingTheOldEpoch() throws Exception {
+        accounts.put(id, account(Role.TEACHER, 1));
+
+        var request = runWithSessionHolding(0);
+
+        assertThat(ended(request)).isTrue();
+        assertThat(request.getSession(false)).isNull();
     }
 }

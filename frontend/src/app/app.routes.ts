@@ -1,7 +1,16 @@
 import { inject } from '@angular/core';
 import { Routes } from '@angular/router';
 import { AuthStore } from './core/auth/auth-store';
-import { authGuard, closedAccountGuard, customerGuard, guestGuard, roleGuard, staffGuard } from './core/auth/guards';
+import {
+  authGuard,
+  closedAccountGuard,
+  closureDoubtGuard,
+  customerGuard,
+  guestGuard,
+  roleGuard,
+  sessionReadGuard,
+  staffGuard,
+} from './core/auth/guards';
 import { ClosureResult } from './core/auth/closure-result';
 
 /** Routes follow docs/design/ux/navigation.md §1 (back office under /office, `?return=` after sign-in). */
@@ -67,7 +76,7 @@ export const routes: Routes = [
       {
         path: 'sign-in',
         title: 'Sign in',
-        canActivate: [guestGuard],
+        canActivate: [closureDoubtGuard, guestGuard],
         loadComponent: () => import('./features/auth/sign-in-page').then((m) => m.SignInPage),
       },
       {
@@ -111,8 +120,15 @@ export const routes: Routes = [
         loadComponent: () => import('./features/auth/set-password-page').then((m) => m.SetPasswordPage),
       },
       {
+        // SCR-05. The token travels in the fragment, and the page takes it out of the address at once.
+        path: 'confirm-email',
+        title: 'Confirm your new email address',
+        loadComponent: () => import('./features/auth/confirm-email-page').then((m) => m.ConfirmEmailPage),
+      },
+      {
         path: 'signed-out',
         title: 'Signed out',
+        canActivate: [closureDoubtGuard],
         loadComponent: () => import('./core/pages/signed-out-page').then((m) => m.SignedOutPage),
       },
       {
@@ -127,6 +143,7 @@ export const routes: Routes = [
     path: 'office',
     loadComponent: () => import('./core/layout/office-shell').then((m) => m.OfficeShell),
     canActivate: [authGuard, staffGuard],
+    canActivateChild: [sessionReadGuard],
     children: [
       // The class list is the staff home (navigation.md §2).
       { path: '', pathMatch: 'full', redirectTo: 'classes' },
@@ -138,6 +155,12 @@ export const routes: Routes = [
         path: 'staff',
         canMatch: [roleGuard('ADMIN')],
         loadChildren: () => import('./features/admin/admin.routes').then((m) => m.ADMIN_ROUTES),
+      },
+      {
+        // SCR-16.
+        path: 'profile',
+        title: 'Your profile',
+        loadComponent: () => import('./features/account/staff-profile-page').then((m) => m.StaffProfilePage),
       },
       {
         path: 'forbidden',

@@ -17,13 +17,23 @@ class LinkController {
 
     private final PasswordLinks links;
 
-    LinkController(PasswordLinks links) {
+    private final EmailChanges emailChanges;
+
+    LinkController(PasswordLinks links, EmailChanges emailChanges) {
         this.links = links;
+        this.emailChanges = emailChanges;
     }
 
     @PostMapping("/link-checks")
     LinkCheckResponse checkLink(@Valid @RequestBody TokenRequest request) {
         return links.check(request.token());
+    }
+
+    /** Only the page's button calls this: loading the page changes nothing (mail scanners open links). */
+    @PostMapping("/email-confirmations")
+    EmailConfirmationResponse confirmEmail(@Valid @RequestBody TokenRequest request) {
+        emailChanges.confirm(request.token());
+        return EmailConfirmationResponse.changed();
     }
 
     @PostMapping("/password-sets")

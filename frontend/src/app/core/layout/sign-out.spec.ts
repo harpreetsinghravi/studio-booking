@@ -11,7 +11,8 @@ import { SIGN_OUT_UNCONFIRMED, injectSignOut } from './sign-out';
 function setup(answer: boolean) {
   const user = signal({ id: 'u1' });
   const error = vi.fn();
-  const auth = { user, signOut: vi.fn().mockResolvedValue(undefined) };
+  const isStaff = signal(false);
+  const auth = { user, isStaff, signOut: vi.fn().mockResolvedValue(undefined) };
   const open = vi.fn().mockReturnValue({ afterClosed: () => of(answer) });
   const navigate = vi.fn().mockResolvedValue(true);
   TestBed.configureTestingModule({
@@ -26,7 +27,17 @@ function setup(answer: boolean) {
   const work = TestBed.inject(UnsavedWork);
   work.register(page);
   work.keep('u1', {});
-  return { signOut: TestBed.runInInjectionContext(injectSignOut), auth, user, error, open, page, work, navigate };
+  return {
+    signOut: TestBed.runInInjectionContext(injectSignOut),
+    isStaff,
+    auth,
+    user,
+    error,
+    open,
+    page,
+    work,
+    navigate,
+  };
 }
 
 describe('sign out with a half-filled form (E-05)', () => {
@@ -47,7 +58,14 @@ describe('sign out with a half-filled form (E-05)', () => {
     expect(auth.signOut).toHaveBeenCalled();
     expect(page.discard).toHaveBeenCalled();
     expect(work.take('u1')).toBeUndefined();
-    expect(navigate).toHaveBeenCalledWith('/sign-in');
+    expect(navigate).toHaveBeenCalledWith('/sign-in', { state: { signedOut: true } });
+  });
+
+  it.each([true, false])('tells the sign-in page that the person has signed out (staff: %s)', async (staff) => {
+    const { signOut, isStaff, navigate } = setup(true);
+    isStaff.set(staff);
+    await signOut();
+    expect(navigate).toHaveBeenCalledWith('/sign-in', { state: { signedOut: true } });
   });
 
   it('never signs out the person who signed in while the question was open (S3)', async () => {

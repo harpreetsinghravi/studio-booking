@@ -1,5 +1,5 @@
 import AxeBuilder from '@axe-core/playwright';
-import { test as base, expect, type Page, type Locator } from '@playwright/test';
+import { test as base, expect, type Page, type Locator, type Route } from '@playwright/test';
 import { recordNavChanges } from './nav-changes';
 import { ADMIN_STATE, TEST_PASSWORD, uniqueEmail } from '../support/api';
 
@@ -16,6 +16,9 @@ const SCREENSHOT_STYLE_REFUSAL =
  */
 const FONT_LOAD_ABORTED = /downloadable font: download failed .* status=2152398850 /;
 
+/** What Chromium logs for a request a test aborts on purpose (Firefox and WebKit log nothing). */
+const ABORTED = /^Failed to load resource: net::ERR_(FAILED|CONNECTION_FAILED|CONNECTION_RESET)$/;
+
 /** WCAG 2.2 A/AA rule tags (gate G7: zero violations of any impact). */
 const WCAG_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
 
@@ -24,6 +27,13 @@ interface Fixtures {
   expectAccessible: (page?: Page) => Promise<void>;
   /** Fails the test on console errors, uncaught exceptions and CSP/Trusted Types violations. */
   consoleGuard: void;
+  /** The paths of the requests the test has aborted: each entry lets the console report one of them. */
+  aborted: string[];
+  /**
+   * `route.abort()` for a request the test loses on purpose. The console may report this one request; every other error
+   * still fails the test.
+   */
+  abort: (route: Route, errorCode?: string) => Promise<void>;
 }
 
 interface Options {
@@ -66,12 +76,25 @@ export const test = base.extend<Fixtures & Options>({
       expect(summary, 'axe WCAG A/AA violations').toEqual([]);
     });
   },
+  aborted: async ({}, use) => {
+    await use([]);
+  },
+  abort: async ({ aborted }, use) => {
+    await use((route, errorCode) => {
+      aborted.push(new URL(route.request().url()).pathname);
+      return route.abort(errorCode);
+    });
+  },
   consoleGuard: [
-    async ({ page, expectedHttpErrors, browserName }, use, testInfo) => {
+    async ({ page, expectedHttpErrors, browserName, aborted }, use, testInfo) => {
       const problems: string[] = [];
       const allowed = [401, ...expectedHttpErrors].map((status) => new RegExp(`status of ${status}\\b`));
       page.on('pageerror', (error) => problems.push(`pageerror: ${error.message}`));
       page.on('console', (message) => {
+        if (browserName === 'chromium' && ABORTED.test(message.text())) {
+          const at = aborted.indexOf(new URL(message.location().url).pathname);
+          if (at >= 0) return void aborted.splice(at, 1);
+        }
         if (browserName === 'firefox' && FONT_LOAD_ABORTED.test(message.text())) return;
         if (message.type() === 'error' && !allowed.some((pattern) => pattern.test(message.text()))) {
           problems.push(`console: ${message.text()}`);

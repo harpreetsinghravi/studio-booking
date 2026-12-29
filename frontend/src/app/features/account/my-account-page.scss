@@ -48,24 +48,6 @@ h1 {
   }
 }
 
-.switched {
-  margin: 0 0 var(--space-5);
-  padding: var(--space-3) var(--space-4);
-  border-left: 6px solid var(--c-warn);
-  background: var(--c-warn-bg);
-  overflow-wrap: anywhere;
-  p {
-    margin: 0 0 var(--space-2);
-  }
-  .switched-heading {
-    color: var(--c-warn);
-    font: 600 1.25rem/1.2 var(--font-display);
-  }
-  @media (max-width: 359.98px) {
-    padding-inline: var(--space-2);
-  }
-}
-
 // Where the forms will stand: the column beside the section links.
 .skeleton {
   grid-column: 2;

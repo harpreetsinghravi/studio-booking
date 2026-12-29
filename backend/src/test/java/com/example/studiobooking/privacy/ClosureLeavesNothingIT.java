@@ -225,7 +225,7 @@ class ClosureLeavesNothingIT {
         var written = Files.readAllLines(LOG);
         assertThat(written).hasSize(1);
         var entry = JsonMapper.builder().build().readTree(written.getFirst());
-        assertThat(entry.propertyNames()).containsExactly("accountId", "closedAt");
+        assertThat(entry.propertyNames()).containsExactly("accountId", "closedAt", "reason");
         assertThat(entry.get("accountId").asString()).isEqualTo(id.toString());
     }
 
