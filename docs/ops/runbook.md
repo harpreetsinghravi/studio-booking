@@ -42,7 +42,7 @@ Save the query as `health.sql` and run it with `dc exec -T db sh -c 'psql -U "$P
 | `closure-log:IllegalStateException` | Closure records are not reaching the closure log | See the closure log table below |
 | `APP_RETENTION_MAX_CLOSURES (...) must be at least 4 times` or `must be 1 or more` (the API doesn't start) | The limits would stop a step for good | Correct the env file, `dc up -d api` |
 
-**Stopping it** (for example while you look into a wrong clock). This also stops the email sender and the waitlist closing, so do it briefly.
+**Stopping it** (for example while you look into a wrong clock). This also stops the email sender and the waitlist closing, so do it briefly. Don't deploy while it is stopped: a deploy from GitHub writes `prod.env` anew from its secret and switches the jobs back on.
 
 ```sh
 printf '\nAPP_JOBS_ENABLED=false\n' >> .deploy/prod.env
