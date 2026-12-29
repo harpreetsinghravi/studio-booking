@@ -22,12 +22,15 @@ class ClosureStartupTest {
         var export = mock(ClosureExport.class);
         var closure = mock(AccountClosure.class);
         when(records.exportedIds(any())).thenThrow(new QueryTimeoutException("slow"));
-        var startup = new ClosureStartup(properties, closureLog, records, export, closure, java.time.Clock.systemUTC());
+        var retention = mock(com.example.studiobooking.accounts.AccountRetention.class);
+        var startup = new ClosureStartup(
+                properties, closureLog, records, export, closure, retention, java.time.Clock.systemUTC());
 
         startup.start();
 
         assertThat(startup.isRunning()).isTrue();
         verify(export).exportPending();
         verify(closure, never()).replay(any(), any(), any());
+        verify(retention, never()).clearAllWarnings();
     }
 }

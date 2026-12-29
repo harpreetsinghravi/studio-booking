@@ -60,10 +60,12 @@ services:
       # Sign-in attempts per IP per 15 min (NFR-12). The gate stack raises it: one E2E or k6 run signs in many times.
       APP_LOGIN_IP_LIMIT: ${APP_LOGIN_IP_LIMIT:-30}
       APP_CONFIRMATION_EMAIL_LIMIT: ${APP_CONFIRMATION_EMAIL_LIMIT:-5}
-      # The most the daily run does per step before it holds the step and reports (docs/ops/runbook.md).
+      # false switches every job off: emails, waitlist closing and the daily retention run (docs/ops/runbook.md).
+      APP_JOBS_ENABLED: ${APP_JOBS_ENABLED:-true}
+      # The most the daily run does per step (docs/ops/runbook.md). CLOSURES at least 4 times WARNINGS, or no start.
       APP_RETENTION_MAX_CLASSES: ${APP_RETENTION_MAX_CLASSES:-200}
-      APP_RETENTION_MAX_CLOSURES: ${APP_RETENTION_MAX_CLOSURES:-25}
-      APP_RETENTION_MAX_WARNINGS: ${APP_RETENTION_MAX_WARNINGS:-100}
+      APP_RETENTION_MAX_CLOSURES: ${APP_RETENTION_MAX_CLOSURES:-200}
+      APP_RETENTION_MAX_WARNINGS: ${APP_RETENTION_MAX_WARNINGS:-50}
       APP_RETENTION_MAX_UNCONFIRMED: ${APP_RETENTION_MAX_UNCONFIRMED:-500}
       SESSION_COOKIE_SECURE: ${SESSION_COOKIE_SECURE:-false}
       APP_REPLAY_CLOSURES: ${APP_REPLAY_CLOSURES:-false}

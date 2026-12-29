@@ -109,8 +109,9 @@ from generate_series(1, 100) as g
          join accounts a on a.email = format('perf-account-%s@example.com', (g * 8 + k.n) % 10000 + 1)
 on conflict do nothing;
 
--- customers at their deadlines (60 to warn, 20 to close, 500 a month away from a warning, 200 sign-ups past their
--- 7 days and 100 within them),
+-- customers at their deadlines: more to warn (120) and to close (250) than one run takes (50 and 200), as after a
+-- launch or an import, so that the backlog shows; 500 a month away from a warning; 200 sign-ups past their 7 days and
+-- 100 within them,
 insert into accounts (id, role, status, name, email, password_hash, adult_confirmed_at, email_confirmed_at,
                       inactivity_warned_at, deletion_due_at, created_by, updated_by)
 select md5('perf-' || p.kind || '-' || g)::uuid, 'CUSTOMER', p.status, 'Perf Customer',
@@ -121,8 +122,8 @@ select md5('perf-' || p.kind || '-' || g)::uuid, 'CUSTOMER', p.status, 'Perf Cus
        case when p.kind = 'due' then now() - interval '31 days' end,
        case when p.kind = 'due' then now() - interval '1 day' end,
        '00000000-0000-0000-0000-000000000000', '00000000-0000-0000-0000-000000000000'
-from (values ('warnable', 'ACTIVE', interval '23 months 1 day', 60),
-             ('due', 'ACTIVE', interval '24 months 1 day', 20),
+from (values ('warnable', 'ACTIVE', interval '23 months 1 day', 120),
+             ('due', 'ACTIVE', interval '24 months 1 day', 250),
              ('near', 'ACTIVE', interval '22 months', 500),
              ('lapsed', 'UNCONFIRMED', interval '8 days', 200),
              ('signup', 'UNCONFIRMED', interval '2 days', 100)) as p(kind, status, age, many)

@@ -1,5 +1,6 @@
 package com.example.studiobooking.privacy;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 
 import com.example.studiobooking.Application;
@@ -10,8 +11,11 @@ import javax.sql.DataSource;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.io.TempDir;
 import org.springframework.boot.builder.SpringApplicationBuilder;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -21,6 +25,7 @@ import org.springframework.transaction.support.TransactionTemplate;
  * itself. Not a {@code @SpringBootTest}: its jobs must stop with the test.
  */
 @Tag("integration")
+@ExtendWith(OutputCaptureExtension.class)
 class DailyRunCatchUpIT {
 
     @TempDir
@@ -28,7 +33,7 @@ class DailyRunCatchUpIT {
 
     @Test
     @DisplayName("NFR-09 a missed 03:00 slot is run within 60 s of the start")
-    void should_runTheMissedSlot() {
+    void should_runTheMissedSlot(CapturedOutput output) {
         var database = PostgresContainer.postgres;
         database.start(); // no-op when another test has started it; it belongs to no context of this class
         var args = new String[] {
@@ -43,6 +48,7 @@ class DailyRunCatchUpIT {
                 new SpringApplicationBuilder(Application.class).profiles("test").run(args)) {
             execute(context.getBean(DataSource.class), context.getBean(PlatformTransactionManager.class));
         }
+        assertThat(output).contains("jobs enabled=false").doesNotContain("jobs enabled=true");
         var withJobs = java.util.Arrays.copyOf(args, args.length + 1);
         withJobs[args.length] = "--app.jobs.enabled=true";
 
@@ -52,6 +58,7 @@ class DailyRunCatchUpIT {
             var transaction = new TransactionTemplate(context.getBean(PlatformTransactionManager.class));
             var servedSince = "select count(*) from job_runs where job_name = 'daily-run' and last_succeeded_at is not"
                     + " null and last_succeeded_due_at > now() - interval '2 days'";
+            assertThat(output).contains("jobs enabled=true");
             await().atMost(Duration.ofSeconds(60))
                     .until(() -> transaction.execute(status ->
                                     jdbc.sql(servedSince).query(Long.class).single())

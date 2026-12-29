@@ -10,6 +10,7 @@ import java.time.ZoneOffset;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 import org.springframework.context.ApplicationEventPublisher;
@@ -56,14 +57,17 @@ public class AccountRetention {
     }
 
     /**
-     * Clears, up to {@code limit} at a time, the warnings that later activity has made untrue (the backstop of FR-96).
-     * Returns how many.
+     * Clears, up to {@code limit} at a time, the warnings that later activity has made untrue (the backstop of FR-96),
+     * and those dated after {@code runAt}: a clock that was ahead made them, and the date they gave is wrong. Returns
+     * how many.
      */
     @Transactional
-    public int clearStaleWarnings(int limit) {
+    public int clearStaleWarnings(Instant runAt, int limit) {
         var cleared = jdbc.sql("update accounts set inactivity_warned_at = null, deletion_due_at = null where id in ("
-                        + "select id from accounts where deletion_due_at is not null and " + LAST_ACTIVITY
-                        + " >= inactivity_warned_at order by id limit :limit for no key update) returning id")
+                        + "select id from accounts where deletion_due_at is not null and (" + LAST_ACTIVITY
+                        + " >= inactivity_warned_at or inactivity_warned_at > :runAt)"
+                        + " order by id limit :limit for no key update) returning id")
+                .param("runAt", ts(runAt))
                 .param("limit", limit)
                 .query(UUID.class)
                 .list();
@@ -71,7 +75,21 @@ public class AccountRetention {
         return cleared.size();
     }
 
-    /** The customers whose account is to be deleted now (FR-88). */
+    /**
+     * Takes back every pending warning and drops the warning emails still waiting. For a database restored from a dump:
+     * it can't know who has signed in since it was taken, so nobody is deleted on its word, and the next daily run warns
+     * again with 30 new days. Returns how many.
+     */
+    @Transactional
+    public int clearAllWarnings() {
+        var cleared = jdbc.sql("update accounts set inactivity_warned_at = null, deletion_due_at = null"
+                        + " where deletion_due_at is not null")
+                .update();
+        notifications.skipPending(Set.of(EmailTemplate.DELETION_WARNING), Map.of(), "Restore");
+        return cleared;
+    }
+
+    /** The customers whose account is to be deleted now, the longest due first (FR-88). */
     @Transactional(readOnly = true)
     public List<UUID> dueForDeletion(Instant runAt) {
         return dueForDeletion(runAt, null);
@@ -103,12 +121,12 @@ public class AccountRetention {
                         .toList();
     }
 
-    /** The customers who have been unused for 23 months and have no warning yet (FR-87). */
+    /** The customers unused for 23 months and not warned yet, the longest unused first (FR-87). */
     @Transactional(readOnly = true)
     public List<UUID> dueForWarning(Instant runAt) {
         return jdbc
                 .sql("select id, " + LAST_ACTIVITY + " as last_activity from accounts where " + CUSTOMER
-                        + " and deletion_due_at is null and " + LAST_ACTIVITY + " <= :coarse order by id")
+                        + " and deletion_due_at is null and " + LAST_ACTIVITY + " <= :coarse order by 2, id")
                 .param("coarse", ts(runAt.minus(INACTIVE_AT_LEAST_DAYS, ChronoUnit.DAYS)))
                 .query((row, index) ->
                         new Dated(row.getObject("id", UUID.class), instant(row.getObject(2, OffsetDateTime.class))))

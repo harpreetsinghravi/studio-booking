@@ -97,6 +97,8 @@ class PerfSeedIT {
                                (select count(*) from attendance_marks) as marks,
                                (select count(*) from classes where identity_retained_until < now()) as old_classes,
                                (select count(*) from accounts where deletion_due_at <= now()) as due,
+                               (select count(*) from accounts where status = 'ACTIVE' and deletion_due_at is null
+                                    and email_confirmed_at <= now() - interval '23 months') as to_warn,
                                (select count(*) from accounts where status = 'UNCONFIRMED'
                                     and adult_confirmed_at <= now() - interval '7 days') as lapsed,
                                (select count(*) from email_outbox
@@ -106,7 +108,8 @@ class PerfSeedIT {
 
         assertThat(counts)
                 .containsEntry("old_classes", 100L)
-                .containsEntry("due", 20L)
+                .containsEntry("due", 250L)
+                .containsEntry("to_warn", 120L)
                 .containsEntry("lapsed", 200L)
                 .containsEntry("old_emails", 20_000L)
                 .containsEntry("old_tokens", 1_000L);
@@ -122,8 +125,8 @@ class PerfSeedIT {
     @Test
     @DisplayName("NFR-10 the seed creates the G8 volume, no admin, and no password that anything can match")
     void should_seedNoUsableLogin() {
-        // 10,200 to list and search, and 880 at the deadlines of the daily run.
-        assertThat(accounts.count()).isEqualTo(11_080);
+        // 10,200 to list and search, and 1,170 at the deadlines of the daily run.
+        assertThat(accounts.count()).isEqualTo(11_370);
         var admins = tx.execute(status -> jdbc.sql("select count(*) from accounts where role = 'ADMIN'")
                 .query(Long.class)
                 .single());

@@ -22,6 +22,7 @@ import java.util.UUID;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.IntSupplier;
 import java.util.function.Predicate;
+import java.util.function.Supplier;
 import javax.sql.DataSource;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
@@ -41,6 +42,15 @@ import org.springframework.transaction.support.TransactionTemplate;
  * that fails doesn't stop the others; the run is then recorded as failed and its slot stays unserved. The
  * {@code job_runs} row is held locked for the whole run, so a second instance does nothing. Logs hold counts and ids,
  * never a name or an address (NFR-16).
+ *
+ * <p>Two guards, both recorded as a failed run:
+ *
+ * <ul>
+ *   <li>Each step over people has a limit. Warnings and closures take that many, oldest first, and leave the rest to
+ *       the next day's run, so that no number of people can stop them for good. The other two do nothing at all.
+ *   <li>A served slot that lies in the future means that the clock was ahead when it was stored. That one run only
+ *       takes back what is safe to take back: nothing is removed, deleted or sent.
+ * </ul>
  */
 @Component
 @EnableConfigurationProperties(RetentionProperties.class)
@@ -53,6 +63,15 @@ class DailyRun {
 
     /** A timer may fire a moment before 03:00: that still is the run of 03:00. */
     private static final Duration EARLY = Duration.ofMillis(500);
+
+    /** Recorded as {@code last_error} of the run that found a served slot in the future. */
+    static final String SLOT_IN_THE_FUTURE = "clock:StoredSlotInTheFuture";
+
+    /** A step that did its limit and left the rest: the slot counts as served, so that the limit is one per day. */
+    private static final String BACKLOG = ":Backlog";
+
+    /** A step that did nothing because more were due than its limit. */
+    private static final String HELD = ":CeilingExceeded";
 
     private static final Logger log = LoggerFactory.getLogger(DailyRun.class);
 
@@ -186,11 +205,21 @@ class DailyRun {
         if (served == null) {
             return Optional.empty();
         }
-        var last = served.due();
-        if (last != null && !last.toInstant().isBefore(slot)) {
+        var due = served.due();
+        var last = due == null ? null : due.toInstant();
+        var clockFault = last != null && last.isAfter(slot);
+        if (last != null && !clockFault && !last.isBefore(slot)) {
             return Optional.empty();
         }
-        var report = steps(slot, now.isBefore(slot) ? slot : now);
+        if (clockFault) {
+            log.error(
+                    "daily-run clock fault storedSlot={} currentSlot={}. The clock was ahead when the last run was"
+                            + " stored, or is behind now. This run removes, deletes and sends nothing; the next one"
+                            + " runs all steps. Check the server’s clock (docs/ops/runbook.md)",
+                    last,
+                    slot);
+        }
+        var report = steps(slot, now.isBefore(slot) ? slot : now, clockFault);
         record(job, report);
         connection.commit();
         return Optional.of(report);
@@ -198,7 +227,24 @@ class DailyRun {
 
     private void record(JdbcClient job, Report report) {
         var finished = ts(clock.instant());
-        if (report.failures().isEmpty()) {
+        if (report.failures().contains(SLOT_IN_THE_FUTURE)
+                || !report.failures().isEmpty()
+                        && report.failures().stream().allMatch(failure -> failure.endsWith(BACKLOG))) {
+            // Failed, so that somebody looks, but served: the next full run is tomorrow's, not the next restart's. A
+            // success time from the future goes, or it would hide a job that no longer runs.
+            job.sql("""
+                            update job_runs set last_failed_at = :now, last_error = left(:error, 200),
+                                last_succeeded_due_at = :slot,
+                                last_succeeded_at = case when last_succeeded_at > :now then null
+                                    else last_succeeded_at end,
+                                updated_at = :now
+                            where job_name = :job""")
+                    .param("now", finished)
+                    .param("slot", ts(report.slot()))
+                    .param("error", String.join(",", report.failures()))
+                    .param("job", JOB)
+                    .update();
+        } else if (report.failures().isEmpty()) {
             job.sql("""
                             update job_runs set last_succeeded_at = :now, last_succeeded_due_at = :slot,
                                 last_error = null, updated_at = :now
@@ -218,37 +264,59 @@ class DailyRun {
         }
     }
 
-    /** The eight steps of ADR-002, in its order. */
-    private Report steps(Instant slot, Instant runAt) {
+    /** The eight steps of ADR-002, in its order. With a clock fault only those that keep or secure data run. */
+    private Report steps(Instant slot, Instant runAt, boolean clockFault) {
         var started = System.nanoTime();
         var report = new Report(
                 slot, runAt, new LinkedHashMap<>(), new ArrayList<>(), new LinkedHashMap<>(), new LinkedHashMap<>());
-        people(
+        if (clockFault) {
+            report.failures().add(SLOT_IN_THE_FUTURE);
+            clearWarnings(report, runAt);
+        } else {
+            allSteps(report, runAt);
+        }
+        step(report, "closure-log", () -> closureLog(report, runAt.minus(ClosureLog.KEPT)));
+        log.info(
+                "daily-run done slot={} runAt={} done={} failures={} durationMs={} stepMs={} longestTransactionMs={}",
+                slot,
+                runAt,
+                report.done(),
+                report.failures(),
+                millisSince(started),
+                report.millis(),
+                report.longestMillis());
+        return report;
+    }
+
+    private void clearWarnings(Report report, Instant runAt) {
+        step(
+                report,
+                "clear-warnings",
+                () -> inBatches(report, "clear-warnings", () -> accounts.clearStaleWarnings(runAt, BATCH)));
+    }
+
+    private void allSteps(Report report, Instant runAt) {
+        held(
                 report,
                 "anonymise",
                 "MAX_CLASSES",
                 limits.maxClasses(),
                 () -> classes.identityDue(runAt),
                 id -> retry.execute(() -> anonymise(id, runAt)));
-        step(
-                report,
-                "clear-warnings",
-                () -> inBatches(report, "clear-warnings", () -> accounts.clearStaleWarnings(BATCH)));
-        people(
+        clearWarnings(report, runAt);
+        paced(
                 report,
                 "close",
-                "MAX_CLOSURES",
                 limits.maxClosures(),
                 () -> accounts.dueForDeletion(runAt),
                 id -> closure.closeForInactivity(id, runAt));
-        people(
+        paced(
                 report,
                 "warn",
-                "MAX_WARNINGS",
                 limits.maxWarnings(),
                 () -> accounts.dueForWarning(runAt),
                 id -> accounts.warn(id, runAt));
-        people(
+        held(
                 report,
                 "unconfirmed",
                 "MAX_UNCONFIRMED",
@@ -263,17 +331,6 @@ class DailyRun {
                 report,
                 "tokens",
                 () -> inBatches(report, "tokens", () -> accounts.purgeTokens(runAt.minus(TOKENS_KEPT), BATCH)));
-        step(report, "closure-log", () -> pruneClosureLog(runAt.minus(ClosureLog.KEPT)));
-        log.info(
-                "daily-run done slot={} runAt={} done={} failures={} durationMs={} stepMs={} longestTransactionMs={}",
-                slot,
-                runAt,
-                report.done(),
-                report.failures(),
-                millisSince(started),
-                report.millis(),
-                report.longestMillis());
-        return report;
     }
 
     private void step(Report report, String name, IntSupplier work) {
@@ -294,18 +351,13 @@ class DailyRun {
         return Duration.ofNanos(System.nanoTime() - nanos).toMillis();
     }
 
-    /** A step over people or their records: held as a whole above its limit, one unit at a time below it. */
-    private void people(
-            Report report,
-            String name,
-            String variable,
-            int limit,
-            java.util.function.Supplier<List<UUID>> due,
-            Predicate<UUID> unit) {
+    /** A step that can't be taken back and had no warning before it: above its limit it does nothing at all. */
+    private void held(
+            Report report, String name, String variable, int limit, Supplier<List<UUID>> due, Predicate<UUID> unit) {
         step(report, name, () -> {
             var ids = due.get();
             if (ids.size() > limit) {
-                report.failures().add(name + ":CeilingExceeded");
+                report.failures().add(name + HELD);
                 log.error(
                         "daily-run step held step={} eligible={} limit={}. Nothing was done in this step. Check the"
                                 + " server’s clock and the database, then raise APP_RETENTION_{} and restart"
@@ -316,26 +368,55 @@ class DailyRun {
                         variable);
                 return 0;
             }
-            var done = 0;
-            String error = null;
-            for (var id : ids) {
-                var started = System.nanoTime();
-                try {
-                    if (unit.test(id)) {
-                        done++;
-                    }
-                } catch (RuntimeException e) {
-                    error = e.getClass().getSimpleName();
-                    log.error("daily-run unit failed step={} id={} error={}", name, id, error);
-                } finally {
-                    report.longestMillis().merge(name, millisSince(started), Math::max);
-                }
-            }
-            if (error != null) {
-                report.failures().add(name + ":" + error);
-            }
-            return done;
+            return units(report, name, ids, limit, unit);
         });
+    }
+
+    /**
+     * Warnings and closures: at most {@code limit} of them, those waiting longest first, the rest at the next day's
+     * run. Somebody left alone once the row is held, or a unit that fails, doesn't use up the limit.
+     */
+    private void paced(Report report, String name, int limit, Supplier<List<UUID>> due, Predicate<UUID> unit) {
+        step(report, name, () -> units(report, name, due.get(), limit, unit));
+    }
+
+    /** One unit at a time, until {@code limit} of them have acted. */
+    private int units(Report report, String name, List<UUID> ids, int limit, Predicate<UUID> unit) {
+        var done = 0;
+        var tried = 0;
+        String error = null;
+        for (var id : ids) {
+            if (done == limit) {
+                break;
+            }
+            tried++;
+            var started = System.nanoTime();
+            try {
+                if (unit.test(id)) {
+                    done++;
+                }
+            } catch (RuntimeException e) {
+                error = e.getClass().getSimpleName();
+                log.error("daily-run unit failed step={} id={} error={}", name, id, error);
+            } finally {
+                report.longestMillis().merge(name, millisSince(started), Math::max);
+            }
+        }
+        if (error != null) {
+            report.failures().add(name + ":" + error);
+        }
+        if (tried < ids.size()) {
+            report.failures().add(name + BACKLOG);
+            log.error(
+                    "daily-run step over limit step={} eligible={} limit={} done={} left={}. The rest follows at the"
+                            + " next daily runs (docs/ops/runbook.md)",
+                    name,
+                    ids.size(),
+                    limit,
+                    done,
+                    ids.size() - tried);
+        }
+        return done;
     }
 
     private boolean anonymise(UUID classId, Instant runAt) {
@@ -360,11 +441,22 @@ class DailyRun {
         return total;
     }
 
-    /** Appends what is missing first, then drops what is older than any backup, in the file and the table. */
-    private int pruneClosureLog(Instant cutoff) {
+    /**
+     * Appends what is missing first, then drops what is older than any backup, in the file and the table. Nothing is
+     * dropped by a run that holds back a step or has found the clock wrong: the cut-off comes from that clock, and a
+     * dropped line can't be had again.
+     */
+    private int closureLog(Report report, Instant cutoff) {
         export.exportPending();
-        closureLog.prune(cutoff);
-        var pruned = closures.prune(cutoff);
+        var pruned = 0;
+        if (report.failures().stream()
+                .anyMatch(failure ->
+                        failure.endsWith(HELD) || failure.endsWith(BACKLOG) || failure.equals(SLOT_IN_THE_FUTURE))) {
+            log.warn("closure-log not pruned: this run holds back a step");
+        } else {
+            closureLog.prune(cutoff);
+            pruned = closures.prune(cutoff);
+        }
         if (!closures.notExported().isEmpty()) {
             throw new IllegalStateException("closures are not reaching the closure log");
         }

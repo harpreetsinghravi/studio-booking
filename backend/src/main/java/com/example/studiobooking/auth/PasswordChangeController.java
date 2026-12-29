@@ -9,6 +9,7 @@ import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.web.context.SecurityContextRepository;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -50,19 +51,28 @@ class PasswordChangeController {
         keepSignedIn(principal, epoch, request, response);
     }
 
-    private void keepSignedIn(
-            AppUserPrincipal principal, int epoch, HttpServletRequest request, HttpServletResponse response) {
-        // Another request of this session may have met the new epoch and ended it meanwhile: then it is a new one.
-        if (request.getSession(false) == null) {
-            request.getSession(true);
-        } else {
-            request.changeSessionId();
-        }
+    /** Package-private for tests. */
+    void keepSignedIn(AppUserPrincipal principal, int epoch, HttpServletRequest request, HttpServletResponse response) {
         var renewed = new AppUserPrincipal(principal.id(), principal.roles(), epoch, principal.authenticatedAt());
         var context = SecurityContextHolder.createEmptyContext();
         context.setAuthentication(
                 UsernamePasswordAuthenticationToken.authenticated(renewed, null, renewed.authorities()));
         SecurityContextHolder.setContext(context);
+        try {
+            store(context, request, response);
+        } catch (IllegalStateException endedMeanwhile) {
+            // Another request of this session met the new epoch and ended it between two of these calls. The password
+            // is changed: the answer says so, with a new session.
+            store(context, request, response);
+        }
+    }
+
+    private void store(SecurityContext context, HttpServletRequest request, HttpServletResponse response) {
+        if (request.getSession(false) == null) {
+            request.getSession(true);
+        } else {
+            request.changeSessionId();
+        }
         contexts.saveContext(context, request, response);
     }
 }

@@ -6,35 +6,59 @@ Deploy preparation completes this file (backups, job health, security programme,
 
 The API runs it at 03:00 studio time, and about 10 s after a start if the latest 03:00 was not served. In this order: it removes the customers' links from classes 24 months old, clears out-of-date warnings, closes accounts whose warned deletion date has come, warns accounts unused for 23 months, deletes sign-ups unused for 7 days, and deletes finished emails and expired links after 30 days and closure records after 30 days.
 
-**Health:** `select last_started_at, last_succeeded_at, last_failed_at, last_error from job_runs where job_name = 'daily-run'`. A `last_succeeded_at` older than 26 h is an incident. The log has one `daily-run done` line per run, with counts and times per step.
+In the commands, `dc` stands for `docker compose -f docker-compose.prod.yml --env-file .deploy/prod.env`. A changed setting reaches the API only with `dc up -d api`, which makes the container again. `dc restart api` keeps the old values.
+
+**Health.** Run this daily; `incident` = `t` needs a person. Nothing sends it to you yet (deploy preparation).
+
+```sql
+select last_succeeded_at, last_succeeded_due_at, last_failed_at, last_error,
+       last_succeeded_at is null
+           or last_succeeded_at < now() - interval '26 hours'
+           or last_succeeded_at > now() + interval '5 minutes'
+           or coalesce(last_succeeded_due_at > now() + interval '5 minutes', false)
+           or coalesce(last_failed_at > now() + interval '5 minutes', false)
+           or coalesce(last_failed_at > last_succeeded_at, false) as incident
+from job_runs where job_name = 'daily-run';
+```
+
+Run it with `dc exec -T db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB"' < health.sql`. A time in the future is an incident: the clock was or is wrong. The log has one `daily-run done` line per run, with counts and times per step.
 
 | In the log / `last_error` | Meaning | What to do |
 |---|---|---|
-| `daily-run step held step=X eligible=N limit=M` / `X:CeilingExceeded` | More than `M` were due in one run, so the step did **nothing**. The other steps ran | First check the server's clock (`date -u`) and that this is the right database (newest rows are recent). Only then raise the variable the line names (`APP_RETENTION_MAX_CLASSES` 200, `_CLOSURES` 25, `_WARNINGS` 100, `_UNCONFIRMED` 500) for one start, restart the API, and set it back. A flood of fake sign-ups can reach the last one |
-| `daily-run unit failed step=X id=...` / `X:<error>` | That one record was left; the others were done | The next run tries it again (03:00 or a restart). The same id every day is a defect |
+| `daily-run step over limit step=close` or `warn` / `X:Backlog` | More were due than one run takes. It did the limit, those waiting longest first; `left=N` follow, the limit per day. Said again every day until none are left | Expected after a launch or an import, or after some days down. Check that `left` shrinks. If it is not expected, check the clock and the database, and stop the jobs (below) before 03:00 |
+| `daily-run step held step=anonymise` or `unconfirmed` / `X:CeilingExceeded` | More than the limit were due, so the step did **nothing**, and will do nothing until you act. The other steps ran | First check the server's clock (`date -u`) and that this is the right database (newest rows are recent). Only then raise the variable the line names (`APP_RETENTION_MAX_CLASSES` 200, `APP_RETENTION_MAX_UNCONFIRMED` 500) in the env file, `dc up -d api`, and set it back once the step has run. A flood of fake sign-ups can reach the second |
+| `daily-run clock fault storedSlot=...` / `clock:StoredSlotInTheFuture` | The last run was stored with a time that has not come yet: the clock was ahead then, or is behind now. This run removed, deleted and sent nothing; it took back warnings dated in the future. **The next 03:00 runs everything** | Before that 03:00: check the clock. If it is wrong, or the ahead run may have closed or anonymised too much (`daily-run done` lines and the security log say what), stop the jobs |
+| `daily-run unit failed step=X id=...` / `X:<error>` | That one record was left; the others were done | The next run tries it again (03:00, or a start). The same id every day is a defect |
 | `daily-run step failed step=X` | The whole step failed | Read the error type; restart once the cause is gone |
+| `closure-log not pruned` | A step is held or has a backlog, or the clock was wrong: no closure record is dropped meanwhile | Nothing; it follows once the cause is gone |
 | `closure-log:IllegalStateException` | Closure records are not reaching the closure log | See the closure log table below |
+| `APP_RETENTION_MAX_CLOSURES (...) must be at least 4 times` or `must be 1 or more` (the API doesn't start) | The limits would stop a step for good | Correct the env file, `dc up -d api` |
 
-**Stopping it** (for example while you look into a wrong clock): set `APP_JOBS_ENABLED=false` and restart. This also stops the email sender and the waitlist closing, so do it briefly.
+**Stopping it** (for example while you look into a wrong clock): set `APP_JOBS_ENABLED=false` in the env file, `dc up -d api`, and look for `jobs enabled=false` in `dc logs api`. This also stops the email sender and the waitlist closing, so do it briefly. Switch back the same way and look for `jobs enabled=true`.
 
-**What the limits don't catch:** a wrong clock or an old database with fewer due records than the limits. There is no preview of what the next run would do.
-
-**Before restarting on a restored database**, know that the run acts on what the dump says: a warned customer who signed in after the dump was taken looks inactive again. Restore with `APP_JOBS_ENABLED=false`, then run `update accounts set inactivity_warned_at = null, deletion_due_at = null where deletion_due_at is not null` (the next run warns again, with a new 30 days), and switch the jobs back on.
+**What the guards don't catch:** a clock that is ahead while a run works. That run warns up to `APP_RETENTION_MAX_WARNINGS` people who are not due, closes up to `APP_RETENTION_MAX_CLOSURES` people whose 30 days are not really over (each was warned before, and has 23 months without activity by that clock), and anonymises and deletes up to the other two limits. There is no preview of what the next run would do.
 
 ## After restoring a database dump: close the closed accounts again (ADR-006, NFR-17)
 
 A dump taken before an account was closed brings that account back. The ids of closed accounts are kept outside the database, in `closures.jsonl` on the `closure-log` volume. The database backup never holds that volume; don't delete or restore it together with the database. The API creates the file at every normal start, so a missing file means a new or a wrong volume.
 
-In the commands, `dc` stands for `docker compose -f docker-compose.prod.yml --env-file .deploy/prod.env`.
+Do this after **every** restore, also when no account was closed since the dump: step 4 also takes back every pending inactivity warning, because the dump doesn't know who has signed in since it was taken.
 
-1. Stop the site: `dc stop web api`.
+1. Stop the site: `dc stop web api`. The database stays up (`dc up -d db` if it isn't).
 2. Note how many closures to expect. The file has one line each (a line can be there twice): `dc run --rm --no-deps --entrypoint wc api -l /var/lib/studio-booking/closure-log/closures.jsonl`. If an account was closed since the dump was taken, the answer is not 0.
-3. Restore the dump (`pg_restore` into an empty database).
-4. Start the API once with `APP_REPLAY_CLOSURES=true` (in the env file, or `APP_REPLAY_CLOSURES=true dc up -d api`). Before it serves anything it closes each logged account that the restored database still holds: future bookings are cancelled, waitlists are served as usual, and nothing goes to the person, not even an email the dump still held as waiting.
-5. Read `dc logs api`. It must have `closure-replay done logged=N closed=M unreadable=0` and the API must be running. Compare `N` with step 2. `closed` is how many the dump had brought back; 0 is right if the dump is newer than every closure.
-6. Set `APP_REPLAY_CLOSURES=false` again, then `dc up -d api web`.
+3. Restore the dump into an empty database. **This drops the present database**: keep a copy of it first (`BACKUP_DIR=before-restore scripts/backup.sh`, delete it within 30 days) and check the name of the dump.
 
-Replaying twice changes nothing. If the flag is left on, every start replays again (and a damaged file then stops that start too).
+   ```sh
+   dc exec -T db sh -c 'dropdb -U "$POSTGRES_USER" --force "$POSTGRES_DB" && createdb -U "$POSTGRES_USER" "$POSTGRES_DB"'
+   dc exec -T db sh -c 'pg_restore -U "$POSTGRES_USER" -d "$POSTGRES_DB" --no-owner --exit-on-error' < backups/db-<time>.dump
+   ```
+
+4. Start the API once with the replay on and the jobs off: `APP_REPLAY_CLOSURES=true APP_JOBS_ENABLED=false dc up -d api` (what is set in the shell wins over the env file). Before it serves anything it takes back the pending warnings and drops their waiting emails, then closes each logged account that the restored database still holds: future bookings are cancelled, waitlists are served as usual, and nothing goes to the person, not even an email the dump still held as waiting.
+5. Read `dc logs api`. It must have `jobs enabled=false`, `closure-replay warnings cleared=K`, `closure-replay done logged=N closed=M unreadable=0`, and `Started Application`. Compare `N` with step 2. `closed` is how many the dump had brought back; 0 is right if the dump is newer than every closure.
+6. Make sure the env file has neither `APP_REPLAY_CLOSURES=true` nor `APP_JOBS_ENABLED=false`, then `dc up -d api web`.
+7. Read `dc logs api` again: `jobs enabled=true`, no `closure-replay` line, and within a minute a `daily-run done` line if the dump's last run is older than the latest 03:00. That run warns those unused for 23 months anew, with 30 new days. Emails that were waiting in the dump are sent now, even if they were sent before the failure.
+
+Replaying twice changes nothing. If the flag is left on, every start replays again and takes back every warning again, so that nobody unused is ever deleted and they are warned after each start (and a damaged file then stops that start too).
 
 ### When the start is refused or the log complains
 
