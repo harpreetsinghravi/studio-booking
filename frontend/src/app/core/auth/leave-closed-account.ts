@@ -23,11 +23,12 @@ export function injectLeaveClosedAccount(): (outcome: ClosureOutcome) => Promise
     returnClass.forget();
     auth.clear();
     // The page places itself: the router's scroll to the top comes after the focus and would take the heading away.
-    const opened = await router
-      .navigateByUrl('/account-closed', { replaceUrl: true, scroll: 'manual' })
-      .catch(() => false);
-    // Not there: what was said to lead to it must not let anyone else reach it later.
-    if (!opened) result.set(null);
+    // Refused only where the page can't be loaded: a navigation that another one overtakes (a page leaving for the
+    // signed-out page) is not a failure, and that one is led here by closureDoubtGuard, which reads the result.
+    await router.navigateByUrl('/account-closed', { replaceUrl: true, scroll: 'manual' }).catch(() => {
+      // Not there: what was said to lead to it must not let anyone else reach it later.
+      result.set(null);
+    });
     await auth.refreshCsrfToken();
   };
 }

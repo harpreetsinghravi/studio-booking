@@ -8,7 +8,7 @@ import { safeReturnUrl } from '../auth/guards';
 function signedOutMessage(auth: AuthStore): string {
   // A password change without an answer comes first: without this the person doesn't know which one to type.
   if (auth.passwordDoubted()) {
-    return 'You’ve been signed out, and we couldn’t confirm whether your password was changed. Sign in with your new password. If it’s refused, use your old one.';
+    return 'We couldn’t confirm whether your password was changed. Sign in with your new password. If it’s refused, use your old one.';
   }
   return auth.endedDuringAction()
     ? 'For your security we signed you out. Sign in to see whether it went through.'

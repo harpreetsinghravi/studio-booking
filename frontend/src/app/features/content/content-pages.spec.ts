@@ -114,7 +114,7 @@ describe('content pages (SCR-10)', () => {
     expect(text).toContain('No screen reader user has tried the site');
     // What NVDA has read of My account, and what it hasn't (screen-reader/tests/account.spec.ts).
     expect(text).toContain('in My account, reading the page through, the question before closing an account');
-    expect(text).toContain('saving your details and downloading your data have not been read');
+    expect(text).toContain('saving your details, changing your email address or password and downloading your data have not been');
   });
 
   // What screen-reader/tests reads, and no more: change both together.
@@ -122,7 +122,7 @@ describe('content pages (SCR-10)', () => {
     const { element } = await render(AccessibilityPage);
     const part = (id: string) =>
       element.querySelector(`#${id}`)?.parentElement?.textContent?.replace(/\s+/g, ' ') ?? '';
-    expect(part('checked')).toContain('Last checked on 28 December 2026');
+    expect(part('checked')).toContain('Last checked on 29 December 2026');
     for (const read of [
       'asking for a new link after one expired',
       'booking a seat',
@@ -185,7 +185,9 @@ describe('content pages (SCR-10)', () => {
     expect(element.querySelector('a[href="/my/account"]')).not.toBeNull();
     expect(text).toContain('Closing asks for your password.');
     expect(text).toContain('The download is a JSON file');
-    expect(text).toContain('The site can’t yet change your email address.');
+    expect(text).toContain('change your email address and password, download a copy');
+    expect(text).toContain('takes over only when you use the link we send to it, within 24 hours');
+    expect(text).not.toContain('can’t yet change your email');
     expect(text).toContain('when staff cancelled a class, by the staff member’s number');
     expect(text).toContain('A list of closed accounts');
     // What is stored but not in the download is named, with how to get it.
@@ -211,7 +213,7 @@ describe('content pages (SCR-10)', () => {
       'erased from your account straight away. We keep your name and email address only until our last emails',
     );
     expect(text).toContain('you’re taken off any waitlists');
-    expect(element.textContent).toContain('Draft of 28 December 2026');
+    expect(element.textContent).toContain('Draft of 29 December 2026');
   });
 
   it('gives the studio’s contacts for reporting a barrier, with the reply time', async () => {
@@ -235,10 +237,10 @@ describe('content pages (SCR-10)', () => {
       'changes',
       'adults',
     ]);
-    expect(element.textContent).toContain('Effective date: 28 December 2026.');
+    expect(element.textContent).toContain('Effective date: 29 December 2026.');
   });
 
-  it('states the retention periods, and that nothing deletes by itself yet (AC-40.2)', async () => {
+  it('states the retention periods and when they are applied (AC-40.2)', async () => {
     const { element } = await render(PrivacyPage);
     const text = element.querySelector('#retention')?.parentElement?.textContent?.replace(/\s+/g, ' ') ?? '';
     for (const period of [
@@ -246,10 +248,11 @@ describe('content pages (SCR-10)', () => {
       'no password was ever chosen: deleted 7 days after the latest sign-up',
       'deleted after 24 months without a sign-in or booking, after an email that warns you 30 days before',
       'server logs, email records and backups: 30 days',
-      'Automatic deletion isn’t switched on yet. It starts before the site opens to real customers.',
+      'once a day, at 3:00 AM New York time',
     ]) {
       expect(text).toContain(period);
     }
+    expect(element.textContent).not.toContain('switched on');
   });
 
   it('states the terms of booking (AC-40.3)', async () => {

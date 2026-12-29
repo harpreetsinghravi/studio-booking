@@ -19,5 +19,12 @@ section {
 }
 
 app-password-section {
-  margin-bottom: 0;
+  margin: var(--space-6) 0 0;
+}
+
+// The toolbar takes more rows at large text than the page's scroll padding allows for.
+@media (max-width: 360px) {
+  .switched {
+    scroll-margin-top: var(--space-6);
+  }
 }

@@ -3,6 +3,11 @@
   overflow-wrap: anywhere;
 }
 
+// At 320px with 200% text "Confirm" must not be cut in two.
+.title {
+  font-size: min(clamp(2rem, 5vw, 2.5rem), 13vw);
+}
+
 .problem {
   margin: 0 0 var(--space-3);
   color: var(--mat-sys-error);

@@ -1,7 +1,7 @@
 <app-content-page
   heading="Privacy notice"
   path="/privacy"
-  draft="28 December 2026"
+  draft="29 December 2026"
   [summary]="summary"
   [sections]="sections"
 >
@@ -21,7 +21,7 @@
     <h2 id="collect" tabindex="-1">What we collect, and why</h2>
     <table role="table">
       <caption>
-        What this site keeps, why, and for how long. Automatic deletion isn’t switched on yet: see below
+        What this site keeps, why, and for how long
       </caption>
       <thead role="rowgroup">
         <tr role="row">
@@ -36,7 +36,8 @@
             <strong>Your account</strong>: name, email address, phone number if you give one, a one-way hash of the
             password you choose through the link we email you, when you confirmed you are 18 or older, when you
             confirmed your email address, when you last signed in, when you last booked and, if we have warned you that
-            your account is going unused, when we did
+            your account is going unused, when we did and when it is to be deleted; and, if you ask to change your email
+            address, the new one
           </th>
           <td role="cell" data-label="Why">
             So that you can sign in and book classes. The phone number is only used if the studio needs to reach you
@@ -44,7 +45,8 @@
           </td>
           <td role="cell" data-label="How long">
             Deleted 7 days after your latest sign-up if you never choose a password; otherwise when you close your
-            account, or after 24 months without a sign-in or booking
+            account, or after 24 months without a sign-in or booking, after a warning. A new address you asked for is
+            kept with its link: see the emails below
           </td>
         </tr>
         <tr role="row">
@@ -68,9 +70,10 @@
         </tr>
         <tr role="row">
           <th role="rowheader" scope="row">
-            <strong>Emails we send you</strong>, such as the links to choose your password or to reset it and the
-            confirmation of a booking or of its cancellation, the news that a seat came free for you and that your
-            account is closed, and a record that each was sent and each link used
+            <strong>Emails we send you</strong>, such as the links to choose your password, to reset it or to confirm a
+            new email address, the confirmation of a booking or of its cancellation, the news that a seat came free for
+            you, the warning that an unused account will be deleted and that your account is closed, and a record that
+            each was sent and each link used
           </th>
           <td role="cell" data-label="Why">
             So that you can finish creating your account, get back into it and know what you have booked.<span
@@ -79,8 +82,9 @@
             >
           </td>
           <td role="cell" data-label="How long">
-            30 days. When an account is closed, emails still waiting are sent first, within about a day; then the
-            address and the content are removed
+            30 days after an email is sent or given up on; the record of a link, 30 days after the link stops working.
+            When an account is closed, emails still waiting are sent first, within about a day; then the address and the
+            content are removed
           </td>
         </tr>
         <tr role="row">
@@ -94,8 +98,9 @@
         </tr>
         <tr role="row">
           <th role="rowheader" scope="row">
-            <strong>Attempts to sign in</strong>, sign up, get a link or close your account: a one-way code of the email
-            address (also without any “+” part, so that such variants count together) and of the network (IP) address
+            <strong>Attempts to sign in</strong>, sign up, get a link, change your password or email address, or close
+            your account: a one-way code of the email address (also without any “+” part, so that such variants count
+            together) and of the network (IP) address
           </th>
           <td role="cell" data-label="Why">
             To stop password guessing and unwanted email.<span class="basis"
@@ -108,10 +113,10 @@
           <th role="rowheader" scope="row">
             <strong>Server logs of visits</strong>: the network (IP) address, the time, the page visited, the page that
             linked to it, and the browser; and when an account was created, signed in to or closed, when its password
-            was set through a link, when an unfinished sign-up was removed, when something was refused, when staff
-            changed an account, when staff booked a class or a waitlist place for you or cancelled a booking of yours,
-            by the account’s number, not its email address, and when staff cancelled a class, by the staff member’s
-            number
+            was set through a link or changed, when a change of its email address was asked for or made, when an
+            unfinished sign-up was removed, when something was refused, when staff changed an account, when staff booked
+            a class or a waitlist place for you or cancelled a booking of yours, by the account’s number, not its email
+            address, and when staff cancelled a class, by the staff member’s number
           </th>
           <td role="cell" data-label="Why">
             To run the site, keep it secure and find faults.<span class="basis"
@@ -168,19 +173,23 @@
   <section>
     <h2 id="retention" tabindex="-1">How long we keep it</h2>
     <p>
-      <strong>Automatic deletion isn’t switched on yet.</strong> It starts before the site opens to real customers.
-      These are the periods it will apply:
+      A job on our server does the deleting once a day, at 3:00 AM New York time. If the site isn’t running then, the
+      job runs when it starts again. It applies these periods:
     </p>
     <ul>
       <li>booking, waitlist and attendance records: 24 months after the class, then anonymized;</li>
       <li>accounts for which no password was ever chosen: deleted 7 days after the latest sign-up;</li>
       <li>
         other accounts: deleted after 24 months without a sign-in or booking, after an email that warns you 30 days
-        before;
+        before. The email gives the date. A booking that staff make for you counts too;
       </li>
       <li>the list of closed accounts: 30 days;</li>
       <li>server logs, email records and backups: 30 days.</li>
     </ul>
+    <p>
+      If the job finds unusually much to delete at once, it leaves that for a person to check first, so it can then take
+      longer.
+    </p>
   </section>
 
   <section>
@@ -221,15 +230,19 @@
     <p>You can ask to see, correct, delete or receive a copy of information about you, or object to how it is used.</p>
     <p>
       On <a routerLink="/my/account">My account</a> you can, when you are signed in, correct your name and phone number,
-      download a copy of the information about you, and close your account.
+      change your email address and password, download a copy of the information about you, and close your account.
     </p>
     <ul>
+      <li>
+        <strong>A new email address</strong> takes over only when you use the link we send to it, within 24 hours. Until
+        then you sign in with the old one. Changing or resetting your password cancels a change that is waiting.
+      </li>
       <li>
         <strong>The download</strong> is a JSON file with your account details, bookings, waitlist places and
         attendance. Teachers’ names and other people’s information are left out, and so are the emails we sent you and
         server logs. Also stored but not in the file: whether you or the studio’s staff made a waitlist place, when you
-        last booked and, if we have warned you that your account is going unused, when we did. You can ask for them by
-        email.
+        last booked, a new email address you haven’t confirmed yet and, if we have warned you that your account is going
+        unused, when we did. You can ask for them by email.
       </li>
       <li>
         <strong>Closing</strong> asks for your password. Your name, email address and phone number are erased from your
@@ -240,8 +253,8 @@
       </li>
     </ul>
     <p>
-      The site can’t yet change your email address. Email or call the studio to object to how your information is used.
-      You can also complain to the data protection or consumer authority where you live.
+      Email or call the studio to object to how your information is used. You can also complain to the data protection
+      or consumer authority where you live.
     </p>
   </section>
 
@@ -256,7 +269,7 @@
       We change this notice, and its date, when what the site does changes. If a change matters to people with an
       account, we’ll email them before it applies.
     </p>
-    <p>Effective date: 28 December 2026.</p>
+    <p>Effective date: 29 December 2026.</p>
   </section>
 
   <section>

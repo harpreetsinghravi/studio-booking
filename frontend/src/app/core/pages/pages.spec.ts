@@ -80,7 +80,7 @@ describe('system pages (SCR-17)', () => {
     const fixture = TestBed.createComponent(SignedOutPage);
     await fixture.whenStable();
     expect((fixture.nativeElement as HTMLElement).textContent).toContain(
-      'we couldn’t confirm whether your password was changed. Sign in with your new password. If it’s refused, use your old one.',
+      'We couldn’t confirm whether your password was changed. Sign in with your new password. If it’s refused, use your old one.',
     );
   });
 
