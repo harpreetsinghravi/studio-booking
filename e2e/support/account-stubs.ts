@@ -13,7 +13,7 @@ export const profileOf = (user: User, over: Record<string, unknown> = {}) => ({
   email: user.email,
   phone: '555-0100' as string | null,
   status: 'ACTIVE',
-  pendingEmail: null,
+  pendingEmail: null as string | null,
   createdAt: '2027-01-01T00:00:00Z',
   version: 1,
   ...over,
@@ -51,6 +51,10 @@ export interface AccountStubs {
   download: (route: Route) => Promise<unknown>;
   /** How closing is answered; the default closes. */
   close: (route: Route) => Promise<unknown>;
+  /** How a change of address is answered; the default stores it as waiting. */
+  email: (route: Route) => Promise<unknown>;
+  /** How a change of password is answered; the default changes it. */
+  password: (route: Route) => Promise<unknown>;
 }
 
 /** Stubs every call My account makes. Change the returned object to change what the server says next. */
@@ -82,6 +86,13 @@ export async function stubAccount(page: Page, over: Partial<AccountStubs> = {}):
       stubs.user = null;
       return route.fulfill({ status: 204, body: '' });
     },
+    email: (route) => {
+      const id = stubs.user!.id;
+      const { newEmail } = route.request().postDataJSON() as { newEmail: string };
+      stubs.profiles[id] = { ...stubs.profiles[id]!, pendingEmail: newEmail };
+      return route.fulfill({ status: 202, body: '' });
+    },
+    password: (route) => route.fulfill({ status: 204, body: '' }),
     ...over,
   };
   await page.route('**/api/v1/**', (route) => {
@@ -131,6 +142,10 @@ export async function stubAccount(page: Page, over: Partial<AccountStubs> = {}):
         return stubs.download(route);
       case 'POST /me/closure':
         return stubs.close(route);
+      case 'POST /me/email-change':
+        return stubs.email(route);
+      case 'POST /auth/password-change':
+        return stubs.password(route);
       default:
         return problem(route, 404, 'not-found');
     }

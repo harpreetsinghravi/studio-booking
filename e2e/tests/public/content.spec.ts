@@ -69,7 +69,7 @@ test.describe('US-40 what the legal pages say', () => {
   );
 
   test(
-    'gives each retention period, and says that deletion is not automatic yet',
+    'gives each retention period, and says when they are applied',
     { tag: ['@US-40', '@AC-40.2'] },
     async ({ page }) => {
       await page.goto('/privacy');
@@ -79,7 +79,7 @@ test.describe('US-40 what the legal pages say', () => {
         'no password was ever chosen: deleted 7 days after the latest sign-up',
         'deleted after 24 months without a sign-in or booking, after an email that warns you 30 days before',
         'server logs, email records and backups: 30 days',
-        'Automatic deletion isn’t switched on yet. It starts before the site opens to real customers.',
+        'once a day, at 3:00 AM New York time',
       ]) {
         await expect(main).toContainText(text);
       }

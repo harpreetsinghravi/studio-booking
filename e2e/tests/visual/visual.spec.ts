@@ -12,6 +12,7 @@ import {
 import { cancelledByCustomer, mine, stubMyBookings, waiting } from '../../support/my-bookings-stubs';
 import { ROSTER_PATH, stubRoster } from '../../support/roster-stubs';
 import { ACCOUNT_PATH, PASSWORD, stubAccount } from '../../support/account-stubs';
+import { CONFIRM_PATH, MIRA, PROFILE_PATH, stubLink } from '../../support/credential-stubs';
 import { ADMIN_STATE, expect, test } from '../../fixtures';
 
 // Visual regression (G7): run only inside the Playwright image via `scripts/gate.sh e2e`, so baselines and
@@ -257,6 +258,25 @@ test.describe('visual', { tag: ['@visual'] }, () => {
       await expect(page.locator('app-confirm-dialog')).not.toHaveClass(/(^| )opening( |$)/);
       await page.mouse.move(-1, -1);
       await expect(page).toHaveScreenshot('account-close-question.png');
+    });
+  });
+
+  // SCR-05 and SCR-16, from fixed answers.
+  test.describe('email link and staff profile', () => {
+    test.beforeEach(({ page }) => page.clock.setFixedTime(NOW));
+
+    test('the page of an email link', async ({ page }) => {
+      await stubLink(page);
+      await page.goto(CONFIRM_PATH);
+      await expect(page.getByRole('button', { name: 'Confirm this address' })).toBeVisible();
+      await expect(page).toHaveScreenshot('confirm-email.png', { fullPage: true });
+    });
+
+    test('the staff profile', async ({ page }) => {
+      await stubLink(page, { user: MIRA });
+      await page.goto(PROFILE_PATH);
+      await expect(page.getByRole('main')).toContainText('Signed in as Mira Chen');
+      await expect(page).toHaveScreenshot('staff-profile.png', { fullPage: true });
     });
   });
 

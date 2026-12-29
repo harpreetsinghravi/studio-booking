@@ -42,7 +42,7 @@ async function answerClose(page: Page, answer: 'Close account' | 'Keep my accoun
 const refuse = (route: Route, status: number, slug: string) => problem(route, status, slug);
 
 test(
-  'the page in order: details, data, closing, with no email or password form',
+  'the page in order: details, email, password, data, closing',
   { tag: ['@US-25', '@a11y'] },
   async ({ page, expectAccessible }) => {
     await stubAccount(page);
@@ -50,16 +50,16 @@ test(
     await expect(page).toHaveTitle('My account | Fig Street Pottery');
     await expect(page.getByRole('heading', { level: 2 })).toHaveText([
       'Your details',
+      'Email',
+      'Password',
       'Your data',
       'Close your account',
     ]);
     const main = page.getByRole('main');
     await expect(main).toContainText('You sign in with ana@example.com.');
-    await expect(main).toContainText('You can’t change your email address on this site yet.');
     await expect(main).toContainText('Your 2 bookings for classes that haven’t started are cancelled');
     await expect(main).toContainText('You are taken off the waitlist you’re on.');
     await expect(main).toContainText('We keep your name and email address only until our last emails to you are sent');
-    await expect(page.getByLabel(/New email|New password|Current password/)).toHaveCount(0);
     await page.getByRole('navigation', { name: 'On this page' }).getByRole('link', { name: 'Your data' }).click();
     await expect(page.getByRole('heading', { name: 'Your data' })).toBeFocused();
     await expectAccessible();
