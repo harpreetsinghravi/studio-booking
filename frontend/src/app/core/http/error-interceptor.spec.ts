@@ -59,6 +59,16 @@ describe('errorInterceptor', () => {
     expect(router.navigate).toHaveBeenCalledWith(['/signed-out'], { queryParams: { return: '/' } });
   });
 
+  it.each(['/api/v1/auth/link-checks', '/api/v1/auth/email-confirmations'])(
+    'forgets an ended session but stays on the page of an emailed link (%s)',
+    async (url) => {
+      auth.isAuthenticated.mockReturnValue(true);
+      await fail(url, 401);
+      expect(auth.clear).toHaveBeenCalled();
+      expect(router.navigate).not.toHaveBeenCalled();
+    },
+  );
+
   it('does not redirect when the start-up session check returns 401', async () => {
     await fail('/api/v1/auth/me', 401);
     expect(router.navigate).not.toHaveBeenCalled();

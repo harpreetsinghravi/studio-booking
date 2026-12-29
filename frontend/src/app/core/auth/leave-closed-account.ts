@@ -1,4 +1,4 @@
-import { inject } from '@angular/core';
+import { effect, inject, untracked } from '@angular/core';
 import { Router } from '@angular/router';
 import { UnsavedWork } from '../unsaved/unsaved-work';
 import { AuthStore } from './auth-store';
@@ -30,4 +30,16 @@ export function injectLeaveClosedAccount(): (outcome: ClosureOutcome) => Promise
     if (!opened) result.set(null);
     await auth.refreshCsrfToken();
   };
+}
+
+/**
+ * A closure that got no answer, and a session found gone by any request on any page (OI-Q15): the page that says "We're
+ * not sure" takes the place of whatever is open. Run as an app initializer.
+ */
+export function watchClosureDoubt(): void {
+  const auth = inject(AuthStore);
+  const leave = injectLeaveClosedAccount();
+  effect(() => {
+    if (auth.closureDoubted()) untracked(() => void leave('unsure'));
+  });
 }

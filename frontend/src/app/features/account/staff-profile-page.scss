@@ -1,0 +1,23 @@
+// SCR-16: one column (tokens only).
+:host {
+  max-width: 40rem;
+}
+
+h1 {
+  margin: 0 0 var(--space-5);
+  font: 600 var(--app-system-title-size, 1.75rem) / 1.2 var(--font-display);
+  outline: none;
+}
+
+.who {
+  margin-bottom: var(--space-2);
+}
+
+section {
+  display: block;
+  margin-top: var(--space-6);
+}
+
+app-password-section {
+  margin-bottom: 0;
+}

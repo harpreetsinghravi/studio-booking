@@ -17,10 +17,8 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
-import { RouterLink } from '@angular/router';
 import type { MyProfile } from '../../api/types.gen';
 import { AuthStore } from '../../core/auth/auth-store';
-import { EmailText } from '../../shared/ui/email-text/email-text';
 import { ErrorSummary } from '../../shared/ui/error-summary/error-summary';
 import { Field } from '../../shared/ui/field/field';
 import { AppIcon } from '../../shared/ui/icon/app-icon';
@@ -50,19 +48,17 @@ const toModel = (profile: MyProfile | undefined): Model => ({
   phone: profile?.phone ?? '',
 });
 
-/** "Your details": name and phone (US-25). The email address is shown; changing it comes later (4b). */
+/** "Your details": name and phone (US-25). */
 @Component({
   selector: 'app-account-details',
   imports: [
     FormField,
-    RouterLink,
     MatFormFieldModule,
     MatInputModule,
     MatButtonModule,
     MatProgressBarModule,
     MatIconModule,
     AppIcon,
-    EmailText,
     ErrorSummary,
     Field,
     Outcome,

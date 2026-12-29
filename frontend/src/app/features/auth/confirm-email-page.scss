@@ -1,0 +1,22 @@
+// SCR-05. Tokens only.
+.card {
+  overflow-wrap: anywhere;
+}
+
+.problem {
+  margin: 0 0 var(--space-3);
+  color: var(--mat-sys-error);
+  font-weight: 600;
+}
+
+.problem:empty {
+  margin: 0;
+}
+
+mat-progress-bar {
+  margin-top: var(--space-2);
+}
+
+.next {
+  margin-top: var(--space-4);
+}

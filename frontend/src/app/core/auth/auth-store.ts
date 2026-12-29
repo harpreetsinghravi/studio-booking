@@ -2,8 +2,10 @@ import { Service, computed, inject, signal } from '@angular/core';
 import { getCsrfToken, getCurrentUser, login, logout } from '../../api/sdk.gen';
 import type { CurrentUser, LoginRequest, Role } from '../../api/types.gen';
 import { ApiError, unwrap } from '../http/api-error';
+import { CLOSURE_CHANGE, LostAnswers, PASSWORD_CHANGE } from '../http/lost-answers';
 import { isOutcomeUnknown } from '../http/outcome';
 import { ActionsUnderWay } from './actions-under-way';
+import { ClosureResult } from './closure-result';
 
 /** No usable answer to the sign-out, nor to the question whether the session is over: nobody knows. */
 export class SignOutUnconfirmed extends Error {}
@@ -24,6 +26,17 @@ export class AuthStore {
   /** The session that last ended did so while a booking, a cancellation, a joining or a leaving was under way. */
   readonly endedDuringAction = this.#endedDuringAction.asReadonly();
   #ended: ((userId: string) => void) | null = null;
+  readonly #lost = inject(LostAnswers);
+  readonly #closure = inject(ClosureResult);
+  readonly #closureDoubted = signal(false);
+  readonly #passwordDoubted = signal(false);
+  /**
+   * The session that last ended did so with an account closure sent and not answered for: closing ends it, so nothing
+   * may say "you've been signed out" as if that were all (OI-Q15). Known here, so that every page hears of it.
+   */
+  readonly closureDoubted = this.#closureDoubted.asReadonly();
+  /** The same with a change of password: it may be the new one that signs in (SCR-17). */
+  readonly passwordDoubted = this.#passwordDoubted.asReadonly();
   readonly user = this.#user.asReadonly();
   readonly isAuthenticated = computed(() => this.#user() !== null);
   /** Teacher or admin: the back-office area. UX only; the API enforces access (FR-81). */
@@ -152,12 +165,23 @@ export class AuthStore {
 
   /** Asked only of a session that was open: a second sign of the same end changes nothing. */
   #noteEnd(): void {
-    if (this.#user()) this.#endedDuringAction.set(this.#actions.any);
+    const user = this.#user();
+    if (!user) return;
+    this.#endedDuringAction.set(this.#actions.any);
+    this.#passwordDoubted.set(this.#lost.has(user.id, PASSWORD_CHANGE));
+    const closure = this.#lost.has(user.id, CLOSURE_CHANGE);
+    this.#closureDoubted.set(closure);
+    // At once: whoever is about to leave for the signed-out page must see that another one is due.
+    if (closure) this.#closure.set('unsure');
   }
 
   #set(user: CurrentUser | null): void {
     this.#changes++;
-    if (user) this.#endedDuringAction.set(false);
+    if (user) {
+      this.#endedDuringAction.set(false);
+      this.#closureDoubted.set(false);
+      this.#passwordDoubted.set(false);
+    }
     this.#user.set(user);
   }
 }

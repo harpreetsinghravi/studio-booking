@@ -18,6 +18,11 @@
   <a class="brand" routerLink="/office/classes">{{ studio.name() }}</a>
   <span class="spacer"></span>
   <span class="identity">{{ identity() }}</span>
+  @if (!isHandset()) {
+    <a matButton class="toolbar-button" routerLink="/office/profile" routerLinkActive ariaCurrentWhenActive="page"
+      >Profile</a
+    >
+  }
   <button matButton type="button" class="toolbar-button" (click)="signOut()">Sign out</button>
 </header>
 
@@ -58,6 +63,15 @@
     @if (isHandset()) {
       <div class="drawer-footer">
         <p class="drawer-identity">{{ identity() }}</p>
+        <a
+          matButton
+          class="drawer-profile"
+          routerLink="/office/profile"
+          routerLinkActive
+          ariaCurrentWhenActive="page"
+          (click)="closeDrawer()"
+          >Profile</a
+        >
         <button matButton="outlined" type="button" class="drawer-signout" (click)="signOut()">Sign out</button>
       </div>
     }

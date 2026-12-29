@@ -15,20 +15,26 @@ const SELF_HANDLED = ['/api/v1/auth/login', '/api/v1/auth/logout', '/api/v1/auth
  * second, global message is shown. 401 and 403 are still handled here.
  */
 const OWN_FAILURE =
-  /^\/api\/v1\/(auth\/(password-resets|password-sets|link-checks|sign-up|email-confirmations\/resend)|admin\/staff-accounts(\/[^/]+\/(role|deactivate))?|staff\/classes(\/[^/]+(\/(cancel|bookings|waitlist-entries))?)?|staff\/bookings\/[^/]+\/(cancel|attendance)|me\/bookings(\/[^/]+\/cancel)?|me\/waitlist-entries(\/[^/]+\/leave)?|me\/(profile|closure))$/;
+  /^\/api\/v1\/(auth\/(password-resets|password-sets|password-change|link-checks|sign-up|email-confirmations(\/resend)?)|admin\/staff-accounts(\/[^/]+\/(role|deactivate))?|staff\/classes(\/[^/]+(\/(cancel|bookings|waitlist-entries))?)?|staff\/bookings\/[^/]+\/(cancel|attendance)|me\/bookings(\/[^/]+\/cancel)?|me\/waitlist-entries(\/[^/]+\/leave)?|me\/(profile|closure|email-change))$/;
 
 /**
  * Refusals the page words itself: someone who is signed in by now signs up or asks for a new sign-up link, or another
  * account has signed in under a class page that was about to book or had read the last person's booking.
  */
 const OWN_REFUSAL =
-  /^\/api\/v1\/(auth\/(sign-up|email-confirmations\/resend)|me\/(bookings(\/[^/]+(\/cancel)?)?|waitlist-entries(\/[^/]+(\/leave)?)?|class-states\/[^/]+|profile|closure|data-export))$/;
+  /^\/api\/v1\/(auth\/(sign-up|password-change|email-confirmations(\/resend)?)|me\/(bookings(\/[^/]+(\/cancel)?)?|waitlist-entries(\/[^/]+(\/leave)?)?|class-states\/[^/]+|profile|closure|data-export|email-change))$/;
 
 /**
  * Closing an account ends its session, so after a lost answer a 401 to the next try may mean that it worked: My account
  * says what is known (SCR-09).
  */
 const OWN_SESSION_END = /^\/api\/v1\/me\/closure$/;
+
+/**
+ * The pages of an emailed link: a session that turns out to be over is forgotten, and the page stays with its link,
+ * which is in memory only. The same request then works without the session.
+ */
+const LINK_PAGE_CALLS = /^\/api\/v1\/auth\/(link-checks|email-confirmations)$/;
 
 /**
  * Cross-cutting HTTP error handling:
@@ -49,6 +55,7 @@ export const errorInterceptor: HttpInterceptorFn = (req, next) => {
         if (error.status === 401 && !OWN_SESSION_END.test(req.url)) {
           const hadSession = auth.isAuthenticated();
           auth.clear();
+          if (LINK_PAGE_CALLS.test(req.url)) return throwError(() => error);
           // Where the end of this session may be an account's closing, the page that says so is on its way instead.
           if (!closure.outcome()) {
             void router.navigate([hadSession ? '/signed-out' : '/sign-in'], { queryParams: { return: router.url } });

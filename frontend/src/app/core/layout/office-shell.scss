@@ -72,6 +72,13 @@
 .toolbar-button {
   flex: none;
   margin-inline-start: auto; // stays at the end, also on a row of its own
+  & + & {
+    margin-inline-start: 0;
+  }
+  &[aria-current='page'] {
+    text-decoration: underline;
+    text-underline-offset: 4px;
+  }
   min-height: var(--hit);
   white-space: nowrap;
 }
@@ -138,6 +145,12 @@
   margin: 0 0 var(--space-3);
   font: var(--mat-sys-body-medium);
   overflow-wrap: anywhere;
+}
+
+.drawer-profile {
+  width: 100%;
+  min-height: var(--hit);
+  margin-bottom: var(--space-2);
 }
 
 .drawer-signout {

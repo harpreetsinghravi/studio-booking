@@ -3,6 +3,11 @@ import { Service } from '@angular/core';
 /** A request can't still be waiting on the server after this long, and by then the person has looked. */
 const KEPT_MS = 10 * 60_000;
 
+/** Changes to the person's own account. A session's end can be the doing of either of the first two. */
+export const CLOSURE_CHANGE = 'account closure';
+export const PASSWORD_CHANGE = 'password change';
+export const EMAIL_CHANGE = 'email change';
+
 /** The class-page changes a read of the person's own bookings and places can show to have happened. */
 export const bookChange = (classId: string): string => `book ${classId}`;
 export const joinChange = (classId: string): string => `join ${classId}`;

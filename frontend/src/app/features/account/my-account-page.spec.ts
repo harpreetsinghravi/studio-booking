@@ -153,7 +153,6 @@ describe('MyAccountPage (SCR-09; US-25, US-36, US-37)', () => {
     expect(text()).toContain('You sign in with ana@example.com.');
     expect(text()).toContain('Your 2 bookings for classes that haven’t started are cancelled, even inside 24 hours.');
     expect(text()).toContain('You are taken off the waitlist you’re on.');
-    expect(text()).not.toContain('New email');
   });
 
   it('shows no form and a retry when the account can’t be read, also for a success that isn’t one', async () => {
@@ -217,7 +216,7 @@ describe('MyAccountPage (SCR-09; US-25, US-36, US-37)', () => {
       expect(text()).toContain('A different account is signed in');
       expect(text()).toContain('You’re now signed in as Ben Cole.');
       expect(text()).toContain('Nothing was changed.');
-      expect(text()).toContain('Whatever you now save, download or close on this page is for Ben Cole’s account.');
+      expect(text()).toContain('Whatever you now do on this page is for Ben Cole’s account.');
       expect(text()).not.toContain('Ana');
       expect(input('account-name').value).toBe('Ben Cole');
       expect(document.activeElement?.getAttribute('role')).toBe('alert');

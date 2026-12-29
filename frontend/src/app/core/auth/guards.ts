@@ -50,6 +50,17 @@ export function roleGuard(role: Role): CanMatchFn {
 export const closedAccountGuard: CanActivateFn = () =>
   inject(ClosureResult).outcome() !== null || inject(Router).parseUrl('/');
 
+/**
+ * Where a session was found gone with an account closure in doubt (OI-Q15), whatever leads to the signed-out or sign-in
+ * page goes to the page that says so instead. Once that page is left, both are reached as ever.
+ */
+export const closureDoubtGuard: CanActivateFn = () => {
+  const router = inject(Router);
+  // Its own "Sign in" leads on: `url` is the page still shown while a navigation is judged.
+  const elsewhere = inject(ClosureResult).outcome() === 'unsure' && router.url !== '/account-closed';
+  return !elsewhere || router.parseUrl('/account-closed');
+};
+
 /** Only same-site relative paths are allowed as post-sign-in destinations (open-redirect safety, SCR-04). */
 export function safeReturnUrl(url: string | undefined | null, fallback = '/'): string {
   const ok =
@@ -59,6 +70,6 @@ export function safeReturnUrl(url: string | undefined | null, fallback = '/'): s
     !url.includes('\\') &&
     // Browsers drop tabs and line breaks from an address, which could turn a path into another host.
     ![...url].some((character) => character.charCodeAt(0) < 32) &&
-    !/^\/(sign-in|sign-up|signed-out|account-closed|set-password|forgot-password)(?:[/?#]|$)/.test(url);
+    !/^\/(sign-in|sign-up|signed-out|account-closed|set-password|forgot-password|confirm-email)(?:[/?#]|$)/.test(url);
   return ok ? url : fallback;
 }
