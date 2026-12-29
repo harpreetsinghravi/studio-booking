@@ -1,3 +1,4 @@
+import { LiveAnnouncer } from '@angular/cdk/a11y';
 import { TestBed } from '@angular/core/testing';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { of } from 'rxjs';
@@ -98,6 +99,19 @@ describe('DeleteClassDialog', () => {
     // The page says it (SR-04), so the dialog shows no message of its own.
     expect(data.removed).toHaveBeenCalledWith('Pinch pots deleted.');
     expect(notifier.success).not.toHaveBeenCalled();
+  });
+
+  // PD-51: one text for the whole app, so only the dialog's own "busy" text may be taken away.
+  it('leaves what was announced meanwhile where it is', async () => {
+    const { store, press, settle } = await setup();
+    let finish: (done: string) => void = () => undefined;
+    store.delete.mockReturnValue(new Promise((resolve) => (finish = resolve)));
+    await press();
+    void TestBed.inject(LiveAnnouncer).announce('Booking cancelled.');
+    finish('deleted');
+    await settle();
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    expect(document.querySelector('.cdk-live-announcer-element')?.textContent).toBe('Booking cancelled.');
   });
 
   it('says so when it was already gone', async () => {

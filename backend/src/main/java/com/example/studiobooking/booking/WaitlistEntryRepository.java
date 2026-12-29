@@ -8,6 +8,7 @@ import org.springframework.data.domain.Limit;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -56,4 +57,21 @@ interface WaitlistEntryRepository extends JpaRepository<WaitlistEntry, UUID> {
             where w.classId = :classId and w.customerId = :customerId
               and w.status = com.example.studiobooking.booking.WaitlistStatus.WAITING""")
     Optional<PlacedEntry> placedWaiting(@Param("classId") UUID classId, @Param("customerId") UUID customerId);
+
+    /** The classes this customer is waiting for, as plain values. */
+    @Query("select w.classId from WaitlistEntry w where w.customerId = :customerId"
+            + " and w.status = com.example.studiobooking.booking.WaitlistStatus.WAITING")
+    List<UUID> waitingClassIds(@Param("customerId") UUID customerId);
+
+    List<WaitlistEntry> findByCustomerIdAndStatus(UUID customerId, WaitlistStatus status);
+
+    /** As {@code BookingRepository.forget}, for entries. */
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query(
+            value = "update waitlist_entries set customer_id = nullif(customer_id, :id),"
+                    + " created_by = nullif(created_by, :id), updated_by = nullif(updated_by, :id),"
+                    + " ended_by = nullif(ended_by, :id)"
+                    + " where customer_id = :id or created_by = :id or updated_by = :id or ended_by = :id",
+            nativeQuery = true)
+    int forget(@Param("id") UUID customerId);
 }

@@ -41,6 +41,12 @@ public final class ApiSession {
         return this;
     }
 
+    /** A page loaded for somebody else than the session now holds (ADR-009). */
+    public ApiSession namingAccount(Object id) {
+        this.accountId = id.toString();
+        return this;
+    }
+
     public ApiSession fetchCsrf() {
         get("/api/v1/auth/csrf");
         assertThat(cookies).containsKey("XSRF-TOKEN");

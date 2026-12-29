@@ -2,6 +2,7 @@ import { DOCUMENT, DestroyRef, Injector, inject } from '@angular/core';
 import { Router } from '@angular/router';
 import { UnsavedWork } from '../unsaved/unsaved-work';
 import { AuthStore } from './auth-store';
+import { ClosureResult } from './closure-result';
 
 /** Pages that only make sense with a session: when it has ended elsewhere, they are left. */
 const SIGNED_IN_ONLY = /^\/(office|my)([/?#]|$)/;
@@ -17,6 +18,7 @@ export function watchSessionOnReturn(): void {
   const router = inject(Router);
   const work = inject(UnsavedWork);
   const injector = inject(Injector);
+  const closure = inject(ClosureResult);
   const who = () => `${auth.user()?.id} ${auth.user()?.role}`;
   const onChange = async () => {
     if (document.visibilityState !== 'visible' || auth.outage()) return;
@@ -26,6 +28,7 @@ export function watchSessionOnReturn(): void {
     if (!signedIn || !SIGNED_IN_ONLY.test(router.url)) return;
     if (!auth.isAuthenticated()) {
       void closeDialogs(injector); // also when nobody has signed in yet (S8)
+      if (closure.outcome()) return; // the page about a closed account is on its way
       await router.navigate(['/signed-out'], { queryParams: { return: router.url } });
     } else if (who() !== before) {
       work.page?.discard(); // the previous person's entries: nobody is asked whether to keep them

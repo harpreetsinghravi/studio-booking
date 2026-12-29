@@ -1,4 +1,4 @@
-import { Component, ElementRef, inject } from '@angular/core';
+import { Component, DestroyRef, ElementRef, inject, signal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { openingGuard } from './opening-guard';
@@ -29,7 +29,12 @@ export interface ConfirmDialogData {
   selector: 'app-confirm-dialog',
   imports: [MatDialogModule, MatButtonModule],
   // `opening` is also a static class: see openingGuard.
-  host: { class: 'opening', '(focusin)': 'openAtTheQuestion()', '[class.opening]': 'opening()' },
+  host: {
+    class: 'opening',
+    '(focusin)': 'openAtTheQuestion()',
+    '[class.opening]': 'opening()',
+    '(window:resize)': 'lookBelow()',
+  },
   template: `
     <h2 mat-dialog-title>{{ data.title }}</h2>
     <mat-dialog-content
@@ -55,6 +60,9 @@ export interface ConfirmDialogData {
         {{ data.confirmLabel }}
       </button>
     </mat-dialog-actions>
+    @if (moreBelow()) {
+      <div class="more-below" aria-hidden="true"></div>
+    }
   `,
   styles: `
     :host(.opening) {
@@ -63,6 +71,23 @@ export interface ConfirmDialogData {
     h2,
     p {
       overflow-wrap: anywhere;
+    }
+    // Where the window can't hold the dialog, an edge at its foot says that there is more: the cut can fall in a gap,
+    // and then nothing else shows it. A flex child of the dialog's scrolling surface, so it takes no room.
+    .more-below {
+      position: sticky;
+      bottom: 0;
+      flex: none;
+      height: 0;
+      pointer-events: none;
+      &::before {
+        content: '';
+        position: absolute;
+        inset: auto 0 0;
+        height: var(--space-5);
+        border-bottom: 3px solid var(--c-ink-muted);
+        background: linear-gradient(transparent, color-mix(in srgb, var(--c-ink) 22%, transparent));
+      }
     }
     .destructive {
       --mat-button-filled-container-color: var(--mat-sys-error);
@@ -77,6 +102,25 @@ export class ConfirmDialog {
 
   readonly #host = inject<ElementRef<HTMLElement>>(ElementRef);
   #opened = false;
+  #surface: HTMLElement | null = null;
+  protected readonly moreBelow = signal(false);
+
+  constructor() {
+    const scrolled = () => this.lookBelow();
+    // Scrolling doesn't bubble: the surface around this component is what scrolls.
+    inject(DestroyRef).onDestroy(() => this.#surface?.removeEventListener('scroll', scrolled));
+    this.#watch = (surface) => {
+      this.#surface = surface;
+      surface.addEventListener('scroll', scrolled, { passive: true });
+    };
+  }
+
+  readonly #watch: (surface: HTMLElement) => void;
+
+  protected lookBelow(): void {
+    const surface = this.#surface;
+    if (surface) this.moreBelow.set(surface.scrollHeight - surface.scrollTop - surface.clientHeight > 1);
+  }
 
   /** A double click on the button that asks must not answer the question (Q3). */
   protected readonly opening = openingGuard(inject<MatDialogRef<ConfirmDialog, boolean>>(MatDialogRef)).opening;
@@ -93,10 +137,14 @@ export class ConfirmDialog {
       const host = this.#host.nativeElement;
       const surface = host.closest<HTMLElement>('.mat-mdc-dialog-surface');
       const title = host.querySelector<HTMLElement>('h2');
-      if (!surface || !title || surface.scrollHeight <= surface.clientHeight) return;
-      title.tabIndex = -1;
-      title.focus({ preventScroll: true });
-      surface.scrollTop = 0;
+      if (!surface || !title) return;
+      this.#watch(surface);
+      if (surface.scrollHeight > surface.clientHeight) {
+        title.tabIndex = -1;
+        title.focus({ preventScroll: true });
+        surface.scrollTop = 0;
+      }
+      this.lookBelow();
     });
   }
 }

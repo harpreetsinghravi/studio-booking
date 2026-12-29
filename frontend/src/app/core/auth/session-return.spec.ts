@@ -6,6 +6,7 @@ import { Router, provideRouter } from '@angular/router';
 import { client } from '../../api/client.gen';
 import { UnsavedWork } from '../unsaved/unsaved-work';
 import { AuthStore } from './auth-store';
+import { ClosureResult } from './closure-result';
 import { watchSessionOnReturn } from './session-return';
 
 const customer = { id: 'c1', email: 'ana@example.com', name: 'Ana Ruiz', role: 'CUSTOMER', status: 'ACTIVE' };
@@ -49,6 +50,16 @@ describe('the session is re-read when the tab comes back (OI-B2)', () => {
     expect(auth.isAuthenticated()).toBe(false);
     expect(navigate).toHaveBeenCalledWith(['/signed-out'], { queryParams: { return: '/my/bookings' } });
     await vi.waitFor(() => expect(closeAll).toHaveBeenCalled()); // a dialog outlives its page (S8)
+  });
+
+  it('leaves the leaving to whoever has already said that the account may be closed', async () => {
+    await comeBack(customer);
+    const router = TestBed.inject(Router);
+    vi.spyOn(router, 'url', 'get').mockReturnValue('/my/account');
+    const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+    auth.whenSessionEnds(() => TestBed.inject(ClosureResult).set('unsure'));
+    await comeBack({ type: 'about:blank', title: 'x', status: 401 }, 401);
+    expect(navigate).not.toHaveBeenCalled();
   });
 
   describe('when another person has signed in in the meantime (R2)', () => {

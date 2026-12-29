@@ -1,4 +1,5 @@
 import { Component, ElementRef, inject, input } from '@angular/core';
+import { focusInView } from '../../util/focus-in-view';
 
 export type OutcomeTone = 'ok' | 'warn' | 'error' | 'info';
 
@@ -74,24 +75,6 @@ export class Outcome {
 
   /** Focus it, with its start in view. */
   focus(): void {
-    const element = this.#host.nativeElement;
-    element.focus({ preventScroll: true });
-    const { top, bottom } = element.getBoundingClientRect();
-    const height = element.ownerDocument.documentElement.clientHeight;
-    // Where the page scrolls inside an element below a toolbar, what is above that element's edge is out of sight too.
-    const edge = topEdge(element);
-    if (top < edge || bottom > height) {
-      element.scrollIntoView?.({ block: top < edge || bottom - top > height - edge ? 'start' : 'nearest' });
-    }
+    focusInView(this.#host.nativeElement);
   }
-}
-
-/** Where what can be seen of `element` begins: the window's top, or that of the lowest scrolling element around it. */
-function topEdge(element: HTMLElement): number {
-  let edge = 0;
-  for (let at = element.parentElement; at; at = at.parentElement) {
-    const overflow = element.ownerDocument.defaultView?.getComputedStyle(at).overflowY;
-    if (overflow === 'auto' || overflow === 'scroll') edge = Math.max(edge, at.getBoundingClientRect().top);
-  }
-  return edge;
 }

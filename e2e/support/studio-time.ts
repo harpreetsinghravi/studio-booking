@@ -44,3 +44,29 @@ export const dayBefore = (date: string) => shift(date, -1);
 export function calmDate(date: string): string {
   return zoneOf(shift(date, -2)) === zoneOf(shift(date, 1)) ? date : shift(date, 5);
 }
+
+const STEP = 5 * 60_000;
+/** Enough to create the class and book it before it starts: a booking after the start is refused. */
+const MARGIN = 90_000;
+
+/**
+ * The next studio wall-clock start a real class can have (whole 5 minutes) that leaves the margin: the only way a real
+ * class gets to its start in a test. America/New_York is a whole number of hours from UTC, so the step is the same.
+ */
+export function startingSoon(): { date: string; time: string } {
+  const start = Math.ceil((Date.now() + MARGIN) / STEP) * STEP;
+  const parts = Object.fromEntries(
+    new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'America/New_York',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+      hourCycle: 'h23',
+    })
+      .formatToParts(new Date(start))
+      .map((part) => [part.type, part.value]),
+  );
+  return { date: `${parts['year']}-${parts['month']}-${parts['day']}`, time: `${parts['hour']}:${parts['minute']}` };
+}

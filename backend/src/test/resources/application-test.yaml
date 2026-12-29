@@ -18,6 +18,8 @@ logging:
   level:
     org.hibernate.engine.internal.StatisticalLoggingSessionEventListener: WARN
 app:
+  closure-log:
+    dir: target/closure-log
   jobs:
     # Jobs are invoked directly by tests with a fixed clock (ADR-002).
     enabled: false

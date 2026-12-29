@@ -23,6 +23,7 @@ export class AuthStore {
   readonly #endedDuringAction = signal(false);
   /** The session that last ended did so while a booking, a cancellation, a joining or a leaving was under way. */
   readonly endedDuringAction = this.#endedDuringAction.asReadonly();
+  #ended: ((userId: string) => void) | null = null;
   readonly user = this.#user.asReadonly();
   readonly isAuthenticated = computed(() => this.#user() !== null);
   /** Teacher or admin: the back-office area. UX only; the API enforces access (FR-81). */
@@ -36,6 +37,17 @@ export class AuthStore {
     if (this.isStaff()) return '/office/classes';
     return this.isCustomer() ? '/my/bookings' : '/';
   });
+
+  /**
+   * `handler` is told, at once and before anything leaves the page, that an open session has ended other than by
+   * signing out here: a 401 to a request, or a re-read that finds nobody. One page at a time; call the result to stop.
+   */
+  whenSessionEnds(handler: (userId: string) => void): () => void {
+    this.#ended = handler;
+    return () => {
+      if (this.#ended === handler) this.#ended = null;
+    };
+  }
 
   hasRole(role: Role): boolean {
     return this.#user()?.role === role;
@@ -125,13 +137,17 @@ export class AuthStore {
 
   /** Local reset after the server reports the session has ended. */
   clear(): void {
+    const user = this.#user();
     this.#noteEnd();
     this.#set(null);
+    if (user) this.#ended?.(user.id);
   }
 
   #end(): void {
+    const user = this.#user();
     this.#noteEnd();
     this.#user.set(null);
+    if (user) this.#ended?.(user.id);
   }
 
   /** Asked only of a session that was open: a second sign of the same end changes nothing. */

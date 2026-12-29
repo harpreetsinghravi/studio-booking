@@ -107,6 +107,12 @@ describe('PublicShell (G1)', () => {
     expect(root.querySelector('app-account-menu .wide')?.textContent).toContain('Ana Ruiz');
     const narrow = root.querySelector('app-account-menu .narrow') as HTMLElement;
     expect(narrow.querySelector('p')?.textContent).toBe('Signed in as Ana Ruiz');
+    expect(narrow.querySelector('a')?.getAttribute('href')).toBe('/my/account');
+    root.querySelector<HTMLButtonElement>('app-account-menu .wide')?.click();
+    await fixture.whenStable();
+    const items = [...document.querySelectorAll('.account-panel [role="menuitem"]')];
+    expect(items.map((item) => item.textContent?.trim())).toEqual(['My account', 'Sign out']);
+    expect(items[0].getAttribute('href')).toBe('/my/account');
     narrow.querySelector('button')?.click();
     await fixture.whenStable();
     expect(auth.signOut).toHaveBeenCalled();

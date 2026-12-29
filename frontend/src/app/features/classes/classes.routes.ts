@@ -1,5 +1,5 @@
 import { Routes } from '@angular/router';
-import { unsavedChangesGuard } from './unsaved-changes-guard';
+import { unsavedChangesGuard } from '../../core/unsaved/unsaved-changes-guard';
 
 /** Back-office classes: the list (SCR-11, the staff landing), the form (SCR-12) and the roster (SCR-13). */
 export const CLASSES_ROUTES: Routes = [

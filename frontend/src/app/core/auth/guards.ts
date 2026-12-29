@@ -2,6 +2,7 @@ import { inject } from '@angular/core';
 import { CanActivateFn, CanMatchFn, Router } from '@angular/router';
 import type { Role } from '../../api/types.gen';
 import { AuthStore } from './auth-store';
+import { ClosureResult } from './closure-result';
 
 /** Signed-in users only (AC-02.6). UX only: the API enforces access. */
 export const authGuard: CanActivateFn = (_route, state) =>
@@ -45,6 +46,10 @@ export function roleGuard(role: Role): CanMatchFn {
   };
 }
 
+/** "Your account is closed" is only for the person who has just closed it: anyone else is shown the schedule. */
+export const closedAccountGuard: CanActivateFn = () =>
+  inject(ClosureResult).outcome() !== null || inject(Router).parseUrl('/');
+
 /** Only same-site relative paths are allowed as post-sign-in destinations (open-redirect safety, SCR-04). */
 export function safeReturnUrl(url: string | undefined | null, fallback = '/'): string {
   const ok =
@@ -54,6 +59,6 @@ export function safeReturnUrl(url: string | undefined | null, fallback = '/'): s
     !url.includes('\\') &&
     // Browsers drop tabs and line breaks from an address, which could turn a path into another host.
     ![...url].some((character) => character.charCodeAt(0) < 32) &&
-    !/^\/(sign-in|sign-up|signed-out|set-password|forgot-password)(?:[/?#]|$)/.test(url);
+    !/^\/(sign-in|sign-up|signed-out|account-closed|set-password|forgot-password)(?:[/?#]|$)/.test(url);
   return ok ? url : fallback;
 }

@@ -21,6 +21,9 @@ async function render<T>(component: new () => T, staff = false) {
   await fixture.whenStable();
   return { fixture, element: fixture.nativeElement as HTMLElement };
 }
+import { ClosureResult } from '../auth/closure-result';
+import { closedAccountGuard } from '../auth/guards';
+import { AccountClosedPage } from './account-closed-page';
 
 describe('system pages (SCR-17)', () => {
   it('says access is refused to a customer, with the staff reason and a way back (AC-02.5)', async () => {
@@ -87,5 +90,39 @@ describe('system pages (SCR-17)', () => {
     expect(element.querySelector('h1')?.textContent).toBe(heading);
     expect(element.textContent).toContain(text);
     expect(element.querySelector('button')?.textContent).toContain('Try again');
+  });
+});
+
+describe('AccountClosedPage (SCR-09, AC-37.1)', () => {
+  function render(outcome: 'closed' | 'unsure' | null) {
+    TestBed.configureTestingModule({ providers: [provideRouter([])] });
+    const result = TestBed.inject(ClosureResult);
+    result.set(outcome);
+    const fixture = TestBed.createComponent(AccountClosedPage);
+    fixture.detectChanges();
+    return { fixture, result, text: fixture.nativeElement.textContent as string };
+  }
+
+  it('says that the account is closed, with no name or address, and forgets that when left', () => {
+    const { fixture, result, text } = render('closed');
+    expect(text).toContain('Your account is closed');
+    expect(text).not.toContain('@');
+    fixture.destroy();
+    expect(result.outcome()).toBeNull();
+  });
+
+  it('claims neither way where the answer was lost, and offers signing in', () => {
+    const { text } = render('unsure');
+    expect(text).toContain('We’re not sure your account was closed');
+    expect(text).not.toContain('We’ve erased');
+    expect(text).toContain('Sign in');
+  });
+
+  it('is only for who has just closed: anyone else is shown the schedule', () => {
+    TestBed.configureTestingModule({ providers: [provideRouter([])] });
+    const guard = () => TestBed.runInInjectionContext(() => closedAccountGuard({} as never, {} as never));
+    expect(String(guard())).toBe('/');
+    TestBed.inject(ClosureResult).set('closed');
+    expect(guard()).toBe(true);
   });
 });

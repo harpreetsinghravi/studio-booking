@@ -54,6 +54,14 @@ from generate_series(1, 8000) as c(g)
          join accounts a on a.email = format('perf-account-%s@example.com', (c.g * 8 + k.n) % 10000 + 1)
 on conflict do nothing;
 
+-- Closure records (increment 4a): 30 days of closed accounts, all of them in the closure log already.
+insert into account_closures (id, account_id, closed_at, reason, exported_at)
+select md5('perf-closure-' || g)::uuid, md5('perf-closed-account-' || g)::uuid,
+       now() - make_interval(hours => g), 'CUSTOMER', now() - make_interval(hours => g)
+from generate_series(1, 500) as g
+on conflict do nothing;
+
+analyze account_closures;
 analyze accounts;
 analyze classes;
 analyze bookings;

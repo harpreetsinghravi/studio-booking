@@ -111,6 +111,26 @@ class StaffBookingApiIT {
     }
 
     @Test
+    @DisplayName("OI-P7 staff cancelling a customer's booking is one security line, and a repeat adds none")
+    void should_logAStaffCancellation() {
+        var booking = app.book(ana, pots).json().get("id").asString();
+        var security = (Logger) LoggerFactory.getLogger("security");
+        var lines = new ListAppender<ILoggingEvent>();
+        lines.start();
+        security.addAppender(lines);
+        try {
+            assertThat(app.cancelFor(mira, booking).status()).isEqualTo(200);
+            assertThat(app.cancelFor(mira, booking).status()).isEqualTo(200);
+        } finally {
+            security.detachAppender(lines);
+        }
+
+        assertThat(lines.list)
+                .extracting(ILoggingEvent::getFormattedMessage)
+                .containsExactly("event=cancelled-for-customer outcome=success actor=" + mira + " account=" + ana);
+    }
+
+    @Test
     @DisplayName("AC-24.2 a full class: Ana is last on the waitlist, sees it, and a freed seat promotes her")
     void should_addToTheWaitlist() {
         tx.executeWithoutResult(status -> classes.book(pots, 2));

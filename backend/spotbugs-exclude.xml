@@ -60,6 +60,7 @@
             <Method name="confirmEmail"/>
             <Method name="booked"/>
             <Method name="classNotice"/>
+            <Method name="accountClosed"/>
         </Or>
         <Bug pattern="VA_FORMAT_STRING_USES_NEWLINE"/>
     </Match>

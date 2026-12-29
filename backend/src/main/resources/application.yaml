@@ -159,6 +159,11 @@ app:
     email: ${APP_STUDIO_EMAIL:hello@example.com}
     time-zone: America/New_York
   search-indexing: ${APP_SEARCH_INDEXING:false}
+  closure-log:
+    # The ids of closed accounts, outside the database and its backups (ADR-006): a volume of its own in the stack.
+    dir: ${APP_CLOSURE_LOG_DIR:/var/lib/studio-booking/closure-log}
+    # Once, after a restore (docs/ops/runbook.md): close again the accounts closed since the dump was taken.
+    replay: ${APP_REPLAY_CLOSURES:false}
   jobs:
     enabled: ${APP_JOBS_ENABLED:true}
   login:

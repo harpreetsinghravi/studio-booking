@@ -1,0 +1,72 @@
+// The sections of SCR-09. Tokens only.
+:host {
+  display: block;
+  margin-bottom: var(--space-7);
+  overflow-wrap: anywhere;
+}
+
+h2 {
+  margin: 0 0 var(--space-4);
+  padding-bottom: var(--space-2);
+  border-bottom: 2px solid var(--c-ink);
+  font: 600 1.5rem/1.25 var(--font-display);
+  // The word "account" stays whole at 320px with 200% text.
+  font-size: min(1.5rem, 13vw);
+}
+
+h3 {
+  margin: var(--space-4) 0 var(--space-2);
+  font: 700 1rem/1.4 var(--font-body);
+}
+
+p {
+  margin: 0 0 var(--space-3);
+}
+
+.form {
+  max-width: var(--app-form-max-width);
+}
+
+dl {
+  margin: 0 0 var(--space-3);
+}
+
+dt {
+  font-weight: 700;
+}
+
+dd {
+  margin: 0 0 var(--space-2);
+}
+
+// How it ended: clear of the button's focus ring, and marked as done.
+.status {
+  display: flex;
+  gap: var(--space-2);
+  align-items: flex-start;
+  margin-top: var(--space-3);
+  color: var(--c-ok);
+  font-weight: 600;
+
+  mat-icon {
+    flex: none;
+  }
+  span {
+    min-width: 0;
+  }
+}
+
+// A live region stays in the page while empty, so that what arrives in it is announced.
+.status:not(:has(span)) {
+  margin: 0;
+}
+
+// Not part of the form above it.
+h3.apart {
+  margin-top: var(--space-6);
+}
+
+mat-progress-bar {
+  max-width: var(--app-form-max-width);
+  margin-top: var(--space-2);
+}

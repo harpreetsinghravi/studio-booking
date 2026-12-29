@@ -112,6 +112,9 @@ describe('content pages (SCR-10)', () => {
     expect(text).toContain('NVDA');
     expect(text).toContain('VoiceOver');
     expect(text).toContain('No screen reader user has tried the site');
+    // What NVDA has read of My account, and what it hasn't (screen-reader/tests/account.spec.ts).
+    expect(text).toContain('in My account, reading the page through, the question before closing an account');
+    expect(text).toContain('saving your details and downloading your data have not been read');
   });
 
   // What screen-reader/tests reads, and no more: change both together.
@@ -119,7 +122,7 @@ describe('content pages (SCR-10)', () => {
     const { element } = await render(AccessibilityPage);
     const part = (id: string) =>
       element.querySelector(`#${id}`)?.parentElement?.textContent?.replace(/\s+/g, ' ') ?? '';
-    expect(part('checked')).toContain('Last checked on 26 December 2026');
+    expect(part('checked')).toContain('Last checked on 28 December 2026');
     for (const read of [
       'asking for a new link after one expired',
       'booking a seat',
@@ -168,10 +171,47 @@ describe('content pages (SCR-10)', () => {
     expect(text).not.toContain('Attendance marks aren’t kept yet');
     expect(text).toContain('Staff can also book a class or a waitlist place for you');
     expect(text).toContain('whether you or the studio’s staff did that');
-    expect(text).toContain('when staff booked a class or a waitlist place for you, by the account’s number');
+    expect(text).toContain('when staff booked a class or a waitlist place for you or cancelled a booking of yours');
     expect(text).toContain('a booking or waitlist place made or cancelled for a customer, or an attendance mark');
     expect(text).toContain('staff can find your account by your name or email address');
     expect(text).toContain('draft awaiting legal review');
+  });
+
+  // 4a: correcting, downloading and closing are on My account; the email address still isn't.
+  it('says what My account does, what closing does, and what is logged and kept', async () => {
+    const { element } = await render(PrivacyPage);
+    const text = element.textContent?.replace(/\s+/g, ' ') ?? '';
+    expect(text).not.toContain('The site can’t yet do these for you');
+    expect(element.querySelector('a[href="/my/account"]')).not.toBeNull();
+    expect(text).toContain('Closing asks for your password.');
+    expect(text).toContain('The download is a JSON file');
+    expect(text).toContain('The site can’t yet change your email address.');
+    expect(text).toContain('when staff cancelled a class, by the staff member’s number');
+    expect(text).toContain('A list of closed accounts');
+    // What is stored but not in the download is named, with how to get it.
+    expect(text).toContain('Also stored but not in the file: whether you or the studio’s staff made a waitlist place');
+    expect(text).toContain('when you last booked and, if we have warned you that your account is going unused');
+    expect(text).toContain('You can ask for them by email.');
+    expect(text).toContain('confirmed your email address, when you last signed in, when you last booked');
+    // Closing: what goes at once, and what is kept for the last emails.
+    expect(text).toContain(
+      'erased from your account straight away. We keep your name and email address only until our last emails',
+    );
+    expect(text).toContain('when you sign out or close your account');
+    expect(text).not.toContain('Email or call the studio for that');
+    expect(text).toContain('you’re taken off any waitlists');
+  });
+
+  it('says in the terms how an account is closed', async () => {
+    const { element } = await render(TermsPage);
+    const text = element.querySelector('#closing')?.parentElement?.textContent?.replace(/\s+/g, ' ');
+    expect(text).toContain('You can close your account at any time on My account, with your password.');
+    expect(text).toContain('even inside 24 hours');
+    expect(text).toContain(
+      'erased from your account straight away. We keep your name and email address only until our last emails',
+    );
+    expect(text).toContain('you’re taken off any waitlists');
+    expect(element.textContent).toContain('Draft of 28 December 2026');
   });
 
   it('gives the studio’s contacts for reporting a barrier, with the reply time', async () => {
@@ -195,7 +235,7 @@ describe('content pages (SCR-10)', () => {
       'changes',
       'adults',
     ]);
-    expect(element.textContent).toContain('Effective date: 27 December 2026.');
+    expect(element.textContent).toContain('Effective date: 28 December 2026.');
   });
 
   it('states the retention periods, and that nothing deletes by itself yet (AC-40.2)', async () => {

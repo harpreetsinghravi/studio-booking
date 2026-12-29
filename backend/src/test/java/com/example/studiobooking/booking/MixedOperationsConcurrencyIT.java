@@ -27,15 +27,17 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.jdbc.datasource.DataSourceTransactionManager;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.support.TransactionTemplate;
 
 /**
- * NFR-04, version 2: 200 operations from 30 customers and 2 staff on one class, in parallel, in each of 20 runs: book,
+ * NFR-04, version 3: 200 operations from 30 customers and 2 staff on one class, in parallel, in each of 20 runs: book,
  * cancel, join (each own and by staff), leave, capacity changes, and the promotions they cause. Mid-run the clock passes the
  * cut-off and the closure job runs, twice; in every other run the class is cancelled. A reader checks the invariants
- * on consistent snapshots while they run. Account closure joins with its increment. The seed of a run is logged; the
+ * on consistent snapshots while they run. Four of the customers close their accounts on the way, one booked and one
+ * waiting at the start among them; what their other requests get after that is 401. The seed of a run is logged; the
  * operations of a seed are the same, their interleaving is not.
  */
 @IntegrationTest
@@ -47,7 +49,7 @@ class MixedOperationsConcurrencyIT {
     private static final int CUSTOMERS = 30;
     private static final int OPERATIONS = 200;
     private static final int SNAPSHOTS = 20;
-    private static final Set<Integer> RULE_ANSWERS = Set.of(200, 201, 409, 412, 422);
+    private static final Set<Integer> RULE_ANSWERS = Set.of(200, 201, 204, 409, 412, 422);
 
     /** One row of counts that are all zero, or the invariant that isn't. Read by one statement: one moment. */
     private static final String VIOLATIONS = """
@@ -55,6 +57,9 @@ class MixedOperationsConcurrencyIT {
               case when c.confirmed_count > c.capacity then 'overbooked' end,
               case when c.confirmed_count <> (select count(*) from bookings b
                      where b.class_id = c.id and b.status = 'CONFIRMED') then 'confirmed-count' end,
+              case when exists (select 1 from bookings where status = 'CONFIRMED' and customer_id is null)
+                     or exists (select 1 from waitlist_entries where status = 'WAITING' and customer_id is null)
+                     then 'held-by-nobody' end,
               case when c.waiting_count <> (select count(*) from waitlist_entries w
                      where w.class_id = c.id and w.status = 'WAITING') then 'waiting-count' end,
               case when :beforeCutoff and c.confirmed_count < c.capacity and c.waiting_count > 0
@@ -114,6 +119,9 @@ class MixedOperationsConcurrencyIT {
     @Autowired
     WaitlistClosure closure;
 
+    @Autowired
+    PasswordEncoder encoder;
+
     @RepeatedTest(20)
     @DisplayName("NFR-04 mixed operations keep every invariant, during the run and at its end")
     void should_keepTheInvariants(RepetitionInfo run) throws Exception {
@@ -131,6 +139,15 @@ class MixedOperationsConcurrencyIT {
         List<UUID> customers = tx.execute(status -> IntStream.range(0, CUSTOMERS)
                 .mapToObj(i -> classes.customerWhoNeverSignsIn())
                 .toList());
+        // Closing asks for the password, so these four have one.
+        var leaving =
+                List.of(customers.get(0), customers.get(CAPACITY + 1), customers.get(17), customers.get(CUSTOMERS - 1));
+        var hash = encoder.encode(TestAccounts.PASSWORD);
+        tx.executeWithoutResult(
+                status -> leaving.forEach(id -> jdbc.sql("update accounts set password_hash = :hash where id = :id")
+                        .param("hash", hash)
+                        .param("id", id)
+                        .update()));
 
         var operations = new ArrayList<Callable<Optional<BookingFixture.Answer>>>();
         for (int i = 0; i < OPERATIONS; i++) {
@@ -169,6 +186,16 @@ class MixedOperationsConcurrencyIT {
             closure.closeDue();
             return Optional.empty();
         });
+        var closures = new ArrayList<BookingFixture.Answer>();
+        for (var customer : leaving) {
+            operations.add(random.nextInt(OPERATIONS), () -> {
+                var answer = app.close(customer);
+                synchronized (closures) {
+                    closures.add(answer);
+                }
+                return Optional.empty();
+            });
+        }
         var cancelled = run.getCurrentRepetition() % 2 == 0;
         if (cancelled) {
             operations.add(
@@ -249,10 +276,31 @@ class MixedOperationsConcurrencyIT {
                 .as("seed %s: no run of the job failed", seed)
                 .isEqualTo("null");
         // After the invariants: a fault shows as what it breaks, not only as the status codes it leads to.
+        // A 401 is right only once somebody has closed: the session of a closed account has ended.
         assertThat(answers)
                 .as("seed %s", seed)
+                .allSatisfy(answer -> assertThat(answer.status())
+                        .as(answer.body())
+                        .satisfiesAnyOf(
+                                status -> assertThat(status).isIn(RULE_ANSWERS),
+                                status -> assertThat(status).isEqualTo(401)));
+        assertThat(closures)
+                .as("seed %s: every closure went through", seed)
+                .hasSize(leaving.size())
                 .allSatisfy(
-                        answer -> assertThat(answer.status()).as(answer.body()).isIn(RULE_ANSWERS));
+                        answer -> assertThat(answer.status()).as(answer.body()).isEqualTo(204));
+        assertThat(tx.<Long>execute(status -> jdbc.sql("select (select count(*) from accounts where id in (:ids))"
+                                + " + (select count(*) from bookings where customer_id in (:ids)"
+                                + "      or created_by in (:ids) or updated_by in (:ids) or cancelled_by in (:ids))"
+                                + " + (select count(*) from waitlist_entries where customer_id in (:ids)"
+                                + "      or created_by in (:ids) or updated_by in (:ids) or ended_by in (:ids))"
+                                + " + (select count(*) from email_outbox where created_by in (:ids)"
+                                + "      or updated_by in (:ids))")
+                        .param("ids", leaving)
+                        .query(Long.class)
+                        .single()))
+                .as("seed %s: nothing names a closed account", seed)
+                .isZero();
         assertThat(tx.<Long>execute(status -> jdbc.sql("select count(*) from bookings where source = 'PROMOTION'")
                         .query(Long.class)
                         .single()))

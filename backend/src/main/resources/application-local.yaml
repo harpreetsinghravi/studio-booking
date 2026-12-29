@@ -6,6 +6,9 @@ spring:
   flyway:
     # Local-only sample staff (never loaded by the gate, the full profile or production).
     locations: classpath:db/migration,classpath:db/seed-local
+app:
+  closure-log:
+    dir: ${APP_CLOSURE_LOG_DIR:target/closure-log}
 server:
   servlet:
     session:

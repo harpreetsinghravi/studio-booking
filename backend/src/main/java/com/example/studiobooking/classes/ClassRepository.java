@@ -1,6 +1,8 @@
 package com.example.studiobooking.classes;
 
 import java.time.Instant;
+import java.util.Collection;
+import java.util.Set;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 import org.springframework.data.domain.Page;
@@ -50,4 +52,7 @@ interface ClassRepository extends JpaRepository<StudioClass, UUID> {
 
     /** FR-78, served by ix_classes_teacher_id_start_at. */
     long countByTeacherIdAndStatusAndStartAtAfter(UUID teacherId, ClassStatus status, Instant now);
+
+    @Query("select c.id from StudioClass c where c.id in :ids and c.startAt > :at")
+    Set<UUID> idsStartingAfter(@Param("ids") Collection<UUID> ids, @Param("at") Instant at);
 }

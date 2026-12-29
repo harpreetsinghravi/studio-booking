@@ -159,6 +159,7 @@ public class StaffBookings {
                 "BookingCancelled");
         if (contact != null) {
             notifications.enqueue(BookingViews.cancellation(contact, catalogue.reference(classId)));
+            SecurityLog.changed("cancelled-for-customer", actor, contact.id());
         }
         return BookingViews.staff(saved, contact);
     }

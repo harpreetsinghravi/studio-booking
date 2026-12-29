@@ -11,6 +11,7 @@ import {
 } from '../../support/booking-stubs';
 import { cancelledByCustomer, mine, stubMyBookings, waiting } from '../../support/my-bookings-stubs';
 import { ROSTER_PATH, stubRoster } from '../../support/roster-stubs';
+import { ACCOUNT_PATH, PASSWORD, stubAccount } from '../../support/account-stubs';
 import { ADMIN_STATE, expect, test } from '../../fixtures';
 
 // Visual regression (G7): run only inside the Playwright image via `scripts/gate.sh e2e`, so baselines and
@@ -236,6 +237,29 @@ test.describe('visual', { tag: ['@visual'] }, () => {
     });
   });
 
+  // SCR-09, from fixed answers.
+  test.describe('My account', () => {
+    test.beforeEach(({ page }) => page.clock.setFixedTime(NOW));
+
+    test('My account', async ({ page }) => {
+      await stubAccount(page);
+      await page.goto(ACCOUNT_PATH);
+      await expect(page.getByRole('main')).toContainText('Your 2 bookings');
+      await expect(page.getByRole('contentinfo')).toContainText('Fig Street Pottery');
+      await expect(page).toHaveScreenshot('my-account.png', { fullPage: true });
+    });
+
+    test('the question before closing an account', async ({ page }) => {
+      await stubAccount(page);
+      await page.goto(ACCOUNT_PATH);
+      await page.getByLabel('Enter your password to confirm').fill(PASSWORD);
+      await page.getByRole('button', { name: 'Close my account…' }).click();
+      await expect(page.locator('app-confirm-dialog')).not.toHaveClass(/(^| )opening( |$)/);
+      await page.mouse.move(-1, -1);
+      await expect(page).toHaveScreenshot('account-close-question.png');
+    });
+  });
+
   // US-32, US-33, US-24 and the teacher filter, from fixed answers.
   test.describe('waitlist on the roster, attendance and booking for a customer', () => {
     test.beforeEach(({ page }) => page.clock.setFixedTime(NOW));
@@ -248,6 +272,8 @@ test.describe('visual', { tag: ['@visual'] }, () => {
       await stubRoster(page, { waiting: 2 });
       await page.goto(ROSTER_PATH);
       await expect(page.getByRole('heading', { name: 'Waitlist (2)' })).toBeVisible();
+      // Down to the people who wait: the picture is of them.
+      await page.getByRole('table').last().getByRole('row').last().scrollIntoViewIfNeeded();
       await picture(page, 'class-roster-waitlist');
     });
 

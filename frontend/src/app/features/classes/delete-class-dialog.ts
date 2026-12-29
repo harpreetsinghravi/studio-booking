@@ -9,6 +9,7 @@ import {
   inject,
   signal,
   viewChild,
+  DOCUMENT,
 } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
@@ -20,6 +21,7 @@ import { UnconfirmedChange } from '../../core/http/outcome';
 import { Notifier } from '../../core/notifications/notifier';
 import { ErrorSummary } from '../../shared/ui/error-summary/error-summary';
 import { ClassListStore } from './class-list-store';
+import { clearIfStillSaid } from '../../shared/util/clear-if-still-said';
 
 export interface DeleteClassData {
   readonly classId: string;
@@ -122,6 +124,7 @@ export class DeleteClassDialog {
   readonly #notifier = inject(Notifier);
   readonly #auth = inject(AuthStore);
   readonly #announcer = inject(LiveAnnouncer);
+  readonly #document = inject(DOCUMENT);
   readonly #injector = inject(Injector);
   readonly #host = inject<ElementRef<HTMLElement>>(ElementRef);
   #closed = false;
@@ -182,8 +185,7 @@ export class DeleteClassDialog {
     } catch (error) {
       await this.#fail(error);
     } finally {
-      // After `announced`: the text is written with a short delay, so clearing sooner could be undone by it.
-      void announced.then(() => this.#announcer.clear());
+      clearIfStillSaid(this.#announcer, announced, this.#document, 'Deleting…');
     }
   }
 
