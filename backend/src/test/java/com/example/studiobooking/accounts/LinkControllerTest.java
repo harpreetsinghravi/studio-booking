@@ -38,6 +38,9 @@ class LinkControllerTest {
     @MockitoBean
     PasswordLinks links;
 
+    @MockitoBean
+    EmailChanges emailChanges;
+
     private static String json(String token, String password) {
         return "{\"token\":\"" + token + "\",\"newPassword\":\"" + password + "\"}";
     }

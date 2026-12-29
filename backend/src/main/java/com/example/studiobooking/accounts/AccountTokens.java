@@ -37,9 +37,33 @@ class AccountTokens {
     String issue(UUID accountId, LinkPurpose purpose, Duration lifetime) {
         var now = clock.instant();
         supersedeOpen(accountId, purpose);
+        var raw = newToken();
+        tokens.saveAndFlush(new AccountToken(accountId, purpose, sha256(raw), now.plus(lifetime)));
+        return encode(raw);
+    }
+
+    /** As {@link #issue}, for a link that confirms this new address (FR-24). */
+    @Transactional(propagation = Propagation.MANDATORY)
+    String issueEmailChange(UUID accountId, String newEmail, Duration lifetime) {
+        var now = clock.instant();
+        supersedeOpen(accountId, LinkPurpose.CHANGE_EMAIL);
+        var raw = newToken();
+        tokens.saveAndFlush(AccountToken.emailChange(accountId, newEmail, sha256(raw), now.plus(lifetime)));
+        return encode(raw);
+    }
+
+    /** The new address of a change that can still be confirmed, if any. */
+    Optional<String> pendingEmail(UUID accountId) {
+        return tokens.findPendingEmail(accountId, clock.instant()).stream().findFirst();
+    }
+
+    private byte[] newToken() {
         var raw = new byte[TOKEN_BYTES];
         random.nextBytes(raw);
-        tokens.saveAndFlush(new AccountToken(accountId, purpose, sha256(raw), now.plus(lifetime)));
+        return raw;
+    }
+
+    private static String encode(byte[] raw) {
         return Base64.getUrlEncoder().withoutPadding().encodeToString(raw);
     }
 

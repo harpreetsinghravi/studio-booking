@@ -49,13 +49,15 @@ class EmailRenderer {
         return switch (template) {
             case SET_PASSWORD -> setPassword(payload);
             case RESET_PASSWORD -> resetPassword(payload);
-            case CONFIRM_EMAIL -> confirmEmail(payload);
+            case CONFIRM_EMAIL ->
+                payload.containsKey(Notifications.CHANGE_OF) ? confirmNewAddress(payload) : confirmEmail(payload);
             case BOOKING_CONFIRMED -> bookingConfirmed(payload);
             case SEAT_PROMOTED -> seatPromoted(payload);
             case BOOKING_CANCELLED -> bookingCancelled(payload);
             case WAITLIST_CLOSED -> waitlistClosed(payload);
             case CLASS_CANCELLED -> classCancelled(payload);
             case ACCOUNT_CLOSED -> accountClosed(payload);
+            case DELETION_WARNING -> deletionWarning(payload);
         };
     }
 
@@ -143,6 +145,48 @@ class EmailRenderer {
         var signedUp = "Someone used this address to sign up at " + studio.name() + ". Choose a password to finish:";
         var lifetime = "This link works for " + hours + " hours and can be used once.";
         var unexpected = "If it wasn’t you, ignore this email: nobody can use the account without this link.";
+        var removed = "If nobody chooses a password, this sign-up is deleted after 7 days.";
+        var text =
+                """
+                Hello,
+
+                %s
+
+                %s
+
+                %s
+
+                %s
+
+                %s
+
+                %s
+
+                %s
+                """.formatted(plain(signedUp), link, plain(lifetime), unexpected, removed, questions(), footerText());
+        return email(
+                subject,
+                text,
+                "Choose your password",
+                List.of(
+                        paragraph("Hello,"),
+                        paragraph(signedUp),
+                        button("Choose your password", link),
+                        paragraph(lifetime),
+                        paragraph(unexpected),
+                        paragraph(removed),
+                        layout.contactParagraph(questions())));
+    }
+
+    /** To the new address, which may turn out to be a stranger's: no name, and nothing happens without the link. */
+    private RenderedEmail confirmNewAddress(Map<String, String> payload) {
+        var link = payload.getOrDefault("link", "");
+        var hours = payload.getOrDefault("validHours", "24");
+        var subject = headerValue("Confirm your new email address for " + studio.name());
+        var asked = "Someone asked to use this address for their account at " + studio.name()
+                + ". Confirm it to sign in with it from now on:";
+        var lifetime = "This link works for " + hours + " hours and can be used once.";
+        var unexpected = "If it wasn’t you, ignore this email: nothing changes unless the link is used.";
         var text = """
                 Hello,
 
@@ -157,17 +201,54 @@ class EmailRenderer {
                 %s
 
                 %s
-                """.formatted(plain(signedUp), link, plain(lifetime), unexpected, questions(), footerText());
+                """.formatted(plain(asked), link, plain(lifetime), unexpected, questions(), footerText());
         return email(
                 subject,
                 text,
-                "Choose your password",
+                "Confirm your new email address",
                 List.of(
                         paragraph("Hello,"),
-                        paragraph(signedUp),
-                        button("Choose your password", link),
+                        paragraph(asked),
+                        button("Confirm this address", link),
                         paragraph(lifetime),
                         paragraph(unexpected),
+                        layout.contactParagraph(questions())));
+    }
+
+    /** The sentence of AC-39.1, what deletion removes, and the two ways to stop it. */
+    private RenderedEmail deletionWarning(Map<String, String> payload) {
+        var name = payload.getOrDefault("name", "");
+        var date = studioTime.displayDate(Instant.parse(payload.getOrDefault("deletionDueAt", "")));
+        var sentence = "Your account will be deleted on " + date + " unless you sign in or book a class";
+        var why = "You haven’t used your account at " + studio.name() + " for a long time.";
+        var removed = "Deleting it removes your name, email address and phone number.";
+        var signIn = publicBaseUrl + "/sign-in";
+        var subject = headerValue("Your account at " + studio.name() + " will be deleted on " + date);
+        var text = """
+                Hello %s,
+
+                %s
+
+                %s.
+
+                %s
+
+                Sign in: %s
+
+                %s
+
+                %s
+                """.formatted(plain(name), plain(why), sentence, removed, signIn, questions(), footerText());
+        return email(
+                subject,
+                text,
+                "Your account will be deleted",
+                List.of(
+                        paragraph("Hello " + name + ","),
+                        paragraph(why),
+                        paragraph(sentence + "."),
+                        paragraph(removed),
+                        button("Sign in", signIn),
                         layout.contactParagraph(questions())));
     }
 

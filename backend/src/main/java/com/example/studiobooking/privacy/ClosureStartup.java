@@ -1,6 +1,7 @@
 package com.example.studiobooking.privacy;
 
 import java.io.UncheckedIOException;
+import java.time.Clock;
 import java.util.HashSet;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -24,6 +25,7 @@ class ClosureStartup implements SmartLifecycle {
     private final ClosureRecords records;
     private final ClosureExport export;
     private final AccountClosure closure;
+    private final Clock clock;
     private volatile boolean running;
 
     ClosureStartup(
@@ -31,7 +33,9 @@ class ClosureStartup implements SmartLifecycle {
             ClosureLog closureLog,
             ClosureRecords records,
             ClosureExport export,
-            AccountClosure closure) {
+            AccountClosure closure,
+            Clock clock) {
+        this.clock = clock;
         this.properties = properties;
         this.closureLog = closureLog;
         this.records = records;
@@ -59,7 +63,7 @@ class ClosureStartup implements SmartLifecycle {
         var logged = closureLog.read();
         var closed = 0;
         for (var entry : logged.closures()) {
-            if (closure.replay(entry.accountId(), entry.closedAt())) {
+            if (closure.replay(entry.accountId(), entry.closedAt(), entry.reason())) {
                 closed++;
             }
         }
@@ -92,7 +96,7 @@ class ClosureStartup implements SmartLifecycle {
                 log.warn("closure-log created, empty. Expected on a new installation only: anywhere else, check that"
                         + " the right closure-log volume is mounted (docs/ops/runbook.md)");
             }
-            var lacking = new HashSet<>(records.exportedIds());
+            var lacking = new HashSet<>(records.exportedIds(clock.instant().minus(ClosureLog.KEPT)));
             closureLog.read().closures().forEach(entry -> lacking.remove(entry.accountId()));
             if (!lacking.isEmpty()) {
                 log.error(

@@ -111,6 +111,12 @@ class CustomerBookingsTest {
         SecurityContextHolder.clearContext();
     }
 
+    /** The account is held before any refusal about seats (OI-Q14). */
+    @BeforeEach
+    void theAccountIsActive() {
+        lenient().when(activity.lockActiveCustomer(ANA)).thenReturn(true);
+    }
+
     private CustomerBookings service(Instant now) {
         return new CustomerBookings(
                 bookings,
@@ -176,7 +182,7 @@ class CustomerBookingsTest {
     @DisplayName("FR-30 an account that is no longer an Active customer books nothing")
     void should_refuseAClosedAccount() {
         seats(6, 0, ClassStatus.SCHEDULED, null);
-        when(activity.recordBooking(ANA, NOW)).thenReturn(Optional.empty());
+        when(activity.lockActiveCustomer(ANA)).thenReturn(false);
 
         assertThatThrownBy(() -> service(NOW).book(CLASS)).isInstanceOf(SessionEndedException.class);
 
@@ -217,7 +223,8 @@ class CustomerBookingsTest {
                         AlreadyBookedException.class,
                         refused -> assertThat(refused.extensions()).containsEntry("existingId", id));
 
-        verifyNoInteractions(activity, notifications);
+        verify(activity, never()).recordBooking(any(), any());
+        verifyNoInteractions(notifications);
     }
 
     @ParameterizedTest
@@ -235,7 +242,8 @@ class CustomerBookingsTest {
                         ClassFullException.class,
                         refused -> assertThat(refused.extensions()).containsEntry("waitlistOpen", open));
 
-        verifyNoInteractions(activity, notifications);
+        verify(activity, never()).recordBooking(any(), any());
+        verifyNoInteractions(notifications);
     }
 
     private static Booking held(Instant cancelBy) {

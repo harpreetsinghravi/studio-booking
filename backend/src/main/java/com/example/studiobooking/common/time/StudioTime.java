@@ -4,6 +4,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.LocalTime;
 import java.time.ZoneId;
 import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
@@ -23,6 +24,10 @@ public final class StudioTime {
     private static final int IDENTITY_RETENTION_MONTHS = 24;
     private static final int RECENT_CLASS_DAYS = 30;
     private static final int ATTENDANCE_WINDOW_DAYS = 7;
+    private static final int UNCONFIRMED_KEPT_DAYS = 7;
+    private static final int INACTIVITY_MONTHS = 23;
+    private static final int WARNING_DAYS = 30;
+    private static final LocalTime DAILY_RUN = LocalTime.of(3, 0);
 
     private static final DateTimeFormatter LOCAL = DateTimeFormatter.ofPattern("uuuu-MM-dd'T'HH:mm", Locale.US);
     private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("EEE d MMM uuuu", Locale.US);
@@ -67,6 +72,11 @@ public final class StudioTime {
     /** The calendar date at the studio at this moment. */
     public LocalDate date(Instant instant) {
         return instant.atZone(zone).toLocalDate();
+    }
+
+    /** The date as people read it: "Wed 31 Jan 2029". */
+    public String displayDate(Instant instant) {
+        return DAY.format(instant.atZone(zone));
     }
 
     /** The studio wall-clock form of an instant, as the contract writes it (StudioLocalDateTime). */
@@ -119,6 +129,30 @@ public final class StudioTime {
     /** Until when a class keeps who was in it: start plus 24 calendar months (RULE-17). */
     public Instant identityRetainedUntil(Instant start) {
         return calendar(start, time -> time.plusMonths(IDENTITY_RETENTION_MONTHS));
+    }
+
+    /** When an unfinished sign-up is deleted: 7 calendar days after the latest one (FR-89). */
+    public Instant unconfirmedDeletionDue(Instant signedUpAt) {
+        return calendar(signedUpAt, time -> time.plusDays(UNCONFIRMED_KEPT_DAYS));
+    }
+
+    /** When an unused account is warned: 23 calendar months after its last activity (FR-87). */
+    public Instant inactivityWarningDue(Instant lastActivity) {
+        return calendar(lastActivity, time -> time.plusMonths(INACTIVITY_MONTHS));
+    }
+
+    /** When a warned account is deleted: 30 calendar days after the warning (FR-88). */
+    public Instant inactivityDeletionDue(Instant warnedAt) {
+        return calendar(warnedAt, time -> time.plusDays(WARNING_DAYS));
+    }
+
+    /** The latest 03:00 studio time at or before {@code now}: the slot of the daily run (ADR-002). */
+    public Instant latestDailyRun(Instant now) {
+        var today = date(now);
+        var slot = today.atTime(DAILY_RUN).atZone(zone).toInstant();
+        return slot.isAfter(now)
+                ? today.minusDays(1).atTime(DAILY_RUN).atZone(zone).toInstant()
+                : slot;
     }
 
     /** Classes that started at or after this moment are "recent": 30 calendar days back (FR-57). */

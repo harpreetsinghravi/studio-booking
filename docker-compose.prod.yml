@@ -40,6 +40,11 @@ services:
       APP_PROBLEMS_BASE_URI: ${APP_PROBLEMS_BASE_URI:?}
       APP_LOGIN_IP_LIMIT: ${APP_LOGIN_IP_LIMIT:-30}
       APP_CONFIRMATION_EMAIL_LIMIT: ${APP_CONFIRMATION_EMAIL_LIMIT:-5}
+      # The most the daily run does per step before it holds the step and reports (docs/ops/runbook.md).
+      APP_RETENTION_MAX_CLASSES: ${APP_RETENTION_MAX_CLASSES:-200}
+      APP_RETENTION_MAX_CLOSURES: ${APP_RETENTION_MAX_CLOSURES:-25}
+      APP_RETENTION_MAX_WARNINGS: ${APP_RETENTION_MAX_WARNINGS:-100}
+      APP_RETENTION_MAX_UNCONFIRMED: ${APP_RETENTION_MAX_UNCONFIRMED:-500}
       # Once, after a restore (docs/ops/runbook.md, ADR-006). Refuses to start on a missing or damaged closure log.
       APP_REPLAY_CLOSURES: ${APP_REPLAY_CLOSURES:-false}
     # The ids of closed accounts. Its own volume, never part of the database backup, so that a restore can't undo it.

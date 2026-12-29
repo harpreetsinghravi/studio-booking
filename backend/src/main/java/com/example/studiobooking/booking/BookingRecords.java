@@ -2,7 +2,10 @@ package com.example.studiobooking.booking;
 
 import com.example.studiobooking.classes.ClassCatalogue;
 import com.example.studiobooking.classes.ClassRef;
+import com.example.studiobooking.common.security.CurrentActor;
 import java.time.Instant;
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
@@ -10,6 +13,7 @@ import java.util.Objects;
 import java.util.UUID;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -30,11 +34,15 @@ public class BookingRecords {
     private final AttendanceMarks attendance;
     private final ClassCatalogue catalogue;
 
+    private final JdbcClient jdbc;
+
     BookingRecords(
+            JdbcClient jdbc,
             BookingRepository bookings,
             WaitlistEntryRepository entries,
             AttendanceMarks attendance,
             ClassCatalogue catalogue) {
+        this.jdbc = jdbc;
         this.bookings = bookings;
         this.entries = entries;
         this.attendance = attendance;
@@ -108,6 +116,47 @@ public class BookingRecords {
     public void forget(UUID customerId) {
         bookings.forget(customerId);
         entries.forget(customerId);
+    }
+
+    /**
+     * Removes the link to every customer of one class, 24 months after it (FR-86): the bookings and entries keep their
+     * status and marks, so the counts stay. A customer's id also goes from the "who did it" columns of the class's
+     * other rows (a seat promoted by their cancellation records them). A place nobody closed ends as not promoted,
+     * without an email. Call it with the class locked.
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void forgetClass(UUID classId, Instant now) {
+        jdbc.sql("""
+                        update waitlist_entries
+                        set status = 'NOT_PROMOTED', ended_at = :now, ended_by = :system, updated_at = :now,
+                            updated_by = :system
+                        where class_id = :class and status = 'WAITING'""")
+                .param("now", OffsetDateTime.ofInstant(now, ZoneOffset.UTC))
+                .param("system", CurrentActor.SYSTEM)
+                .param("class", classId)
+                .update();
+        var customers = jdbc.sql("""
+                        select customer_id from bookings where class_id = :class and customer_id is not null
+                        union
+                        select customer_id from waitlist_entries where class_id = :class and customer_id is not null""").param("class", classId).query(UUID.class).list();
+        if (customers.isEmpty()) {
+            return;
+        }
+        forgetInClass("bookings", "cancelled_by", classId, customers);
+        forgetInClass("waitlist_entries", "ended_by", classId, customers);
+    }
+
+    private void forgetInClass(String table, String endedBy, UUID classId, List<UUID> customers) {
+        jdbc.sql("""
+                        update %1$s
+                        set customer_id = null,
+                            created_by = case when created_by in (:ids) then null else created_by end,
+                            updated_by = case when updated_by in (:ids) then null else updated_by end,
+                            %2$s = case when %2$s in (:ids) then null else %2$s end
+                        where class_id = :class""".formatted(table, endedBy))
+                .param("ids", customers)
+                .param("class", classId)
+                .update();
     }
 
     private static ClassRef withoutTeacher(ClassRef found) {

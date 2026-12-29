@@ -1,7 +1,6 @@
 package com.example.studiobooking.accounts;
 
 import jakarta.persistence.LockModeType;
-import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
@@ -104,25 +103,6 @@ interface AccountRepository extends JpaRepository<Account, UUID>, JpaSpecificati
                     and a.createdBy = :createdBy)
             order by a.id""")
     List<Account> lockForFirstAdmin(@Param("email") String email, @Param("createdBy") UUID createdBy);
-
-    /**
-     * Activity data (RULE-17), written without touching the row's version: two sign-ins of one account at the same
-     * moment (two browsers, a test run) must both succeed, not fail as a stale edit.
-     */
-    @Modifying(clearAutomatically = true)
-    @Query("update Account a set a.lastSignInAt = :now where a.id = :id")
-    int recordSignIn(@Param("id") UUID id, @Param("now") Instant now);
-
-    /**
-     * The activity of a booking (FR-30, FR-96), which also clears a pending inactivity deletion. It matches an Active
-     * customer only; it waits for a transaction that holds the row (a closure) and then checks that again (ADR-001 §2).
-     */
-    @Modifying
-    @Query("""
-            update Account a set a.lastBookingAt = :now, a.inactivityWarnedAt = null, a.deletionDueAt = null
-            where a.id = :id and a.role = com.example.studiobooking.accounts.Role.CUSTOMER
-                and a.status = com.example.studiobooking.accounts.AccountStatus.ACTIVE""")
-    int recordBooking(@Param("id") UUID id, @Param("now") Instant now);
 
     /**
      * Holds an Active customer's row, so that nothing closes the account beside an insert that names it. Empty for any

@@ -2,6 +2,7 @@ package com.example.studiobooking.notifications;
 
 import com.example.studiobooking.common.security.CurrentActor;
 import java.time.Clock;
+import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.Map;
@@ -25,6 +26,15 @@ public class Notifications {
 
     /** A payload key: once the row has finished, its address and content are removed. */
     public static final String ERASE_WHEN_FINISHED = "erase";
+
+    /** A payload key: the account an email is about, so that a change to it can find the email again. */
+    public static final String ACCOUNT_ID = "accountId";
+
+    /**
+     * A payload key of the link to a new address: the account that asked. That address may be anybody's, so these
+     * emails are found by this, never by their address.
+     */
+    public static final String CHANGE_OF = "changeOf";
 
     private static final Logger log = LoggerFactory.getLogger(Notifications.class);
 
@@ -97,13 +107,67 @@ public class Notifications {
      */
     @Transactional(propagation = Propagation.MANDATORY)
     public void eraseRecipient(String recipient) {
+        erase(recipient, "AccountClosed");
+    }
+
+    /**
+     * For an address that its owner has just replaced: the same as {@link #eraseRecipient}, so that a later closure,
+     * which only knows the new address, leaves nothing behind.
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void retireAddress(String recipient) {
+        erase(recipient, "AddressChanged");
+    }
+
+    /** For a closed account: the links it had asked to have sent to a new address, waiting or sent (NFR-17). */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void eraseAddressChanges(UUID accountId) {
+        var now = OffsetDateTime.ofInstant(clock.instant(), ZoneOffset.UTC);
+        jdbc.sql("""
+                        update email_outbox
+                        set status = case when status = 'PENDING' then 'SKIPPED' else status end,
+                            finished_at = coalesce(finished_at, :now), claimed_until = null, recipient_email = '',
+                            last_error = case when status = 'PENDING' then 'AccountClosed' else last_error end,
+                            payload = '{}'::jsonb, updated_at = :now
+                        where payload ->> 'changeOf' = :account""").param("now", now).param("account", accountId.toString()).update();
+    }
+
+    /**
+     * Removes the sign-up links still waiting for an unfinished sign-up that is being deleted. Another account's link
+     * to the same address stays.
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void cancelPendingSignUp(String recipient) {
+        jdbc.sql("""
+                        delete from email_outbox
+                        where status = 'PENDING' and recipient_email = :recipient and template = 'CONFIRM_EMAIL'
+                          and payload ->> 'changeOf' is null""").param("recipient", recipient).update();
+    }
+
+    /** Deletes, up to {@code limit} at a time, the rows that finished before {@code cutoff} (NFR-28). */
+    @Transactional
+    public int purgeFinished(Instant cutoff, int limit) {
+        return jdbc.sql("""
+                        delete from email_outbox where id in (
+                            select id from email_outbox where finished_at < :cutoff limit :limit
+                            for update skip locked)""")
+                .param("cutoff", OffsetDateTime.ofInstant(cutoff, ZoneOffset.UTC))
+                .param("limit", limit)
+                .update();
+    }
+
+    private void erase(String recipient, String reason) {
         var now = OffsetDateTime.ofInstant(clock.instant(), ZoneOffset.UTC);
         jdbc.sql("""
                         update email_outbox
                         set status = 'SKIPPED', finished_at = :now, claimed_until = null,
-                            last_error = 'AccountClosed', updated_at = :now
+                            last_error = :reason, updated_at = :now
                         where status = 'PENDING' and recipient_email = :recipient
-                          and template in ('CONFIRM_EMAIL', 'RESET_PASSWORD', 'SET_PASSWORD', 'DELETION_WARNING')""").param("now", now).param("recipient", recipient).update();
+                          and template in ('CONFIRM_EMAIL', 'RESET_PASSWORD', 'SET_PASSWORD', 'DELETION_WARNING')""")
+                .param("reason", reason)
+                .param("now", now)
+                .param("recipient", recipient)
+                .update();
         jdbc.sql("""
                         update email_outbox
                         set recipient_email = '', payload = '{}'::jsonb, updated_at = :now

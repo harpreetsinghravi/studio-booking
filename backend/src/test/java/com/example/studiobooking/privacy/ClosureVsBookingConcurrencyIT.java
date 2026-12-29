@@ -171,6 +171,27 @@ class ClosureVsBookingConcurrencyIT {
     }
 
     @ParameterizedTest
+    @ValueSource(strings = {"/api/v1/me/bookings", "/api/v1/me/waitlist-entries"})
+    @DisplayName("OI-Q14 behind her closure, a booking of a full class or a join of a free one is told that the account"
+            + " is gone, not what the class holds")
+    void should_checkTheAccountBeforeTheSeats(String path) throws Exception {
+        var tab = world.signIn(world.anaEmail);
+        // Full for a booking, free seats for a join: either would be refused for its seat.
+        if (path.endsWith("bookings")) {
+            tx.executeWithoutResult(status -> classes.book(pots, 2));
+        }
+
+        var answers = locks.behindRowOf(
+                world.anaEmail,
+                List.<Supplier<ApiSession.Answer>>of(
+                        () -> close(ana), () -> tab.post(path, Map.of("classId", pots.toString()))));
+
+        assertThat(answers).extracting(ApiSession.Answer::status).containsExactly(204, 401);
+        assertThat(type(answers.get(1))).isEqualTo("session-ended");
+        assertNothingHeldByNobody();
+    }
+
+    @ParameterizedTest
     @ValueSource(booleans = {true, false})
     @DisplayName(
             "Closing first: her cancellation, or leaving the waitlist, behind it answers 401 session-ended, not 404")

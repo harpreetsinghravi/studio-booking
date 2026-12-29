@@ -37,17 +37,19 @@ class ClosureLogTest {
     void should_surviveACutLine() throws IOException {
         var first = UUID.randomUUID();
         var second = UUID.randomUUID();
-        log().append(first, WHEN);
+        log().append(first, WHEN, ClosureReason.CUSTOMER);
         Files.writeString(
                 directory.resolve(ClosureLog.FILE),
                 "\n{\"accountId\":\"not-an-id\",\"closedAt\":\"2027-01-15T23:00:00Z\"}\n{\"accountId\":\"cut",
                 java.nio.file.StandardOpenOption.APPEND);
 
-        log().append(second, WHEN);
+        log().append(second, WHEN, ClosureReason.CUSTOMER);
 
         var contents = log().read();
         assertThat(contents.closures())
-                .containsExactly(new ClosureRecords.Closure(first, WHEN), new ClosureRecords.Closure(second, WHEN));
+                .containsExactly(
+                        new ClosureRecords.Closure(first, WHEN, ClosureReason.CUSTOMER),
+                        new ClosureRecords.Closure(second, WHEN, ClosureReason.CUSTOMER));
         assertThat(contents.unreadable()).isEqualTo(2);
     }
 
@@ -56,12 +58,12 @@ class ClosureLogTest {
     void should_readAroundRubbish() throws IOException {
         var first = UUID.randomUUID();
         var second = UUID.randomUUID();
-        log().append(first, WHEN);
+        log().append(first, WHEN, ClosureReason.CUSTOMER);
         Files.write(
                 directory.resolve(ClosureLog.FILE),
                 new byte[] {(byte) 0xff, (byte) 0xfe, 'x', '\n', 0, 0, 0, 0, '\n', '5', '\n'},
                 java.nio.file.StandardOpenOption.APPEND);
-        log().append(second, WHEN);
+        log().append(second, WHEN, ClosureReason.CUSTOMER);
 
         var contents = log().read();
 
@@ -77,9 +79,51 @@ class ClosureLogTest {
         assertThat(log().createIfMissing()).isTrue();
         assertThat(log().exists()).isTrue();
         var id = UUID.randomUUID();
-        log().append(id, WHEN);
+        log().append(id, WHEN, ClosureReason.CUSTOMER);
 
         assertThat(log().createIfMissing()).isFalse();
-        assertThat(log().read().closures()).containsExactly(new ClosureRecords.Closure(id, WHEN));
+        assertThat(log().read().closures())
+                .containsExactly(new ClosureRecords.Closure(id, WHEN, ClosureReason.CUSTOMER));
+    }
+
+    @Test
+    @DisplayName("OI-Q12 the reason is kept; a line written before it was is the customer's own closure")
+    void should_keepTheReason() throws IOException {
+        var own = UUID.randomUUID();
+        var unused = UUID.randomUUID();
+        Files.writeString(
+                directory.resolve(ClosureLog.FILE),
+                "{\"accountId\":\"" + own + "\",\"closedAt\":\"2027-01-15T23:00:00Z\"}\n");
+
+        log().append(unused, WHEN, ClosureReason.INACTIVITY);
+
+        assertThat(log().read().closures())
+                .extracting(ClosureRecords.Closure::reason)
+                .containsExactly(ClosureReason.CUSTOMER, ClosureReason.INACTIVITY);
+    }
+
+    @Test
+    @DisplayName("NFR-17 pruning drops the lines older than the cutoff, keeps the one at it and the ones it can't read")
+    void should_pruneOldLinesOnly() throws IOException {
+        var old = UUID.randomUUID();
+        var atCutoff = UUID.randomUUID();
+        var fresh = UUID.randomUUID();
+        log().append(old, WHEN.minusSeconds(1), ClosureReason.CUSTOMER);
+        var file = directory.resolve(ClosureLog.FILE);
+        Files.write(file, new byte[] {(byte) 0xff, 'x', '\n'}, java.nio.file.StandardOpenOption.APPEND);
+        log().append(atCutoff, WHEN, ClosureReason.INACTIVITY);
+        log().append(fresh, WHEN.plusSeconds(1), ClosureReason.CUSTOMER);
+
+        assertThat(log().prune(WHEN)).isEqualTo(1);
+
+        var contents = log().read();
+        assertThat(contents.closures())
+                .extracting(ClosureRecords.Closure::accountId)
+                .containsExactly(atCutoff, fresh);
+        assertThat(contents.unreadable()).isEqualTo(1);
+        // The unreadable line is written back byte for byte.
+        assertThat(Files.readAllBytes(file)).startsWith((byte) 0xff, (byte) 'x', (byte) '\n');
+        assertThat(directory.resolve(ClosureLog.FILE + ".next")).doesNotExist();
+        assertThat(log().prune(WHEN)).isZero();
     }
 }

@@ -16,9 +16,11 @@ import org.springframework.transaction.annotation.Transactional;
 public class CustomerActivity {
 
     private final AccountRepository accounts;
+    private final AccountActivity activity;
 
-    CustomerActivity(AccountRepository accounts) {
+    CustomerActivity(AccountRepository accounts, AccountActivity activity) {
         this.accounts = accounts;
+        this.activity = activity;
     }
 
     /**
@@ -28,7 +30,7 @@ public class CustomerActivity {
      */
     @Transactional(propagation = Propagation.MANDATORY)
     public Optional<CustomerContact> recordBooking(UUID customerId, Instant now) {
-        if (accounts.recordBooking(customerId, now) == 0) {
+        if (!activity.booking(customerId, now)) {
             return Optional.empty();
         }
         return accounts.findContact(customerId);

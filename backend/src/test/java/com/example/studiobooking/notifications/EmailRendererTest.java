@@ -171,6 +171,7 @@ class EmailRendererTest {
             // Every payload has its link or its times; a template ignores the rest.
             var payload = new java.util.HashMap<>(booking("2027-01-04T15:00:00Z", "Pinch pots"));
             payload.put("link", "https://studio.example/set-password#token=abc");
+            payload.put("deletionDueAt", "2029-01-31T08:00:00Z");
             var mail = renderer.render(template, payload);
 
             var title = org.springframework.web.util.HtmlUtils.htmlEscape(mail.subject());
@@ -222,6 +223,7 @@ class EmailRendererTest {
         var payload = new java.util.HashMap<>(booking("2027-01-04T15:00:00Z", "Pinch pots"));
         payload.put("link", "https://studio.example/set-password#token=abc");
         payload.put("classId", "0192f0a0-0000-7000-8000-000000000002");
+        payload.put("deletionDueAt", "2029-01-31T08:00:00Z");
         return payload;
     }
 

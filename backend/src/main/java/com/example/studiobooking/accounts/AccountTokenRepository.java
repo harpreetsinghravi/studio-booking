@@ -2,6 +2,7 @@ package com.example.studiobooking.accounts;
 
 import jakarta.persistence.LockModeType;
 import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -30,6 +31,12 @@ interface AccountTokenRepository extends JpaRepository<AccountToken, UUID> {
     /** The id only, so nothing is loaded before the account and then the token are locked. */
     @Query("select t.accountId from AccountToken t where t.tokenHash = :tokenHash")
     Optional<UUID> findAccountIdByTokenHash(@Param("tokenHash") byte[] tokenHash);
+
+    @Query("""
+            select t.newEmail from AccountToken t
+            where t.accountId = :accountId and t.purpose = com.example.studiobooking.accounts.LinkPurpose.CHANGE_EMAIL
+              and t.consumedAt is null and t.supersededAt is null and t.expiresAt > :now""")
+    List<String> findPendingEmail(@Param("accountId") UUID accountId, @Param("now") Instant now);
 
     /** Deactivation ends every open link of the account, whatever its purpose. */
     @Modifying(flushAutomatically = true, clearAutomatically = true)

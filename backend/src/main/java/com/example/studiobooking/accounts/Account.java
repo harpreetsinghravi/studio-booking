@@ -42,11 +42,11 @@ class Account extends BaseEntity {
 
     private @Nullable Instant emailConfirmedAt;
 
-    // Written only by AccountRepository.recordSignIn (no version bump); mapped so Hibernate validates the column.
+    // Written only by CustomerActivity and AccountCredentials with SQL (no version bump); mapped for validation.
     @SuppressWarnings("unused")
     private @Nullable Instant lastSignInAt;
 
-    // The three below are written only by AccountRepository.recordBooking, never with the entity, so that an edit
+    // The three below are written only with SQL (activity and the daily run), never with the entity, so that an edit
     // of the account loaded before a booking can't put an old value back (RULE-17, FR-96).
     @SuppressWarnings("unused")
     @Column(insertable = false, updatable = false)
@@ -159,13 +159,24 @@ class Account extends BaseEntity {
         this.status = AccountStatus.ACTIVE;
     }
 
-    /** A new password through a reset link (FR-21): every session signed in under the old epoch ends. */
+    /**
+     * A new password, through a reset link (FR-21) or changed while signed in (FR-25): every session signed in under
+     * the old epoch ends.
+     */
     void resetPassword(String passwordHash) {
         if (status != AccountStatus.ACTIVE) {
             throw new IllegalStateException("Only an Active account can reset its password");
         }
         this.passwordHash = passwordHash;
         this.sessionEpoch++;
+    }
+
+    /** The new address has proven itself through its link (FR-24). Sessions go on: they hold no address. */
+    void changeEmail(String newEmail) {
+        if (role != Role.CUSTOMER || status != AccountStatus.ACTIVE) {
+            throw new IllegalStateException("Only an Active customer changes the address");
+        }
+        this.email = normalizeEmail(newEmail);
     }
 
     /** Staff only, between the two staff roles. The session filter applies it from the next request (FR-79). */

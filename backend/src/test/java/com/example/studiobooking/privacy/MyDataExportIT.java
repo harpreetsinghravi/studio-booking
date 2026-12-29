@@ -256,7 +256,7 @@ class MyDataExportIT {
                     all(
                             "id account_id purpose token_hash new_email expires_at consumed_at superseded_at created_at"
                                     + " updated_at created_by updated_by version",
-                            NOT_LISTED + " (single-use links; new_email is to be looked at with FR-24)")),
+                            NOT_LISTED + " (single-use links; a pending new_email is shown on the profile, OI-Q9)")),
             Map.entry(
                     "email_outbox",
                     all(

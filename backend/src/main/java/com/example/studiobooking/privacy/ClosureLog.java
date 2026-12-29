@@ -7,7 +7,9 @@ import java.nio.channels.FileChannel;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.nio.file.StandardOpenOption;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
@@ -22,14 +24,18 @@ import tools.jackson.core.JacksonException;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * The closure log outside the database (ADR-006): one JSON line per closed account, its id and the time, nothing else.
- * A restore of an older dump brings closed accounts back; this file is how they are closed again.
+ * The closure log outside the database (ADR-006): one JSON line per closed account, its id, the time and why
+ * (CUSTOMER or INACTIVITY), nothing else. A restore of an older dump brings closed accounts back; this file is how they
+ * are closed again. Lines older than the oldest backup are pruned (NFR-17).
  */
 @Component
 @EnableConfigurationProperties(ClosureLogProperties.class)
 class ClosureLog {
 
     static final String FILE = "closures.jsonl";
+
+    /** As long as the oldest backup is kept (NFR-17, ADR-006). */
+    static final Duration KEPT = Duration.ofDays(30);
 
     private static final Logger log = LoggerFactory.getLogger(ClosureLog.class);
 
@@ -42,10 +48,11 @@ class ClosureLog {
     }
 
     /** Writes the line and forces it to the disk before returning. */
-    synchronized void append(UUID accountId, Instant closedAt) {
+    synchronized void append(UUID accountId, Instant closedAt, ClosureReason reason) {
         var entry = new LinkedHashMap<String, String>();
         entry.put("accountId", accountId.toString());
         entry.put("closedAt", closedAt.toString());
+        entry.put("reason", reason.name());
         var line = json.writeValueAsString(entry) + "\n";
         try {
             Files.createDirectories(directory);
@@ -126,10 +133,7 @@ class ClosureLog {
                     continue;
                 }
                 try {
-                    var entry = json.readTree(line);
-                    found.add(new ClosureRecords.Closure(
-                            UUID.fromString(entry.path("accountId").asString("")),
-                            Instant.parse(entry.path("closedAt").asString(""))));
+                    found.add(parse(line));
                 } catch (JacksonException | IllegalArgumentException | DateTimeParseException e) {
                     unreadable++;
                     log.error("closure-log unreadable line={}", number);
@@ -139,5 +143,69 @@ class ClosureLog {
             throw new UncheckedIOException(e);
         }
         return new Contents(found, unreadable);
+    }
+
+    /** A line written before the reason was kept is a closure by its customer. */
+    private ClosureRecords.Closure parse(String line) {
+        var entry = json.readTree(line);
+        var reason = entry.path("reason").asString("");
+        return new ClosureRecords.Closure(
+                UUID.fromString(entry.path("accountId").asString("")),
+                Instant.parse(entry.path("closedAt").asString("")),
+                ClosureReason.INACTIVITY.name().equals(reason) ? ClosureReason.INACTIVITY : ClosureReason.CUSTOMER);
+    }
+
+    /**
+     * Removes the lines of closures before {@code cutoff}, by writing the rest to a new file and putting it in the old
+     * one's place in one step, so that a crash leaves one of the two whole. A line that can't be read is kept: the
+     * operator has to see it. Returns how many lines went.
+     */
+    synchronized int prune(Instant cutoff) {
+        if (!exists()) {
+            return 0;
+        }
+        try {
+            // One byte, one character: a line that isn't UTF-8 is written back exactly as it was.
+            var lines = new String(Files.readAllBytes(file()), StandardCharsets.ISO_8859_1)
+                    .lines()
+                    .toList();
+            var kept = new StringBuilder();
+            var removed = 0;
+            for (var line : lines) {
+                if (isOlder(line, cutoff)) {
+                    removed++;
+                } else {
+                    kept.append(line).append('\n');
+                }
+            }
+            if (removed == 0) {
+                return 0;
+            }
+            var next = directory.resolve(FILE + ".next");
+            try (var file = FileChannel.open(
+                    next, StandardOpenOption.CREATE, StandardOpenOption.TRUNCATE_EXISTING, StandardOpenOption.WRITE)) {
+                var bytes = ByteBuffer.wrap(kept.toString().getBytes(StandardCharsets.ISO_8859_1));
+                while (bytes.hasRemaining()) {
+                    file.write(bytes);
+                }
+                file.force(true);
+            }
+            Files.move(next, file(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+            return removed;
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
+
+    private boolean isOlder(String line, Instant cutoff) {
+        if (line.isBlank()) {
+            return false;
+        }
+        try {
+            var utf8 = new String(line.getBytes(StandardCharsets.ISO_8859_1), StandardCharsets.UTF_8);
+            return parse(utf8).closedAt().isBefore(cutoff);
+        } catch (JacksonException | IllegalArgumentException | DateTimeParseException e) {
+            return false;
+        }
     }
 }

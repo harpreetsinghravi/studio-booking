@@ -15,7 +15,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
 
 /**
- * The password asked for again, under the sign-in limits and their counts (ADR-007): a wrong one here and a wrong one
+ * The password asked for again (closing an account, changing the password), under the sign-in limits and their counts (ADR-007): a wrong one here and a wrong one
  * at sign-in add up to the same five, and each try counts for the address it came from. All refusals are 422: the
  * contract of closing an account lists neither 423 nor 429.
  */
@@ -23,7 +23,15 @@ import org.springframework.stereotype.Component;
 class ReenteredPassword implements PasswordReentry {
 
     private static final String EVENT = "password-reentry";
-    private static final String STILL_OPEN = " Your account is still open.";
+
+    /** What each refusal says, by what the password was asked for. */
+    private record Words(String wrong, String unchanged) {}
+
+    private static final Words CLOSING =
+            new Words("Your password is incorrect. Your account is still open.", " Your account is still open.");
+
+    private static final Words CHANGING =
+            new Words("Your current password is incorrect.", " Your password hasn’t been changed.");
 
     /** 422 {@code wrong-password}, {@code sign-in-locked} or {@code rate-limited}. */
     static final class Refused extends ProblemException {
@@ -60,9 +68,18 @@ class ReenteredPassword implements PasswordReentry {
 
     @Override
     public void require(UUID accountId, String password, String clientAddress) {
+        require(accountId, password, clientAddress, CLOSING);
+    }
+
+    /** The current password before a new one is stored (FR-25). */
+    void requireCurrent(UUID accountId, String password, String clientAddress) {
+        require(accountId, password, clientAddress, CHANGING);
+    }
+
+    private void require(UUID accountId, String password, String clientAddress, Words words) {
         limiter.acquireIp(clientAddress).ifPresent(retryAt -> {
             SecurityLog.overLimit(EVENT);
-            throw tooMany(secondsUntil(retryAt));
+            throw tooMany(secondsUntil(retryAt), words);
         });
         var email = credentials.emailOfSignedIn(accountId).orElseThrow(SessionEndedException::new);
         switch (limiter.reserve(email)) {
@@ -70,30 +87,30 @@ class ReenteredPassword implements PasswordReentry {
                 SecurityLog.blocked(EVENT);
                 throw new Refused(
                         "sign-in-locked",
-                        "Too many wrong passwords." + STILL_OPEN + " Try again later.",
+                        "Too many wrong passwords." + words.unchanged() + " Try again later.",
                         Map.of("retryAt", until.toString()),
                         secondsUntil(until));
             }
-            case AbuseLimiter.Busy() -> throw tooMany(1);
-            case AbuseLimiter.Attempt attempt -> check(attempt, accountId, password);
+            case AbuseLimiter.Busy() -> throw tooMany(1, words);
+            case AbuseLimiter.Attempt attempt -> check(attempt, accountId, password, words);
         }
     }
 
-    private void check(AbuseLimiter.Attempt attempt, UUID accountId, String password) {
+    private void check(AbuseLimiter.Attempt attempt, UUID accountId, String password, Words words) {
         try (attempt) {
             if (!credentials.passwordMatches(accountId, password)) {
                 attempt.failed();
                 SecurityLog.refused(EVENT);
-                throw new Refused("wrong-password", "Your password is incorrect." + STILL_OPEN, Map.of(), null);
+                throw new Refused("wrong-password", words.wrong(), Map.of(), null);
             }
             attempt.succeeded();
         }
     }
 
-    private static Refused tooMany(long retryAfterSeconds) {
+    private static Refused tooMany(long retryAfterSeconds, Words words) {
         return new Refused(
                 "rate-limited",
-                "Too many attempts." + STILL_OPEN + " Try again in a few minutes.",
+                "Too many attempts." + words.unchanged() + " Try again in a few minutes.",
                 Map.of(),
                 retryAfterSeconds);
     }

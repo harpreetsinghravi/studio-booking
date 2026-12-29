@@ -166,6 +166,12 @@ app:
     replay: ${APP_REPLAY_CLOSURES:false}
   jobs:
     enabled: ${APP_JOBS_ENABLED:true}
+  retention:
+    # The most one daily run does per step; above it the step does nothing and says so (docs/ops/runbook.md).
+    max-classes: ${APP_RETENTION_MAX_CLASSES:200}
+    max-closures: ${APP_RETENTION_MAX_CLOSURES:25}
+    max-warnings: ${APP_RETENTION_MAX_WARNINGS:100}
+    max-unconfirmed: ${APP_RETENTION_MAX_UNCONFIRMED:500}
   login:
     # Sign-in attempts per IP address per 15 minutes (NFR-12). Raised only for gate and load-test stacks.
     ip-limit: ${APP_LOGIN_IP_LIMIT:30}

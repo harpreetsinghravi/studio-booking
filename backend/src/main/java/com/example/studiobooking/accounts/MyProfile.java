@@ -4,7 +4,7 @@ import java.time.Instant;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 
-/** Contract schema MyProfile. {@code pendingEmail} stays null until the email change is built. */
+/** Contract schema MyProfile. {@code pendingEmail}: the new address whose link can still be used (FR-24). */
 record MyProfile(
         UUID id,
         String name,
@@ -15,14 +15,14 @@ record MyProfile(
         Instant createdAt,
         long version) {
 
-    static MyProfile of(Account account) {
+    static MyProfile of(Account account, @Nullable String pendingEmail) {
         return new MyProfile(
                 account.requireId(),
                 account.getName(),
                 java.util.Objects.requireNonNull(account.getEmail()),
                 account.getPhone(),
                 account.getStatus(),
-                null,
+                pendingEmail,
                 java.util.Objects.requireNonNull(account.getCreatedAt()),
                 java.util.Objects.requireNonNull(account.getVersion()));
     }

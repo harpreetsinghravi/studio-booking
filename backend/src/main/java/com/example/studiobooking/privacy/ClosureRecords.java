@@ -16,7 +16,7 @@ import org.springframework.transaction.annotation.Transactional;
 @Repository
 class ClosureRecords {
 
-    record Closure(UUID accountId, Instant closedAt) {}
+    record Closure(UUID accountId, Instant closedAt, ClosureReason reason) {}
 
     private final JdbcClient jdbc;
     private final Clock clock;
@@ -46,20 +46,33 @@ class ClosureRecords {
     @Transactional(readOnly = true)
     List<Closure> notExported() {
         return jdbc.sql("""
-                        select account_id, closed_at from account_closures
+                        select account_id, closed_at, reason from account_closures
                         where exported_at is null order by closed_at, account_id""")
                 .query((row, index) -> new Closure(
                         row.getObject("account_id", UUID.class),
-                        row.getObject("closed_at", OffsetDateTime.class).toInstant()))
+                        row.getObject("closed_at", OffsetDateTime.class).toInstant(),
+                        ClosureReason.valueOf(row.getString("reason"))))
                 .list();
     }
 
-    /** The accounts whose closure was written to the log, as far as this database knows. */
+    /**
+     * The accounts closed since {@code since} whose closure was written to the log, as far as this database knows.
+     * Older lines are pruned from the log, and an older dump still has their records.
+     */
     @Transactional(readOnly = true)
-    List<UUID> exportedIds() {
-        return jdbc.sql("select account_id from account_closures where exported_at is not null")
+    List<UUID> exportedIds(Instant since) {
+        return jdbc.sql("select account_id from account_closures where exported_at is not null and closed_at >= :since")
+                .param("since", ts(since))
                 .query(UUID.class)
                 .list();
+    }
+
+    /** Deletes the records of closures before {@code cutoff}: no backup is that old (NFR-17). */
+    @Transactional
+    int prune(Instant cutoff) {
+        return jdbc.sql("delete from account_closures where closed_at < :cutoff")
+                .param("cutoff", ts(cutoff))
+                .update();
     }
 
     @Transactional

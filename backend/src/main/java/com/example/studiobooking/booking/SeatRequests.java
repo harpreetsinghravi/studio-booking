@@ -73,6 +73,9 @@ class SeatRequests {
             allocator.fillFromWaitlist(seats, new SeatLedger(seats), now);
             return Optional.empty();
         }
+        // Before any refusal about seats: a request that waited behind the closure of this account is told that the
+        // account is gone, not what the class holds. After the promotion above, whose account locks are in id order.
+        requireActive(requester);
         bookings.findByClassIdAndCustomerIdAndStatus(classId, customerId, BookingStatus.CONFIRMED)
                 .ifPresent(existing -> {
                     throw requester.alreadyBooked(Objects.requireNonNull(existing.getId()));
@@ -108,6 +111,7 @@ class SeatRequests {
         var classId = seats.classId();
         var customerId = requester.customerId();
         rules.requireOpen(seats, now);
+        requireActive(requester);
         bookings.findByClassIdAndCustomerIdAndStatus(classId, customerId, BookingStatus.CONFIRMED)
                 .ifPresent(existing -> {
                     throw requester.alreadyBooked(Objects.requireNonNull(existing.getId()));
@@ -122,12 +126,15 @@ class SeatRequests {
         if (new SeatLedger(seats).free() > 0) {
             throw new ConflictException("seats-available", "A seat is free now. Book it instead.");
         }
-        // Before the insert (ADR-001 §2): it waits for a closure of this account and refuses a closed one.
-        if (!activity.lockActiveCustomer(customerId)) {
-            throw requester.notActive();
-        }
         // Last of the refusals, and under the account lock, as for bookings (NFR-12).
         requester.requireWithinJoinLimit(classId, now);
         return entries.saveAndFlush(WaitlistEntry.of(requester.waitlistSource(), classId, customerId, now));
+    }
+
+    /** Holds the account's row to the end of the command (ADR-001 §2): a closure waits, and a closed one is refused. */
+    private void requireActive(Requester requester) {
+        if (!activity.lockActiveCustomer(requester.customerId())) {
+            throw requester.notActive();
+        }
     }
 }

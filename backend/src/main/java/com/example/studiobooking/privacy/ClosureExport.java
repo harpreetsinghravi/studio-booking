@@ -25,7 +25,7 @@ class ClosureExport {
     synchronized void exportPending() {
         try {
             for (var closure : records.notExported()) {
-                closureLog.append(closure.accountId(), closure.closedAt());
+                closureLog.append(closure.accountId(), closure.closedAt(), closure.reason());
                 records.exported(closure.accountId());
             }
         } catch (RuntimeException e) {

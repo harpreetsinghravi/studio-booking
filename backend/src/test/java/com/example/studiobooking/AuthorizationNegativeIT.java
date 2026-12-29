@@ -270,7 +270,10 @@ class AuthorizationNegativeIT {
                 Map.entry("getMyProfile", this::theProfileIsTheCallersOwn),
                 Map.entry("updateMyProfile", this::anothersProfileCantBeChanged),
                 Map.entry("downloadMyData", this::theExportIsTheCallersOwn),
-                Map.entry("closeMyAccount", this::anothersAccountCantBeClosed));
+                Map.entry("closeMyAccount", this::anothersAccountCantBeClosed),
+                Map.entry("changePassword", this::onlyOnesOwnPasswordChanges),
+                Map.entry("requestEmailChange", this::anothersAddressCantBeChanged),
+                Map.entry("confirmEmail", this::anUnheldTokenChangesNoAddress));
         var implemented = implemented();
         var tests = new ArrayList<DynamicTest>();
         for (var op : contract()) {
@@ -284,6 +287,58 @@ class AuthorizationNegativeIT {
             }
         }
         return tests;
+    }
+
+    private void onlyOnesOwnPasswordChanges() {
+        var other = stranger();
+        var before = hashOf(other);
+        var caller = signedIn("CUSTOMER");
+
+        var named = caller.post(
+                "/api/v1/auth/password-change",
+                Map.of(
+                        "accountId",
+                        other.toString(),
+                        "currentPassword",
+                        TestAccounts.PASSWORD,
+                        "newPassword",
+                        "a wheel and two bags of clay"));
+        var own = caller.post(
+                "/api/v1/auth/password-change?accountId=" + other,
+                Map.of("currentPassword", TestAccounts.PASSWORD, "newPassword", "a wheel and two bags of clay"));
+
+        assertThat(named.status()).isEqualTo(400);
+        assertThat(own.status()).as(own.body()).isEqualTo(204);
+        assertThat(hashOf(other)).isEqualTo(before);
+    }
+
+    private void anothersAddressCantBeChanged() {
+        var other = stranger();
+
+        var answer = signedIn("CUSTOMER")
+                .namingAccount(other)
+                .post("/api/v1/me/email-change", Map.of("newEmail", "mallory@example.com"));
+
+        assertThat(answer.status()).isEqualTo(409);
+        assertThat(tx.<Long>execute(status -> jdbc.sql(
+                                "select count(*) from email_outbox where recipient_email = 'mallory@example.com'")
+                        .query(Long.class)
+                        .single()))
+                .isZero();
+    }
+
+    private void anUnheldTokenChangesNoAddress() {
+        var answer = signedIn("CUSTOMER").post("/api/v1/auth/email-confirmations", Map.of("token", "B".repeat(43)));
+
+        assertThat(answer.status()).isEqualTo(422);
+        assertThat(answer.json().get("type").asString()).endsWith("/link-invalid");
+    }
+
+    private String hashOf(UUID account) {
+        return tx.execute(status -> jdbc.sql("select coalesce(password_hash, 'none') from accounts where id = :id")
+                .param("id", account)
+                .query(String.class)
+                .single());
     }
 
     private void theProfileIsTheCallersOwn() {

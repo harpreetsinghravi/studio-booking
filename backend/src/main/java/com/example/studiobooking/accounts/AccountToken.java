@@ -31,6 +31,10 @@ class AccountToken extends BaseEntity {
     @Column(nullable = false, updatable = false)
     private Instant expiresAt;
 
+    /** The address a CHANGE_EMAIL link confirms; null for every other purpose. */
+    @Column(updatable = false)
+    private @Nullable String newEmail;
+
     private @Nullable Instant consumedAt;
 
     private @Nullable Instant supersededAt;
@@ -48,6 +52,17 @@ class AccountToken extends BaseEntity {
         this.purpose = purpose;
         this.tokenHash = tokenHash.clone();
         this.expiresAt = expiresAt;
+    }
+
+    static AccountToken emailChange(UUID accountId, String newEmail, byte[] tokenHash, Instant expiresAt) {
+        var token = new AccountToken(accountId, LinkPurpose.CHANGE_EMAIL, tokenHash, expiresAt);
+        token.newEmail = newEmail;
+        return token;
+    }
+
+    @Nullable
+    String getNewEmail() {
+        return newEmail;
     }
 
     /** What the link's holder may do with it at {@code now}. A link is valid while now is before expires_at. */
