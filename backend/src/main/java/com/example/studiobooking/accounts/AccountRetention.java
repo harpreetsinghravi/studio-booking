@@ -61,14 +61,9 @@ public class AccountRetention {
      */
     @Transactional
     public int clearStaleWarnings(int limit) {
-        var cleared = jdbc.sql("""
-                        update accounts set inactivity_warned_at = null, deletion_due_at = null
-                        where id in (
-                            select id from accounts
-                            where deletion_due_at is not null and %s >= inactivity_warned_at
-                            order by id limit :limit
-                            for no key update)
-                        returning id""".formatted(LAST_ACTIVITY))
+        var cleared = jdbc.sql("update accounts set inactivity_warned_at = null, deletion_due_at = null where id in ("
+                        + "select id from accounts where deletion_due_at is not null and " + LAST_ACTIVITY
+                        + " >= inactivity_warned_at order by id limit :limit for no key update) returning id")
                 .param("limit", limit)
                 .query(UUID.class)
                 .list();
@@ -93,11 +88,9 @@ public class AccountRetention {
      * warning alone never deletes anybody.
      */
     private List<UUID> dueForDeletion(Instant runAt, @Nullable UUID only) {
-        var statement = jdbc.sql(
-                        """
-                select id, %s as last_activity from accounts
-                where %s and deletion_due_at <= :runAt and %s < inactivity_warned_at %s
-                order by deletion_due_at, id""".formatted(LAST_ACTIVITY, CUSTOMER, LAST_ACTIVITY, only == null ? "" : "and id = :id"))
+        var statement = jdbc.sql("select id, " + LAST_ACTIVITY + " as last_activity from accounts where " + CUSTOMER
+                        + " and deletion_due_at <= :runAt and " + LAST_ACTIVITY + " < inactivity_warned_at"
+                        + (only == null ? "" : " and id = :id") + " order by deletion_due_at, id")
                 .param("runAt", ts(runAt));
         return (only == null ? statement : statement.param("id", only))
                         .query((row, index) -> new Dated(
@@ -114,10 +107,8 @@ public class AccountRetention {
     @Transactional(readOnly = true)
     public List<UUID> dueForWarning(Instant runAt) {
         return jdbc
-                .sql("""
-                        select id, %s as last_activity from accounts
-                        where %s and deletion_due_at is null and %s <= :coarse
-                        order by id""".formatted(LAST_ACTIVITY, CUSTOMER, LAST_ACTIVITY))
+                .sql("select id, " + LAST_ACTIVITY + " as last_activity from accounts where " + CUSTOMER
+                        + " and deletion_due_at is null and " + LAST_ACTIVITY + " <= :coarse order by id")
                 .param("coarse", ts(runAt.minus(INACTIVE_AT_LEAST_DAYS, ChronoUnit.DAYS)))
                 .query((row, index) ->
                         new Dated(row.getObject("id", UUID.class), instant(row.getObject(2, OffsetDateTime.class))))
@@ -134,9 +125,8 @@ public class AccountRetention {
      */
     @Transactional
     public boolean warn(UUID id, Instant runAt) {
-        var found = jdbc.sql("""
-                        select name, email, deletion_due_at is not null as warned, %s as last_activity
-                        from accounts where id = :id and %s for no key update""".formatted(LAST_ACTIVITY, CUSTOMER))
+        var found = jdbc.sql("select name, email, deletion_due_at is not null as warned, " + LAST_ACTIVITY
+                        + " as last_activity from accounts where id = :id and " + CUSTOMER + " for no key update")
                 .param("id", id)
                 .query((row, index) -> new Warnable(
                         row.getString("name"),

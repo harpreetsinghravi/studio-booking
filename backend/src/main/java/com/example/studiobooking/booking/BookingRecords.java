@@ -147,13 +147,11 @@ public class BookingRecords {
     }
 
     private void forgetInClass(String table, String endedBy, UUID classId, List<UUID> customers) {
-        jdbc.sql("""
-                        update %1$s
-                        set customer_id = null,
-                            created_by = case when created_by in (:ids) then null else created_by end,
-                            updated_by = case when updated_by in (:ids) then null else updated_by end,
-                            %2$s = case when %2$s in (:ids) then null else %2$s end
-                        where class_id = :class""".formatted(table, endedBy))
+        jdbc.sql("update " + table + " set customer_id = null,"
+                        + " created_by = case when created_by in (:ids) then null else created_by end,"
+                        + " updated_by = case when updated_by in (:ids) then null else updated_by end, " + endedBy
+                        + " = case when " + endedBy + " in (:ids) then null else " + endedBy + " end"
+                        + " where class_id = :class")
                 .param("ids", customers)
                 .param("class", classId)
                 .update();

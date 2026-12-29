@@ -183,7 +183,11 @@ class DailyRun {
                 .optional()
                 .orElse(null);
         var slot = studioTime.latestDailyRun(now.plus(EARLY));
-        if (served == null || (served.due() != null && !served.due().toInstant().isBefore(slot))) {
+        if (served == null) {
+            return Optional.empty();
+        }
+        var last = served.due();
+        if (last != null && !last.toInstant().isBefore(slot)) {
             return Optional.empty();
         }
         var report = steps(slot, now.isBefore(slot) ? slot : now);

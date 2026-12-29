@@ -283,6 +283,21 @@ class EmailChangeIT {
     }
 
     @Test
+    @DisplayName("One link pressed twice at the same moment changes the address once; the second is told it was used")
+    void should_useTheLinkOnce() throws Exception {
+        var token = requested(newEmail);
+        var first = new ApiSession(client).fetchCsrf();
+        var second = new ApiSession(client).fetchCsrf();
+        List<Supplier<ApiSession.Answer>> presses = List.of(
+                () -> first.post(CONFIRM, Map.of("token", token)), () -> second.post(CONFIRM, Map.of("token", token)));
+
+        var answers = new LockWaits(jdbc, tx).behindRowOf(anaEmail, presses);
+
+        assertThat(answers.get(0).status()).as(answers.get(0).body()).isEqualTo(200);
+        assertType(answers.get(1), 422, "link-used");
+    }
+
+    @Test
     @DisplayName("AC-34.6 an unfinished sign-up with the address stays until the change is confirmed, then goes with"
             + " its link")
     void should_takeOverAnUnfinishedSignUp() {
