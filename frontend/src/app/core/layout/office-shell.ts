@@ -10,14 +10,14 @@ import {
   untracked,
   viewChild,
 } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 import { MatListModule } from '@angular/material/list';
 import { MatSidenavModule } from '@angular/material/sidenav';
-import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
-import { map } from 'rxjs';
+import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { filter, map } from 'rxjs';
 import { AuthStore } from '../auth/auth-store';
 import { StudioStore } from '../studio/studio-store';
 import { UnsavedWork } from '../unsaved/unsaved-work';
@@ -86,22 +86,30 @@ export class OfficeShell {
   }
 
   /**
-   * Found out after the person had gone on to another page: that page was loaded for them, and would now change things
-   * as somebody else. As where the session is found to be another's (session-return), it is left and nothing kept.
+   * Found out after the person had gone on to another page, or while it was still on its way (past its guard, its code
+   * not yet loaded): that page was opened for them, and would now change things as somebody else. As where the session
+   * is found to be another's (session-return), it is left and nothing kept.
    */
   #leaveForProfileWhenUnread(): void {
     const router = inject(Router);
     const work = inject(UnsavedWork);
     const dialog = inject(MatDialog);
+    const leave = (): void => {
+      if (!this.unread() || router.url.startsWith('/office/profile')) return;
+      work.page?.discard();
+      dialog.closeAll();
+      void router.navigateByUrl('/office/profile');
+    };
     effect(() => {
-      if (!this.unread()) return;
-      untracked(() => {
-        if (router.url.startsWith('/office/profile')) return;
-        work.page?.discard();
-        dialog.closeAll();
-        void router.navigateByUrl('/office/profile');
-      });
+      this.unread();
+      untracked(leave);
     });
+    router.events
+      .pipe(
+        filter((event) => event instanceof NavigationEnd),
+        takeUntilDestroyed(),
+      )
+      .subscribe(leave);
   }
 
   /** The drawer closes after any choice, including the current page (which starts no navigation). */

@@ -726,6 +726,57 @@ test.describe('the staff profile', { tag: '@smoke' }, () => {
     },
   );
 
+  test(
+    'nobody can be named while the next page is still loading: it is not stayed on',
+    { tag: '@US-35' },
+    async ({ page, abort }) => {
+      const stubs = await stubLink(page, { user: { ...MIRA, role: 'ADMIN' } });
+      let fail = () => {};
+      const failing = new Promise<void>((resolve) => (fail = resolve));
+      let open = () => {};
+      const loading = new Promise<void>((resolve) => (open = resolve));
+      let holding = false;
+      let chunks = 0;
+      let reads = 0;
+      stubs.password = (route) => {
+        stubs.user = OLU;
+        return abort(route);
+      };
+      // The session names another member of staff once, and the next read of it fails only when told to.
+      await page.route('**/api/v1/auth/me', async (route) => {
+        if (stubs.user !== OLU || ++reads === 1) return route.fallback();
+        await failing;
+        return abort(route);
+      });
+      // The first file of the area is its routes, loaded before the guards: the page's own code comes after them.
+      await page.route('**/*.js', async (route) => {
+        if (holding && ++chunks > 1) await loading;
+        return route.continue();
+      });
+      await page.route('**/api/v1/admin/staff-accounts*', (route) =>
+        route.fulfill({ json: { content: [], page: { number: 0, size: 20, totalElements: 0, totalPages: 0 } } }),
+      );
+      await openProfile(page);
+      await changePassword(page);
+      await expect.poll(() => reads).toBe(2);
+      holding = true;
+      if (page.viewportSize()!.width < 860) await page.getByRole('button', { name: 'Menu' }).click();
+      await page.locator('#office-nav').getByRole('link', { name: 'Staff accounts' }).click();
+      await expect.poll(() => chunks).toBeGreaterThan(1);
+      const failed = page.waitForEvent('requestfailed', (request) => request.url().endsWith('/auth/me'));
+      fail();
+      await failed;
+      // The shell has heard: the navigation is gone, with the page's code still on its way.
+      await expect(page.getByRole('navigation', { name: 'Back office' })).toHaveCount(0);
+      const opened = page.waitForURL('**/office/staff');
+      open();
+      await opened;
+      await expect(page).toHaveURL(new RegExp(`${PROFILE_PATH}$`));
+      await expect(heading(page)).toHaveText('Your profile');
+      await expect(page.getByRole('alert')).toContainText('We can’t tell who is signed in');
+    },
+  );
+
   test('Sign out', { tag: '@US-35' }, async ({ page }) => {
     await stubLink(page, { user: MIRA });
     await openProfile(page);
