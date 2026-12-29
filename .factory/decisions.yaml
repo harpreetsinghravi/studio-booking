@@ -373,3 +373,15 @@ decisions:
     answer: null
     agree: null
     resolved_at: null
+  - id: ACC-4b
+    category: acceptance
+    question: "Accept increment 4b (US-34, US-35, US-38, US-39: daily retention run, email and password change)?"
+    agent: product-owner
+    prediction: accept with conditions
+    confidence: 0.86
+    reversibility: easy
+    impact: low
+    predicted_at: "2026-12-29T19:35:39Z"
+    answer: null
+    agree: null
+    resolved_at: null

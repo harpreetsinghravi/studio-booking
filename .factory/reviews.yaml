@@ -5121,3 +5121,478 @@ slices:
       - security
       - design
       - a11y
+  - slice: 4b
+    author: "ac0ce5f341e3b5ecf,a140eda1fc084054e"
+    round: 1
+    started: "2026-12-29T00:50:52Z"
+    closed: "2026-12-29T19:35:39Z"
+    skipped_kinds: []
+    findings:
+      - id: F-1
+        round: 1
+        reviewer: design
+        severity: major
+        summary: "D1 No way out after a mistyped address; who can use the link is said wrongly"
+        where: "email-section.html:8"
+        status: closed
+        fixer: a0e6826575ba73665
+        verified_by: ac5d5f4e8306e3162
+        at: "2026-12-29T00:53:46Z"
+        fixed_at: "2026-12-29T01:50:20Z"
+        verified_at: "2026-12-29T04:50:07Z"
+      - id: F-2
+        round: 1
+        reviewer: design
+        severity: major
+        summary: D2 No help for a forgotten current password
+        where: "password-section.html:30"
+        status: closed
+        fixer: a0e6826575ba73665
+        verified_by: ac5d5f4e8306e3162
+        at: "2026-12-29T00:53:46Z"
+        fixed_at: "2026-12-29T01:50:20Z"
+        verified_at: "2026-12-29T04:50:07Z"
+      - id: F-3
+        round: 1
+        reviewer: design
+        severity: major
+        summary: "D3 A used link doesn't say which address counts"
+        where: "confirm-email-store.ts:34"
+        status: closed
+        fixer: a0e6826575ba73665
+        verified_by: ac5d5f4e8306e3162
+        at: "2026-12-29T00:53:46Z"
+        fixed_at: "2026-12-29T01:50:20Z"
+        verified_at: "2026-12-29T04:50:07Z"
+      - id: F-4
+        round: 1
+        reviewer: design
+        severity: major
+        summary: "D4 We've sent a link can be false"
+        where: "email-section.ts:98"
+        status: closed
+        fixer: a0e6826575ba73665
+        verified_by: ac5d5f4e8306e3162
+        at: "2026-12-29T00:53:46Z"
+        fixed_at: "2026-12-29T01:50:20Z"
+        verified_at: "2026-12-29T04:50:07Z"
+      - id: F-5
+        round: 1
+        reviewer: design
+        severity: major
+        summary: "D5 The confirm page doesn't say which address and account"
+        where: "confirm-email-page.html:7"
+        status: closed
+        fixer: a0e6826575ba73665
+        verified_by: ac5d5f4e8306e3162
+        at: "2026-12-29T00:53:46Z"
+        fixed_at: "2026-12-29T01:50:20Z"
+        verified_at: "2026-12-29T04:50:07Z"
+      - id: F-6
+        round: 1
+        reviewer: design
+        severity: minor
+        summary: "D6 to D11 expired link's next step, warning kept after confirming, wording, sign-out said before, staff wording"
+        where: confirm-email-page.html
+        status: closed
+        fixer: a0e6826575ba73665
+        verified_by: ac5d5f4e8306e3162
+        at: "2026-12-29T00:53:46Z"
+        fixed_at: "2026-12-29T01:50:20Z"
+        verified_at: "2026-12-29T04:50:07Z"
+      - id: F-7
+        round: 1
+        reviewer: security
+        severity: major
+        summary: "M1 Email change without the password, old address not told: account takeover on an unattended session (owner)"
+        where: EmailChanges.java
+        status: carried
+        fixer: null
+        verified_by: null
+        at: "2026-12-29T01:02:43Z"
+        carried_to: 4c
+        carried_by: CR-4
+        carried_at: "2026-12-29T19:35:21Z"
+      - id: F-8
+        round: 1
+        reviewer: code
+        severity: major
+        summary: "M2 The notice claims that logs and backups are deleted by age; nothing does"
+        where: privacy-page.html
+        status: closed
+        fixer: a0e6826575ba73665
+        verified_by: a66c0d308e75cbc1b
+        at: "2026-12-29T01:02:43Z"
+        fixed_at: "2026-12-29T01:50:20Z"
+        verified_at: "2026-12-29T04:59:55Z"
+      - id: F-9
+        round: 1
+        reviewer: code
+        severity: major
+        summary: M3 confirmed is said when the link was superseded
+        where: confirm-email-store.ts
+        status: closed
+        fixer: a0e6826575ba73665
+        verified_by: a66c0d308e75cbc1b
+        at: "2026-12-29T01:02:43Z"
+        fixed_at: "2026-12-29T01:50:20Z"
+        verified_at: "2026-12-29T04:59:55Z"
+      - id: F-10
+        round: 1
+        reviewer: security
+        severity: minor
+        summary: m1 Password change can follow a switch of person through the CSRF resend
+        where: password-change.ts
+        status: closed
+        fixer: a0e6826575ba73665
+        verified_by: a66c0d308e75cbc1b
+        at: "2026-12-29T01:02:43Z"
+        fixed_at: "2026-12-29T01:50:20Z"
+        verified_at: "2026-12-29T04:59:55Z"
+      - id: F-11
+        round: 1
+        reviewer: code
+        severity: minor
+        summary: m2 The closure doubt is silent the second time
+        where: auth-store.ts
+        status: closed
+        fixer: a0e6826575ba73665
+        verified_by: a66c0d308e75cbc1b
+        at: "2026-12-29T01:02:43Z"
+        fixed_at: "2026-12-29T01:50:20Z"
+        verified_at: "2026-12-29T04:59:55Z"
+      - id: F-12
+        round: 1
+        reviewer: security
+        severity: minor
+        summary: m3 Staff passwords stay in the fields after a lost answer and a switch
+        where: staff-profile-store.ts
+        status: closed
+        fixer: a0e6826575ba73665
+        verified_by: a66c0d308e75cbc1b
+        at: "2026-12-29T01:02:43Z"
+        fixed_at: "2026-12-29T01:50:21Z"
+        verified_at: "2026-12-29T04:59:55Z"
+      - id: F-13
+        round: 1
+        reviewer: code
+        severity: minor
+        summary: m4 My account is stale after confirming in another tab
+        where: my-account-store.ts
+        status: closed
+        fixer: a0e6826575ba73665
+        verified_by: a66c0d308e75cbc1b
+        at: "2026-12-29T01:02:43Z"
+        fixed_at: "2026-12-29T01:50:21Z"
+        verified_at: "2026-12-29T04:59:55Z"
+      - id: F-14
+        round: 1
+        reviewer: code
+        severity: minor
+        summary: "m6 set-password doesn't repeat the check after a stale session"
+        where: set-password-store.ts
+        status: closed
+        fixer: a0e6826575ba73665
+        verified_by: a66c0d308e75cbc1b
+        at: "2026-12-29T01:02:43Z"
+        fixed_at: "2026-12-29T01:50:21Z"
+        verified_at: "2026-12-29T04:59:55Z"
+      - id: F-15
+        round: 1
+        reviewer: code
+        severity: minor
+        summary: m7 Rules without a failing test
+        where: app.config.ts
+        status: closed
+        fixer: a0e6826575ba73665
+        verified_by: a66c0d308e75cbc1b
+        at: "2026-12-29T01:02:43Z"
+        fixed_at: "2026-12-29T01:50:21Z"
+        verified_at: "2026-12-29T04:59:55Z"
+      - id: F-16
+        round: 1
+        reviewer: design
+        severity: minor
+        summary: "N1 Staff page with nobody named still shows the first person's form"
+        where: "staff-profile-page.html:14"
+        status: closed
+        fixer: a7999cf5bac922092
+        verified_by: ad560219bbd92f998
+        at: "2026-12-29T04:50:07Z"
+        fixed_at: "2026-12-29T05:09:15Z"
+        verified_at: "2026-12-29T05:10:10Z"
+      - id: F-17
+        round: 1
+        reviewer: design
+        severity: minor
+        summary: N2 The address you signed up with is wrong after a change
+        where: "forgot-password-page.html:30"
+        status: closed
+        fixer: a7999cf5bac922092
+        verified_by: ad560219bbd92f998
+        at: "2026-12-29T04:50:07Z"
+        fixed_at: "2026-12-29T05:09:15Z"
+        verified_at: "2026-12-29T05:10:10Z"
+      - id: F-18
+        round: 1
+        reviewer: design
+        severity: minor
+        summary: "N3 Customers don't read that they are signed out"
+        where: "sign-out.ts:46"
+        status: closed
+        fixer: a7999cf5bac922092
+        verified_by: ad560219bbd92f998
+        at: "2026-12-29T04:50:07Z"
+        fixed_at: "2026-12-29T05:09:15Z"
+        verified_at: "2026-12-29T05:10:11Z"
+      - id: F-19
+        round: 1
+        reviewer: security
+        severity: major
+        summary: M1 The stop switch does nothing and the restore steps lead into the deletions
+        where: docker-compose.prod.yml
+        status: closed
+        fixer: ac56ec89d9e14d78f
+        verified_by: a6e1df9a936ab1353
+        at: "2026-12-29T04:54:40Z"
+        fixed_at: "2026-12-29T05:40:56Z"
+        verified_at: "2026-12-29T17:15:49Z"
+      - id: F-20
+        round: 1
+        reviewer: code
+        severity: major
+        summary: "M2 One run with the clock ahead stops retention for good, silently"
+        where: DailyRun.java
+        status: closed
+        fixer: ac56ec89d9e14d78f
+        verified_by: a6e1df9a936ab1353
+        at: "2026-12-29T04:54:40Z"
+        fixed_at: "2026-12-29T05:40:56Z"
+        verified_at: "2026-12-29T17:15:49Z"
+      - id: F-21
+        round: 1
+        reviewer: security
+        severity: major
+        summary: "M3 People whose warning never left are deleted (owner: change proposal 4, D6; built in 4c)"
+        where: AccountRetention.java
+        status: carried
+        fixer: null
+        verified_by: null
+        at: "2026-12-29T04:54:40Z"
+        carried_to: 4c
+        carried_by: CR-4
+        carried_at: "2026-12-29T19:35:21Z"
+      - id: F-22
+        round: 1
+        reviewer: code
+        severity: major
+        summary: M4 The default limits block closing for good
+        where: RetentionProperties.java
+        status: closed
+        fixer: ac56ec89d9e14d78f
+        verified_by: a6e1df9a936ab1353
+        at: "2026-12-29T04:54:40Z"
+        fixed_at: "2026-12-29T05:40:56Z"
+        verified_at: "2026-12-29T17:15:49Z"
+      - id: F-23
+        round: 1
+        reviewer: code
+        severity: minor
+        summary: m1 A request in flight can end the session a password change has renewed
+        where: AccountSessionFilter.java
+        status: closed
+        fixer: ac56ec89d9e14d78f
+        verified_by: a6e1df9a936ab1353
+        at: "2026-12-29T04:54:40Z"
+        fixed_at: "2026-12-29T05:40:56Z"
+        verified_at: "2026-12-29T17:15:49Z"
+      - id: F-24
+        round: 1
+        reviewer: code
+        severity: minor
+        summary: n1 Sign-out on My bookings can pass through the signed-out page (older than 4b)
+        where: "my-bookings-page.ts:203"
+        status: closed
+        fixer: a7999cf5bac922092
+        verified_by: aa600fd632c2a34b5
+        at: "2026-12-29T04:59:55Z"
+        fixed_at: "2026-12-29T05:09:15Z"
+        verified_at: "2026-12-29T05:13:28Z"
+      - id: F-25
+        round: 1
+        reviewer: code
+        severity: minor
+        summary: n2 The reset of signedOutHere after a failed sign-out has no failing test
+        where: "auth-store.ts:144"
+        status: closed
+        fixer: a7999cf5bac922092
+        verified_by: aa600fd632c2a34b5
+        at: "2026-12-29T04:59:55Z"
+        fixed_at: "2026-12-29T05:09:15Z"
+        verified_at: "2026-12-29T05:13:29Z"
+      - id: F-26
+        round: 1
+        reviewer: code
+        severity: minor
+        summary: "r1 My bookings still loading at sign-out: the 401 leads through /signed-out or to a return address of /sign-in"
+        where: "error-interceptor.ts:55"
+        status: closed
+        fixer: a7999cf5bac922092
+        verified_by: aa600fd632c2a34b5
+        at: "2026-12-29T05:13:29Z"
+        fixed_at: "2026-12-29T05:32:55Z"
+        verified_at: "2026-12-29T05:35:56Z"
+      - id: F-27
+        round: 1
+        reviewer: code
+        severity: minor
+        summary: r2 The signed-out message stays in the history entry and can be said to another person
+        where: "sign-in-page.ts:82"
+        status: closed
+        fixer: a7999cf5bac922092
+        verified_by: aa600fd632c2a34b5
+        at: "2026-12-29T05:13:29Z"
+        fixed_at: "2026-12-29T05:32:55Z"
+        verified_at: "2026-12-29T05:35:56Z"
+      - id: F-28
+        round: 1
+        reviewer: code
+        severity: minor
+        summary: "r3 Nobody can be named, but the shell still names the old person and Create a class would post as the new one"
+        where: "office-shell.html:19"
+        status: closed
+        fixer: a7999cf5bac922092
+        verified_by: aa600fd632c2a34b5
+        at: "2026-12-29T05:13:29Z"
+        fixed_at: "2026-12-29T05:32:55Z"
+        verified_at: "2026-12-29T05:35:56Z"
+      - id: F-29
+        round: 1
+        reviewer: code
+        severity: minor
+        summary: "r4 The session read fails while the next office page's code loads: the page opens with nobody named and can act"
+        where: "office-shell.ts:98"
+        status: closed
+        fixer: a7999cf5bac922092
+        verified_by: aa600fd632c2a34b5
+        at: "2026-12-29T05:35:56Z"
+        fixed_at: "2026-12-29T05:39:11Z"
+        verified_at: "2026-12-29T05:40:23Z"
+      - id: F-30
+        round: 1
+        reviewer: code
+        severity: major
+        summary: "N1 The runbook's dc doesn't read .deploy/current.env: stop switch and restore fail as written"
+        where: "docs/ops/runbook.md:9"
+        status: closed
+        fixer: ac56ec89d9e14d78f
+        verified_by: a6e1df9a936ab1353
+        at: "2026-12-29T17:15:49Z"
+        fixed_at: "2026-12-29T18:29:19Z"
+        verified_at: "2026-12-29T18:29:19Z"
+      - id: F-31
+        round: 1
+        reviewer: code
+        severity: minor
+        summary: "N2 After a refused replay, 'start again' drops the replay and jobs flags"
+        where: "docs/ops/runbook.md:69"
+        status: closed
+        fixer: ac56ec89d9e14d78f
+        verified_by: a6e1df9a936ab1353
+        at: "2026-12-29T17:15:49Z"
+        fixed_at: "2026-12-29T18:29:19Z"
+        verified_at: "2026-12-29T18:29:19Z"
+      - id: F-32
+        round: 1
+        reviewer: code
+        severity: minor
+        summary: "N3 A failing record beside a backlog leaves the slot unserved: each start takes another full limit"
+        where: "DailyRun.java:232"
+        status: closed
+        fixer: ac56ec89d9e14d78f
+        verified_by: a6e1df9a936ab1353
+        at: "2026-12-29T17:15:49Z"
+        fixed_at: "2026-12-29T18:29:19Z"
+        verified_at: "2026-12-29T18:29:19Z"
+      - id: F-33
+        round: 1
+        reviewer: code
+        severity: minor
+        summary: "N4 The log says restart, which keeps the old value"
+        where: "DailyRun.java:363"
+        status: closed
+        fixer: ac56ec89d9e14d78f
+        verified_by: a6e1df9a936ab1353
+        at: "2026-12-29T17:15:49Z"
+        fixed_at: "2026-12-29T18:29:19Z"
+        verified_at: "2026-12-29T18:29:19Z"
+      - id: F-34
+        round: 1
+        reviewer: code
+        severity: minor
+        summary: N5 Sign-out in another tab during a password change is undone
+        where: "PasswordChangeController.java:72"
+        status: closed
+        fixer: ac56ec89d9e14d78f
+        verified_by: a6e1df9a936ab1353
+        at: "2026-12-29T17:15:49Z"
+        fixed_at: "2026-12-29T18:29:19Z"
+        verified_at: "2026-12-29T18:29:19Z"
+      - id: F-35
+        round: 1
+        reviewer: design
+        severity: minor
+        summary: "QA F1 After a password change the pending email change still says open its link, above the message that it was cancelled"
+        where: "email-section.ts:94"
+        status: closed
+        fixer: a7999cf5bac922092
+        verified_by: aa600fd632c2a34b5
+        at: "2026-12-29T17:50:30Z"
+        fixed_at: "2026-12-29T17:57:48Z"
+        verified_at: "2026-12-29T18:03:05Z"
+      - id: F-36
+        round: 1
+        reviewer: design
+        severity: minor
+        summary: "QA F2 Notice: other accounts reads as including staff; up to a day short of 24 months; over-limit deletions don't wait for a person"
+        where: privacy-page.html
+        status: closed
+        fixer: a7999cf5bac922092
+        verified_by: aa600fd632c2a34b5
+        at: "2026-12-29T17:50:30Z"
+        fixed_at: "2026-12-29T17:57:48Z"
+        verified_at: "2026-12-29T18:03:05Z"
+      - id: F-37
+        round: 1
+        reviewer: code
+        severity: minor
+        summary: r6 A link asked for while the read after a password change is pending loses its valid message
+        where: "my-account-store.ts:578"
+        status: closed
+        fixer: a7999cf5bac922092
+        verified_by: aa600fd632c2a34b5
+        at: "2026-12-29T18:03:05Z"
+        fixed_at: "2026-12-29T18:08:22Z"
+        verified_at: "2026-12-29T18:09:04Z"
+      - id: F-38
+        round: 1
+        reviewer: code
+        severity: minor
+        summary: "r7 Notice and terms: no password chosen also fits invited staff; table and terms say 24 months, not about"
+        where: "privacy-page.html:181"
+        status: closed
+        fixer: a7999cf5bac922092
+        verified_by: aa600fd632c2a34b5
+        at: "2026-12-29T18:03:05Z"
+        fixed_at: "2026-12-29T18:08:22Z"
+        verified_at: "2026-12-29T18:09:04Z"
+    reviewers:
+      - a6e1df9a936ab1353
+      - aa600fd632c2a34b5
+      - ad560219bbd92f998
+    reviewed_by:
+      - gates
+      - code
+      - security
+      - design
+      - a11y
