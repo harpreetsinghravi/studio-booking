@@ -61,7 +61,95 @@ select md5('perf-closure-' || g)::uuid, md5('perf-closed-account-' || g)::uuid,
 from generate_series(1, 500) as g
 on conflict do nothing;
 
+-- Waitlist places (increment 3a): four on every full class. On upcoming classes they are Waiting; on past ones the
+-- cut-off has ended them. The customers are other ones than those booked.
+insert into waitlist_entries (id, class_id, customer_id, status, source, joined_at, created_by, updated_by)
+select md5('perf-entry-' || c.g || '-' || k.n)::uuid, cl.id, a.id, 'WAITING', 'SELF',
+       least(now(), cl.start_at - interval '5 days'), a.id, a.id
+from generate_series(20, 8000, 20) as c(g)
+         join classes cl on cl.id = md5('perf-class-' || c.g)::uuid
+         cross join generate_series(1, 4) as k(n)
+         join accounts a on a.email = format('perf-account-%s@example.com', (c.g * 8 + k.n + 5000) % 10000 + 1)
+on conflict do nothing;
+
+update waitlist_entries w
+set status = 'NOT_PROMOTED', ended_at = c.start_at - interval '2 hours', ended_by = '00000000-0000-0000-0000-000000000000'
+from classes c
+where c.id = w.class_id and w.status = 'WAITING' and c.start_at < now();
+
+-- Attendance (increment 3c): every seat of a past class is marked, one in ten as not come.
+insert into attendance_marks (id, booking_id, value, first_marked_at, first_marked_by, created_by, updated_by)
+select md5('perf-mark-' || b.id)::uuid, b.id,
+       case when hashtext(b.id::text) % 10 = 0 then 'NO_SHOW' else 'ATTENDED' end,
+       c.start_at, c.teacher_id, c.teacher_id, c.teacher_id
+from bookings b
+         join classes c on c.id = b.class_id
+where c.start_at < now() and b.status = 'CONFIRMED'
+on conflict do nothing;
+
+-- What the daily run (increment 4b) has to do, within its limits per run: 100 classes past their 24 months,
+insert into classes (id, title, description, start_at, duration_minutes, teacher_id, capacity, price_usd, status,
+                     identity_retained_until, created_by, updated_by)
+select md5('perf-old-class-' || g)::uuid, format('Perf old class %s', g),
+       'Hand building and wheel work for every level.', s.start_at, 120, t.id, 8, 45.00, 'SCHEDULED',
+       s.start_at + interval '24 months',
+       '00000000-0000-0000-0000-000000000000', '00000000-0000-0000-0000-000000000000'
+from generate_series(1, 100) as g
+         cross join lateral (select now() - interval '25 months' - g * interval '1 hour' as start_at) as s
+         join (select id, row_number() over (order by email) - 1 as n
+               from accounts where email like 'perf-account-%' and role = 'TEACHER') as t on t.n = g % 200
+on conflict (id) do nothing;
+
+insert into bookings (id, class_id, customer_id, status, source, booked_at, cancel_by, created_by, updated_by)
+select md5('perf-old-booking-' || g || '-' || k.n)::uuid, cl.id, a.id, 'CONFIRMED', 'SELF',
+       cl.start_at - interval '7 days', cl.start_at - interval '24 hours', a.id, a.id
+from generate_series(1, 100) as g
+         join classes cl on cl.id = md5('perf-old-class-' || g)::uuid
+         cross join generate_series(1, 6) as k(n)
+         join accounts a on a.email = format('perf-account-%s@example.com', (g * 8 + k.n) % 10000 + 1)
+on conflict do nothing;
+
+-- customers at their deadlines (60 to warn, 20 to close, 500 a month away from a warning, 200 sign-ups past their
+-- 7 days and 100 within them),
+insert into accounts (id, role, status, name, email, password_hash, adult_confirmed_at, email_confirmed_at,
+                      inactivity_warned_at, deletion_due_at, created_by, updated_by)
+select md5('perf-' || p.kind || '-' || g)::uuid, 'CUSTOMER', p.status, 'Perf Customer',
+       format('perf-%s-%s@example.com', p.kind, g),
+       case when p.status = 'ACTIVE' then '{bcrypt}!disabled-perf-seed' end,
+       now() - p.age,
+       case when p.status = 'ACTIVE' then now() - p.age end,
+       case when p.kind = 'due' then now() - interval '31 days' end,
+       case when p.kind = 'due' then now() - interval '1 day' end,
+       '00000000-0000-0000-0000-000000000000', '00000000-0000-0000-0000-000000000000'
+from (values ('warnable', 'ACTIVE', interval '23 months 1 day', 60),
+             ('due', 'ACTIVE', interval '24 months 1 day', 20),
+             ('near', 'ACTIVE', interval '22 months', 500),
+             ('lapsed', 'UNCONFIRMED', interval '8 days', 200),
+             ('signup', 'UNCONFIRMED', interval '2 days', 100)) as p(kind, status, age, many)
+         cross join lateral generate_series(1, p.many) as g
+on conflict do nothing;
+
+-- and 20,000 finished emails older than 30 days with 2,000 newer ones, and 1,000 long-expired links.
+insert into email_outbox (id, template, recipient_email, payload, status, next_attempt_at, finished_at, sent_at)
+select md5('perf-mail-' || g)::uuid, 'BOOKING_CONFIRMED', format('perf-account-%s@example.com', g % 10000 + 1),
+       '{"name": "Perf Customer"}', 'SENT', s.at, s.at, s.at
+from generate_series(1, 22000) as g
+         cross join lateral (select now() - case when g <= 20000 then interval '31 days' else interval '1 day' end
+                                        - (g % 500) * interval '1 minute' as at) as s
+on conflict do nothing;
+
+insert into account_tokens (id, account_id, purpose, token_hash, expires_at, created_at)
+select md5('perf-token-' || g)::uuid, a.id, 'RESET_PASSWORD', sha256(('perf-token-' || g)::bytea),
+       now() - interval '40 days', now() - interval '41 days'
+from generate_series(1, 1000) as g
+         join accounts a on a.email = format('perf-account-%s@example.com', g)
+on conflict do nothing;
+
 analyze account_closures;
 analyze accounts;
 analyze classes;
 analyze bookings;
+analyze waitlist_entries;
+analyze attendance_marks;
+analyze email_outbox;
+analyze account_tokens;

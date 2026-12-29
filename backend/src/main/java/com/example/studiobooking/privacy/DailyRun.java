@@ -56,8 +56,17 @@ class DailyRun {
 
     private static final Logger log = LoggerFactory.getLogger(DailyRun.class);
 
-    /** What a run did, per step, and the steps that didn't go through ({@code step:reason}). */
-    record Report(Instant slot, Instant runAt, Map<String, Integer> done, List<String> failures) {
+    /**
+     * What a run did per step, the steps that didn't go through ({@code step:reason}), and how long each step and its
+     * longest transaction took: no lock of a step is held longer than that.
+     */
+    record Report(
+            Instant slot,
+            Instant runAt,
+            Map<String, Integer> done,
+            List<String> failures,
+            Map<String, Long> millis,
+            Map<String, Long> longestMillis) {
 
         int count(String step) {
             return done.getOrDefault(step, 0);
@@ -208,7 +217,8 @@ class DailyRun {
     /** The eight steps of ADR-002, in its order. */
     private Report steps(Instant slot, Instant runAt) {
         var started = System.nanoTime();
-        var report = new Report(slot, runAt, new LinkedHashMap<>(), new ArrayList<>());
+        var report = new Report(
+                slot, runAt, new LinkedHashMap<>(), new ArrayList<>(), new LinkedHashMap<>(), new LinkedHashMap<>());
         people(
                 report,
                 "anonymise",
@@ -216,7 +226,10 @@ class DailyRun {
                 limits.maxClasses(),
                 () -> classes.identityDue(runAt),
                 id -> retry.execute(() -> anonymise(id, runAt)));
-        step(report, "clear-warnings", () -> inBatches(() -> accounts.clearStaleWarnings(BATCH)));
+        step(
+                report,
+                "clear-warnings",
+                () -> inBatches(report, "clear-warnings", () -> accounts.clearStaleWarnings(BATCH)));
         people(
                 report,
                 "close",
@@ -238,20 +251,29 @@ class DailyRun {
                 limits.maxUnconfirmed(),
                 () -> accounts.unconfirmedDue(runAt),
                 id -> accounts.deleteUnconfirmed(id, runAt));
-        step(report, "emails", () -> inBatches(() -> notifications.purgeFinished(runAt.minus(OUTBOX_KEPT), BATCH)));
-        step(report, "tokens", () -> inBatches(() -> accounts.purgeTokens(runAt.minus(TOKENS_KEPT), BATCH)));
+        step(
+                report,
+                "emails",
+                () -> inBatches(report, "emails", () -> notifications.purgeFinished(runAt.minus(OUTBOX_KEPT), BATCH)));
+        step(
+                report,
+                "tokens",
+                () -> inBatches(report, "tokens", () -> accounts.purgeTokens(runAt.minus(TOKENS_KEPT), BATCH)));
         step(report, "closure-log", () -> pruneClosureLog(runAt.minus(ClosureLog.KEPT)));
         log.info(
-                "daily-run done slot={} runAt={} done={} failures={} durationMs={}",
+                "daily-run done slot={} runAt={} done={} failures={} durationMs={} stepMs={} longestTransactionMs={}",
                 slot,
                 runAt,
                 report.done(),
                 report.failures(),
-                Duration.ofNanos(System.nanoTime() - started).toMillis());
+                millisSince(started),
+                report.millis(),
+                report.longestMillis());
         return report;
     }
 
     private void step(Report report, String name, IntSupplier work) {
+        var started = System.nanoTime();
         try {
             report.done().put(name, work.getAsInt());
         } catch (RuntimeException e) {
@@ -259,7 +281,13 @@ class DailyRun {
             var error = e.getClass().getSimpleName();
             report.failures().add(name + ":" + error);
             log.error("daily-run step failed step={} error={}", name, error);
+        } finally {
+            report.millis().put(name, millisSince(started));
         }
+    }
+
+    private static long millisSince(long nanos) {
+        return Duration.ofNanos(System.nanoTime() - nanos).toMillis();
     }
 
     /** A step over people or their records: held as a whole above its limit, one unit at a time below it. */
@@ -287,6 +315,7 @@ class DailyRun {
             var done = 0;
             String error = null;
             for (var id : ids) {
+                var started = System.nanoTime();
                 try {
                     if (unit.test(id)) {
                         done++;
@@ -294,6 +323,8 @@ class DailyRun {
                 } catch (RuntimeException e) {
                     error = e.getClass().getSimpleName();
                     log.error("daily-run unit failed step={} id={} error={}", name, id, error);
+                } finally {
+                    report.longestMillis().merge(name, millisSince(started), Math::max);
                 }
             }
             if (error != null) {
@@ -313,11 +344,13 @@ class DailyRun {
         return true;
     }
 
-    private static int inBatches(IntSupplier batch) {
+    private static int inBatches(Report report, String name, IntSupplier batch) {
         var total = 0;
         int done;
         do {
+            var started = System.nanoTime();
             done = batch.getAsInt();
+            report.longestMillis().merge(name, millisSince(started), Math::max);
             total += done;
         } while (done == BATCH);
         return total;

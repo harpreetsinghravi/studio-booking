@@ -2,6 +2,25 @@
 
 Deploy preparation completes this file (backups, job health, security programme, breach procedure: NFR-07, NFR-26). What is here now is what increment 4a needs.
 
+## The daily retention run (ADR-002)
+
+The API runs it at 03:00 studio time, and about 10 s after a start if the latest 03:00 was not served. In this order: it removes the customers' links from classes 24 months old, clears out-of-date warnings, closes accounts whose warned deletion date has come, warns accounts unused for 23 months, deletes sign-ups unused for 7 days, and deletes finished emails and expired links after 30 days and closure records after 30 days.
+
+**Health:** `select last_started_at, last_succeeded_at, last_failed_at, last_error from job_runs where job_name = 'daily-run'`. A `last_succeeded_at` older than 26 h is an incident. The log has one `daily-run done` line per run, with counts and times per step.
+
+| In the log / `last_error` | Meaning | What to do |
+|---|---|---|
+| `daily-run step held step=X eligible=N limit=M` / `X:CeilingExceeded` | More than `M` were due in one run, so the step did **nothing**. The other steps ran | First check the server's clock (`date -u`) and that this is the right database (newest rows are recent). Only then raise the variable the line names (`APP_RETENTION_MAX_CLASSES` 200, `_CLOSURES` 25, `_WARNINGS` 100, `_UNCONFIRMED` 500) for one start, restart the API, and set it back. A flood of fake sign-ups can reach the last one |
+| `daily-run unit failed step=X id=...` / `X:<error>` | That one record was left; the others were done | The next run tries it again (03:00 or a restart). The same id every day is a defect |
+| `daily-run step failed step=X` | The whole step failed | Read the error type; restart once the cause is gone |
+| `closure-log:IllegalStateException` | Closure records are not reaching the closure log | See the closure log table below |
+
+**Stopping it** (for example while you look into a wrong clock): set `APP_JOBS_ENABLED=false` and restart. This also stops the email sender and the waitlist closing, so do it briefly.
+
+**What the limits don't catch:** a wrong clock or an old database with fewer due records than the limits. There is no preview of what the next run would do.
+
+**Before restarting on a restored database**, know that the run acts on what the dump says: a warned customer who signed in after the dump was taken looks inactive again. Restore with `APP_JOBS_ENABLED=false`, then run `update accounts set inactivity_warned_at = null, deletion_due_at = null where deletion_due_at is not null` (the next run warns again, with a new 30 days), and switch the jobs back on.
+
 ## After restoring a database dump: close the closed accounts again (ADR-006, NFR-17)
 
 A dump taken before an account was closed brings that account back. The ids of closed accounts are kept outside the database, in `closures.jsonl` on the `closure-log` volume. The database backup never holds that volume; don't delete or restore it together with the database. The API creates the file at every normal start, so a missing file means a new or a wrong volume.
