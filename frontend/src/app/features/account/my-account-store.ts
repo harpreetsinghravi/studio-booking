@@ -183,6 +183,8 @@ export class MyAccountStore {
     const ended = signal<ClosureOutcome | null>(null);
     /** Counts the accounts and loads the page has had: the forms are made anew for each. */
     const generation = signal(0);
+    /** Counts the password changes made or perhaps made: an email link asked for before may be dead by now. */
+    const linksInDoubt = signal(0);
     // What is known: whose page this is, who was here before and has not been spoken of yet (the server didn't say
     // who is signed in), and what was sent for an account and is not settled.
     let owner: string | null = null;
@@ -573,8 +575,25 @@ export class MyAccountStore {
         },
         send,
       );
+      if (result.kind === 'unsure') {
+        linksInDoubt.update((value) => value + 1);
+        // Not waited for: where the record can't be read, nothing is claimed of the address that was waiting.
+        void reread(user).then((now) => now ?? forgetWaiting(user));
+      }
       if (result.kind !== 'changed') return result;
-      return { kind: 'changed', emailCancelled: cancelled(waiting, await reread(user)) };
+      const now = await reread(user);
+      if (!now) forgetWaiting(user);
+      linksInDoubt.update((value) => value + 1);
+      return { kind: 'changed', emailCancelled: cancelled(waiting, now) };
+    };
+
+    /** The page stops saying that a link waits: neither that it does nor that it doesn't is known from what it has. */
+    const forgetWaiting = (user: string): void => {
+      view.update((value) => {
+        const loaded = value.loaded;
+        if (!loaded || loaded.profile.id !== user) return value;
+        return { ...value, loaded: { ...loaded, profile: { ...loaded.profile, pendingEmail: null } } };
+      });
     };
 
     const download = async (): Promise<DownloadResult> => {
@@ -721,6 +740,7 @@ export class MyAccountStore {
       ended: ended.asReadonly(),
       loadMessage,
       generation: generation.asReadonly(),
+      linksInDoubt: linksInDoubt.asReadonly(),
       save,
       download,
       close,

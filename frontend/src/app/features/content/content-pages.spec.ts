@@ -248,7 +248,9 @@ describe('content pages (SCR-10)', () => {
     for (const period of [
       '24 months after the class, then anonymized',
       'no password was ever chosen: deleted 7 days after the latest sign-up',
-      'deleted after 24 months without a sign-in or booking, after an email that warns you 30 days before',
+      'customer accounts: deleted after about 24 months without a sign-in or booking, after an email that warns you 30 days before',
+      'If unusually many class records or unfinished sign-ups are due at once, the job leaves them for a person to check first.',
+      'Unused accounts over the day’s limit follow on the next days. Either way, it can then take longer.',
       'email records: 30 days',
       // Only what is true: nothing deletes logs or backups by age yet (OI-R8).
       'The job doesn’t delete server logs or backups, and nothing else yet deletes them because of their age.',

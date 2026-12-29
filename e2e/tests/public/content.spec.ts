@@ -77,7 +77,8 @@ test.describe('US-40 what the legal pages say', () => {
       for (const text of [
         '24 months after the class, then anonymized',
         'no password was ever chosen: deleted 7 days after the latest sign-up',
-        'deleted after 24 months without a sign-in or booking, after an email that warns you 30 days before',
+        'customer accounts: deleted after about 24 months without a sign-in or booking, after an email that warns you 30 days before',
+        'Unused accounts over the day’s limit follow on the next days.',
         'email records: 30 days',
         'The job doesn’t delete server logs or backups',
         'only the newest 14 are kept, however old they are',

@@ -302,6 +302,37 @@ test.describe('email and password on My account', { tag: '@smoke' }, () => {
     },
   );
 
+  for (const answered of [true, false]) {
+    test(
+      answered
+        ? 'the password is changed after a link was asked for: nothing says to open it'
+        : 'the password change is in doubt after a link was asked for: nothing says to open it, or that it is dead',
+      { tag: ['@US-34', '@US-35', '@AC-34.5', '@a11y'] },
+      async ({ page, abort, expectAccessible }) => {
+        const stubs = await stubAccount(page);
+        stubs.password = (route) => {
+          if (!answered) return abort(route);
+          stubs.profiles[ANA.id] = { ...stubs.profiles[ANA.id]!, pendingEmail: null };
+          return route.fulfill({ status: 204, body: '' });
+        };
+        await openAccount(page);
+        await newEmail(page).fill(NEW_EMAIL);
+        await sendLink(page).click();
+        const request = page.getByText(`If an email arrives at ${NEW_EMAIL}, open its link to confirm.`);
+        await expect(request).toBeVisible();
+        await changePassword(page);
+        if (answered) await expect(main(page)).toContainText('Your email change was cancelled.');
+        else await expect(main(page)).toContainText('We’re not sure your password was changed');
+        await expect(request).toHaveCount(0);
+        const waiting = page.getByText(`A confirmation link for ${NEW_EMAIL} hasn’t been used yet.`);
+        // In doubt, the record still says that it waits.
+        await expect(waiting).toHaveCount(answered ? 0 : 1);
+        if (!answered) await expect(main(page)).not.toContainText(/email change (was|has been) cancelled/);
+        await expectAccessible();
+      },
+    );
+  }
+
   test('another account in the browser: nothing sent, forms emptied', { tag: '@US-35' }, async ({ page }) => {
     const stubs = await stubAccount(page);
     await openAccount(page);

@@ -6,6 +6,7 @@ import {
   computed,
   inject,
   input,
+  linkedSignal,
   signal,
   viewChild,
 } from '@angular/core';
@@ -76,7 +77,14 @@ export class EmailSection {
   protected readonly submitAttempted = signal(false);
   protected readonly errors = new FieldErrors(this.submitAttempted);
   protected readonly matcher = this.errors.matcher(this.emailForm.newEmail);
-  protected readonly result = signal<EmailResult | null>(null);
+  /**
+   * What the last press came to. Gone once the password is changed, or may be: the link it speaks of may be dead
+   * (FR-25).
+   */
+  protected readonly result = linkedSignal<number, EmailResult | null>({
+    source: () => this.account().linksInDoubt(),
+    computation: () => null,
+  });
   protected readonly summaryItems = computed((): readonly ErrorSummaryItem[] => {
     const result = this.result();
     switch (result?.kind) {
@@ -132,6 +140,7 @@ export class EmailSection {
     this.account().settle();
     let result: EmailResult | undefined;
     let sent = '';
+    const passwordsBefore = this.account().linksInDoubt();
     const accepted = await this.#submit(this.model, this.emailForm, 'Sending the link…', async (fields) => {
       sent = fields().value().newEmail;
       result = await this.account().requestEmail(sent.trim());
@@ -151,7 +160,12 @@ export class EmailSection {
       this.#afterRender(() => this.summary()?.focus());
       return;
     }
-    this.result.set(result);
+    // A password changed while this was on its way: said only where the record shows the address waiting all the same.
+    const overtaken =
+      (result.kind === 'sent' || result.kind === 'unsure') &&
+      this.account().linksInDoubt() !== passwordsBefore &&
+      this.profile()?.pendingEmail?.toLowerCase() !== sent.trim().toLowerCase();
+    this.result.set(overtaken ? null : result);
     if (result.kind === 'sent') {
       this.submitAttempted.set(false);
       // What was typed since it was sent stays.

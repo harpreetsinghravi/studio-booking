@@ -416,6 +416,84 @@ describe('My account: email and password (US-34, US-35)', () => {
       else expect(text()).not.toMatch(/Your email change|it has been cancelled/);
     });
 
+    describe('what was said of a link asked for earlier (F1)', () => {
+      const request = `If an email arrives at ${NEW}, open its link to confirm.`;
+      const waits = `A confirmation link for ${NEW} hasn’t been used yet.`;
+
+      async function ask() {
+        await render();
+        await type('account-new-email', NEW);
+        await press('Send confirmation link');
+        await record(ana);
+        (await take('/me/email-change', 'POST')).flush(null, { status: 202, statusText: 'x' });
+        await settle();
+        await whoIs(ana);
+        await record(ana, { pendingEmail: NEW });
+        expect(text()).toContain(request);
+        expect(text()).toContain(waits);
+      }
+
+      it.each([
+        ['with it', { pendingEmail: null }],
+        ['as far as could be told: the record can’t be read afterwards', null],
+      ])('goes when the password is changed, %s', async (_how, after) => {
+        await ask();
+        const post = await change({ pendingEmail: NEW });
+        post.flush(null, { status: 204, statusText: 'x' });
+        await settle();
+        await whoIs(ana);
+        if (after) await record(ana, after);
+        else await offline('/me/profile', 'GET');
+        expect(text()).toContain('Password changed.');
+        expect(text()).not.toContain(request);
+        expect(text()).not.toContain(waits);
+      });
+
+      it.each([
+        ['still shows it waiting', { pendingEmail: NEW }, true],
+        ['shows none', { pendingEmail: null }, false],
+        ['can’t be had', null, false],
+      ])('claims neither where the password change is in doubt and the record %s', async (_what, after, shown) => {
+        await ask();
+        const post = await change({ pendingEmail: NEW });
+        post.error(new ProgressEvent('error'));
+        await settle();
+        await whoIs(ana);
+        expect(text()).not.toContain(request);
+        if (after) await record(ana, after);
+        else await offline('/me/profile', 'GET');
+        expect(text().includes(waits)).toBe(shown);
+        expect(text()).not.toMatch(/Your email change|it has been cancelled/);
+      });
+
+      it('is not said by an answer that comes after the password was changed', async () => {
+        await render();
+        await type('account-new-email', NEW);
+        await press('Send confirmation link');
+        await record(ana);
+        const email = await take('/me/email-change', 'POST');
+        await changed(await change());
+        email.flush(null, { status: 202, statusText: 'x' });
+        await settle();
+        await whoIs(ana);
+        await record(ana);
+        expect(text()).not.toContain(request);
+      });
+
+      it('stays where it was asked for after the password was changed', async () => {
+        await render();
+        await changed(await change());
+        await type('account-new-email', NEW);
+        await press('Send confirmation link');
+        await record(ana);
+        (await take('/me/email-change', 'POST')).flush(null, { status: 202, statusText: 'x' });
+        await settle();
+        await whoIs(ana);
+        await record(ana, { pendingEmail: NEW });
+        expect(text()).toContain(request);
+      });
+    });
+
     it('says only what would follow where the record could not be read first', async () => {
       await render();
       await typePasswords();
@@ -527,6 +605,7 @@ describe('My account: email and password (US-34, US-35)', () => {
       (await change()).error(new ProgressEvent('error'));
       await settle();
       await whoIs(ana);
+      await record(ana);
       expect(passwords()).toEqual(['', '', '']);
       expect(text()).toContain('We’re not sure your password was changed');
       expect(text()).toContain('sign in with the new one');
@@ -541,6 +620,7 @@ describe('My account: email and password (US-34, US-35)', () => {
       (await change()).flush(null, { status: 502, statusText: 'x' });
       await settle();
       await whoIs(ana);
+      await record(ana);
       await refuse(await change(), 503, problem('busy', 503));
       expect(text()).toContain('We’re not sure your password was changed');
       expect(text()).not.toContain('hasn’t been changed');
