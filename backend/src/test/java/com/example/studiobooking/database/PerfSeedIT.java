@@ -46,7 +46,8 @@ class PerfSeedIT {
     }
 
     @Test
-    @DisplayName("NFR-01 the seed creates 8,000 classes, 1,200 of them upcoming, and can be run again")
+    @DisplayName("NFR-01 the seed creates 8,000 classes, 1,200 of them upcoming, and 100 over 24 months old, and can be"
+            + " run again")
     void should_seedClasses() {
         seed();
         var counts = tx.execute(status -> jdbc.sql(
@@ -54,7 +55,7 @@ class PerfSeedIT {
                 .query()
                 .singleRow());
 
-        assertThat(counts).containsEntry("every", 8_000L).containsEntry("upcoming", 1_200L);
+        assertThat(counts).containsEntry("every", 8_100L).containsEntry("upcoming", 1_200L);
     }
 
     @Test
@@ -88,6 +89,31 @@ class PerfSeedIT {
                 "\n", jdbc.sql("explain " + query).query(String.class).list()));
     }
 
+    @Test
+    @DisplayName("The seed holds waitlist places, attendance marks and something for every step of the daily run")
+    void should_seedWhatTheDailyRunNeeds() {
+        var counts = tx.execute(status -> jdbc.sql("""
+                        select (select count(*) from waitlist_entries where status = 'WAITING') as waiting,
+                               (select count(*) from attendance_marks) as marks,
+                               (select count(*) from classes where identity_retained_until < now()) as old_classes,
+                               (select count(*) from accounts where deletion_due_at <= now()) as due,
+                               (select count(*) from accounts where status = 'UNCONFIRMED'
+                                    and adult_confirmed_at <= now() - interval '7 days') as lapsed,
+                               (select count(*) from email_outbox
+                                    where finished_at < now() - interval '30 days') as old_emails,
+                               (select count(*) from account_tokens
+                                    where expires_at < now() - interval '30 days') as old_tokens""").query().singleRow());
+
+        assertThat(counts)
+                .containsEntry("old_classes", 100L)
+                .containsEntry("due", 20L)
+                .containsEntry("lapsed", 200L)
+                .containsEntry("old_emails", 20_000L)
+                .containsEntry("old_tokens", 1_000L);
+        assertThat((Long) counts.get("waiting")).isPositive();
+        assertThat((Long) counts.get("marks")).isGreaterThan(10_000L);
+    }
+
     @AfterEach
     void remove() {
         accounts.reset();
@@ -96,14 +122,17 @@ class PerfSeedIT {
     @Test
     @DisplayName("NFR-10 the seed creates the G8 volume, no admin, and no password that anything can match")
     void should_seedNoUsableLogin() {
-        assertThat(accounts.count()).isEqualTo(10_200);
+        // 10,200 to list and search, and 880 at the deadlines of the daily run.
+        assertThat(accounts.count()).isEqualTo(11_080);
         var admins = tx.execute(status -> jdbc.sql("select count(*) from accounts where role = 'ADMIN'")
                 .query(Long.class)
                 .single());
         assertThat(admins).isZero();
-        var hashes = tx.execute(status -> jdbc.sql("select distinct password_hash from accounts")
-                .query(String.class)
-                .list());
+        // Unfinished sign-ups have none (the database's own rule), so nothing matches theirs either.
+        var hashes = tx.execute(
+                status -> jdbc.sql("select distinct password_hash from accounts where status <> 'UNCONFIRMED'")
+                        .query(String.class)
+                        .list());
         assertThat(hashes).singleElement().satisfies(hash -> {
             var body = hash.substring(hash.indexOf('}') + 1);
             assertThat(hash).startsWith("{bcrypt}");
