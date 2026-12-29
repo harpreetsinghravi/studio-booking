@@ -22,8 +22,8 @@
         <maven.compiler.release>25</maven.compiler.release>
         <!-- Not managed by Boot: pin explicitly -->
         <spring-modulith.version>2.2.0</spring-modulith.version>
-        <springdoc.version>3.2.1</springdoc.version>
-        <mapstruct.version>1.6.3</mapstruct.version>
+        <springdoc.version>3.3.1</springdoc.version>
+        <mapstruct.version>1.7.0</mapstruct.version>
         <archunit.version>1.5.1</archunit.version>
         <datasource-proxy.version>1.11.2</datasource-proxy.version>
         <spotless.version>3.12.0</spotless.version>
@@ -31,7 +31,7 @@
         <spotbugs-plugin.version>4.10.5.0</spotbugs-plugin.version>
         <findsecbugs.version>1.14.0</findsecbugs.version>
         <jacoco.version>0.8.16</jacoco.version>
-        <enforcer.version>3.7.0</enforcer.version>
+        <enforcer.version>3.8.0</enforcer.version>
     </properties>
 
     <dependencies>
